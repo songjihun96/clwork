@@ -1,0 +1,24 @@
+# 서버 파이썬이 3.10 이어도 돌도록 고른 버전들이다.
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+sqlalchemy==2.0.36
+alembic==1.14.0
+pydantic[email]==2.10.4
+PyJWT==2.10.1
+bcrypt==4.2.1
+python-multipart==0.0.20
+requests==2.32.3
+python-dotenv==1.0.1
+psycopg2-binary==2.9.10
+openpyxl==3.1.5
+fpdf2==2.8.2
+psutil==6.1.1
+gunicorn==23.0.0
+anthropic==2.6.0          # AI (공식 SDK)
+pypdf==7.0.0              # 강의 자료 본문 추출
+tzdata==2026.6            # 시간대(Windows 에는 IANA 시간대 정보가 없다)
+cryptography==44.0.0      # LTI 1.3 id_token(RS256) 검증
+# 선택: boto3(S3/NCP 저장소), pywebpush(웹 푸시)
+# 개발·테스트
+pytest==8.3.4
+httpx==0.28.1

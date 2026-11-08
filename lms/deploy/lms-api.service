@@ -1,0 +1,15 @@
+[Unit]
+Description=LMS API (FastAPI)
+After=network.target postgresql.service
+
+[Service]
+User=lms
+WorkingDirectory=/srv/lms/backend
+EnvironmentFile=/srv/lms/backend/.env
+# 프로세스 4개(코어 수에 맞춰 조정). 요청 수 제한·점검 모드는 프로세스 사이에 DB 로 맞춘다.
+ExecStart=/srv/lms/backend/.venv/bin/gunicorn app.main:app -k uvicorn.workers.UvicornWorker -w 4 -b 127.0.0.1:8300 --timeout 300
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

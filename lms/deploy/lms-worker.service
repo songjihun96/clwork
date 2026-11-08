@@ -1,0 +1,15 @@
+[Unit]
+Description=LMS worker (영상 변환·AI·알림·스케줄러·백업)
+After=network.target postgresql.service
+
+[Service]
+User=lms
+WorkingDirectory=/srv/lms/backend
+EnvironmentFile=/srv/lms/backend/.env
+ExecStart=/srv/lms/backend/.venv/bin/python -m app.worker
+Restart=always
+RestartSec=5
+# 영상 변환이 무거우면 이 유닛을 별도 서버로 옮기고 여러 개 띄워도 된다(작업은 DB 잠금으로 나눠 가진다).
+
+[Install]
+WantedBy=multi-user.target
