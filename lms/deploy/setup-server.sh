@@ -25,9 +25,18 @@ export DEBIAN_FRONTEND=noninteractive
 umask 022
 
 echo "== 1/7 프로그램 설치"
+LOG=/var/log/lms-setup-apt.log
+PKGS="python3 python3-venv nginx postgresql postgresql-client ffmpeg fonts-nanum rsync unzip curl certbot python3-certbot-nginx"
 apt-get update -qq
-apt-get install -y -qq python3 python3-venv nginx postgresql postgresql-client ffmpeg fonts-nanum \
-  rsync unzip curl certbot python3-certbot-nginx >/dev/null
+if ! apt-get install -y -qq $PKGS >"$LOG" 2>&1; then
+  # 네이버 클라우드 서버는 IPv6 가 꺼져 있어 nginx 기본 설정의 'listen [::]:80' 때문에 설치가 멈춘다.
+  if [ ! -e /proc/net/if_inet6 ] && [ -f /etc/nginx/sites-available/default ]; then
+    echo "   IPv6 가 꺼진 서버라 nginx 기본 설정의 IPv6 줄을 끄고 다시 설치합니다."
+    sed -i 's/^\(\s*listen \[::\]\)/# \1/' /etc/nginx/sites-available/default
+    dpkg --configure -a >>"$LOG" 2>&1 || true
+  fi
+  apt-get install -y -qq $PKGS >>"$LOG" 2>&1 || { echo "프로그램 설치 실패 — $LOG 끝부분:"; tail -30 "$LOG"; exit 1; }
+fi
 id lms >/dev/null 2>&1 || useradd --system --create-home --home-dir /home/lms --shell /usr/sbin/nologin lms
 
 echo "== 2/7 코드 복사 → $APP"
@@ -42,6 +51,7 @@ fi
 find "$APP/deploy" -type f \( -name '*.sh' -o -name '*.service' -o -name '*.conf' \) -exec sed -i 's/\r$//' {} +
 
 echo "== 3/7 데이터베이스·.env"
+cd /  # postgres 계정은 /root 에 들어갈 수 없어 경고가 난다
 ENV="$APP/backend/.env"
 if [ ! -f "$ENV" ]; then
   PGPASS="$(python3 -c 'import secrets;print(secrets.token_urlsafe(24))')"

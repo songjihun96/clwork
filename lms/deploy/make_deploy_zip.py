@@ -39,6 +39,10 @@ def wanted(p: Path) -> bool:
 
 
 def main() -> None:
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")  # 한국어 윈도 콘솔(cp949)에서 출력이 깨지거나 멈추지 않게
+    except (AttributeError, ValueError):
+        pass
     if "--no-build" not in sys.argv:
         build_frontend()
     if not (ROOT / "frontend" / "dist" / "index.html").exists():

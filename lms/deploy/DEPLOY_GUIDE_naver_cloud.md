@@ -78,6 +78,9 @@ Server → ACG → 이 서버의 ACG → 규칙 설정 → **Inbound**
 
 확인(PC에서): `nslookup udlms.ggm.kr`, `nslookup test.udlms.ggm.kr` → 둘 다 서버 IP 가 나오면 됩니다.
 
+> 지금 쓰는 도메인 관리 화면(lrl.kr)은 `*`(와일드카드)를 받지 않습니다. 그럴 땐 대표 주소(`udlms`)만 먼저 만들고,
+> 기관을 추가할 때마다 그 기관 주소(예: `company-a`)를 A 레코드로 하나씩 만듭니다(10단계).
+
 ## 5단계 — 배포 파일 만들어 올리기 (PC)
 
 `lms` 폴더에서(PowerShell):
@@ -134,6 +137,7 @@ sudo -u lms .venv/bin/python -m app.manage create-platform-admin 관리자아이
 ## 10단계 — 다른 기관 추가하기(회사명.udlms.ggm.kr)
 
 1. 플랫폼 → 기관 만들기 → 주소 `company-a`
+   (와일드카드 레코드가 없다면 도메인 관리 화면에서 `company-a` A 레코드 → 서버 IP 를 먼저 만들기)
 2. 인증서에 주소 추가(이미 있는 이름을 모두 함께 적어야 합니다 — `certbot certificates` 로 확인):
    ```bash
    certbot --nginx --expand -d udlms.ggm.kr -d company-a.udlms.ggm.kr
