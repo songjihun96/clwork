@@ -246,10 +246,10 @@ def current_qr(sid: int, p: Principal = Depends(require("attendance.manage")), d
     if s.kind != "offline":
         raise bad_request("오프라인 세션이 아닙니다.")
     w = int(time.time() // s.qr_rotate_seconds)
-    from ..core import config
+    from ..services.tenants import tenant_url
     code = qr_code_for(s, w)
     return {"session_id": s.id, "code": code, "expires_in": s.qr_rotate_seconds - int(time.time() % s.qr_rotate_seconds),
-            "url": f"{config.PUBLIC_BASE_URL.rstrip('/')}/checkin?s={s.id}&c={code}&tenant={db.info['tenant'].slug}",
+            "url": tenant_url(db, db.info["tenant"], f"/checkin?s={s.id}&c={code}"),
             "present": db.scalar(select(func.count()).select_from(AttendanceRecord).where(
                 AttendanceRecord.session_id == sid, AttendanceRecord.status.in_(("present", "late")))) or 0,
             "total": db.scalar(select(func.count()).select_from(AttendanceRecord).where(AttendanceRecord.session_id == sid)) or 0}

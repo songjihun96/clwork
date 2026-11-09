@@ -1,0 +1,67 @@
+"""PC(윈도)에서 서버로 보낼 배포 zip 을 만든다.
+
+    backend\\.venv\\Scripts\\python deploy\\make_deploy_zip.py        (lms 폴더에서)
+
+1) frontend 를 빌드한다(npm run build) — 서버에는 Node 를 깔지 않는다.
+2) lms 폴더를 lms-deploy.zip 으로 묶는다. 가상환경·node_modules·로컬 DB·업로드 파일·.env 는 넣지 않는다.
+
+권한·줄바꿈을 zip 안에 직접 박는다. 윈도에서 만든 zip 은 서버에서 파일이 666 으로 풀리거나
+(.sh 에 CRLF 가 섞여) 스크립트가 깨질 수 있어서다 — hs-portal 배포 때 겪은 문제.
+"""
+
+import shutil
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "lms-deploy.zip"
+SKIP_DIRS = {".venv", "node_modules", "storage", "test-storage", "backups", "test-backups", "__pycache__",
+             ".pytest_cache", ".git", ".claude"}
+SKIP_FILES = {".env", ".dev-secret", "lms-deploy.zip"}
+SKIP_SUFFIX = (".db", ".db-wal", ".db-shm", ".pyc", ".log")
+LF_SUFFIX = (".sh", ".service", ".conf", ".py", ".txt", ".ini", ".example", ".mako")
+
+
+def build_frontend() -> None:
+    npm = shutil.which("npm") or shutil.which("npm.cmd")
+    if not npm:
+        sys.exit("npm 이 없습니다. Node.js 를 설치하세요.")
+    subprocess.run([npm, "run", "build"], cwd=ROOT / "frontend", check=True)
+
+
+def wanted(p: Path) -> bool:
+    rel = p.relative_to(ROOT)
+    if any(part in SKIP_DIRS for part in rel.parts):
+        return False
+    return p.name not in SKIP_FILES and not p.name.endswith(SKIP_SUFFIX)
+
+
+def main() -> None:
+    if "--no-build" not in sys.argv:
+        build_frontend()
+    if not (ROOT / "frontend" / "dist" / "index.html").exists():
+        sys.exit("frontend/dist 가 없습니다. 빌드에 실패했는지 확인하세요.")
+    n = 0
+    with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED) as z:
+        for p in sorted(ROOT.rglob("*")):
+            if not p.is_file() or not wanted(p):
+                continue
+            rel = p.relative_to(ROOT).as_posix()
+            data = p.read_bytes()
+            if p.name.endswith(LF_SUFFIX):
+                data = data.replace(b"\r\n", b"\n")
+            info = zipfile.ZipInfo(rel, date_time=(2026, 1, 1, 0, 0, 0))
+            info.create_system = 3                      # 유닉스 권한으로 해석되게
+            info.external_attr = (0o100644 << 16)       # -rw-r--r--
+            info.compress_type = zipfile.ZIP_DEFLATED
+            z.writestr(info, data)
+            n += 1
+    mb = OUT.stat().st_size / 1024 / 1024
+    print(f"{OUT} — 파일 {n}개, {mb:.1f}MB")
+    print("서버로 보내기:  scp lms-deploy.zip root@서버IP:/root/")
+
+
+if __name__ == "__main__":
+    main()

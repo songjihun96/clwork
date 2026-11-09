@@ -4,10 +4,11 @@ After=network.target postgresql.service
 
 [Service]
 User=lms
+Group=lms
 WorkingDirectory=/srv/lms/backend
-EnvironmentFile=/srv/lms/backend/.env
-# 프로세스 4개(코어 수에 맞춰 조정). 요청 수 제한·점검 모드는 프로세스 사이에 DB 로 맞춘다.
-ExecStart=/srv/lms/backend/.venv/bin/gunicorn app.main:app -k uvicorn.workers.UvicornWorker -w 4 -b 127.0.0.1:8300 --timeout 300
+# 환경변수는 앱이 backend/.env 를 직접 읽는다(systemd 는 줄 끝 설명(#)을 값으로 읽어 버린다)
+# 프로세스 수는 setup-server.sh 가 CPU 수에 맞춰 바꾼다(코어 수 + 1, 최대 8).
+ExecStart=/srv/lms/backend/.venv/bin/gunicorn app.main:app -k uvicorn.workers.UvicornWorker -w 3 -b 127.0.0.1:8300 --timeout 300 --graceful-timeout 30
 Restart=always
 RestartSec=3
 

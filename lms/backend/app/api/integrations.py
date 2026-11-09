@@ -482,11 +482,11 @@ class LtiIn(BaseModel):
 
 @router.get("/admin/lti/platforms")
 def lti_platforms(p: Principal = Depends(require("integration.manage")), db: Session = Depends(tenant_db)):
+    from ..services.tenants import tenant_url
     t = db.info["tenant"]
-    base = config.PUBLIC_BASE_URL.rstrip("/")
     return {"items": [to_dict(x) for x in db.scalars(select(LtiPlatform))],
-            "tool": {"login_initiation_url": f"{base}/api/lti/login?tenant={t.slug}",
-                     "redirect_uri": f"{base}/api/lti/launch?tenant={t.slug}"}}
+            "tool": {"login_initiation_url": tenant_url(db, t, "/api/lti/login"),
+                     "redirect_uri": tenant_url(db, t, "/api/lti/launch")}}
 
 
 @router.post("/admin/lti/platforms")
@@ -510,13 +510,14 @@ async def lti_login(request: Request, db: Session = Depends(tenant_db)):
     params = dict(request.query_params)
     if request.method == "POST":
         params.update({k: v for k, v in (await request.form()).items()})
+    from ..services.tenants import tenant_url
     plat = db.scalar(select(LtiPlatform).where(LtiPlatform.issuer == params.get("iss"), LtiPlatform.active.is_(True)))
     if plat is None:
         raise forbidden("등록되지 않은 LTI 플랫폼입니다.")
     state, nonce = random_token(16), random_token(16)
     _lti_states[state] = (plat.id, nonce, utcnow())
     q = {"scope": "openid", "response_type": "id_token", "response_mode": "form_post", "prompt": "none",
-         "client_id": plat.client_id, "redirect_uri": f"{config.PUBLIC_BASE_URL.rstrip('/')}/api/lti/launch?tenant={db.info['tenant'].slug}",
+         "client_id": plat.client_id, "redirect_uri": tenant_url(db, db.info["tenant"], "/api/lti/launch"),
          "login_hint": params.get("login_hint", ""), "state": state, "nonce": nonce}
     if params.get("lti_message_hint"):
         q["lti_message_hint"] = params["lti_message_hint"]

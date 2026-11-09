@@ -4,12 +4,14 @@ After=network.target postgresql.service
 
 [Service]
 User=lms
+Group=lms
 WorkingDirectory=/srv/lms/backend
-EnvironmentFile=/srv/lms/backend/.env
+# 환경변수는 앱이 backend/.env 를 직접 읽는다(systemd 는 줄 끝 설명(#)을 값으로 읽어 버린다)
 ExecStart=/srv/lms/backend/.venv/bin/python -m app.worker
+# 영상 변환(FFmpeg)이 CPU 를 다 써도 화면·API 가 느려지지 않게 우선순위를 낮춘다
+Nice=10
 Restart=always
 RestartSec=5
-# 영상 변환이 무거우면 이 유닛을 별도 서버로 옮기고 여러 개 띄워도 된다(작업은 DB 잠금으로 나눠 가진다).
 
 [Install]
 WantedBy=multi-user.target

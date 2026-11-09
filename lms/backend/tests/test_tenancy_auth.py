@@ -226,3 +226,20 @@ def test_privacy_export_and_withdraw(anon, as_):
     with db_session() as s:
         row = s.scalar(select(User).where(User.name == "탈퇴회원"))
         assert row and row.email is None and row.password_hash is None
+
+
+def test_tenant_url_uses_the_address_people_actually_visit(monkeypatch):
+    from app.core import config
+    from app.models import Tenant
+    from app.services.tenants import tenant_url
+    with db_session(None) as s:
+        alpha = s.get(Tenant, TENANTS["alpha"])
+        monkeypatch.setattr(config, "BASE_DOMAIN", "localhost")
+        monkeypatch.setattr(config, "PUBLIC_BASE_URL", "http://localhost:5200")
+        assert tenant_url(s, alpha, "/signup?code=x") == "http://localhost:5200/signup?code=x&tenant=alpha"
+        monkeypatch.setattr(config, "BASE_DOMAIN", "udlms.ggm.kr")
+        monkeypatch.setattr(config, "PUBLIC_BASE_URL", "https://udlms.ggm.kr")
+        assert tenant_url(s, alpha, "/checkin?s=1") == "https://alpha.udlms.ggm.kr/checkin?s=1"
+        beta = s.get(Tenant, TENANTS["beta"])
+        # 자체 도메인을 등록한 기관은 그 도메인으로(test_custom_domain_and_subdomain 에서 등록)
+        assert tenant_url(s, beta, "/signup").startswith("https://") and "beta-school.kr" in tenant_url(s, beta, "/signup")

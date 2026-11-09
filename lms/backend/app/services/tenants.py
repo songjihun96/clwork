@@ -2,13 +2,14 @@
 
 import copy
 from typing import Optional
+from urllib.parse import urlsplit
 
 from sqlalchemy import select
 
-from ..core import rbac
-from ..core.db import TenantScope
+from ..core import config, rbac
+from ..core.db import TenantScope, unscoped
 from ..core.security import hash_password
-from ..models import Board, Role, Tenant, User, UserRole
+from ..models import Board, Role, Tenant, TenantDomain, User, UserRole
 
 DEFAULT_SETTINGS = {
     "signup": {"mode": "invite"},  # open|invite|closed
@@ -65,3 +66,19 @@ def create_tenant(db, slug: str, name: str, kind: str = "company", admin: Option
 
 def role_by_key(db, key: str) -> Optional[Role]:
     return db.scalar(select(Role).where(Role.key == key))
+
+
+def tenant_url(db, tenant: Tenant, path: str) -> str:
+    """이 기관 사용자가 실제로 접속하는 주소로 만든 링크(초대 링크·출석 QR 처럼 밖으로 나가는 링크).
+
+    등록한 자체 도메인이 있으면 그 도메인, 없으면 '기관주소.BASE_DOMAIN'(하위 도메인)을 쓴다.
+    둘 다 쓸 수 없는 개발 환경(localhost)에서는 PUBLIC_BASE_URL 에 ?tenant= 를 붙인다.
+    """
+    scheme = urlsplit(config.PUBLIC_BASE_URL).scheme or "https"
+    dom = db.scalar(unscoped(select(TenantDomain).where(TenantDomain.tenant_id == tenant.id).order_by(TenantDomain.id)))
+    if dom:
+        return f"{scheme}://{dom.domain}{path}"
+    if config.BASE_DOMAIN and config.BASE_DOMAIN != "localhost":
+        return f"{scheme}://{tenant.slug}.{config.BASE_DOMAIN}{path}"
+    sep = "&" if "?" in path else "?"
+    return f"{config.PUBLIC_BASE_URL.rstrip('/')}{path}{sep}tenant={tenant.slug}"

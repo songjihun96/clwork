@@ -601,8 +601,8 @@ def create_invitation(body: InviteIn, p: Principal = Depends(require("user.manag
                      expires_at=utcnow() + timedelta(days=body.expires_days) if body.expires_days else None, created_by=p.id)
     db.add(inv)
     db.flush()
-    from ..core import config
-    link = f"{config.PUBLIC_BASE_URL.rstrip('/')}/signup?code={inv.code}"
+    from ..services.tenants import tenant_url
+    link = tenant_url(db, db.info["tenant"], f"/signup?code={inv.code}")
     audit(db, p, "invitation.create", "invitation", inv.id, f"초대 생성 ({body.role_key}, {body.max_uses}회)")
     if body.send_email and inv.email:
         from ..models import NotificationDelivery

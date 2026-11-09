@@ -83,6 +83,9 @@ npm run dev                                          # http://localhost:5200/?te
 
 ## 운영 배포(리눅스)
 
+**네이버 클라우드 + udlms.ggm.kr 단계별 안내: [deploy/DEPLOY_GUIDE_naver_cloud.md](deploy/DEPLOY_GUIDE_naver_cloud.md)**
+(PC 에서 `deploy/make_deploy_zip.py` → 서버에서 `deploy/setup-server.sh` 한 번이면 설치·업데이트가 됩니다.) 아래는 수동으로 할 때의 요약입니다.
+
 1. PostgreSQL 데이터베이스와 `backend/.env`(`.env.example` 참고: `APP_ENV=production`, `SECRET_KEY`, `DATABASE_URL`, `BASE_DOMAIN`).
 2. `pip install -r requirements.txt` (S3 를 쓰면 `boto3`, 웹 푸시는 `pywebpush` 추가), `python -m app.manage migrate`.
 3. `python -m app.manage create-platform-admin <아이디>` → 플랫폼 화면에서 기관 생성(첫 기관 관리자 포함).
