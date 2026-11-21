@@ -15,6 +15,26 @@ import { ThemePanel, ThemeSample } from "../../site/ThemePanel";
 import { DEFAULT_THEME } from "../../site/theme";
 
 const usePuckS = createUsePuck();
+const ROOT_ZONE = "root:default-zone";
+
+// 왼쪽 블록 목록의 한 줄: 끌어다 놓아도 되고, 누르면 고른 블록 바로 뒤(없으면 맨 끝)에 들어간다(터치 화면·끌기 어려울 때)
+function DrawerItem({ children, name }) {
+  const dispatch = usePuckS((s) => s.dispatch);
+  const sel = usePuckS((s) => s.appState.ui.itemSelector);
+  const rootCount = usePuckS((s) => (s.appState.data.content || []).length);
+  const zoneCount = usePuckS((s) => (sel?.zone && sel.zone !== ROOT_ZONE ? (s.appState.data.zones?.[sel.zone] || []).length : null));
+  const add = () => {
+    const zone = sel?.zone || ROOT_ZONE;
+    const index = sel ? sel.index + 1 : (zone === ROOT_ZONE ? rootCount : zoneCount ?? 0);
+    dispatch({ type: "insert", componentType: name, destinationIndex: index, destinationZone: zone });
+    dispatch({ type: "setUi", ui: { itemSelector: { index, zone } } });
+  };
+  return (
+    <div className="se-drawer-item" role="button" tabIndex={0} title="누르면 추가, 끌면 원하는 곳에 놓기" onClick={add}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); add(); } }}>{children}</div>
+  );
+}
+const OVERRIDES = { drawerItem: DrawerItem };
 const DEVICES = [["mobile", "휴대폰", 390], ["tablet", "태블릿", 820], ["desktop", "PC", null]];
 
 function Shell({ page, dirty, busy, onExit, onSave, onTheme, onPreview }) {
@@ -59,12 +79,12 @@ function Shell({ page, dirty, busy, onExit, onSave, onTheme, onPreview }) {
           <button type="button" role="tab" aria-selected={tab === "blocks"} className={tab === "blocks" ? "on" : ""} onClick={() => setTab("blocks")}>블록</button>
           <button type="button" role="tab" aria-selected={tab === "outline"} className={tab === "outline" ? "on" : ""} onClick={() => setTab("outline")}>구조</button>
         </div>
-        <p className="se-hint">{tab === "blocks" ? "블록을 끌어서 미리보기에 놓으세요. '칸 나누기'·'상자' 안에도 놓을 수 있어요." : "놓인 블록 차례입니다. 눌러서 고르고, 끌어서 순서를 바꿉니다."}</p>
+        <p className="se-hint">{tab === "blocks" ? "블록을 누르면 고른 블록 뒤(없으면 맨 끝)에 들어갑니다. 끌어서 원하는 곳에 놓아도 되고, '칸 나누기'·'상자' 안에도 놓을 수 있어요." : "놓인 블록 차례입니다. 눌러서 고르고, 끌어서 순서를 바꿉니다."}</p>
         <div className="se-scroll">{tab === "blocks" ? <Puck.Components /> : <Puck.Outline />}</div>
       </aside>
       <main className="se-center">
         <div className="se-canvas" style={{ width: width ? `${width}px` : "100%" }}>
-          {count === 0 && <div className="se-empty">왼쪽 '블록'에서 마음에 드는 블록을 끌어 여기에 놓아 보세요.</div>}
+          {count === 0 && <div className="se-empty">왼쪽 '블록'에서 마음에 드는 블록을 누르거나 여기로 끌어 놓아 보세요.</div>}
           <Puck.Preview />
         </div>
       </main>
@@ -147,7 +167,7 @@ export function SiteEditor() {
   return (
     <div className="sb-editor">
       {msg && <div className={`sb-editor-msg ${msg.bad ? "bad" : ""}`} role="status">{msg.text}</div>}
-      <Puck config={config} data={page.draft} onChange={(d) => { latest.current = d; setDirty(true); }} onPublish={() => save(true)}>
+      <Puck config={config} data={page.draft} overrides={OVERRIDES} onChange={(d) => { latest.current = d; setDirty(true); }} onPublish={() => save(true)}>
         <Shell page={page} dirty={dirty} busy={busy} onSave={save} onPreview={preview}
           onTheme={() => setDraftTheme({ ...theme })}
           onExit={() => { if (!dirty || confirm("저장하지 않은 변경이 있습니다. 나갈까요?")) nav("/admin/site"); }} />
