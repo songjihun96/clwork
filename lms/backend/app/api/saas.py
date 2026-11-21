@@ -17,7 +17,7 @@ import re
 from datetime import timedelta
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -234,8 +234,8 @@ def quote(body: QuoteIn, p: Principal = Depends(require("tenant.settings", "bill
 
 
 @router.post("/orders")
-def create_order(body: OrderIn, request: Request, p: Principal = Depends(require("tenant.settings", "billing.manage")),
-                 db: Session = Depends(tenant_db)):
+def create_order(body: OrderIn, request: Request, bg: BackgroundTasks,
+                 p: Principal = Depends(require("tenant.settings", "billing.manage")), db: Session = Depends(tenant_db)):
     t = _me(db)
     if not t.plan_id:
         raise forbidden("운영자와 계약으로 쓰는 기관입니다. 연장·변경은 운영자에게 문의하세요.")
@@ -244,7 +244,7 @@ def create_order(body: OrderIn, request: Request, p: Principal = Depends(require
         raise bad_request("결제할 금액이 없습니다.")
     provider = body.provider or payments.default_provider()
     if provider == "bank":
-        return _bank_order(db, t, p, q, body, request)
+        return _bank_order(db, t, p, q, body, request, bg)
     if provider == "mock" and not payments.MOCK.ready():
         raise forbidden("모의 결제는 운영 환경에서 쓸 수 없습니다.")
     if provider == "toss" and not payments.TOSS.ready():
@@ -263,7 +263,7 @@ def create_order(body: OrderIn, request: Request, p: Principal = Depends(require
     return out
 
 
-def _bank_order(db: Session, t: Tenant, p: Principal, q: dict, body: OrderIn, request: Request) -> dict:
+def _bank_order(db: Session, t: Tenant, p: Principal, q: dict, body: OrderIn, request: Request, bg: BackgroundTasks) -> dict:
     """운영자 계좌로 무통장입금: 주문을 '입금 대기'로 만들고, 운영자가 통장에서 확인하면 기간이 열린다."""
     bank = saas.bank_settings(db)
     if bank is None:
@@ -280,9 +280,14 @@ def _bank_order(db: Session, t: Tenant, p: Principal, q: dict, body: OrderIn, re
            "bank": f"{bank['bank_name']} {bank['account_no']} ({bank['holder']})", "depositor": depositor}
     for u in saas.tenant_admins(db, t):
         notify.notify(db, u, "saas.awaiting_deposit", ctx, dedupe=f"saas-deposit:{o.id}:{u.id}", link="/admin/plan")
-    system_log("info", "payment", "연회비 무통장입금 신청 — 입금 확인 필요",
-               {"order": o.order_no, "amount": o.amount, "depositor": depositor}, t.id)
+    system_log("info", "payment", "연회비 무통장입금 신청 — 입금 확인 필요", {"order": o.order_no, "amount": o.amount}, t.id)
     db.commit()
+    # 운영자에게: 메일·문자(연결돼 있으면). 플랫폼 화면에도 '입금 대기' 숫자가 뜬다.
+    base = config.PUBLIC_BASE_URL.rstrip("/")
+    bg.add_task(saas.send_operator_alert, saas.operator_contacts(db), f"연회비 입금 신청: {t.name} {o.amount:,}원",
+                f"{t.name}({t.slug})이(가) '{o.title}' {o.amount:,}원 무통장입금을 신청했습니다.\n"
+                f"입금자명 {depositor} · 기한 {due.strftime('%Y-%m-%d')}\n"
+                f"통장에서 입금을 확인한 뒤 '입금 확인'을 눌러 주세요: {base}/platform/saas-orders")
     return _order_out(o)
 
 
@@ -602,3 +607,11 @@ def p_cancel_order(oid: int, p: Principal = Depends(platform_admin), db: Session
     audit(db, p, "platform.saas_order_cancel", "platform_order", o.id, f"연회비 무통장입금 신청 취소 {o.order_no}", tenant_id=o.tenant_id)
     db.commit()
     return _order_out(o)
+
+
+@platform_router.get("/saas-orders/pending")
+def p_pending(p: Principal = Depends(platform_admin), db: Session = Depends(platform_db)):
+    """플랫폼 화면 메뉴의 '입금 대기' 숫자(1분마다 다시 묻는다)."""
+    rows = list(db.scalars(select(PlatformOrder).where(PlatformOrder.status == "awaiting_deposit").order_by(PlatformOrder.id.desc())))
+    return {"awaiting_deposit": len(rows), "latest_id": rows[0].id if rows else None,
+            "amount": sum(o.amount for o in rows)}

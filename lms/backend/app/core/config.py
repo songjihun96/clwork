@@ -100,6 +100,9 @@ SITE_CONTACT = _env("SITE_CONTACT")                      # 문의 이메일·전
 SITE_HOSTING = _env("SITE_HOSTING")                      # 서버를 맡긴 곳(예: 네이버클라우드)
 PRIVACY_OFFICER = _env("PRIVACY_OFFICER")                # 개인정보 보호책임자(이름·직책)
 PRIVACY_OFFICER_CONTACT = _env("PRIVACY_OFFICER_CONTACT")  # 보호책임자 연락처
+# 운영자에게 보내는 알림(연회비 무통장입금 신청 등). 비우면 SITE_CONTACT 의 이메일·휴대폰 번호로 보낸다.
+OPERATOR_ALERT_EMAIL = _env("OPERATOR_ALERT_EMAIL")      # 쉼표로 여러 개
+OPERATOR_ALERT_PHONE = _env("OPERATOR_ALERT_PHONE")      # 쉼표로 여러 개(문자 발송 연결 필요)
 LEGAL_EFFECTIVE_DATE = _env("LEGAL_EFFECTIVE_DATE", "2026-11-10")  # 약관·방침 시행일(고치면 바꾼다)
 
 CORS_ORIGINS = [o.strip() for o in _env("CORS_ORIGINS", "http://localhost:5200").split(",") if o.strip()]

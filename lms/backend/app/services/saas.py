@@ -329,6 +329,44 @@ def confirm_deposit(db, o: PlatformOrder, now: Optional[datetime] = None) -> Non
     mark_paid(db, o, {"method": "무통장입금"}, None)
 
 
+def operator_contacts(db) -> dict:
+    """운영자 알림 받을 곳: .env(OPERATOR_ALERT_*) → 없으면 SITE_CONTACT 에 적힌 이메일·휴대폰, 그리고 플랫폼 관리자 계정."""
+    import re
+    from ..core import config
+    split = lambda v: [x.strip() for x in re.split(r"[,;\s]+", v or "") if x.strip()]
+    emails = split(config.OPERATOR_ALERT_EMAIL) or re.findall(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", config.SITE_CONTACT or "")
+    phones = split(config.OPERATOR_ALERT_PHONE) or re.findall(r"01[016789][-\s]?\d{3,4}[-\s]?\d{4}", config.SITE_CONTACT or "")
+    from ..core.db import unscoped
+    for u in db.scalars(unscoped(select(User).where(User.is_platform_admin.is_(True), User.status == "active"))):
+        if u.email:
+            emails.append(u.email)
+        if u.phone:
+            phones.append(u.phone)
+    norm = lambda p: re.sub(r"\D", "", p)
+    return {"email": sorted(set(e.lower() for e in emails)), "sms": sorted({norm(p) for p in phones if len(norm(p)) >= 10})}
+
+
+def send_operator_alert(contacts: dict, subject: str, body: str) -> None:
+    """메일·문자로 운영자에게 알린다(요청이 끝난 뒤 백그라운드에서). 연결이 없거나 실패하면 운영 로그에만 남긴다."""
+    from ..core.util import system_log
+    from . import notify
+    sent, why = 0, []
+    for ch, send in (("email", lambda to: notify._send_email(to, subject, body)), ("sms", lambda to: notify._send_sms(to, f"[{subject}] {body}"))):
+        if not contacts.get(ch):
+            continue
+        if not notify.channel_ready(ch):
+            why.append(f"{ch} 연결 안 됨")
+            continue
+        for to in contacts[ch]:
+            try:
+                send(to)
+                sent += 1
+            except Exception as e:  # noqa: BLE001 — 알림 실패가 신청을 막으면 안 된다
+                why.append(f"{ch} 실패: {str(e)[:120]}")
+    if not sent:
+        system_log("warning", "payment", "운영자 알림을 보내지 못함 — 플랫폼 화면에서 확인하세요", {"subject": subject, "why": why or ["받을 곳 없음"]})
+
+
 def expire_deposits(db, now: Optional[datetime] = None) -> list:
     """입금 기한이 지난 연회비 주문을 취소한다(늦게 들어온 입금은 운영자가 '입금 확인'으로 되살린다)."""
     now = now or utcnow()

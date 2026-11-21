@@ -1,8 +1,8 @@
 // 플랫폼 최고관리자: 기관 생성·정지·도메인·계약, 전체 통계, 서버 상태, 로그, 백업, 점검 모드, AI 사용량.
-import { useEffect, useState } from "react";
-import { NavLink, Route, Routes, useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { NavLink, Route, Routes, useNavigate, useSearchParams } from "react-router-dom";
 import { BarsChart } from "../../components/charts";
-import { Card, DataTable, Empty, FormModal, Loading, Modal, Pager, Progress, Stat, Status, Tabs, useAction, useAsync, usePagedList } from "../../components/ui";
+import { Card, DataTable, Empty, FormModal, Loading, Modal, Pager, Progress, Stat, Status, Tabs, useAction, useAsync, usePagedList, useToast } from "../../components/ui";
 import { api, deviceId, qs, tokens } from "../../lib/api";
 import { bytes, dt, num, pct, rel, won } from "../../lib/format";
 import { BILLING_STATE } from "../../components/BillingBanner";
@@ -24,21 +24,49 @@ function PLogin({ onDone }) {
   );
 }
 
+// 강사의 연회비 무통장입금 신청을 놓치지 않게: 1분마다 '입금 대기' 수를 묻고, 메뉴·탭 제목에 숫자를 띄우고, 새 신청이면 알린다
+function usePendingDeposits(on) {
+  const toast = useToast();
+  const [pend, setPend] = useState(null);
+  const last = useRef(null);
+  useEffect(() => {
+    if (!on) return undefined;
+    let alive = true;
+    const tick = () => api.get("/api/platform/saas-orders/pending").then((d) => {
+      if (!alive) return;
+      if (last.current !== null && d.latest_id && d.latest_id !== last.current && d.awaiting_deposit > 0) {
+        toast(`새 연회비 입금 신청이 들어왔습니다(입금 대기 ${d.awaiting_deposit}건).`);
+        try { if (window.Notification?.permission === "granted") new window.Notification("연회비 입금 신청", { body: `입금 대기 ${d.awaiting_deposit}건 — 통장을 확인해 주세요.` }); } catch { /* */ }
+      }
+      last.current = d.latest_id || 0;
+      setPend(d);
+    }).catch(() => {});
+    tick();
+    const t = setInterval(tick, 60000);
+    return () => { alive = false; clearInterval(t); };
+  }, [on]); // eslint-disable-line
+  const n = pend?.awaiting_deposit || 0;
+  useEffect(() => { document.title = `${n ? `(${n}) ` : ""}플랫폼 관리`; }, [n]);
+  return pend;
+}
+
 export function Platform() {
   const [ok, setOk] = useState(!!tokens.platform());
-  useEffect(() => { document.title = "플랫폼 관리"; }, []);
+  const pend = usePendingDeposits(ok);
   if (!ok) return <PLogin onDone={() => setOk(true)} />;
+  const waiting = pend?.awaiting_deposit || 0;
   return (
     <div className="admin">
       <aside className="side" aria-label="플랫폼 메뉴">
         <div className="brand" style={{ padding: "6px 8px 14px" }}><span className="dot">P</span>플랫폼 관리</div>
         {[["/platform", "전체 현황"], ["/platform/tenants", "기관"], ["/platform/plans", "요금제"], ["/platform/saas-orders", "연회비 결제"], ["/platform/monitor", "서버 상태"], ["/platform/logs", "로그"], ["/platform/backups", "백업"], ["/platform/ai", "AI 사용량"], ["/platform/integrations", "외부 연동"], ["/platform/audit", "감사 기록"]].map(([to, l]) =>
-          <NavLink key={to} to={to} end={to === "/platform"}>{l}</NavLink>)}
+          <NavLink key={to} to={to === "/platform/saas-orders" && waiting ? `${to}?status=awaiting_deposit` : to} end={to === "/platform"}>{l}
+            {to === "/platform/saas-orders" && waiting > 0 && <span className="badge warn" style={{ marginLeft: 6 }} aria-label={`입금 대기 ${waiting}건`}>{waiting}</span>}</NavLink>)}
         <h5>나</h5><a href="#" onClick={(e) => { e.preventDefault(); tokens.setPlatform(null); setOk(false); }}>로그아웃</a>
       </aside>
       <div className="admin-main"><main className="page" id="main">
         <Routes>
-          <Route index element={<Overview />} /><Route path="tenants" element={<Tenants />} /><Route path="plans" element={<Plans />} /><Route path="saas-orders" element={<SaasOrders />} /><Route path="monitor" element={<Monitor />} />
+          <Route index element={<Overview pend={pend} />} /><Route path="tenants" element={<Tenants />} /><Route path="plans" element={<Plans />} /><Route path="saas-orders" element={<SaasOrders />} /><Route path="monitor" element={<Monitor />} />
           <Route path="logs" element={<Logs />} /><Route path="backups" element={<Backups />} /><Route path="ai" element={<AIUsage />} /><Route path="integrations" element={<Integrations />} /><Route path="audit" element={<AuditAll />} />
         </Routes>
       </main></div>
@@ -46,12 +74,20 @@ export function Platform() {
   );
 }
 
-function Overview() {
+function Overview({ pend }) {
   const { data, loading } = useAsync(() => api.get("/api/platform/stats"), []);
+  const [perm, setPerm] = useState(() => { try { return window.Notification?.permission || "unsupported"; } catch { return "unsupported"; } });
   if (loading) return <Loading />;
   return (
     <>
       <h1>전체 현황</h1>
+      {pend?.awaiting_deposit > 0 && (
+        <div className="alert warn" role="status"><div>
+          <b>연회비 입금 확인을 기다리는 신청 {pend.awaiting_deposit}건</b> ({won(pend.amount)}) — 통장에서 입금을 확인한 뒤 '입금 확인'을 눌러 주세요.
+          <div style={{ marginTop: 6 }}><NavLink className="btn sm primary" to="/platform/saas-orders?status=awaiting_deposit">입금 대기 보기</NavLink></div>
+        </div></div>)}
+      {perm === "default" && (
+        <p className="small muted">이 창을 열어 둔 동안 새 입금 신청을 바탕화면 알림으로도 받으려면 <button type="button" className="btn sm" onClick={() => window.Notification.requestPermission().then(setPerm)}>브라우저 알림 켜기</button></p>)}
       <div className="grid c4" style={{ marginBottom: 14 }}><Stat label="기관" value={data.tenants} /><Stat label="활성 사용자" value={num(data.users)} sub={`7일 접속 ${num(data.active_7d)}`} />
         <Stat label="수강" value={num(data.enrollments)} /><Stat label="강의" value={num(data.courses)} /></div>
       <Card title="기관별 수강 완료율(%)"><BarsChart data={data.per_tenant.map((t) => ({ name: t.name, rate: Math.round((t.completion_rate || 0) * 100) }))} x="name" series={[{ key: "rate", label: "완료율" }]} unit="%" /></Card>
@@ -339,7 +375,8 @@ function SaasRefund({ o, onClose, onDone }) {
 }
 
 function SaasOrders() {
-  const list = usePagedList((f) => api.get(`/api/platform/saas-orders${qs({ ...f, size: 50 })}`), { status: "" });
+  const [sp] = useSearchParams();
+  const list = usePagedList((f) => api.get(`/api/platform/saas-orders${qs({ ...f, size: 50 })}`), { status: sp.get("status") || "" });
   const [refund, setRefund] = useState(null);
   const [run, busy] = useAction();
   return (

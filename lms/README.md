@@ -19,7 +19,7 @@ lms/
     app/api/        라우터 17개(학습자/관리자/플랫폼 API 분리), 340여 개 경로
     app/worker.py   작업 처리기 + 스케줄러(알림 발송, 자동 알림 규칙, 온라인 출석 판정, 만료, 정리, 백업, xAPI 전달)
     migrations/     0001 초기 스키마, 0002 PostgreSQL 행 수준 보안(선택), 0003~0007(댓글·계정 잇기·연회비·기관 직접 결제·사이트 꾸미기)
-    tests/          pytest 136개
+    tests/          pytest 137개
     tools/loadtest.py
   frontend/     React 18 + Vite + react-router + recharts + hls.js (PWA)
     src/pages/learn     학습자 화면    src/pages/admin    관리자 화면(33개 메뉴)    src/pages/platform  최고관리자
@@ -67,6 +67,7 @@ AI 가 만든 문제·요약·자막·채점·피드백은 모두 '초안'이며
 운영자가 계약으로 만든 기관(`plan_id` 없음)은 절대 자동으로 잠그지 않는다. 요금표·결제 내역은 플랫폼 화면 '요금제'·'연회비 결제'.
 환불은 플랫폼 '연회비 결제'의 '환불'에서 한다: 강사 이용약관(`/terms/instructor`) 규정대로 금액을 계산하고(결제 후 7일 안 전액, 그 뒤 남은 기간 금액 − 10%, `saas.refund_quote`), 토스 취소 뒤 그 결제의 기간·부가 기능을 지금 끝낸다.
 연회비 무통장입금: 플랫폼 '요금제'의 '무통장입금 계좌'를 켜면 강사가 입금 신청(`provider=bank`, '입금 대기', 기한 기본 7일, 워커가 기한 지나면 취소) →
+신청이 들어오면 운영자에게 메일·문자(`OPERATOR_ALERT_EMAIL/PHONE`, 비우면 `SITE_CONTACT`; SMTP·문자 연결 필요)와 플랫폼 화면 메뉴 숫자·탭 제목·새 신청 알림(1분마다 확인) →
 운영자가 통장 확인 뒤 '연회비 결제'에서 '입금 확인'(주문 때 '오늘부터'였던 기간은 입금 확인일부터). 무통장 결제 환불은 결제사 호출 없이 기록만.
 학습자가 강사에게 내는 강의 대금
 (강사 계좌 무통장입금·강사 본인 PG)은 아래 '기관 직접 결제'.
@@ -130,7 +131,7 @@ npm run dev                                          # http://localhost:5200/?te
 ## 시험
 
 ```bash
-cd lms/backend && .venv/Scripts/python -m pytest          # 136개
+cd lms/backend && .venv/Scripts/python -m pytest          # 137개
 .venv/Scripts/python tools/loadtest.py --password ...       # 실행 중인 서버에 부하 시험
 ```
 

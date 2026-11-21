@@ -375,3 +375,35 @@ def test_bank_transfer_annual_fee(client):
         assert r.status_code == 200 and r.json()["status"] == "refunded"
     finally:
         client.put("/api/platform/saas-bank", json={"enabled": False}, headers=h)
+
+
+def test_operator_alert_on_bank_request(client, monkeypatch):
+    from app.core import config as cfg
+    from app.services import notify as nt
+    sent = []
+    monkeypatch.setattr(cfg, "SITE_CONTACT", "010-1234-5678 · ops@example.com")
+    monkeypatch.setattr(cfg, "OPERATOR_ALERT_EMAIL", "")
+    monkeypatch.setattr(cfg, "OPERATOR_ALERT_PHONE", "")
+    monkeypatch.setattr(nt, "channel_ready", lambda ch: ch in ("inapp", "email"))
+    monkeypatch.setattr(nt, "_send_email", lambda to, subj, body: sent.append((to, subj, body)))
+    h = _root(client)
+    client.put("/api/platform/saas-bank", json={"enabled": True, "bank_name": "국민은행", "account_no": "123-45-6789",
+                                             "holder": "우리동네소프트"}, headers=h)
+    try:
+        before = client.get("/api/platform/saas-orders/pending", headers=h).json()["awaiting_deposit"]
+        slug, api, _ = _start(client, "pay")
+        o = api.post("/api/saas/orders", json={"kind": "plan", "provider": "bank", "depositor_name": "박강사"}).json()
+        # 운영자 메일(SITE_CONTACT 에서 찾은 주소)로 신청 내용이 간다
+        assert [x[0] for x in sent] == ["ops@example.com"]
+        assert slug in sent[0][2] and "박강사" in sent[0][2] and "/platform/saas-orders" in sent[0][2]
+        pend = client.get("/api/platform/saas-orders/pending", headers=h).json()
+        assert pend["awaiting_deposit"] == before + 1 and pend["latest_id"] == o["id"]
+        assert api.get("/api/platform/saas-orders/pending").status_code in (401, 403)
+        # 연락처 정리: .env 값이 먼저
+        monkeypatch.setattr(cfg, "OPERATOR_ALERT_EMAIL", "a@x.kr, b@x.kr")
+        with db_session(None) as s:
+            c = saas.operator_contacts(s)
+        assert c["email"][:2] == ["a@x.kr", "b@x.kr"] and c["sms"] == ["01012345678"]
+        api.post(f"/api/saas/orders/{o['id']}/cancel")
+    finally:
+        client.put("/api/platform/saas-bank", json={"enabled": False}, headers=h)
