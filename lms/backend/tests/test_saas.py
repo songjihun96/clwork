@@ -281,3 +281,48 @@ def test_platform_plan_admin(client):
         client.patch(f"/api/platform/plans/{pid}", json={"annual_price": 360000}, headers=h)
     # 기관 관리자는 요금표를 못 고친다
     assert client.get("/api/platform/plans").status_code == 401
+
+
+def _root(client):
+    r = client.post("/api/platform/auth/login", json={"login_id": "root", "password": PW})
+    return {"Authorization": f"Bearer {r.json()['token']}"}
+
+
+def test_refund_rules_and_platform_refund(client):
+    slug, api, _ = _start(client, "pay")
+    o = _pay(api, kind="plan")
+    a = _pay(api, kind="addon", addon_key="site-builder")
+    h = _root(client)
+    # 결제 후 7일 안: 전액
+    q = client.get(f"/api/platform/saas-orders/{o['id']}/refund-quote", headers=h).json()
+    assert q["rule"] == "full" and q["amount"] == 360000
+    # 100일 지난 주문으로 계산: 남은 기간 금액 − 10%
+    with db_session(None) as s:
+        po = s.get(PlatformOrder, o["id"])
+        now = po.paid_at + timedelta(days=100)
+        q2 = saas.refund_quote(po, now)
+    assert q2["rule"] == "prorated" and q2["fee"] > 0
+    assert q2["amount"] == (q2["remaining_amount"] - q2["fee"]) // 10 * 10
+    assert 260000 < q2["remaining_amount"] < 265000
+    # 기관 관리자는 환불 못 한다
+    assert api.post(f"/api/platform/saas-orders/{o['id']}/refund", json={"amount": 1, "reason": "x"}).status_code in (401, 403)
+    # 과다 환불 거절
+    r = client.post(f"/api/platform/saas-orders/{o['id']}/refund", json={"amount": 999999, "reason": "요청"}, headers=h)
+    assert r.status_code == 400
+    # 연회비 환불 → 기간이 지금 끝나고(유예), 함께 산 부가 기능도 끝남
+    r = client.post(f"/api/platform/saas-orders/{o['id']}/refund", json={"amount": 360000, "reason": "강사 요청(7일 안)"}, headers=h)
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "refunded"
+    b = api.get("/api/saas/billing").json()
+    assert b["state"] == "grace"
+    assert api.get("/api/admin/site").json()["enabled"] is False
+    with db_session(None) as s:
+        t = s.query(Tenant).filter(Tenant.slug == slug).one()
+        c = s.query(TenantContract).filter(TenantContract.tenant_id == t.id).one()
+        assert c.invoice_status == "refunded"
+        assert all(x.ends_at <= utcnow() + timedelta(seconds=5) for x in s.query(TenantAddon).filter(TenantAddon.tenant_id == t.id))
+    # 같은 주문을 또 환불할 수 없다
+    assert client.post(f"/api/platform/saas-orders/{o['id']}/refund", json={"amount": 0, "reason": "다시"}, headers=h).status_code == 400
+    # 부가 기능 주문 따로 환불(0원 = 결제사 취소 없이 기간만 정리)
+    r = client.post(f"/api/platform/saas-orders/{a['id']}/refund", json={"amount": 0, "reason": "정리"}, headers=h)
+    assert r.status_code == 200 and r.json()["status"] == "refunded"

@@ -234,6 +234,61 @@ def mark_paid(db, o: PlatformOrder, data: dict, payment_key: Optional[str]) -> N
     apply_limits(db, t)
 
 
+# ── 연회비 환불(강사 이용약관의 환불 규정을 그대로 계산) ──────────────
+REFUND_FULL_DAYS = 7      # 결제 후 이 기간 안이면 전액(청약철회)
+REFUND_FEE_RATE = 0.10    # 그 뒤에는 남은 기간 금액에서 이 비율을 위약금으로 뺀다
+
+
+def refund_quote(o: PlatformOrder, now: Optional[datetime] = None) -> dict:
+    """환불 규정에 따른 금액. 운영자가 화면에서 보고 금액을 고쳐 낼 수도 있다(위약금 면제 등)."""
+    now = now or utcnow()
+    if o.status != "paid" or not o.paid_at:
+        raise bad_request("결제 완료된 주문만 환불할 수 있습니다.")
+    start, end = o.period_start or o.paid_at, o.period_end or o.paid_at
+    if now - o.paid_at <= timedelta(days=REFUND_FULL_DAYS) or now < start:
+        why = "결제 후 7일 안" if now - o.paid_at <= timedelta(days=REFUND_FULL_DAYS) else "이용 기간 시작 전"
+        return {"rule": "full", "amount": o.amount, "why": why, "remaining_amount": o.amount, "fee": 0,
+                "used_days": 0, "total_days": max((end - start).days, 0)}
+    total = max((end - start).total_seconds(), 1)
+    left = min(max((end - now).total_seconds(), 0), total)
+    remaining = int(o.amount * left / total)
+    fee = int(math.ceil(remaining * REFUND_FEE_RATE))
+    amount = max(int((remaining - fee) // 10 * 10), 0)
+    return {"rule": "prorated", "amount": amount, "why": "남은 기간 금액 − 위약금 10%", "remaining_amount": remaining,
+            "fee": fee, "used_days": int((total - left) // 86400), "total_days": int(total // 86400)}
+
+
+def apply_refund(db, o: PlatformOrder, amount: int, reason: str, now: Optional[datetime] = None) -> None:
+    """결제사 취소가 끝난 뒤 부른다. 그 주문으로 생긴 기간·부가 기능을 지금 끝낸다."""
+    now = now or utcnow()
+    o.status = "refunded"
+    o.meta = {**(o.meta or {}), "refund": {"amount": int(amount), "at": now.isoformat(), "reason": reason[:200]}}
+    o.note = f"환불 {amount:,}원 — {reason}"[:300]
+    t = db.get(Tenant, o.tenant_id)
+    for a in db.scalars(select(TenantAddon).where(TenantAddon.order_id == o.id, TenantAddon.canceled_at.is_(None))):
+        a.canceled_at = now
+        a.ends_at = min(a.ends_at, max(now, a.starts_at))
+    if o.kind == "plan" and t is not None:
+        if o.period_start and o.period_start > now:
+            # 미리 낸 다음 해를 환불: 다음 해 시작 전으로 되돌린다
+            if t.contract_end and t.contract_end > o.period_start:
+                t.contract_end = o.period_start
+        elif t.contract_end and t.contract_end > now:
+            t.contract_end = now
+            # 이 기간에 같이 이어진 부가 기능도 함께 끝낸다
+            for a in db.scalars(select(TenantAddon).where(TenantAddon.tenant_id == t.id, TenantAddon.canceled_at.is_(None),
+                                                          TenantAddon.ends_at > now)):
+                a.ends_at = max(now, a.starts_at)
+        c = db.scalar(select(TenantContract).where(TenantContract.tenant_id == o.tenant_id,
+                                                   TenantContract.note == f"온라인 결제 {o.order_no}"))
+        if c is not None:
+            c.invoice_status = "refunded"
+            c.ends_at = min(c.ends_at, max(now, c.starts_at)) if c.ends_at else c.ends_at
+    db.flush()
+    if t is not None:
+        apply_limits(db, t)
+
+
 def tenant_admins(db, t: Tenant) -> list:
     """기관 관리자(연회비 안내를 받을 사람). 플랫폼 범위 세션에서도 쓸 수 있게 기관을 직접 건다."""
     role_ids = list(db.scalars(select(Role.id).where(Role.tenant_id == t.id, Role.key == "tenant_admin")))

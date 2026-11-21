@@ -112,7 +112,7 @@ export function Start() {
           )}
           <label className="check"><input type="checkbox" checked={f.agree_terms} onChange={set("agree_terms")} /> 이용약관 동의(필수)</label><ViewLink to="/terms" /><br />
           <label className="check"><input type="checkbox" checked={f.agree_privacy} onChange={set("agree_privacy")} /> 개인정보 수집·이용 동의(필수)</label><ViewLink to="/privacy" /><br />
-          <label className="check"><input type="checkbox" checked={f.agree_service} onChange={set("agree_service")} /> 연회비·이용 조건 확인(필수)</label>
+          <label className="check"><input type="checkbox" checked={f.agree_service} onChange={set("agree_service")} /> 강사 서비스 이용약관 동의(연회비·환불·판매 책임, 필수)</label><ViewLink to="/terms/instructor" />
           <ul className="small muted" style={{ marginTop: 4 }}>
             <li>연회비는 1년 단위이며, 기간이 끝나면 {cat?.grace_days ?? 14}일 유예 뒤 관리 기능과 새 판매가 잠깁니다. 학습자는 이미 받은 강의를 계속 볼 수 있습니다.</li>
             <li>강의를 파는 사람은 강사 본인입니다. 판매에 필요한 신고(사업자·통신판매업 등)와 학습자 환불은 강사가 책임집니다.</li>

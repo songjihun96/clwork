@@ -117,7 +117,7 @@ export function Plan() {
           { key: "status", label: "상태", render: (o) => <Status value={o.status} /> },
           { key: "receipt", label: "", render: (o) => (o.receipt_url ? <a className="btn sm" href={o.receipt_url} target="_blank" rel="noreferrer">영수증</a> : null) }]} />
           : <Empty title="결제 내역이 없습니다" />}
-        <p className="small muted">환불·세금계산서는 운영자에게 문의하세요.</p>
+        <p className="small muted">결제 후 7일 안에는 전액, 그 뒤에는 남은 기간 금액에서 10%를 빼고 환불합니다(<a href="/terms/instructor" target="_blank" rel="noreferrer">강사 이용약관</a>). 환불·세금계산서는 운영자에게 문의하세요.</p>
       </Card>
       {buy && <Checkout req={buy} payment={data.payment} onClose={() => setBuy(null)} onDone={done} setResult={setResult} />}
     </Page>

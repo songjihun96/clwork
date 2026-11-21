@@ -190,7 +190,7 @@ def test_platform_admin_only(as_, client):
     r = client.post("/api/auth/login", json={"login_id": "gadmin", "password": "Gamma!2345"}, headers={"X-Tenant": "gamma"})
     assert r.status_code == 200
     # 기관 정지 → 접속 차단
-    tid = [t for t in client.get("/api/platform/tenants", headers=h).json()["items"] if t["slug"] == "gamma"][0]["id"]
+    tid = [t for t in client.get("/api/platform/tenants", params={"q": "gamma"}, headers=h).json()["items"] if t["slug"] == "gamma"][0]["id"]
     client.patch(f"/api/platform/tenants/{tid}", headers=h, json={"status": "suspended"})
     r = client.get("/api/auth/tenant", headers={"X-Tenant": "gamma"})
     assert r.status_code == 403 and r.json()["error"]["code"] == "tenant_inactive"

@@ -282,19 +282,54 @@ function Plans() {
   );
 }
 
+// 연회비 환불: 강사 이용약관의 규정(7일 안 전액 / 그 뒤 남은 기간 금액 − 10%)으로 계산한 금액을 먼저 채운다
+function SaasRefund({ o, onClose, onDone }) {
+  const [q, setQ] = useState(null);
+  const [amount, setAmount] = useState("");
+  const [reason, setReason] = useState("");
+  const [run, busy] = useAction();
+  useEffect(() => { api.get(`/api/platform/saas-orders/${o.id}/refund-quote`).then((r) => { setQ(r); setAmount(String(r.amount)); }).catch((e) => setQ({ error: e.message })); }, [o.id]);
+  const n = Number(amount);
+  const bad = !q || q.error || !reason.trim() || !Number.isInteger(n) || n < 0 || n > o.amount;
+  return (
+    <Modal title="연회비 환불" onClose={onClose}
+      footer={<><button className="btn" onClick={onClose}>닫기</button>
+        <button className="btn danger" disabled={busy || bad} onClick={() => run(async () => {
+          if (!confirm(`${o.tenant_name}에 ${won(n)}을 환불하고, 이 결제로 생긴 이용 기간·부가 기능을 지금 끝냅니다. 되돌릴 수 없습니다. 진행할까요?`)) return;
+          await api.post(`/api/platform/saas-orders/${o.id}/refund`, { amount: n, reason: reason.trim() }); onDone();
+        }, "환불했습니다.")}>환불하기</button></>}>
+      <p><b>{o.tenant_name}</b> · {o.title} · 결제 {won(o.amount)} ({dt(o.paid_at, false)})</p>
+      {!q ? <Loading /> : q.error ? <div className="alert bad" role="alert">{q.error}</div> : (
+        <div className="alert info"><div>
+          규정 금액 <b>{won(q.amount)}</b> — {q.why}
+          {q.rule === "prorated" && <div className="small">사용 {q.used_days}일 / 전체 {q.total_days}일 · 남은 기간 금액 {won(q.remaining_amount)} − 위약금 {won(q.fee)}</div>}
+        </div></div>)}
+      <div className="form-grid">
+        <label className="field"><span>환불 금액(원)</span><input className="input" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9]/g, ""))} />
+          <span className="hint">0원이면 결제사 취소 없이 기간만 끝냅니다(토스 화면에서 따로 환불한 경우).</span></label>
+        <label className="field"><span>사유 *</span><input className="input" value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} placeholder="예: 강사 요청(결제 후 3일)" /></label>
+      </div>
+      <p className="small muted">{o.kind === "plan" ? "환불하면 이 결제로 생긴 이용 기간이 지금 끝나고(14일 유예 뒤 잠김), 그 기간의 부가 기능도 함께 끝납니다." : "환불하면 이 부가 기능이 지금 끝납니다. 연회비 기간은 그대로입니다."} 기관 관리자에게 알림이 갑니다.</p>
+    </Modal>
+  );
+}
+
 function SaasOrders() {
   const list = usePagedList((f) => api.get(`/api/platform/saas-orders${qs({ ...f, size: 50 })}`), { status: "" });
+  const [refund, setRefund] = useState(null);
   return (
     <>
-      <div className="page-head"><div><h1>연회비 결제</h1><p>기관(강사)이 운영자에게 낸 연회비·부가 기능 결제입니다. 환불은 토스 상점 관리자에서 하고, 기간은 기관 관리에서 고칩니다.</p></div></div>
-      {list.data && <p className="small muted">최근 1년 결제 합계 {won(list.data.paid_365d)}</p>}
+      <div className="page-head"><div><h1>연회비 결제</h1><p>기관(강사)이 운영자에게 낸 연회비·부가 기능 결제입니다. 환불은 각 줄의 '환불'에서 합니다(결제사 취소와 기간 정리가 함께 됩니다).</p></div></div>
+      {list.data && <p className="small muted">최근 1년 결제 합계(환불 뺀 금액) {won(list.data.paid_365d)}</p>}
       <div className="toolbar"><select className="input" value={list.filters.status} onChange={(e) => list.setFilters({ ...list.filters, status: e.target.value })} aria-label="상태">
         <option value="">모든 상태</option><option value="paid">결제 완료</option><option value="pending">대기</option><option value="failed">실패</option><option value="refunded">환불</option></select></div>
       <DataTable rows={list.data?.items} columns={[{ key: "created_at", label: "주문일", render: (o) => dt(o.created_at) }, { key: "tenant_name", label: "기관", render: (o) => <>{o.tenant_name} <span className="mono small muted">{o.tenant_slug}</span></> },
         { key: "title", label: "내용" }, { key: "amount", label: "금액", num: true, render: (o) => won(o.amount) },
         { key: "period", label: "기간", render: (o) => (o.period_start ? `${dt(o.period_start, false)} ~ ${dt(o.period_end, false)}` : "-") },
         { key: "provider", label: "결제", render: (o) => (o.provider === "mock" ? "모의" : o.method || o.provider) }, { key: "status", label: "상태", render: (o) => <Status value={o.status} /> },
-        { key: "note", label: "메모", render: (o) => <span className="small">{o.failure_reason || o.note || ""}</span> }]} empty="결제가 없습니다" />
+        { key: "note", label: "메모", render: (o) => <span className="small">{o.failure_reason || o.note || ""}</span> },
+        { key: "act", label: "", render: (o) => o.status === "paid" && <button className="btn sm" onClick={() => setRefund(o)}>환불</button> }]} empty="결제가 없습니다" />
+      {refund && <SaasRefund o={refund} onClose={() => setRefund(null)} onDone={() => { setRefund(null); list.reload?.(); }} />}
       {list.data && <Pager page={list.page} size={50} total={list.data.total} onPage={list.setPage} />}
     </>
   );

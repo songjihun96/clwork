@@ -55,7 +55,7 @@ const P = {
   ASecurity: L(aServices, "Security"), AAudit: L(aServices, "Audit"), ASettings: L(aServices, "Settings"),
   Platform: L(plat, "Platform"), Start: L(() => import("./pages/Start"), "Start"), APlan: L(plan, "Plan"), ASales: L(sales, "Sales"), ASite: L(siteAdmin, "Site"),
   SiteEditor: L(() => import("./pages/admin/SiteEditor"), "SiteEditor"), SitePublic: L(() => import("./pages/SitePublic"), "SitePublic"),
-  Terms: L(legal, "Terms"), Privacy: L(legal, "Privacy"),
+  Terms: L(legal, "Terms"), InstructorTerms: L(legal, "InstructorTerms"), Privacy: L(legal, "Privacy"),
 };
 
 function RequireAuth({ children, staff }) {
@@ -95,6 +95,7 @@ export default function App() {
             <Route path="/platform/*" element={<P.Platform />} />
             <Route path="/start" element={<P.Start />} />
             <Route path="/terms" element={<P.Terms />} />
+            <Route path="/terms/instructor" element={<P.InstructorTerms />} />
             <Route path="/privacy" element={<P.Privacy />} />
             <Route path="*" element={
               <AuthProvider>

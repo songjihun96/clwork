@@ -19,7 +19,7 @@ from ..core import config
 from ..core.db import get_db, unscoped
 from ..core.deps import resolve_tenant_via
 from ..models import Tenant
-from ..services import notify, payments
+from ..services import notify, payments, saas
 from ..services.tenants import merged_settings
 
 router = APIRouter(prefix="/api", tags=["legal"])
@@ -102,6 +102,9 @@ def legal_info(request: Request, db: Session = Depends(get_db), x_tenant: Option
         "retention_days": retention,
         "social_login": _social(),
         "payments": bool(payments.status()["toss"]["ready"]),
+        # 강사 이용약관(/terms/instructor)에 들어가는 숫자 — 실제 계산(services/saas.py)과 같은 값
+        "saas": {"grace_days": saas.GRACE_DAYS, "renew_window_days": saas.RENEW_WINDOW_DAYS, "notice_days": list(saas.NOTICE_DAYS),
+                 "refund_full_days": saas.REFUND_FULL_DAYS, "refund_fee_pct": int(round(saas.REFUND_FEE_RATE * 100))},
         "tenant": None,
         **processors(),
     }

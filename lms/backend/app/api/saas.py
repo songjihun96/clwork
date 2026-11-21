@@ -7,7 +7,7 @@
           POST /api/saas/quote            결제할 금액 미리 보기(서버가 계산)
           POST /api/saas/orders           주문 만들기 → 토스 결제창 값
           POST /api/saas/orders/confirm   결제사 승인으로 확정
-플랫폼    /api/platform/plans·addons·saas-orders
+플랫폼    /api/platform/plans·addons·saas-orders(환불 금액 계산·환불)
 
 결제 확정 규칙은 학습자 결제(billing.py)와 같다: 금액은 주문 때 서버가 정하고, paid 는 결제사 승인 응답으로만.
 """
@@ -441,6 +441,55 @@ def p_orders(status: Optional[str] = None, page: int = 1, size: int = 50,
 
     out = paginate(db, stmt.order_by(PlatformOrder.id.desc()), page, size, mapper=row)
     since = utcnow() - timedelta(days=365)
-    out["paid_365d"] = int(db.scalar(select(func.coalesce(func.sum(PlatformOrder.amount), 0)).where(
+    paid = int(db.scalar(select(func.coalesce(func.sum(PlatformOrder.amount), 0)).where(
         PlatformOrder.status == "paid", PlatformOrder.paid_at >= since)) or 0)
+    kept = sum(o.amount - int(((o.meta or {}).get("refund") or {}).get("amount") or o.amount) for o in db.scalars(
+        select(PlatformOrder).where(PlatformOrder.status == "refunded", PlatformOrder.paid_at >= since)))
+    out["paid_365d"] = paid + kept
     return out
+
+
+class RefundIn(BaseModel):
+    amount: int = Field(ge=0)
+    reason: str = Field(min_length=1, max_length=200)
+
+
+def _p_order(db: Session, oid: int) -> PlatformOrder:
+    o = db.get(PlatformOrder, oid)
+    if o is None:
+        raise not_found("주문")
+    return o
+
+
+@platform_router.get("/saas-orders/{oid}/refund-quote")
+def p_refund_quote(oid: int, p: Principal = Depends(platform_admin), db: Session = Depends(platform_db)):
+    return saas.refund_quote(_p_order(db, oid))
+
+
+@platform_router.post("/saas-orders/{oid}/refund")
+def p_refund(oid: int, body: RefundIn, p: Principal = Depends(platform_admin), db: Session = Depends(platform_db)):
+    """환불 규정대로(또는 운영자가 고친 금액으로) 결제사 취소 → 그 주문으로 생긴 기간·부가 기능을 지금 끝낸다."""
+    o = _p_order(db, oid)
+    q = saas.refund_quote(o)
+    if body.amount > o.amount:
+        raise bad_request("결제 금액보다 많이 환불할 수 없습니다.")
+    if body.amount > 0:
+        ad = payments.MOCK if o.provider == "mock" else payments.TOSS
+        if not ad.ready():
+            raise bad_request("결제사 연결이 준비되지 않아 환불할 수 없습니다.")
+        if not o.payment_key:
+            raise bad_request("결제 키가 없는 주문입니다.")
+        ok, _, msg = ad.cancel(o.payment_key, body.reason, None if body.amount >= o.amount else body.amount,
+                               idem=f"saas-refund-{o.order_no}")
+        if not ok:
+            raise ApiError(502, "refund_failed", f"결제사 환불 실패: {msg}")
+    saas.apply_refund(db, o, body.amount, body.reason)
+    audit(db, p, "platform.saas_refund", "platform_order", o.id, f"연회비 환불 {o.order_no} {body.amount:,}원",
+          {"rule": q, "amount": body.amount, "reason": body.reason}, tenant_id=o.tenant_id)
+    t = db.get(Tenant, o.tenant_id)
+    if t is not None:
+        for u in saas.tenant_admins(db, t):
+            notify.notify(db, u, "saas.refunded", {"site": t.name, "title": o.title, "amount": f"{body.amount:,}"},
+                          dedupe=f"saas-refund:{o.id}:{u.id}", link="/admin/plan")
+    db.commit()
+    return to_dict(o, exclude=("payment_key", "meta"))
