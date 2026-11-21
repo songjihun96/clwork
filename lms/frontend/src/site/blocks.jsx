@@ -8,6 +8,52 @@ import { themeClass, themeVars } from "./theme";
 
 // 공개 화면에서만 켜는 것(등장 효과·숫자 올라가기). 편집기에서는 꺼서 블록이 늘 보이게 한다.
 export const LiveCtx = createContext(false);
+// 편집기에서만: 화면의 글을 두 번 눌러 바로 고친다. EditCtx = (블록 id, 값 경로, 새 값) => void, IdCtx = 지금 블록 id
+export const EditCtx = createContext(null);
+export const IdCtx = createContext(null);
+
+// 고칠 수 있는 글. 평소에는 서식을 입힌 모습(children), 두 번 누르면 원래 글(v)을 그 자리에서 고친다.
+// multiline 이면 Enter 로 줄을 바꾸고, 아니면 Enter 가 끝내기. Esc 는 취소.
+export function E({ p, v, as: Tag = "span", className = "", multiline = false, children }) {
+  const edit = useContext(EditCtx);
+  const id = useContext(IdCtx);
+  const [on, setOn] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!on || !el) return;
+    el.focus();
+    const sel = el.ownerDocument.getSelection();
+    const r = el.ownerDocument.createRange();
+    r.selectNodeContents(el);
+    r.collapse(false);
+    sel.removeAllRanges();
+    sel.addRange(r);
+  }, [on]);
+  if (!edit || !id || !p) return children !== undefined ? <>{children}</> : <>{v}</>;
+  const stop = (e) => e.stopPropagation();
+  if (on) {
+    return (
+      <Tag ref={ref} className={`${className} sb-editing`} contentEditable="plaintext-only" suppressContentEditableWarning spellCheck={false}
+        onPointerDown={stop} onMouseDown={stop} onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === "Escape") { e.currentTarget.innerText = v || ""; e.currentTarget.blur(); }
+          else if (e.key === "Enter" && !multiline) { e.preventDefault(); e.currentTarget.blur(); }
+        }}
+        onBlur={(e) => {
+          let nv = e.currentTarget.innerText.replace(/\u00a0/g, " ");
+          if (!multiline) nv = nv.replace(/\s*\n\s*/g, " ").trim();
+          setOn(false);
+          if (nv !== (v || "")) edit(id, p, nv);
+        }}>{v || ""}</Tag>
+    );
+  }
+  return (
+    <Tag className={`${className} sb-editable`} title="두 번 누르면 바로 고칩니다"
+      onDoubleClick={(e) => { e.preventDefault(); e.stopPropagation(); setOn(true); }}>{children !== undefined ? children : v}</Tag>
+  );
+}
 
 const clean = (t) => (t || "").trim();
 const safeHref = (u) => (/^(https?:\/\/|\/(?!\/)|#|mailto:|tel:)/.test(u || "") ? u : null);
@@ -120,19 +166,19 @@ function Head({ eyebrow, title, sub }) {
   if (!eyebrow && !title && !sub) return null;
   return (
     <div className="sb-head">
-      {eyebrow && <div className="sb-eyebrow">{eyebrow}</div>}
-      {title && <h2>{inline(title, "t")}</h2>}
+      {eyebrow && <div className="sb-eyebrow"><E p="eyebrow" v={eyebrow} /></div>}
+      {title && <h2><E p="title" v={title}>{inline(title, "t")}</E></h2>}
       {sub && <p className="sb-sub">{sub}</p>}
     </div>
   );
 }
 
-function Buttons({ a, al, b, bl, size = "lg" }) {
+function Buttons({ a, al, b, bl, size = "lg", ap, bp }) {
   if (!a && !b) return null;
   return (
     <div className="sb-btns">
-      {a && <Go className={`sb-btn primary ${size}`} href={al || "#"}>{a}</Go>}
-      {b && <Go className={`sb-btn ghost ${size}`} href={bl || "#"}>{b}</Go>}
+      {a && <Go className={`sb-btn primary ${size}`} href={al || "#"}><E p={ap} v={a} /></Go>}
+      {b && <Go className={`sb-btn ghost ${size}`} href={bl || "#"}><E p={bp} v={b} /></Go>}
     </div>
   );
 }
@@ -153,10 +199,10 @@ export function Hero({ variant = "center", eyebrow, title, subtitle, buttonText,
     <Sec style={st} defaults={defaults} className={`sb-hero v-${variant} h-${height}`}>
       <div className={`sb-hero-grid ${variant === "split" && image ? "two" : ""}`}>
         <div className="sb-hero-text">
-          {eyebrow && <div className="sb-eyebrow">{eyebrow}</div>}
-          {title && <h1>{inline(title, "h")}</h1>}
-          {subtitle && <p className="sb-lead">{clean(subtitle)}</p>}
-          <Buttons a={buttonText} al={buttonLink} b={button2Text} bl={button2Link} />
+          {eyebrow && <div className="sb-eyebrow"><E p="eyebrow" v={eyebrow} /></div>}
+          {title && <h1><E p="title" v={title}>{inline(title, "h")}</E></h1>}
+          {subtitle && <p className="sb-lead"><E p="subtitle" v={subtitle} multiline>{clean(subtitle)}</E></p>}
+          <Buttons a={buttonText} al={buttonLink} b={button2Text} bl={button2Link} ap="buttonText" bp="button2Text" />
         </div>
         {image && !cover && <img className={`sb-hero-img ${variant === "center" ? "below" : ""}`} src={img(image)} alt="" />}
       </div>
@@ -168,7 +214,7 @@ export function Text({ eyebrow, title, body, size = "normal", style, align }) {
   return (
     <Sec style={{ ...(align ? { align } : {}), ...(style || {}) }} defaults={{ width: "narrow" }}>
       <Head eyebrow={eyebrow} title={title} />
-      {body && <Rich text={body} className={size === "large" ? "large" : ""} />}
+      {body && <E p="body" v={body} as="div" multiline><Rich text={body} className={size === "large" ? "large" : ""} /></E>}
     </Sec>
   );
 }
@@ -180,7 +226,7 @@ export function Image({ src, alt, caption, frame = "rounded", link, style, width
       <figure className={`sb-figure f-${frame}`}>
         {frame === "browser" && <div className="sb-browser-bar" aria-hidden="true"><i /><i /><i /></div>}
         {link && src ? <Go href={link}>{pic}</Go> : pic}
-        {caption && <figcaption>{caption}</figcaption>}
+        {caption && <figcaption><E p="caption" v={caption} /></figcaption>}
       </figure>
     </Sec>
   );
@@ -210,7 +256,7 @@ export function Video({ url, caption, title, style }) {
       <Head title={title} />
       {src ? <div className="sb-video"><iframe src={src} title={caption || title || "영상"} allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen loading="lazy" /></div>
         : <div className="sb-empty">유튜브·비메오 주소를 넣어 주세요</div>}
-      {caption && <p className="sb-caption">{caption}</p>}
+      {caption && <p className="sb-caption"><E p="caption" v={caption} /></p>}
     </Sec>
   );
 }
@@ -218,7 +264,7 @@ export function Video({ url, caption, title, style }) {
 export function Button({ text, link, text2, button2Link, style, align }) {
   return (
     <Sec style={{ pad: "s", align: align || "center", ...(style || {}) }}>
-      <Buttons a={text || "버튼"} al={link} b={text2} bl={button2Link} />
+      <Buttons a={text || "버튼"} al={link} b={text2} bl={button2Link} ap="text" bp="text2" />
     </Sec>
   );
 }
@@ -274,10 +320,10 @@ export function PriceTable({ eyebrow, title, items = [], style }) {
       <div className="sb-cards price-row">{items.map((p, i) => (
         <div key={i} className={`sb-card price ${p.highlight === "yes" ? "hl" : ""}`}>
           {p.highlight === "yes" && <span className="sb-ribbon">추천</span>}
-          <b className="sb-price-name">{p.name}</b>
-          <div className="sb-price big">{p.price}<span className="sb-muted"> {p.period}</span></div>
-          <ul className="sb-checks">{clean(p.features).split("\n").filter(Boolean).map((f, j) => <li key={j}>{f}</li>)}</ul>
-          {p.buttonText && <Go className={`sb-btn ${p.highlight === "yes" ? "primary" : "ghost"}`} href={p.buttonLink || "#"}>{p.buttonText}</Go>}
+          <b className="sb-price-name"><E p={`items.${i}.name`} v={p.name} /></b>
+          <div className="sb-price big"><E p={`items.${i}.price`} v={p.price} /><span className="sb-muted"> <E p={`items.${i}.period`} v={p.period} /></span></div>
+          <E p={`items.${i}.features`} v={p.features} as="div" multiline><ul className="sb-checks">{clean(p.features).split("\n").filter(Boolean).map((f, j) => <li key={j}>{f}</li>)}</ul></E>
+          {p.buttonText && <Go className={`sb-btn ${p.highlight === "yes" ? "primary" : "ghost"}`} href={p.buttonLink || "#"}><E p={`items.${i}.buttonText`} v={p.buttonText} /></Go>}
         </div>))}</div>
     </Sec>
   );
@@ -290,8 +336,8 @@ export function Features({ eyebrow, title, items = [], cols = "3", look = "cards
       <div className={`sb-grid c${cols} look-${look}`}>{items.map((f, i) => (
         <div key={i} className="sb-feature">
           {f.icon && <div className="sb-icon" aria-hidden="true">{f.icon}</div>}
-          <b>{f.title}</b>
-          {f.body && <p className="sb-muted">{clean(f.body)}</p>}
+          <b><E p={`items.${i}.title`} v={f.title} /></b>
+          {f.body && <p className="sb-muted"><E p={`items.${i}.body`} v={f.body} multiline>{clean(f.body)}</E></p>}
         </div>))}</div>
     </Sec>
   );
@@ -324,7 +370,7 @@ export function Stats({ eyebrow, title, items = [], look = "big", style }) {
     <Sec style={style} defaults={{ width: "wide", align: "center" }}>
       <Head eyebrow={eyebrow} title={title} />
       <div className={`sb-stats look-${look}`}>{items.map((s, i) => (
-        <div key={i} className="sb-stat"><div className="sb-stat-v"><CountUp value={s.value} /></div><div className="sb-muted">{s.label}</div></div>))}</div>
+        <div key={i} className="sb-stat"><div className="sb-stat-v"><E p={`items.${i}.value`} v={s.value}><CountUp value={s.value} /></E></div><div className="sb-muted"><E p={`items.${i}.label`} v={s.label} /></div></div>))}</div>
     </Sec>
   );
 }
@@ -334,7 +380,7 @@ export function Steps({ eyebrow, title, items = [], look = "timeline", style }) 
     <Sec style={style} defaults={{ width: "wide" }}>
       <Head eyebrow={eyebrow} title={title} />
       <ol className={`sb-steps look-${look}`}>{items.map((s, i) => (
-        <li key={i}><span className="sb-step-n">{String(i + 1).padStart(2, "0")}</span><div><b>{s.title}</b>{s.body && <p className="sb-muted">{clean(s.body)}</p>}</div></li>))}</ol>
+        <li key={i}><span className="sb-step-n">{String(i + 1).padStart(2, "0")}</span><div><b><E p={`items.${i}.title`} v={s.title} /></b>{s.body && <p className="sb-muted"><E p={`items.${i}.body`} v={s.body} multiline>{clean(s.body)}</E></p>}</div></li>))}</ol>
     </Sec>
   );
 }
@@ -347,8 +393,8 @@ export function Testimonials({ eyebrow, title, items = [], look = "grid", style 
       <Sec style={style} defaults={{ width: "narrow", align: "center", bg: "surface" }}>
         <Head eyebrow={eyebrow} title={title} />
         <figure className="sb-spot">
-          <blockquote>“{clean(t.quote)}”</blockquote>
-          <figcaption>{t.photo && <img src={img(t.photo)} alt="" />}<b>{t.name}</b>{t.role && <span className="sb-muted"> · {t.role}</span>}{stars(t.rating) && <span className="sb-stars"> {stars(t.rating)}</span>}</figcaption>
+          <blockquote>“<E p="items.0.quote" v={t.quote} multiline>{clean(t.quote)}</E>”</blockquote>
+          <figcaption>{t.photo && <img src={img(t.photo)} alt="" />}<b><E p="items.0.name" v={t.name} /></b>{t.role && <span className="sb-muted"> · <E p="items.0.role" v={t.role} /></span>}{stars(t.rating) && <span className="sb-stars"> {stars(t.rating)}</span>}</figcaption>
         </figure>
       </Sec>
     );
@@ -359,8 +405,8 @@ export function Testimonials({ eyebrow, title, items = [], look = "grid", style 
       <div className="sb-cards">{items.map((t, i) => (
         <blockquote key={i} className="sb-card quote">
           {stars(t.rating) && <div className="sb-stars">{stars(t.rating)}</div>}
-          <p>“{clean(t.quote)}”</p>
-          <footer>{t.photo && <img src={img(t.photo)} alt="" />}<span><b>{t.name}</b>{t.role && <span className="sb-muted"><br />{t.role}</span>}</span></footer>
+          <p>“<E p={`items.${i}.quote`} v={t.quote} multiline>{clean(t.quote)}</E>”</p>
+          <footer>{t.photo && <img src={img(t.photo)} alt="" />}<span><b><E p={`items.${i}.name`} v={t.name} /></b>{t.role && <span className="sb-muted"><br /><E p={`items.${i}.role`} v={t.role} /></span>}</span></footer>
         </blockquote>))}</div>
     </Sec>
   );
@@ -372,10 +418,10 @@ export function Profile({ photo, name, role, bio, career, layout = "side", style
       <div className={`sb-profile l-${layout}`}>
         {photo ? <img src={img(photo)} alt="" /> : <div className="sb-avatar" aria-hidden="true">{(name || "?").slice(0, 1)}</div>}
         <div>
-          {role && <div className="sb-eyebrow">{role}</div>}
-          <h2>{name}</h2>
-          {bio && <Rich text={bio} />}
-          {career && <ul className="sb-career">{clean(career).split("\n").filter(Boolean).map((c, i) => <li key={i}>{c}</li>)}</ul>}
+          {role && <div className="sb-eyebrow"><E p="role" v={role} /></div>}
+          <h2><E p="name" v={name} /></h2>
+          {bio && <E p="bio" v={bio} as="div" multiline><Rich text={bio} /></E>}
+          {career && <E p="career" v={career} as="div" multiline><ul className="sb-career">{clean(career).split("\n").filter(Boolean).map((c, i) => <li key={i}>{c}</li>)}</ul></E>}
         </div>
       </div>
     </Sec>
@@ -386,7 +432,7 @@ export function FAQ({ eyebrow, title, items = [], style }) {
   return (
     <Sec style={style} defaults={{ width: "narrow" }}>
       <Head eyebrow={eyebrow} title={title} />
-      <div className="sb-faqs">{items.map((f, i) => <details key={i} className="sb-faq"><summary>{f.q}</summary><Rich text={f.a} /></details>)}</div>
+      <div className="sb-faqs">{items.map((f, i) => <details key={i} className="sb-faq"><summary><E p={`items.${i}.q`} v={f.q} /></summary><E p={`items.${i}.a`} v={f.a} as="div" multiline><Rich text={f.a} /></E></details>)}</div>
     </Sec>
   );
 }
@@ -395,9 +441,9 @@ export function CTA({ title, body, buttonText, buttonLink, button2Text, button2L
   return (
     <Sec style={style} defaults={{ bg: look === "band" ? "primary" : "none", align: "center", width: look === "card" ? "normal" : "wide", pad: "l" }}>
       <div className={`sb-cta look-${look}`}>
-        {title && <h2>{inline(title, "c")}</h2>}
-        {body && <p className="sb-lead">{clean(body)}</p>}
-        <Buttons a={buttonText} al={buttonLink} b={button2Text} bl={button2Link} />
+        {title && <h2><E p="title" v={title}>{inline(title, "c")}</E></h2>}
+        {body && <p className="sb-lead"><E p="body" v={body} multiline>{clean(body)}</E></p>}
+        <Buttons a={buttonText} al={buttonLink} b={button2Text} bl={button2Link} ap="buttonText" bp="button2Text" />
       </div>
     </Sec>
   );
@@ -409,7 +455,7 @@ export function Gallery({ eyebrow, title, items = [], cols = "3", ratio = "squar
       <Head eyebrow={eyebrow} title={title} />
       {items.length === 0 ? <div className="sb-empty">사진을 추가해 주세요</div> : (
         <div className={`sb-gallery c${cols} r-${ratio}`}>{items.map((g, i) => (
-          <figure key={i}>{g.src ? <img src={img(g.src)} alt={g.caption || ""} loading="lazy" /> : <div className="sb-empty">사진</div>}{g.caption && <figcaption>{g.caption}</figcaption>}</figure>))}</div>)}
+          <figure key={i}>{g.src ? <img src={img(g.src)} alt={g.caption || ""} loading="lazy" /> : <div className="sb-empty">사진</div>}{g.caption && <figcaption><E p={`items.${i}.caption`} v={g.caption} /></figcaption>}</figure>))}</div>)}
     </Sec>
   );
 }
@@ -417,7 +463,7 @@ export function Gallery({ eyebrow, title, items = [], cols = "3", ratio = "squar
 export function Logos({ title, items = [], gray = "yes", style }) {
   return (
     <Sec style={style} defaults={{ width: "wide", align: "center", pad: "s" }}>
-      {title && <div className="sb-eyebrow">{title}</div>}
+      {title && <div className="sb-eyebrow"><E p="title" v={title} /></div>}
       <div className={`sb-logos ${gray === "yes" ? "gray" : ""}`}>{items.map((l, i) => (l.src ? <img key={i} src={img(l.src)} alt={l.alt || ""} loading="lazy" /> : <span key={i} className="sb-logo-txt">{l.alt || "로고"}</span>))}</div>
     </Sec>
   );
@@ -434,12 +480,12 @@ export function Countdown({ title, body, target, endedText, buttonText, buttonLi
   useEffect(() => { setV(left(target)); const i = setInterval(() => setV(left(target)), 1000); return () => clearInterval(i); }, [target]);
   return (
     <Sec style={style} defaults={{ align: "center", bg: "dark", pad: "l" }}>
-      {title && <h2>{inline(title, "cd")}</h2>}
+      {title && <h2><E p="title" v={title}>{inline(title, "cd")}</E></h2>}
       {!v ? <div className="sb-empty">마감 날짜를 2027-01-31 18:00 모양으로 넣어 주세요</div>
         : v.done ? <p className="sb-lead">{endedText || "마감되었습니다"}</p>
           : <div className="sb-count">{[["d", "일"], ["h", "시간"], ["m", "분"], ["s", "초"]].map(([k, l]) => <div key={k}><b>{String(v[k]).padStart(2, "0")}</b><span>{l}</span></div>)}</div>}
-      {body && <p className="sb-lead">{clean(body)}</p>}
-      {!v?.done && <Buttons a={buttonText} al={buttonLink} />}
+      {body && <p className="sb-lead"><E p="body" v={body} multiline>{clean(body)}</E></p>}
+      {!v?.done && <Buttons a={buttonText} al={buttonLink} ap="buttonText" />}
     </Sec>
   );
 }
@@ -448,7 +494,7 @@ export function Contact({ title, body, phone, email, kakao, address, style }) {
   return (
     <Sec style={style} defaults={{ width: "narrow", bg: "surface" }}>
       <Head title={title} />
-      {body && <Rich text={body} />}
+      {body && <E p="body" v={body} as="div" multiline><Rich text={body} /></E>}
       <ul className="sb-contact">
         {phone && <li><span>전화</span><a href={`tel:${phone.replace(/[^0-9+]/g, "")}`}>{phone}</a></li>}
         {email && <li><span>이메일</span><a href={`mailto:${email}`}>{email}</a></li>}

@@ -4,7 +4,7 @@
                   GET /api/site/pages/{slug}      게시된 페이지
                   GET /api/site/courses           강의 목록 블록용(공개 강의만)
                   GET /api/site/images/{name}     페이지에 올린 이미지
-관리(tenant.settings)  /api/admin/site/...         페이지 만들기·편집·게시·되돌리기·이미지 올리기
+관리(tenant.settings)  /api/admin/site/...         페이지 만들기·편집·게시·되돌리기·이미지 올리기·AI 로 글 만들기(ai-draft)
 
 편집은 '사이트 꾸미기' 부가 기능이 있을 때만(강사 기관). 기능이 끊겨도 만든 페이지는 지우지 않고,
 공개 화면만 기본 화면(로그인)으로 돌아간다.
@@ -359,3 +359,84 @@ def upload_image(file: UploadFile = File(...), p: Principal = Depends(require("t
     db.add(StoredFile(key=key, kind="site_image", size=len(data), owner_type="site", owner_id=None))
     db.commit()
     return {"url": f"/api/site/images/{name}"}
+
+
+# ── AI 로 페이지 글 만들기 ─────────────────────────────────────
+# AI 는 '글'만 쓴다(블록 배치·주소·사진은 화면이 정해진 틀로 만든다). 지어낸 후기·숫자는 쓰지 않게 한다.
+AI_DRAFTS_PER_DAY = 10
+PRESET_KEYS = ["modern", "coral", "gold", "forest", "night", "mono"]
+SECTION_KEYS = ["features", "steps", "courses", "profile", "price", "faq", "cta", "contact"]
+
+
+def _s(desc: str) -> dict:
+    return {"type": "string", "description": desc}
+
+
+def _arr(props: dict, desc: str) -> dict:
+    return {"type": "array", "description": desc,
+            "items": {"type": "object", "properties": props, "required": list(props), "additionalProperties": False}}
+
+
+AI_SCHEMA = {
+    "type": "object", "additionalProperties": False,
+    "properties": {
+        "preset": {"type": "string", "enum": PRESET_KEYS, "description": "분위기에 맞는 색·글꼴 묶음"},
+        "page_title": _s("브라우저 탭 제목(20자 안)"),
+        "sections": {"type": "array", "items": {"type": "string", "enum": SECTION_KEYS}, "description": "배너 다음에 보일 구역 순서"},
+        "hero": {"type": "object", "additionalProperties": False, "required": ["eyebrow", "title", "subtitle", "button_text"],
+                 "properties": {"eyebrow": _s("제목 위 짧은 머리말(15자 안)"),
+                                "title": _s("큰 제목(30자 안). 가장 중요한 낱말 하나를 ==이렇게== 감싼다"),
+                                "subtitle": _s("한두 문장 설명"), "button_text": _s("버튼 글자(10자 안)")}},
+        "features": {"type": "object", "additionalProperties": False, "required": ["title", "items"],
+                     "properties": {"title": _s("구역 제목, 낱말 하나 ==강조== 가능"),
+                                    "items": _arr({"icon": _s("이모지 하나"), "title": _s("짧은 제목"), "body": _s("한 문장")}, "3개")}},
+        "steps": {"type": "object", "additionalProperties": False, "required": ["title", "items"],
+                  "properties": {"title": _s("구역 제목"), "items": _arr({"title": _s("단계 이름"), "body": _s("한 문장")}, "3~4개")}},
+        "profile": {"type": "object", "additionalProperties": False, "required": ["role", "bio", "career"],
+                    "properties": {"role": _s("한 줄 소개(영문 대문자 또는 짧은 한국어)"), "bio": _s("강사 소개 두세 문장. 사실을 지어내지 말고 요청에 있는 것만"),
+                                   "career": _s("요청에 나온 경력만 한 줄에 하나씩. 없으면 빈 문자열")}},
+        "price": {"type": "object", "additionalProperties": False, "required": ["items"],
+                  "properties": {"items": _arr({"name": _s("상품 이름"), "price": _s("요청에 가격이 없으면 '00,000원'"), "period": _s("예: / 3개월"),
+                                                "features": _s("포함 내용, 한 줄에 하나")}, "1~3개")}},
+        "faq": {"type": "object", "additionalProperties": False, "required": ["items"],
+                "properties": {"items": _arr({"q": _s("질문"), "a": _s("한두 문장 답")}, "3~4개")}},
+        "cta": {"type": "object", "additionalProperties": False, "required": ["title", "body", "button_text"],
+                "properties": {"title": _s("마무리 제목, 낱말 하나 ==강조== 가능"), "body": _s("한 문장"), "button_text": _s("버튼 글자")}},
+    },
+    "required": ["preset", "page_title", "sections", "hero", "features", "steps", "profile", "price", "faq", "cta"],
+}
+
+AI_SYSTEM = """너는 한국어 온라인 강의 사이트의 첫 화면 글을 쓰는 카피라이터다.
+강사가 적어 준 설명만 바탕으로, 수강생이 읽기 쉬운 짧고 분명한 문장을 쓴다.
+- 존댓말(해요체), 과장·최상급 표현과 근거 없는 약속(합격 보장, 100% 등)은 쓰지 않는다.
+- 수강생 수·합격률·평점 같은 숫자, 수상 경력, 언론 보도, 수강 후기는 강사가 적어 주지 않았으면 절대 지어내지 않는다.
+- 가격이 없으면 '00,000원'으로 둔다. 연락처·주소·링크는 쓰지 않는다.
+- sections 에는 강사 설명에 어울리는 구역만 고른다(courses 는 강의 목록이라 거의 늘 넣는다)."""
+
+
+class AIDraftIn(BaseModel):
+    prompt: str = Field(min_length=10, max_length=1500)
+
+
+@router.post("/admin/site/ai-draft")
+def ai_draft(body: AIDraftIn, p: Principal = Depends(require("tenant.settings")), db: Session = Depends(tenant_db)):
+    """강사가 말로 적은 설명 → 첫 화면 글(JSON). 화면이 이 글로 블록을 만들고, 저장할 때 서버가 다시 검사한다."""
+    from datetime import timedelta
+    from ..models import AuditLog
+    from ..services import ai
+    t = db.info["tenant"]
+    svc.require_enabled(db, t)
+    since = utcnow() - timedelta(days=1)
+    used = db.scalar(select(func.count()).select_from(AuditLog).where(AuditLog.tenant_id == t.id, AuditLog.action == "site.ai_draft", AuditLog.created_at >= since)) or 0
+    if used >= AI_DRAFTS_PER_DAY:
+        raise bad_request(f"AI 로 만들기는 하루 {AI_DRAFTS_PER_DAY}번까지입니다. 내일 다시 해 주세요.", "ai_daily_limit")
+    r = ai.complete(db, t, p.id, "site_page", AI_SYSTEM, f"강사 설명:\n{body.prompt.strip()}", schema=AI_SCHEMA, max_tokens=6000)
+    audit(db, p, "site.ai_draft", "site", None, "AI 로 첫 화면 글 만들기" + ("" if r.ok else " (실패)"))
+    db.commit()
+    if not r.ok:
+        raise bad_request(r.error or "AI 를 지금 쓸 수 없습니다.", "ai_unavailable")
+    d = r.data or {}
+    if d.get("preset") not in PRESET_KEYS:
+        d["preset"] = "modern"
+    d["sections"] = [x for x in (d.get("sections") or []) if x in SECTION_KEYS] or ["features", "steps", "courses", "profile", "faq", "cta"]
+    return {"draft": d, "left": max(AI_DRAFTS_PER_DAY - used - 1, 0)}

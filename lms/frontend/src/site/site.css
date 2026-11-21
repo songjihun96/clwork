@@ -345,6 +345,19 @@ a.sb-card:hover { transform: translateY(-4px); box-shadow: 0 18px 40px rgba(16, 
 #frame-root > .sb-theme { flex: 1 0 auto; display: flex; flex-direction: column; }
 #frame-root > .sb-theme > [data-puck-dropzone="root:default-zone"] { flex: 1 0 auto; min-height: 100vh; }
 .se-drawer-item { cursor: pointer; border-radius: 8px; }
+/* 화면에서 바로 글 고치기(편집기 미리보기 안) */
+/* Puck 은 미리보기 블록 안쪽의 마우스를 꺼 두므로, 고칠 수 있는 글만 다시 켠다 */
+.sb-editable, .sb-editing { pointer-events: auto !important; }
+.sb-editable { cursor: text; border-radius: 4px; transition: box-shadow .12s; }
+.sb-editable:hover { box-shadow: 0 0 0 2px rgba(36, 87, 214, .35); }
+.sb-editing { outline: 2px solid #2457d6; outline-offset: 3px; border-radius: 4px; white-space: pre-wrap; cursor: text; background: rgba(255, 255, 255, .08); }
+div.sb-editing { display: block; min-height: 1.5em; }
+/* 오른쪽 설정: 디자인 묶음은 접어 둔다 */
+.se-design { margin: 8px 0 4px; border: 1px solid var(--border, #e5e7eb); border-radius: 10px; }
+.se-design > summary { cursor: pointer; padding: 10px 12px; font-weight: 600; list-style: revert; }
+.se-design > summary span { display: block; font-weight: 400; font-size: 12px; color: var(--muted, #6b7280); margin-top: 2px; }
+.se-design[open] > summary { border-bottom: 1px solid var(--border, #e5e7eb); }
+.se-design > :not(summary) { padding: 4px 8px 8px; }
 .se-drawer-item:hover > * { border-color: var(--brand, #2457d6); }
 .se-drawer-item:focus-visible { outline: 2px solid var(--brand, #2457d6); outline-offset: 2px; }
 .se-empty { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); z-index: 2; pointer-events: none; color: #6b7280; background: #fff; border: 2px dashed #d1d5db; border-radius: 12px; padding: 18px 22px; text-align: center; max-width: 80%; }
@@ -371,3 +384,17 @@ a.sb-card:hover { transform: translateY(-4px); box-shadow: 0 18px 40px rgba(16, 
 .sb-socials a:hover { border-color: var(--sb-primary); color: var(--sb-primary); }
 .sb-preview-bar { position: sticky; top: 0; z-index: 40; background: #f59e0b; color: #111; text-align: center; padding: 8px 12px; font-size: 14px; font-weight: 600; }
 .head-over .sb-preview-bar + .sb-top { top: 36px; }
+
+/* 새 페이지 만들기: 시작 방법 탭·도우미 */
+.sb-modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+.sb-modes button { text-align: left; padding: 12px 14px; border: 1.5px solid var(--border, #e5e7eb); border-radius: 12px; background: var(--surface, #fff); cursor: pointer; display: grid; gap: 2px; color: inherit; }
+.sb-modes button span { font-size: 12px; color: var(--muted, #6b7280); }
+.sb-modes button.on { border-color: var(--brand, #2457d6); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand, #2457d6) 18%, transparent); }
+.sb-seg.wrap { flex-wrap: wrap; }
+.sb-wiz .field { margin-bottom: 10px; }
+.form-grid.c3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sb-presets { display: flex; flex-wrap: wrap; gap: 8px; }
+.sb-preset { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border: 1.5px solid var(--border, #e5e7eb); border-radius: 999px; background: var(--surface, #fff); cursor: pointer; color: inherit; font-size: 13px; }
+.sb-preset i { width: 22px; height: 22px; border-radius: 50%; display: inline-block; }
+.sb-preset.on { border-color: var(--brand, #2457d6); font-weight: 600; }
+@media (max-width: 640px) { .sb-modes, .form-grid.c3 { grid-template-columns: 1fr; } }

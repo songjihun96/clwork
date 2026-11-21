@@ -19,7 +19,7 @@ lms/
     app/api/        라우터 17개(학습자/관리자/플랫폼 API 분리), 340여 개 경로
     app/worker.py   작업 처리기 + 스케줄러(알림 발송, 자동 알림 규칙, 온라인 출석 판정, 만료, 정리, 백업, xAPI 전달)
     migrations/     0001 초기 스키마, 0002 PostgreSQL 행 수준 보안(선택), 0003~0007(댓글·계정 잇기·연회비·기관 직접 결제·사이트 꾸미기)
-    tests/          pytest 137개
+    tests/          pytest 138개
     tools/loadtest.py
   frontend/     React 18 + Vite + react-router + recharts + hls.js (PWA)
     src/pages/learn     학습자 화면    src/pages/admin    관리자 화면(33개 메뉴)    src/pages/platform  최고관리자
@@ -80,7 +80,7 @@ AI 가 만든 문제·요약·자막·채점·피드백은 모두 '초안'이며
 
 **사이트 꾸미기** — 강사 기관은 부가 기능 `site-builder`(feature `site_builder`)를 산 동안만, 운영자 계약 기관은 늘 쓸 수 있다.
 관리 '사이트 꾸미기'(`/admin/site`)에서 템플릿(런칭형·클래스형·프리미엄형·빈 페이지)을 골라 시작하고, 편집기(`/admin/site/:id/edit`, Puck 0.20.2 — 편집 화면에서만 불러옴)에서 블록 21종(칸 나누기·상자 안에 블록 중첩, 세 겹까지)을 배치하고, 블록마다 '디자인'(배경 색·그라데이션·사진·여백·너비·정렬·등장 효과·앵커)을 고쳐
-임시 저장·게시한다. 사이트 테마(색 2가지·배경 4종·한글 구글 폰트·모서리·버튼·여백, 프리셋 6개)는 `tenants.settings.site_theme` 에 두고 모든 페이지에 입힌다(`src/site/theme.js`, `site.css`). 편집기 화면은 Puck 의 부품(`Puck.Components/Outline/Preview/Fields`)으로 한국어 틀을 직접 짰다(휴대폰·태블릿·PC 미리보기, 되돌리기, Ctrl+S). 블록마다 직접 고른 배경·글자색과 기기별 숨기기, 올린 이미지 보관함(`/api/admin/site/images`), 머리·바닥 설정(위쪽 버튼·투명 머리·바닥 문구·SNS, `settings.site_layout`), 게시 전 미리보기(`/site/<slug>?preview=1`)가 있다. 게시할 때마다 판이 남아(페이지마다 30개) 되돌릴 수 있다. 첫 화면(`home`)을 게시하면 로그인하지 않은 방문자는
+임시 저장·게시한다. 사이트 테마(색 2가지·배경 4종·한글 구글 폰트·모서리·버튼·여백, 프리셋 6개)는 `tenants.settings.site_theme` 에 두고 모든 페이지에 입힌다(`src/site/theme.js`, `site.css`). 편집기 화면은 Puck 의 부품(`Puck.Components/Outline/Preview/Fields`)으로 한국어 틀을 직접 짰다(휴대폰·태블릿·PC 미리보기, 되돌리기, Ctrl+S). 블록마다 직접 고른 배경·글자색과 기기별 숨기기, 올린 이미지 보관함(`/api/admin/site/images`), 머리·바닥 설정(위쪽 버튼·투명 머리·바닥 문구·SNS, `settings.site_layout`), 게시 전 미리보기(`/site/<slug>?preview=1`)가 있다. 쉽게 꾸미기: 미리보기의 글을 두 번 눌러 그 자리에서 고치고(`blocks.jsx` 의 `E`, 편집기에서만), 왼쪽 블록을 누르면 고른 블록 뒤에 추가되며, 오른쪽 '디자인' 묶음은 접혀 있다. 새 페이지는 '도우미'(분야·이름·소개·대상·강점·색·넣을 것 → `site/wizard.js` 의 `buildPage`), 'AI'(`POST /api/admin/site/ai-draft`, 기관당 하루 10번, AI 는 글만 쓰고 후기·숫자는 지어내지 않음, 블록은 `buildFromAI`), '템플릿' 중에서 시작한다. 게시할 때마다 판이 남아(페이지마다 30개) 되돌릴 수 있다. 첫 화면(`home`)을 게시하면 로그인하지 않은 방문자는
 `/` 에서 그 화면을, 다른 페이지는 `/site/<slug>` 에서 본다(`/api/site/*`, 로그인 불필요). 서버는 블록 종류·글 길이·주소(http(s)·사이트 안 경로,
 영상은 유튜브·비메오만)를 다시 검사한다(`services/site.py`). 기능이 끝나면 페이지는 지우지 않고 공개 화면만 기본(로그인) 화면으로 돌아간다. 운영자 계약 기관은 키를 넣지 않으면 예전처럼 운영자 키를 쓴다.
 
@@ -131,7 +131,7 @@ npm run dev                                          # http://localhost:5200/?te
 ## 시험
 
 ```bash
-cd lms/backend && .venv/Scripts/python -m pytest          # 137개
+cd lms/backend && .venv/Scripts/python -m pytest          # 138개
 .venv/Scripts/python tools/loadtest.py --password ...       # 실행 중인 서버에 부하 시험
 ```
 

@@ -290,3 +290,9 @@ export const config = {
       defaultProps: { size: "m", line: "none" }, render: B.Spacer },
   },
 };
+
+// 편집기 미리보기: 블록마다 자기 id 를 알려 줘서 화면의 글을 두 번 눌러 바로 고칠 수 있게 한다(blocks.jsx 의 E)
+for (const c of Object.values(config.components)) {
+  const R = c.render;
+  c.render = (props) => <B.IdCtx.Provider value={props.id}><R {...props} /></B.IdCtx.Provider>;
+}

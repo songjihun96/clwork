@@ -4,7 +4,8 @@ import { Card, DataTable, Empty, Loading, Modal, Page, useAction, useAsync } fro
 import { api } from "../../lib/api";
 import { dt, rel, won } from "../../lib/format";
 import { TEMPLATES } from "../../site/templates";
-import { DEFAULT_THEME, themeVars } from "../../site/theme";
+import { DEFAULT_THEME, PRESETS, themeVars } from "../../site/theme";
+import { buildFromAI, buildPage, emptyAnswers, FIELDS, PARTS } from "../../site/wizard";
 import { ThemePanel, ThemeSample } from "../../site/ThemePanel";
 
 function Versions({ page, onClose, onRestored }) {
@@ -21,10 +22,51 @@ function Versions({ page, onClose, onRestored }) {
   );
 }
 
-// 새 페이지: 템플릿을 고르고 이름·주소를 정한다
+// 새 페이지: 세 가지로 시작한다
+//  도우미  몇 가지만 답하면 완성된 첫 화면(분야·이름·한 줄 소개·대상·강점·색·넣을 것)
+//  AI      말로 적은 설명으로 글을 써 준다(글만 AI, 배치·주소는 정해진 틀)
+//  템플릿  디자이너 템플릿이나 빈 페이지
+function WizardForm({ a, setA }) {
+  const set = (k) => (e) => setA({ ...a, [k]: e.target.value });
+  const F = FIELDS.find((x) => x.key === a.field);
+  const presetKey = a.preset || F?.preset;
+  return (
+    <div className="sb-wiz">
+      <div className="field"><span>1. 어떤 강의인가요?</span>
+        <div className="sb-seg wrap">{FIELDS.map((x) => <button key={x.key} type="button" className={a.field === x.key ? "on" : ""} onClick={() => setA({ ...a, field: x.key, preset: "" })}>{x.label}</button>)}</div></div>
+      <div className="form-grid">
+        <label className="field"><span>2. 강사·브랜드 이름</span><input className="input" value={a.name} onChange={set("name")} placeholder="예: 김코딩 클래스" maxLength={40} /></label>
+        <label className="field"><span>3. 한 줄 소개(큰 제목)</span><input className="input" value={a.headline} onChange={set("headline")} placeholder={F?.title.replace(/==/g, "")} maxLength={60} />
+          <span className="hint">강조할 낱말은 ==이렇게== 감싸면 색이 바뀝니다.</span></label>
+        <label className="field full"><span>4. 누구를 위한 강의인가요?</span><input className="input" value={a.audience} onChange={set("audience")} placeholder="예: 코딩이 처음인 직장인" maxLength={60} /></label>
+      </div>
+      <div className="field"><span>5. 강점 세 가지(비우면 분야에 맞는 예시)</span>
+        <div className="form-grid c3">{[0, 1, 2].map((i) => <input key={i} className="input" value={a.strengths[i]} maxLength={30} placeholder={F?.feats[i]?.[1]}
+          onChange={(e) => { const st = [...a.strengths]; st[i] = e.target.value; setA({ ...a, strengths: st }); }} />)}</div></div>
+      <div className="field"><span>6. 분위기(색·글꼴)</span>
+        <div className="sb-presets">{PRESETS.map((x) => (
+          <button key={x.key} type="button" className={`sb-preset ${presetKey === x.key ? "on" : ""}`} onClick={() => setA({ ...a, preset: x.key })} aria-pressed={presetKey === x.key}>
+            <i style={{ background: `linear-gradient(135deg, ${x.theme.primary}, ${x.theme.accent})` }} />{x.label}</button>))}</div></div>
+      <div className="field"><span>7. 넣을 것</span>
+        <div className="row" style={{ flexWrap: "wrap", gap: "6px 14px" }}>{PARTS.map(([k, l]) => (
+          <label key={k} className="check"><input type="checkbox" checked={a.parts.includes(k)}
+            onChange={(e) => setA({ ...a, parts: e.target.checked ? [...a.parts, k] : a.parts.filter((x) => x !== k) })} /> {l}</label>))}</div></div>
+      {a.parts.includes("contact") && (
+        <div className="form-grid">
+          <label className="field"><span>문의 전화(선택)</span><input className="input" value={a.phone} onChange={set("phone")} maxLength={30} /></label>
+          <label className="field"><span>문의 이메일(선택)</span><input className="input" value={a.email} onChange={set("email")} maxLength={80} /></label>
+        </div>)}
+    </div>
+  );
+}
+
 function NewPage({ home, onClose, onMade }) {
+  const [mode, setMode] = useState(home ? "wizard" : "template");
   const [tpl, setTpl] = useState(home ? "launch" : "blank");
   const [f, setF] = useState({ title: home ? "홈" : "", slug: home ? "home" : "", in_menu: true });
+  const [ans, setAns] = useState(emptyAnswers);
+  const [prompt, setPrompt] = useState("");
+  const [aiLeft, setAiLeft] = useState(null);
   const [useTheme, setUseTheme] = useState(true);
   const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -33,30 +75,54 @@ function NewPage({ home, onClose, onMade }) {
     setBusy(true);
     setErr(null);
     try {
-      const body = { ...f, slug: f.slug.trim().toLowerCase(), data: T.data(), theme: useTheme && T.theme ? T.theme : null };
-      body.data.root.props.title = f.title;
+      let built;
+      if (mode === "wizard") built = buildPage(ans);
+      else if (mode === "ai") {
+        const r = await api.post("/api/admin/site/ai-draft", { prompt });
+        setAiLeft(r.left);
+        built = buildFromAI(r.draft);
+      } else built = { data: T.data(), theme: T.theme };
+      const body = { ...f, slug: f.slug.trim().toLowerCase(), data: built.data, theme: useTheme && built.theme ? built.theme : null };
+      if (mode !== "ai" || !home) body.data.root.props.title = f.title;
       const p = await api.post("/api/admin/site/pages", body);
       onMade(p);
     } catch (e) { setErr(e.message); setBusy(false); }
   };
+  const okToGo = f.title.trim() && f.slug.trim() && (mode !== "ai" || prompt.trim().length >= 10);
   return (
     <Modal title={home ? "첫 화면 만들기" : "페이지 추가"} wide onClose={onClose}
-      footer={<><button className="btn" onClick={onClose}>취소</button><button className="btn primary" disabled={busy || !f.title.trim() || !f.slug.trim()} onClick={go}>{busy ? "만드는 중…" : "만들고 편집"}</button></>}>
+      footer={<><button className="btn" onClick={onClose}>취소</button><button className="btn primary" disabled={busy || !okToGo} onClick={go}>
+        {busy ? (mode === "ai" ? "AI 가 쓰는 중… (30초쯤)" : "만드는 중…") : "만들고 편집"}</button></>}>
       {err && <div className="alert bad" role="alert">{err}</div>}
-      <div className="field"><span>템플릿</span>
-        <div className="sb-tpls">{TEMPLATES.map((x) => {
-          const v = themeVars(x.theme || DEFAULT_THEME);
-          return (
-            <button key={x.key} type="button" className={`sb-tpl ${tpl === x.key ? "on" : ""}`} onClick={() => setTpl(x.key)} aria-pressed={tpl === x.key}>
-              <div className="sb-tpl-art" style={{ background: x.theme ? `linear-gradient(135deg, ${x.theme.primary}, ${x.theme.accent})` : v["--sb-surface"], fontFamily: v["--sb-font-head"] }}>
-                {x.theme ? <><i style={{ background: v["--sb-bg"] }} /><i style={{ background: v["--sb-bg"], width: "60%" }} /><i style={{ background: v["--sb-bg"], width: "40%" }} /></> : "+"}
-              </div>
-              <b>{x.name}</b><span className="small muted">{x.desc}</span>
-            </button>
-          );
-        })}</div>
+      <div className="sb-modes" role="tablist">
+        {[["wizard", "도우미로 만들기", "몇 가지만 답하면 완성"], ["ai", "AI로 만들기", "말로 설명하면 글을 써 줌"], ["template", "템플릿 고르기", "디자인 골라 시작"]].map(([k, t, d]) => (
+          <button key={k} type="button" role="tab" aria-selected={mode === k} className={mode === k ? "on" : ""} onClick={() => setMode(k)}><b>{t}</b><span>{d}</span></button>))}
       </div>
-      {T?.theme && <label className="check"><input type="checkbox" checked={useTheme} onChange={(e) => setUseTheme(e.target.checked)} /> 이 템플릿의 색·글꼴도 사이트 테마로 쓰기</label>}
+      {mode === "wizard" && <WizardForm a={ans} setA={setAns} />}
+      {mode === "ai" && (
+        <div className="sb-ai">
+          <label className="field"><span>어떤 강의 사이트인지 자유롭게 적어 주세요</span>
+            <textarea className="input" rows={6} value={prompt} onChange={(e) => setPrompt(e.target.value)} maxLength={1500}
+              placeholder={"예: 30대 직장인을 위한 엑셀 실무 강의예요. 회사 자료로 바로 따라 하는 게 강점이고, 퇴근 후 30분씩 듣는 구성이에요.\n강사는 대기업 재무팀 10년 경력. 차분하고 믿음 가는 느낌이면 좋겠어요. 가격은 1개월 39,000원, 3개월 99,000원."} />
+            <span className="hint">대상·강점·강사 경력·가격·원하는 분위기를 적을수록 잘 써 줍니다. AI 는 적어 준 사실만 쓰고, 후기·수강생 수 같은 숫자는 지어내지 않습니다(후기 자리는 비워 둡니다).</span></label>
+          <p className="small muted">AI 로 만들기는 하루 10번까지입니다{aiLeft !== null ? ` (오늘 ${aiLeft}번 남음)` : ""}. 만든 뒤 편집기에서 무엇이든 고칠 수 있어요.</p>
+        </div>)}
+      {mode === "template" && <>
+        <div className="field"><span>템플릿</span>
+          <div className="sb-tpls">{TEMPLATES.map((x) => {
+            const v = themeVars(x.theme || DEFAULT_THEME);
+            return (
+              <button key={x.key} type="button" className={`sb-tpl ${tpl === x.key ? "on" : ""}`} onClick={() => setTpl(x.key)} aria-pressed={tpl === x.key}>
+                <div className="sb-tpl-art" style={{ background: x.theme ? `linear-gradient(135deg, ${x.theme.primary}, ${x.theme.accent})` : v["--sb-surface"], fontFamily: v["--sb-font-head"] }}>
+                  {x.theme ? <><i style={{ background: v["--sb-bg"] }} /><i style={{ background: v["--sb-bg"], width: "60%" }} /><i style={{ background: v["--sb-bg"], width: "40%" }} /></> : "+"}
+                </div>
+                <b>{x.name}</b><span className="small muted">{x.desc}</span>
+              </button>
+            );
+          })}</div>
+        </div>
+      </>}
+      {(mode !== "template" || T?.theme) && <label className="check" style={{ marginTop: 8 }}><input type="checkbox" checked={useTheme} onChange={(e) => setUseTheme(e.target.checked)} /> 고른 색·글꼴을 사이트 테마로 쓰기</label>}
       <div className="form-grid" style={{ marginTop: 10 }}>
         <label className="field"><span>페이지 이름 *</span><input className="input" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></label>
         <label className="field"><span>주소(영문) *</span><input className="input mono" value={f.slug} disabled={home} onChange={(e) => setF({ ...f, slug: e.target.value })} placeholder="about → /site/about" /></label>

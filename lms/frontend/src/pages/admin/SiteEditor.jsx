@@ -5,11 +5,11 @@
 // '임시 저장'은 편집 중인 것만, '게시'를 눌러야 방문자에게 보인다. '미리보기'는 게시 전 모습을 새 창으로.
 import { createUsePuck, Puck } from "@measured/puck";
 import "@measured/puck/puck.css";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Loading, Modal } from "../../components/ui";
 import { api } from "../../lib/api";
-import { Themed } from "../../site/blocks";
+import { EditCtx, Themed } from "../../site/blocks";
 import { config as baseConfig } from "../../site/editorConfig";
 import { ThemePanel, ThemeSample } from "../../site/ThemePanel";
 import { DEFAULT_THEME } from "../../site/theme";
@@ -34,10 +34,39 @@ function DrawerItem({ children, name }) {
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); add(); } }}>{children}</div>
   );
 }
-const OVERRIDES = { drawerItem: DrawerItem };
+// 오른쪽 설정 칸: 글·사진 같은 '내용'을 먼저, 배경·여백·효과 같은 '디자인'은 접어 둔다
+function ObjectField({ children, name, field }) {
+  if (name !== "style") return children;
+  return (
+    <details className="se-design">
+      <summary>{field?.label || "디자인"} <span>배경·글자색·여백·너비·정렬·효과·숨기기</span></summary>
+      {children}
+    </details>
+  );
+}
+const OVERRIDES = { drawerItem: DrawerItem, fieldTypes: { object: ObjectField } };
+
+// a.b.0.c 경로에 값 넣기(원본은 그대로 두고 새 객체)
+function setIn(obj, path, val) {
+  const [k, ...rest] = path.split(".");
+  const key = /^\d+$/.test(k) ? Number(k) : k;
+  const cur = obj?.[key];
+  const next = rest.length ? setIn(cur ?? (/^\d+$/.test(rest[0]) ? [] : {}), rest.join("."), val) : val;
+  if (Array.isArray(obj)) { const c = [...obj]; c[key] = next; return c; }
+  return { ...(obj || {}), [key]: next };
+}
+
+// Puck 안쪽에서 편집 API 를 바깥(EditCtx)으로 건네준다
+function PuckBridge({ apiRef }) {
+  const getItemById = usePuckS((s) => s.getItemById);
+  const getSelectorForId = usePuckS((s) => s.getSelectorForId);
+  const dispatch = usePuckS((s) => s.dispatch);
+  apiRef.current = { getItemById, getSelectorForId, dispatch };
+  return null;
+}
 const DEVICES = [["mobile", "휴대폰", 390], ["tablet", "태블릿", 820], ["desktop", "PC", null]];
 
-function Shell({ page, dirty, busy, onExit, onSave, onTheme, onPreview }) {
+function Shell({ page, dirty, busy, onExit, onSave, onTheme, onPreview, apiRef }) {
   const [tab, setTab] = useState("blocks");
   const [device, setDevice] = useState("desktop");
   const history = usePuckS((s) => s.history);
@@ -57,6 +86,7 @@ function Shell({ page, dirty, busy, onExit, onSave, onTheme, onPreview }) {
 
   return (
     <div className="se">
+      <PuckBridge apiRef={apiRef} />
       <header className="se-top">
         <button type="button" className="se-ghost" onClick={onExit} title="사이트 꾸미기 목록으로">← 나가기</button>
         <div className="se-title"><b>{page.title}</b><span>{page.slug === "home" ? "첫 화면" : `/site/${page.slug}`}{dirty ? " · 저장 안 됨" : " · 저장됨"}</span></div>
@@ -93,7 +123,7 @@ function Shell({ page, dirty, busy, onExit, onSave, onTheme, onPreview }) {
           <b>{label ? `${label}` : "페이지 설정"}</b>
           {selected && <button type="button" className="se-ghost" onClick={() => dispatch({ type: "setUi", ui: { itemSelector: null } })}>페이지 설정으로</button>}
         </div>
-        {!selected && <p className="se-hint">미리보기에서 블록을 누르면 여기서 글·사진·디자인을 고칩니다.</p>}
+        {!selected && <p className="se-hint">미리보기에서 블록을 누르면 여기서 글·사진·디자인을 고칩니다. 글자는 미리보기에서 <b>두 번 눌러</b> 바로 고칠 수도 있어요.</p>}
         <div className="se-scroll"><Puck.Fields /></div>
       </aside>
     </div>
@@ -111,6 +141,15 @@ export function SiteEditor() {
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const latest = useRef(null);
+  const apiRef = useRef(null);
+  // 미리보기에서 글을 두 번 눌러 고친 값을 그 블록에 넣는다(되돌리기 기록에도 남는다)
+  const editText = useCallback((id, path, value) => {
+    const a = apiRef.current;
+    const item = a?.getItemById(id);
+    const sel = a?.getSelectorForId(id);
+    if (!item || !sel) return;
+    a.dispatch({ type: "replace", destinationIndex: sel.index, destinationZone: sel.zone, data: { ...item, props: setIn(item.props, path, value) } });
+  }, []);
 
   useEffect(() => {
     api.get(`/api/admin/site/pages/${id}`).then((p) => {
@@ -167,11 +206,13 @@ export function SiteEditor() {
   return (
     <div className="sb-editor">
       {msg && <div className={`sb-editor-msg ${msg.bad ? "bad" : ""}`} role="status">{msg.text}</div>}
+      <EditCtx.Provider value={editText}>
       <Puck config={config} data={page.draft} overrides={OVERRIDES} onChange={(d) => { latest.current = d; setDirty(true); }} onPublish={() => save(true)}>
-        <Shell page={page} dirty={dirty} busy={busy} onSave={save} onPreview={preview}
+        <Shell page={page} dirty={dirty} busy={busy} onSave={save} onPreview={preview} apiRef={apiRef}
           onTheme={() => setDraftTheme({ ...theme })}
           onExit={() => { if (!dirty || confirm("저장하지 않은 변경이 있습니다. 나갈까요?")) nav("/admin/site"); }} />
       </Puck>
+      </EditCtx.Provider>
       {draftTheme && (
         <Modal title="사이트 테마" wide onClose={() => setDraftTheme(null)}
           footer={<><button className="btn" onClick={() => setDraftTheme(null)}>취소</button><button className="btn primary" onClick={saveTheme}>테마 저장</button></>}>

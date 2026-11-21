@@ -226,3 +226,41 @@ def test_layout_preview_and_image_library(client):
     assert adm.delete(f"/api/admin/site/images/{name}").status_code == 200
     assert adm.get("/api/admin/site/images").json()["items"] == []
     assert Api(client, slug).get(f"/api/site/images/{name}").status_code == 404
+
+
+def test_ai_draft(client, monkeypatch):
+    import json
+    from app.api import site as site_api
+    from app.services import ai
+    seen = {}
+
+    def provider(feature, system, prompt, schema):
+        seen.update(feature=feature, prompt=prompt, schema=schema)
+        out = {"preset": "nope", "page_title": "엑셀 교실", "sections": ["features", "courses", "bogus", "cta"],
+               "hero": {"eyebrow": "직장인", "title": "엑셀을 ==쉽게==", "subtitle": "퇴근 후 30분", "button_text": "강의 보기"},
+               "features": {"title": "달라요", "items": [{"icon": "📊", "title": "실무 예제", "body": "회사 자료로"}]},
+               "steps": {"title": "진행", "items": [{"title": "기초", "body": "함수"}]},
+               "profile": {"role": "INSTRUCTOR", "bio": "엑셀 강의", "career": ""},
+               "price": {"items": [{"name": "기본", "price": "00,000원", "period": "/ 1개월", "features": "전 강의"}]},
+               "faq": {"items": [{"q": "초보도?", "a": "네"}]},
+               "cta": {"title": "지금 ==시작==", "body": "한 문장", "button_text": "시작"}}
+        return json.dumps(out, ensure_ascii=False), {"input_tokens": 500, "output_tokens": 400}, "test-model"
+
+    ai.set_test_provider(provider)
+    try:
+        slug, adm = _instructor(client, builder=False)
+        assert adm.post("/api/admin/site/ai-draft", json={"prompt": "30대 직장인 대상 엑셀 실무 강의"}).status_code == 403  # 유료 기능
+        slug, adm = _instructor(client)
+        assert adm.post("/api/admin/site/ai-draft", json={"prompt": "짧음"}).status_code == 422
+        r = adm.post("/api/admin/site/ai-draft", json={"prompt": "30대 직장인 대상 엑셀 실무 강의, 차분한 느낌"})
+        assert r.status_code == 200, r.text
+        d = r.json()["draft"]
+        assert seen["feature"] == "site_page" and "엑셀 실무" in seen["prompt"] and seen["schema"]["additionalProperties"] is False
+        assert d["preset"] == "modern" and d["sections"] == ["features", "courses", "cta"] and d["hero"]["title"] == "엑셀을 ==쉽게=="
+        assert r.json()["left"] == site_api.AI_DRAFTS_PER_DAY - 1
+        # 하루 한도
+        monkeypatch.setattr(site_api, "AI_DRAFTS_PER_DAY", 1)
+        r = adm.post("/api/admin/site/ai-draft", json={"prompt": "30대 직장인 대상 엑셀 실무 강의"})
+        assert r.status_code == 400 and r.json()["error"]["code"] == "ai_daily_limit"
+    finally:
+        ai.set_test_provider(None)
