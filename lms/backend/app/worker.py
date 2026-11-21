@@ -136,6 +136,17 @@ def task_deposit_expire():
                               dedupe=f"deposit-expired:{o.id}", link="/billing?tab=orders")
                 n += 1
             db.commit()
+    # 강사가 운영자에게 내는 연회비 무통장입금
+    from .services import saas
+    with _platform() as db:
+        for o in saas.expire_deposits(db):
+            t = db.get(Tenant, o.tenant_id)
+            if t is not None:
+                for u in saas.tenant_admins(db, t):
+                    notify.notify(db, u, "saas.deposit_expired", {"site": t.name, "title": o.title},
+                                  dedupe=f"saas-deposit-expired:{o.id}:{u.id}", link="/admin/plan")
+            n += 1
+        db.commit()
     return f"입금 기한 지난 주문 {n}건 취소"
 
 

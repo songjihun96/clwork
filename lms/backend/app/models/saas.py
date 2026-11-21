@@ -64,9 +64,9 @@ class PlatformOrder(IdMixin, TimestampMixin, Base):
     period_start: Mapped[Optional[datetime]]
     period_end: Mapped[Optional[datetime]]
     amount: Mapped[int] = mapped_column(Integer)
-    # pending|paid|failed|canceled|refunded
+    # pending|awaiting_deposit|paid|failed|canceled|refunded
     status: Mapped[str] = mapped_column(String(20), default="pending", index=True)
-    provider: Mapped[str] = mapped_column(String(20))  # toss|mock
+    provider: Mapped[str] = mapped_column(String(20))  # toss|mock|bank(운영자 계좌 무통장입금)
     payment_key: Mapped[Optional[str]] = mapped_column(String(200), unique=True)
     method: Mapped[Optional[str]] = mapped_column(String(40))
     paid_at: Mapped[Optional[datetime]]

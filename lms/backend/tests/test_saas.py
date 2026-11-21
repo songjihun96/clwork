@@ -326,3 +326,52 @@ def test_refund_rules_and_platform_refund(client):
     # 부가 기능 주문 따로 환불(0원 = 결제사 취소 없이 기간만 정리)
     r = client.post(f"/api/platform/saas-orders/{a['id']}/refund", json={"amount": 0, "reason": "정리"}, headers=h)
     assert r.status_code == 200 and r.json()["status"] == "refunded"
+
+
+def test_bank_transfer_annual_fee(client):
+    h = _root(client)
+    slug, api, _ = _start(client, "pay")
+    # 계좌를 안 켜면 무통장입금 없음
+    client.put("/api/platform/saas-bank", json={"enabled": False}, headers=h)
+    assert api.get("/api/saas/billing").json()["payment"]["bank"] is None
+    r = api.post("/api/saas/orders", json={"kind": "plan", "provider": "bank"})
+    assert r.status_code == 503
+    # 칸이 비면 켤 수 없다
+    assert client.put("/api/platform/saas-bank", json={"enabled": True, "bank_name": "국민"}, headers=h).status_code == 400
+    r = client.put("/api/platform/saas-bank", json={"enabled": True, "bank_name": "국민은행", "account_no": "123-45-6789",
+                                                     "holder": "우리동네소프트", "deposit_days": 5}, headers=h)
+    assert r.status_code == 200, r.text
+    try:
+        pay = api.get("/api/saas/billing").json()["payment"]
+        assert pay["bank"]["account_no"] == "123-45-6789"
+        assert "bank" not in client.get("/api/saas/plans").json().get("payment", {})  # 공개 요금표엔 계좌 없음
+        r = api.post("/api/saas/orders", json={"kind": "plan", "provider": "bank", "depositor_name": "김강사"})
+        assert r.status_code == 200, r.text
+        o = r.json()
+        assert o["status"] == "awaiting_deposit" and o["deposit"]["depositor"] == "김강사" and o["deposit"]["holder"] == "우리동네소프트"
+        # 입금 전엔 계속 잠김, 두 번째 신청은 막힘
+        assert api.get("/api/saas/billing").json()["state"] == "unpaid"
+        assert api.post("/api/saas/orders", json={"kind": "plan", "provider": "bank"}).status_code == 409
+        # 강사가 취소 → 다시 신청
+        assert api.post(f"/api/saas/orders/{o['id']}/cancel").json()["status"] == "canceled"
+        o = api.post("/api/saas/orders", json={"kind": "plan", "provider": "bank"}).json()
+        assert o["deposit"]["depositor"] == "김강사"  # 비우면 관리자 이름
+        # 기관 관리자는 입금 확인 못 함
+        assert api.post(f"/api/platform/saas-orders/{o['id']}/confirm-deposit").status_code in (401, 403)
+        # 기한이 지나면 워커가 취소 → 운영자가 늦은 입금을 확인하면 되살아난다
+        with db_session(None) as s:
+            po = s.get(PlatformOrder, o["id"])
+            gone = saas.expire_deposits(s, utcnow() + timedelta(days=6))
+            assert [x.id for x in gone] == [o["id"]] and po.status == "canceled"
+            s.commit()
+        r = client.post(f"/api/platform/saas-orders/{o['id']}/confirm-deposit", headers=h)
+        assert r.status_code == 200, r.text
+        assert r.json()["status"] == "paid" and r.json()["method"] == "무통장입금"
+        b = api.get("/api/saas/billing").json()
+        assert b["state"] == "active" and 364 <= b["days_left"] <= 365
+        assert api.post("/api/admin/courses", json={"title": "입금 뒤"}).status_code == 200
+        # 무통장 결제 환불은 결제사 호출 없이 기록만
+        r = client.post(f"/api/platform/saas-orders/{o['id']}/refund", json={"amount": 250000, "reason": "계좌로 돌려줌"}, headers=h)
+        assert r.status_code == 200 and r.json()["status"] == "refunded"
+    finally:
+        client.put("/api/platform/saas-bank", json={"enabled": False}, headers=h)

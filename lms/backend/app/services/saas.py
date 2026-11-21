@@ -289,6 +289,59 @@ def apply_refund(db, o: PlatformOrder, amount: int, reason: str, now: Optional[d
         apply_limits(db, t)
 
 
+# ── 연회비 무통장입금(운영자 계좌) ─────────────────────────────
+BANK_KEY = "saas_bank"          # platform_settings 에 운영자 계좌를 둔다(플랫폼 화면 '요금제'에서 고침)
+DEFAULT_DEPOSIT_DAYS = 7
+
+
+def bank_settings(db, include_off: bool = False) -> Optional[dict]:
+    """운영자 입금 계좌. 꺼져 있거나 칸이 비면 None(무통장입금을 보이지 않는다)."""
+    from ..models import PlatformSetting
+    row = db.scalar(select(PlatformSetting).where(PlatformSetting.key == BANK_KEY))
+    v = dict((row.value if row else None) or {})
+    v.setdefault("deposit_days", DEFAULT_DEPOSIT_DAYS)
+    v.setdefault("enabled", False)
+    if include_off:
+        return v
+    if not (v.get("enabled") and v.get("bank_name") and v.get("account_no") and v.get("holder")):
+        return None
+    return {k: v[k] for k in ("bank_name", "account_no", "holder", "deposit_days")}
+
+
+def deposit_info(o: PlatformOrder) -> Optional[dict]:
+    d = (o.meta or {}).get("deposit")
+    return dict(d) if d else None
+
+
+def confirm_deposit(db, o: PlatformOrder, now: Optional[datetime] = None) -> None:
+    """운영자가 통장에서 입금을 확인했을 때. 주문 때 '오늘부터'였던 기간은 입금 확인일부터로 옮긴다
+    (미리 낸 다음 해처럼 시작일이 정해진 기간은 그대로 이어 붙인다)."""
+    now = now or utcnow()
+    if o.status not in ("awaiting_deposit", "canceled") or o.provider != "bank":
+        raise bad_request("입금을 기다리는 무통장입금 주문이 아닙니다.")
+    if o.period_start and o.created_at and o.period_start <= o.created_at + timedelta(minutes=5) and o.period_start < now:
+        if o.kind == "plan":
+            length = (o.period_end - o.period_start) if o.period_end else timedelta(days=365)
+            o.period_start, o.period_end = now, now + length
+        else:
+            o.period_start = now
+    o.failure_reason = None
+    mark_paid(db, o, {"method": "무통장입금"}, None)
+
+
+def expire_deposits(db, now: Optional[datetime] = None) -> list:
+    """입금 기한이 지난 연회비 주문을 취소한다(늦게 들어온 입금은 운영자가 '입금 확인'으로 되살린다)."""
+    now = now or utcnow()
+    out = []
+    for o in db.scalars(select(PlatformOrder).where(PlatformOrder.status == "awaiting_deposit")):
+        due = (deposit_info(o) or {}).get("due_at")
+        if due and datetime.fromisoformat(due) < now:
+            o.status, o.failure_reason = "canceled", "입금 기한 지남"
+            out.append(o)
+    db.flush()
+    return out
+
+
 def tenant_admins(db, t: Tenant) -> list:
     """기관 관리자(연회비 안내를 받을 사람). 플랫폼 범위 세션에서도 쓸 수 있게 기관을 직접 건다."""
     role_ids = list(db.scalars(select(Role.id).where(Role.tenant_id == t.id, Role.key == "tenant_admin")))

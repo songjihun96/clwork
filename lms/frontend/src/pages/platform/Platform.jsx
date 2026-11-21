@@ -238,7 +238,7 @@ function Plans() {
   const { data, loading, reload } = useAsync(() => api.get("/api/platform/plans"), []);
   const [edit, setEdit] = useState(null);
   const [addon, setAddon] = useState(null);
-  if (loading) return <Loading />;
+  if (loading || !data) return <Loading />;
   const planFields = (isNew) => [
     ...(isNew ? [{ name: "key", label: "코드(영문, 예: basic)", required: true }] : []),
     { name: "name", label: "이름", required: true }, { name: "annual_price", label: "연회비(원)", type: "number", required: true },
@@ -274,11 +274,35 @@ function Plans() {
         { key: "annual_price", label: "1년 가격", num: true, render: (r) => won(r.annual_price) }, { key: "storage_mb", label: "용량", num: true, render: (r) => (r.storage_mb ? bytes(r.storage_mb * 1048576) : "-") },
         { key: "max_quantity", label: "최대", num: true }, { key: "active", label: "", render: (r) => (r.active ? <span className="badge good">판매</span> : <span className="badge">숨김</span>) },
         { key: "act", label: "", render: (r) => <button className="btn sm" onClick={() => setAddon(r)}>고치기</button> }]} empty="부가 기능이 없습니다" /></Card>
+      <SaasBankCard />
       {edit && <FormModal title={edit.id ? `요금제 고치기: ${edit.name}` : "요금제 추가"} wide initial={edit} onClose={() => setEdit(null)}
         onSubmit={save(edit.id ? `/api/platform/plans/${edit.id}` : "/api/platform/plans", !edit.id)} fields={planFields(!edit.id)} />}
       {addon && <FormModal title={addon.id ? `부가 기능 고치기: ${addon.name}` : "부가 기능 추가"} wide initial={addon} onClose={() => setAddon(null)}
         onSubmit={save(addon.id ? `/api/platform/addons/${addon.id}` : "/api/platform/addons", !addon.id)} fields={addonFields(!addon.id)} />}
     </>
+  );
+}
+
+// 강사가 연회비를 무통장입금할 운영자 계좌
+function SaasBankCard() {
+  const { data, reload } = useAsync(() => api.get("/api/platform/saas-bank"), []);
+  const [f, setF] = useState(null);
+  const [run, busy] = useAction();
+  useEffect(() => { if (data) setF(data); }, [data]);
+  if (!f) return null;
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
+  return (
+    <Card title="무통장입금 계좌(연회비)" className="mt" actions={<button className="btn sm primary" disabled={busy}
+      onClick={() => run(async () => { await api.put("/api/platform/saas-bank", { ...f, deposit_days: Number(f.deposit_days) || 7 }); reload(); }, "저장했습니다.")}>저장</button>}>
+      <p className="small muted">켜면 강사가 연회비·부가 기능을 이 계좌로 입금 신청할 수 있습니다. 통장에서 입금을 확인한 뒤 '연회비 결제'에서 '입금 확인'을 눌러야 이용 기간이 열립니다.</p>
+      <div className="form-grid">
+        <label className="check full"><input type="checkbox" checked={!!f.enabled} onChange={set("enabled")} /> 무통장입금 받기</label>
+        <label className="field"><span>은행</span><input className="input" value={f.bank_name || ""} onChange={set("bank_name")} placeholder="예: 국민은행" maxLength={40} /></label>
+        <label className="field"><span>계좌번호</span><input className="input mono" value={f.account_no || ""} onChange={(e) => setF({ ...f, account_no: e.target.value.replace(/[^0-9-]/g, "") })} placeholder="숫자와 - 만" maxLength={40} /></label>
+        <label className="field"><span>예금주</span><input className="input" value={f.holder || ""} onChange={set("holder")} maxLength={60} /></label>
+        <label className="field"><span>입금 기한(일)</span><input className="input" type="number" min={1} max={30} value={f.deposit_days ?? 7} onChange={set("deposit_days")} /></label>
+      </div>
+    </Card>
   );
 }
 
@@ -317,18 +341,28 @@ function SaasRefund({ o, onClose, onDone }) {
 function SaasOrders() {
   const list = usePagedList((f) => api.get(`/api/platform/saas-orders${qs({ ...f, size: 50 })}`), { status: "" });
   const [refund, setRefund] = useState(null);
+  const [run, busy] = useAction();
   return (
     <>
       <div className="page-head"><div><h1>연회비 결제</h1><p>기관(강사)이 운영자에게 낸 연회비·부가 기능 결제입니다. 환불은 각 줄의 '환불'에서 합니다(결제사 취소와 기간 정리가 함께 됩니다).</p></div></div>
       {list.data && <p className="small muted">최근 1년 결제 합계(환불 뺀 금액) {won(list.data.paid_365d)}</p>}
       <div className="toolbar"><select className="input" value={list.filters.status} onChange={(e) => list.setFilters({ ...list.filters, status: e.target.value })} aria-label="상태">
-        <option value="">모든 상태</option><option value="paid">결제 완료</option><option value="pending">대기</option><option value="failed">실패</option><option value="refunded">환불</option></select></div>
+        <option value="">모든 상태</option><option value="awaiting_deposit">입금 대기</option><option value="paid">결제 완료</option><option value="pending">대기</option><option value="failed">실패</option><option value="refunded">환불</option></select></div>
       <DataTable rows={list.data?.items} columns={[{ key: "created_at", label: "주문일", render: (o) => dt(o.created_at) }, { key: "tenant_name", label: "기관", render: (o) => <>{o.tenant_name} <span className="mono small muted">{o.tenant_slug}</span></> },
         { key: "title", label: "내용" }, { key: "amount", label: "금액", num: true, render: (o) => won(o.amount) },
         { key: "period", label: "기간", render: (o) => (o.period_start ? `${dt(o.period_start, false)} ~ ${dt(o.period_end, false)}` : "-") },
-        { key: "provider", label: "결제", render: (o) => (o.provider === "mock" ? "모의" : o.method || o.provider) }, { key: "status", label: "상태", render: (o) => <Status value={o.status} /> },
+        { key: "provider", label: "결제", render: (o) => (o.provider === "mock" ? "모의" : o.provider === "bank"
+          ? <>무통장{o.deposit && <span className="small muted" style={{ display: "block" }}>입금자 {o.deposit.depositor} · 기한 {dt(o.deposit.due_at, false)}</span>}</> : o.method || o.provider) }, { key: "status", label: "상태", render: (o) => <Status value={o.status} /> },
         { key: "note", label: "메모", render: (o) => <span className="small">{o.failure_reason || o.note || ""}</span> },
-        { key: "act", label: "", render: (o) => o.status === "paid" && <button className="btn sm" onClick={() => setRefund(o)}>환불</button> }]} empty="결제가 없습니다" />
+        { key: "act", label: "", render: (o) => (
+          <span className="row">
+            {o.status === "paid" && <button className="btn sm" onClick={() => setRefund(o)}>환불</button>}
+            {o.provider === "bank" && (o.status === "awaiting_deposit" || (o.status === "canceled" && o.failure_reason === "입금 기한 지남")) &&
+              <button className="btn sm primary" disabled={busy} onClick={() => confirm(`${o.tenant_name}의 ${won(o.amount)} 입금(입금자 ${o.deposit?.depositor || "-"})을 통장에서 확인했나요? 확인하면 이용 기간이 바로 열립니다.`)
+                && run(async () => { await api.post(`/api/platform/saas-orders/${o.id}/confirm-deposit`); list.reload(); }, "입금을 확인했습니다.")}>입금 확인</button>}
+            {o.status === "awaiting_deposit" && <button className="btn sm" disabled={busy} onClick={() => confirm("이 무통장입금 신청을 취소할까요?")
+              && run(async () => { await api.post(`/api/platform/saas-orders/${o.id}/cancel`); list.reload(); }, "취소했습니다.")}>취소</button>}
+          </span>) }]} empty="결제가 없습니다" />
       {refund && <SaasRefund o={refund} onClose={() => setRefund(null)} onDone={() => { setRefund(null); list.reload?.(); }} />}
       {list.data && <Pager page={list.page} size={50} total={list.data.total} onPage={list.setPage} />}
     </>

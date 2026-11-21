@@ -7,6 +7,7 @@
           POST /api/saas/quote            결제할 금액 미리 보기(서버가 계산)
           POST /api/saas/orders           주문 만들기 → 토스 결제창 값
           POST /api/saas/orders/confirm   결제사 승인으로 확정
+          (무통장입금: provider=bank → '입금 대기', 운영자가 플랫폼 화면에서 입금 확인하면 기간이 열린다)
 플랫폼    /api/platform/plans·addons·saas-orders(환불 금액 계산·환불)
 
 결제 확정 규칙은 학습자 결제(billing.py)와 같다: 금액은 주문 때 서버가 정하고, paid 는 결제사 승인 응답으로만.
@@ -48,9 +49,19 @@ def _addon_out(a: PlatformAddon) -> dict:
     return to_dict(a, exclude=("created_at", "updated_at"))
 
 
-def _payment_info() -> dict:
+def _payment_info(db: Optional[Session] = None) -> dict:
     st = payments.status()
-    return {"default": st["default"], "mock": st["mock"]["ready"], "toss_test_mode": st["toss"]["test_mode"]}
+    out = {"default": st["default"], "mock": st["mock"]["ready"], "toss_test_mode": st["toss"]["test_mode"]}
+    if db is not None:  # 운영자 입금 계좌는 로그인한 기관 관리자에게만
+        out["bank"] = saas.bank_settings(db)
+    return out
+
+
+def _order_out(o: PlatformOrder) -> dict:
+    d = to_dict(o, exclude=("payment_key", "meta"))
+    if o.provider == "bank":
+        d["deposit"] = saas.deposit_info(o)
+    return d
 
 
 # ── 공개 ───────────────────────────────────────────────────
@@ -191,8 +202,8 @@ def my_billing(p: Principal = Depends(require("tenant.settings", "billing.manage
                                                                .order_by(PlatformPlan.sort, PlatformPlan.id))],
                     "addons": [_addon_out(x) for x in db.scalars(select(PlatformAddon).where(PlatformAddon.active.is_(True))
                                                                  .order_by(PlatformAddon.sort, PlatformAddon.id))]},
-        "orders": [to_dict(o, exclude=("payment_key", "meta")) for o in orders],
-        "payment": _payment_info(),
+        "orders": [_order_out(o) for o in orders],
+        "payment": _payment_info(db),
     }
 
 
@@ -205,7 +216,8 @@ class QuoteIn(BaseModel):
 
 
 class OrderIn(QuoteIn):
-    provider: Optional[str] = Field(None, pattern="^(toss|mock)$")
+    provider: Optional[str] = Field(None, pattern="^(toss|mock|bank)$")
+    depositor_name: Optional[str] = Field(None, max_length=50)
 
 
 def _quote_out(q: dict) -> dict:
@@ -231,6 +243,8 @@ def create_order(body: OrderIn, request: Request, p: Principal = Depends(require
     if q["amount"] <= 0:
         raise bad_request("결제할 금액이 없습니다.")
     provider = body.provider or payments.default_provider()
+    if provider == "bank":
+        return _bank_order(db, t, p, q, body, request)
     if provider == "mock" and not payments.MOCK.ready():
         raise forbidden("모의 결제는 운영 환경에서 쓸 수 없습니다.")
     if provider == "toss" and not payments.TOSS.ready():
@@ -247,6 +261,44 @@ def create_order(body: OrderIn, request: Request, p: Principal = Depends(require
     else:
         out["mock_payment_key"] = payments.MOCK.new_key()
     return out
+
+
+def _bank_order(db: Session, t: Tenant, p: Principal, q: dict, body: OrderIn, request: Request) -> dict:
+    """운영자 계좌로 무통장입금: 주문을 '입금 대기'로 만들고, 운영자가 통장에서 확인하면 기간이 열린다."""
+    bank = saas.bank_settings(db)
+    if bank is None:
+        raise ApiError(503, "payment_unavailable", "무통장입금을 받지 않고 있습니다. 운영자에게 문의하세요.")
+    if db.scalar(select(PlatformOrder.id).where(PlatformOrder.tenant_id == t.id, PlatformOrder.status == "awaiting_deposit")):
+        raise conflict("입금을 기다리는 주문이 이미 있습니다. 그 주문에 입금하거나, 취소한 뒤 다시 신청해 주세요.")
+    depositor = (body.depositor_name or "").strip() or p.user.name
+    due = utcnow() + timedelta(days=int(bank["deposit_days"] or saas.DEFAULT_DEPOSIT_DAYS))
+    o = saas.new_order(db, t, p.id, q, "bank")
+    o.status, o.method = "awaiting_deposit", "무통장입금"
+    o.meta = {**(o.meta or {}), "deposit": {**bank, "depositor": depositor[:50], "due_at": due.isoformat()}}
+    audit(db, p, "saas.order", "platform_order", o.id, f"{o.title} {o.amount:,}원 무통장입금 신청", ip=client_ip(request))
+    ctx = {"site": t.name, "title": o.title, "amount": f"{o.amount:,}", "due": due.strftime("%Y-%m-%d"),
+           "bank": f"{bank['bank_name']} {bank['account_no']} ({bank['holder']})", "depositor": depositor}
+    for u in saas.tenant_admins(db, t):
+        notify.notify(db, u, "saas.awaiting_deposit", ctx, dedupe=f"saas-deposit:{o.id}:{u.id}", link="/admin/plan")
+    system_log("info", "payment", "연회비 무통장입금 신청 — 입금 확인 필요",
+               {"order": o.order_no, "amount": o.amount, "depositor": depositor}, t.id)
+    db.commit()
+    return _order_out(o)
+
+
+@router.post("/orders/{oid}/cancel")
+def cancel_order(oid: int, p: Principal = Depends(require("tenant.settings", "billing.manage")), db: Session = Depends(tenant_db)):
+    """입금 전인 무통장입금 신청을 강사가 취소한다."""
+    t = _me(db)
+    o = db.scalar(select(PlatformOrder).where(PlatformOrder.id == oid, PlatformOrder.tenant_id == t.id))
+    if o is None:
+        raise not_found("주문")
+    if o.status != "awaiting_deposit":
+        raise bad_request("입금 대기 중인 주문만 취소할 수 있습니다.")
+    o.status, o.failure_reason = "canceled", "신청자가 취소"
+    audit(db, p, "saas.order_cancel", "platform_order", o.id, f"{o.title} 무통장입금 신청 취소")
+    db.commit()
+    return _order_out(o)
 
 
 class ConfirmIn(BaseModel):
@@ -435,7 +487,7 @@ def p_orders(status: Optional[str] = None, page: int = 1, size: int = 50,
         if o.tenant_id not in names:
             t = db.get(Tenant, o.tenant_id)
             names[o.tenant_id] = (t.name, t.slug) if t else ("?", "?")
-        d = to_dict(o, exclude=("payment_key", "meta"))
+        d = _order_out(o)
         d["tenant_name"], d["tenant_slug"] = names[o.tenant_id]
         return d
 
@@ -473,7 +525,7 @@ def p_refund(oid: int, body: RefundIn, p: Principal = Depends(platform_admin), d
     q = saas.refund_quote(o)
     if body.amount > o.amount:
         raise bad_request("결제 금액보다 많이 환불할 수 없습니다.")
-    if body.amount > 0:
+    if body.amount > 0 and o.provider != "bank":
         ad = payments.MOCK if o.provider == "mock" else payments.TOSS
         if not ad.ready():
             raise bad_request("결제사 연결이 준비되지 않아 환불할 수 없습니다.")
@@ -493,3 +545,60 @@ def p_refund(oid: int, body: RefundIn, p: Principal = Depends(platform_admin), d
                           dedupe=f"saas-refund:{o.id}:{u.id}", link="/admin/plan")
     db.commit()
     return to_dict(o, exclude=("payment_key", "meta"))
+
+
+class BankIn(BaseModel):
+    enabled: bool = False
+    bank_name: str = Field("", max_length=40)
+    account_no: str = Field("", max_length=40, pattern=r"^[0-9-]*$")
+    holder: str = Field("", max_length=60)
+    deposit_days: int = Field(saas.DEFAULT_DEPOSIT_DAYS, ge=1, le=30)
+
+
+@platform_router.get("/saas-bank")
+def p_bank(p: Principal = Depends(platform_admin), db: Session = Depends(platform_db)):
+    return saas.bank_settings(db, include_off=True)
+
+
+@platform_router.put("/saas-bank")
+def p_bank_set(body: BankIn, p: Principal = Depends(platform_admin), db: Session = Depends(platform_db)):
+    from ..models import PlatformSetting
+    data = body.model_dump()
+    if data["enabled"] and not (data["bank_name"].strip() and data["account_no"].strip() and data["holder"].strip()):
+        raise bad_request("은행·계좌번호·예금주를 모두 적어야 무통장입금을 켤 수 있습니다.")
+    row = db.scalar(select(PlatformSetting).where(PlatformSetting.key == saas.BANK_KEY))
+    if row is None:
+        row = PlatformSetting(key=saas.BANK_KEY)
+        db.add(row)
+    row.value = {k: (v.strip() if isinstance(v, str) else v) for k, v in data.items()}
+    audit(db, p, "platform.saas_bank", "platform", None, f"연회비 입금 계좌 {'켬' if data['enabled'] else '끔'}", tenant_id=None)
+    db.commit()
+    return saas.bank_settings(db, include_off=True)
+
+
+@platform_router.post("/saas-orders/{oid}/confirm-deposit")
+def p_confirm_deposit(oid: int, p: Principal = Depends(platform_admin), db: Session = Depends(platform_db)):
+    """통장에 입금이 들어온 것을 확인했을 때. 기한이 지나 취소된 주문도 되살린다."""
+    o = _p_order(db, oid)
+    if o.status == "canceled" and o.failure_reason != "입금 기한 지남":
+        raise bad_request("취소된 주문입니다. 새로 신청하게 해 주세요.")
+    saas.confirm_deposit(db, o)
+    audit(db, p, "platform.saas_deposit", "platform_order", o.id, f"연회비 입금 확인 {o.order_no} {o.amount:,}원", tenant_id=o.tenant_id)
+    t = db.get(Tenant, o.tenant_id)
+    if t is not None:
+        for u in saas.tenant_admins(db, t):
+            notify.notify(db, u, "payment.paid", {"title": o.title, "amount": f"{o.amount:,}"}, dedupe=f"saas-paid:{o.id}:{u.id}",
+                          link="/admin/plan")
+    db.commit()
+    return _order_out(o)
+
+
+@platform_router.post("/saas-orders/{oid}/cancel")
+def p_cancel_order(oid: int, p: Principal = Depends(platform_admin), db: Session = Depends(platform_db)):
+    o = _p_order(db, oid)
+    if o.status != "awaiting_deposit":
+        raise bad_request("입금 대기 중인 주문만 취소할 수 있습니다.")
+    o.status, o.failure_reason = "canceled", "운영자가 취소"
+    audit(db, p, "platform.saas_order_cancel", "platform_order", o.id, f"연회비 무통장입금 신청 취소 {o.order_no}", tenant_id=o.tenant_id)
+    db.commit()
+    return _order_out(o)
