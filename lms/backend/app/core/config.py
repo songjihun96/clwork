@@ -17,6 +17,20 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent.parent
 load_dotenv(BACKEND_DIR / ".env")
 
 
+def _site_defaults() -> None:
+    """deploy/site.env(공개되는 사이트 정보: 운영자·검색 확인 코드)로 비어 있는 칸만 채운다.
+    .env 에 값이 있으면 그 값이 먼저. 테스트에서는 읽지 않는다(실제 운영자 정보가 섞이지 않게)."""
+    if os.getenv("APP_ENV") == "test":
+        return
+    from dotenv import dotenv_values
+    for k, v in dotenv_values(BACKEND_DIR.parent / "deploy" / "site.env").items():
+        if v and not (os.getenv(k) or "").strip():
+            os.environ[k] = v
+
+
+_site_defaults()
+
+
 def _env(name: str, default: str = "") -> str:
     # .env 에 "값  # 설명" 처럼 적어도 설명은 버린다.
     return (os.getenv(name, default) or "").split(" #", 1)[0].strip()
@@ -70,6 +84,23 @@ LOGIN_LOCK_MINUTES = _int("LOGIN_LOCK_MINUTES", 15)
 BASE_DOMAIN = _env("BASE_DOMAIN", "localhost").lower()
 # 개발·테스트에서 도메인 없이 기관을 고를 때 쓰는 기본값
 DEFAULT_TENANT = _env("DEFAULT_TENANT", "" if IS_PRODUCTION else "demo")
+
+# 공용 포털(BASE_DOMAIN 주소 자체)의 제목. 학습자가 여기서 기관을 골라 가입·로그인한다.
+PORTAL_TITLE = _env("PORTAL_TITLE", "온라인 학습")
+# 포털에서 소속 기관 없이 가입한 '일반 회원'이 들어가는 기관(없으면 처음 가입할 때 만든다)
+GENERAL_TENANT = _env("GENERAL_TENANT", "general")
+GENERAL_TENANT_NAME = _env("GENERAL_TENANT_NAME", "일반 회원")
+
+# ── 이용약관·개인정보 처리방침에 들어갈 운영자 정보(비우면 그 줄은 빠진다) ──
+SITE_OPERATOR = _env("SITE_OPERATOR")                    # 운영자(회사·기관) 이름
+SITE_OPERATOR_CEO = _env("SITE_OPERATOR_CEO")            # 대표자
+SITE_BIZ_NO = _env("SITE_BIZ_NO")                        # 사업자등록번호
+SITE_ADDRESS = _env("SITE_ADDRESS")                      # 주소
+SITE_CONTACT = _env("SITE_CONTACT")                      # 문의 이메일·전화
+SITE_HOSTING = _env("SITE_HOSTING")                      # 서버를 맡긴 곳(예: 네이버클라우드)
+PRIVACY_OFFICER = _env("PRIVACY_OFFICER")                # 개인정보 보호책임자(이름·직책)
+PRIVACY_OFFICER_CONTACT = _env("PRIVACY_OFFICER_CONTACT")  # 보호책임자 연락처
+LEGAL_EFFECTIVE_DATE = _env("LEGAL_EFFECTIVE_DATE", "2026-11-10")  # 약관·방침 시행일(고치면 바꾼다)
 
 CORS_ORIGINS = [o.strip() for o in _env("CORS_ORIGINS", "http://localhost:5200").split(",") if o.strip()]
 PUBLIC_BASE_URL = _env("PUBLIC_BASE_URL", "http://localhost:5200")

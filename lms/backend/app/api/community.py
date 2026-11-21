@@ -484,6 +484,12 @@ class ReviewIn(BaseModel):
 
 @router.get("/courses/{cid}/reviews")
 def reviews(cid: int, p: Principal = Depends(principal), db: Session = Depends(tenant_db)):
+    c = db.get(Course, cid)
+    if c is None or c.deleted_at:
+        raise not_found("강의")
+    if not (access.is_staff_for(p, cid) or access.enrollment_for_course(db, p.id, cid)
+            or (access.course_is_live(c) and c.visibility == "tenant")):
+        raise forbidden()
     rows = db.scalars(select(Review).where(Review.course_id == cid, Review.hidden.is_(False)).order_by(Review.id.desc())).all()
     dist = {i: 0 for i in range(1, 6)}
     for r in rows:

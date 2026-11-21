@@ -337,7 +337,7 @@ def test_api_keys_hr_sync_and_xapi(as_, client):
     assert len(r.json()["statements"]) == 1
     status = t.get("/api/admin/integrations").json()["items"]
     names = {i["name"]: i for i in status}
-    assert names["토스페이먼츠"]["status"] == "pending" and names["SCORM 1.2 / 2004"]["tested"] is False
+    assert names["온라인 결제"]["status"] == "pending" and names["SCORM 콘텐츠"]["status"] == "connected"
 
 
 def test_bulk_user_import(as_):
@@ -441,3 +441,26 @@ def test_platform_monitor_backup_and_worker(client):
     flush()
     logs = client.get("/api/platform/logs?source=player", headers=h).json()["items"]
     assert logs and logs[0]["message"].startswith("재생 오류")
+
+
+def test_tenant_admin_never_sees_server_setup_details(as_):
+    """기관 관리자 화면에는 환경변수 이름·모델·인프라 설정이 나가지 않는다(플랫폼 관리자만)."""
+    import json
+    adm = as_("admin")
+    leaks = ("_KEY", "_SECRET", "SMTP_", "CLIENT_ID", "VAPID", "STORAGE_BACKEND", "CDN", "whisper", "claude-", "gpt-")
+    for url in ("/api/admin/integrations", "/api/admin/ai/status", "/api/admin/products", "/api/admin/notifications/channels"):
+        r = adm.get(url)
+        assert r.status_code == 200, (url, r.text)
+        body = json.dumps(r.json(), ensure_ascii=False)
+        assert not [w for w in leaks if w in body], (url, [w for w in leaks if w in body])
+    names = [i["name"] for i in adm.get("/api/admin/integrations").json()["items"]]
+    assert "CDN" not in names and not any("S3" in n for n in names) and "AI 기능(학습 도우미·요약·문제 만들기)" in names
+
+
+def test_platform_console_has_detailed_integrations(client):
+    from conftest import PW
+    r = client.post("/api/platform/auth/login", json={"login_id": "root", "password": PW})
+    tok = r.json()["token"]
+    items = client.get("/api/platform/integrations", headers={"Authorization": f"Bearer {tok}"}).json()["items"]
+    assert any(i["requires"] and "ANTHROPIC_API_KEY" in i["requires"] for i in items if i["status"] == "pending") or \
+        any(i["name"] == "Anthropic API" for i in items)

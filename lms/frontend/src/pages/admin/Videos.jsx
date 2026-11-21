@@ -1,8 +1,9 @@
 // 관리자: 영상 업로드(조각·이어 올리기), 변환 상태, 자막(올리기·편집·AI 자동 생성·번역), 챕터, 영상 퀴즈, AI 요약.
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Card, DataTable, Empty, ErrorBox, FormModal, Loading, Modal, Page, Pager, Progress, Status, Tabs, useAction, useAsync, usePagedList } from "../../components/ui";
+import { Card, cleanQuestion, DataTable, Empty, ErrorBox, FormModal, Loading, Modal, Page, Pager, Progress, Status, Tabs, useAction, useAsync, usePagedList } from "../../components/ui";
 import { api, download, qs, withTenant } from "../../lib/api";
+import { useAuth } from "../../lib/auth";
 import { bytes, dt, hms, rel } from "../../lib/format";
 import { VideoHeatmap } from "./Dashboard";
 
@@ -12,80 +13,242 @@ const findResume = (file) => { try { return JSON.parse(localStorage.getItem(RESU
 const dropResume = (file) => { try { const m = JSON.parse(localStorage.getItem(RESUME_KEY) || "{}"); delete m[`${file.name}:${file.size}`]; localStorage.setItem(RESUME_KEY, JSON.stringify(m)); } catch { /* */ } };
 
 // 큰 영상을 조각으로 나눠 올린다. 끊기면 서버가 받은 위치부터 이어서 올린다(같은 파일을 다시 고르면 자동으로 이어짐).
-function Uploader({ videoId, onDone }) {
-  const [file, setFile] = useState(null);
-  const [title, setTitle] = useState("");
-  const [prog, setProg] = useState(null);
+// 차시 칸을 여러 개 만들어 칸마다 영상 파일을 넣고, 올리기 한 번으로 칸 순서대로 차시가 붙는다.
+// courseId 를 주면 그 강의 뒤쪽 차시로 바로 넣는다(강의 화면의 '영상 올려 차시 추가').
+// videoId 를 주면 기존 영상 파일만 바꾼다(강의 배치 없음, 한 개).
+const nameOf = (f) => f.name.replace(/\.[^.]+$/, "");
+
+async function sendFile(file, title, videoId, signal, onProgress, onNote) {
+  let uid = findResume(file);
+  let off = 0, chunk = 8 * 1024 * 1024;
+  if (uid) {
+    try {
+      const st = await api.get(`/api/admin/uploads/${uid}`);
+      if (st.status !== "open") uid = null; else { off = st.received; if (off) onNote(`${file.name}: ${bytes(off)}부터 이어서 올립니다.`); }
+    } catch { uid = null; }
+  }
+  if (!uid) {
+    const r = await api.post("/api/admin/uploads", { filename: file.name, size: file.size, mime: file.type, title, video_id: videoId || null });
+    uid = r.uid;
+    chunk = r.chunk_size;
+    saveResume(file, uid);
+  }
+  let fails = 0;
+  while (off < file.size) {
+    try {
+      const r = await api.put(`/api/admin/uploads/${uid}?offset=${off}`, file.slice(off, off + chunk), { signal });
+      off = r.received;
+      fails = 0;
+      onProgress(off);
+    } catch (e) {
+      if (e.name === "AbortError") throw e;
+      if (e.code === "offset_mismatch") { off = e.details.received; continue; }
+      if (++fails > 5) throw e;
+      onNote(`연결이 불안정합니다. ${fails}번째 다시 시도…`);
+      await new Promise((r) => setTimeout(r, 1500 * fails));
+    }
+  }
+  return uid;
+}
+
+let rowSeq = 0;
+// placed: 영상이 차시로 붙은 결과 { course_id, lesson_id } — 자료를 올리다 끊겨도 영상을 다시 올리지 않게
+const emptyRow = () => ({ key: `row${++rowSeq}`, file: null, title: "", sent: 0, state: "wait", materials: [], matDone: 0, placed: null });
+const MATERIAL_ACCEPT = ".pdf,.ppt,.pptx,.doc,.docx,.xls,.xlsx,.hwp,.hwpx,.png,.jpg,.jpeg,.gif,.webp,.zip,.txt,.csv,.md";
+
+// 차시 칸 하나: 이름 + 그 칸의 영상 파일 + (선택) 첨부 자료
+function LessonSlot({ row, no, label, locked, single, allowMaterials, onChange, onRemove, onMove, first, last }) {
+  const input = useRef(null);
+  const matInput = useRef(null);
+  const badge = { wait: null, up: ["올리는 중", "info"], done: ["완료", "good"], error: ["실패", "bad"] }[row.state];
+  const editable = !locked && row.state !== "done";
+  return (
+    <li className={row.file ? "" : "empty"}>
+      <span className="upload-no">{label}</span>
+      <div className="grow">
+        {!single && <input className="input" value={row.title} disabled={!editable} placeholder={row.file ? nameOf(row.file) : `${no}차시 이름`}
+          onChange={(e) => onChange({ title: e.target.value })} aria-label={`${label} 이름`} />}
+        <div className="row" style={{ marginTop: single ? 0 : 6, gap: 6, flexWrap: "nowrap" }}>
+          <input ref={input} type="file" hidden accept="video/mp4,video/quicktime,video/webm,video/x-matroska,.mkv,.avi,.m4v"
+            onChange={(e) => { const f = e.target.files[0]; if (f) onChange({ file: f, sent: 0, state: "wait" }); e.target.value = ""; }} />
+          <button type="button" className="btn sm" disabled={!editable} onClick={() => input.current?.click()}>{row.file ? "파일 바꾸기" : "파일 선택"}</button>
+          <span className="small muted file-name">
+            {row.file ? <>{row.file.name} · {bytes(row.file.size)}
+              {row.state === "up" && ` · ${Math.floor((row.sent / row.file.size) * 100)}%`}
+              {row.state === "wait" && findResume(row.file) && " · 이어 올릴 수 있음"}</> : "영상 파일을 넣어 주세요"}
+          </span>
+        </div>
+        {allowMaterials && (
+          <div className="row" style={{ marginTop: 6, gap: 6, alignItems: "flex-start" }}>
+            <input ref={matInput} type="file" hidden multiple accept={MATERIAL_ACCEPT}
+              onChange={(e) => { const add = [...e.target.files]; if (add.length) onChange({ materials: [...row.materials, ...add] }); e.target.value = ""; }} />
+            <button type="button" className="btn ghost sm" disabled={!editable} onClick={() => matInput.current?.click()}>📎 자료 첨부(선택)</button>
+            {row.materials.length > 0 && <span className="mat-chips">
+              {row.materials.map((m, i) => (
+                <span key={i} className={`badge ${i < row.matDone ? "good" : ""}`} title={`${m.name} · ${bytes(m.size)}`}>
+                  {i < row.matDone ? "✓ " : ""}{m.name}
+                  {editable && i >= row.matDone && <button type="button" className="chip-x" aria-label={`${m.name} 빼기`}
+                    onClick={() => onChange({ materials: row.materials.filter((_, j) => j !== i) })}>✕</button>}
+                </span>
+              ))}
+            </span>}
+          </div>
+        )}
+      </div>
+      {badge && <span className={`badge ${badge[1]}`}>{badge[0]}</span>}
+      {!single && editable && <span className="row" style={{ gap: 2, flexWrap: "nowrap" }}>
+        <button type="button" className="btn ghost sm" disabled={first} onClick={() => onMove(-1)} aria-label="위로">↑</button>
+        <button type="button" className="btn ghost sm" disabled={last} onClick={() => onMove(1)} aria-label="아래로">↓</button>
+        <button type="button" className="btn ghost sm" disabled={first && last} onClick={onRemove} aria-label="이 칸 지우기">✕</button>
+      </span>}
+    </li>
+  );
+}
+
+export function Uploader({ videoId, courseId, coursePublished, lessonCount = 0, onDone }) {
+  const { can } = useAuth();
+  const [rows, setRows] = useState(() => [emptyRow()]);   // 차시 칸들 { key, file, title, sent, state: wait|up|done|error }
+  // 어디에 쓸지: new(새 강의) | <강의 번호>(기존 강의) | ""(영상만 보관)
+  const [where, setWhere] = useState(courseId ? String(courseId) : (videoId ? "" : (can("course.manage") ? "new" : "")));
+  const [courseTitle, setCourseTitle] = useState("");
+  const [visibility, setVisibility] = useState("tenant");
+  const [publish, setPublish] = useState(can("course.manage"));
+  const courses = useAsync(() => (videoId || courseId ? Promise.resolve(null) : api.get("/api/admin/courses?size=100").catch(() => ({ items: [] }))), []);
+  const picked = (courses.data?.items || []).find((c) => String(c.id) === where);
+  const alreadyPublic = courseId ? coursePublished : picked?.status === "published";
   const [msg, setMsg] = useState(null);
-  const [state, setState] = useState("idle");
+  const [state, setState] = useState("idle");   // idle|uploading|paused|error|done
   const abort = useRef(null);
+  const madeCourse = useRef(null);   // 첫 파일로 만든 새 강의(일시 중지 뒤 이어 올려도 강의가 둘이 되지 않게)
+  const busy = state === "uploading" || state === "done";
+  const startNo = courseId ? lessonCount : (picked ? picked.lesson_count : 0);
+  const single = !!videoId;
+  const missing = rows.findIndex((r) => !r.file);
+  const needCourseName = where === "new" && rows.length > 1 && !courseTitle.trim() && !madeCourse.current;
+
+  const patch = (key, p) => setRows((cur) => cur.map((r) => (r.key === key ? { ...r, ...p } : r)));
+  const move = (idx, d) => setRows((cur) => { const n = [...cur]; [n[idx], n[idx + d]] = [n[idx + d], n[idx]]; return n; });
 
   const start = async () => {
     setState("uploading");
     setMsg(null);
     const ctl = new AbortController();
     abort.current = ctl;
+    let last = null;
+    let mats = 0;
+    const todo = rows.filter((r) => r.state !== "done");
     try {
-      let uid = findResume(file);
-      let off = 0, chunk;
-      if (uid) {
-        try {
-          const st = await api.get(`/api/admin/uploads/${uid}`);
-          if (st.status !== "open") uid = null; else { off = st.received; chunk = 8 * 1024 * 1024; setMsg(`이전 업로드를 ${bytes(off)}부터 이어서 올립니다.`); }
-        } catch { uid = null; }
-      }
-      if (!uid) {
-        const r = await api.post("/api/admin/uploads", { filename: file.name, size: file.size, mime: file.type, title, video_id: videoId || null });
-        uid = r.uid;
-        chunk = r.chunk_size;
-        saveResume(file, uid);
-      }
-      let fails = 0;
-      while (off < file.size) {
-        const part = file.slice(off, off + chunk);
-        try {
-          const r = await api.put(`/api/admin/uploads/${uid}?offset=${off}`, part, { signal: ctl.signal });
-          off = r.received;
-          fails = 0;
-          setProg(off / file.size);
-        } catch (e) {
-          if (e.name === "AbortError") throw e;
-          if (e.code === "offset_mismatch") { off = e.details.received; continue; }
-          if (++fails > 5) throw e;
-          setMsg(`연결이 불안정합니다. ${fails}번째 다시 시도…`);
-          await new Promise((r) => setTimeout(r, 1500 * fails));
+      for (const [n, it] of todo.entries()) {
+        patch(it.key, { state: "up" });
+        const title = it.title.trim() || nameOf(it.file);
+        let placed = it.placed;
+        if (!placed) {
+          const uid = await sendFile(it.file, title, videoId, ctl.signal, (sent) => patch(it.key, { sent }), setMsg);
+          const target = madeCourse.current || (where && where !== "new" ? Number(where) : null);
+          const place = videoId || !where ? {} : {
+            course_id: target,
+            new_course_title: target ? null : (courseTitle.trim() || title),
+            visibility, lesson_title: title,
+            // 마지막 칸까지 다 붙은 뒤에 공개한다(올리는 도중 반쯤 빈 강의가 보이지 않게)
+            publish: n === todo.length - 1 && !alreadyPublic && publish,
+          };
+          placed = await api.post(`/api/admin/uploads/${uid}/complete`, { title, ...place });
+          if (placed.course_id) madeCourse.current = placed.course_id;
+          dropResume(it.file);
+          patch(it.key, { placed, sent: it.file.size });
         }
+        last = placed;
+        // 이 차시의 첨부 자료(선택) — 차시에 묶어 올린다
+        if (placed.course_id && it.materials.length > it.matDone) {
+          for (let i = it.matDone; i < it.materials.length; i++) {
+            setMsg(`${title}: 자료 ${it.materials[i].name} 올리는 중…`);
+            const fd = new FormData();
+            fd.append("file", it.materials[i]);
+            fd.append("lesson_id", String(placed.lesson_id));
+            await api.post(`/api/admin/courses/${placed.course_id}/materials`, fd, { signal: ctl.signal });
+            patch(it.key, { matDone: i + 1 });
+            mats += 1;
+          }
+          setMsg(null);
+        }
+        patch(it.key, { state: "done" });
       }
-      const done = await api.post(`/api/admin/uploads/${uid}/complete`, { title: title || file.name.replace(/\.[^.]+$/, "") });
-      dropResume(file);
       setState("done");
-      setMsg("업로드 완료. 서버에서 화질별로 변환합니다(작업 큐).");
-      onDone?.(done.video);
+      const pub = last?.course_status === "published";
+      setMsg(last?.course_id
+        ? `${todo.length}개 차시${mats ? `와 자료 ${mats}개` : ""}를 강의에 넣었습니다${pub ? "(공개됨)" : "(비공개)"}. 화질별 변환이 끝나는 대로 학습자가 볼 수 있습니다.`
+        : "업로드 완료. 서버에서 화질별로 변환합니다.");
+      onDone?.(last?.video, last);
     } catch (e) {
+      setRows((cur) => cur.map((r) => (r.state === "up" ? { ...r, state: e.name === "AbortError" ? "wait" : "error" } : r)));
       setState(e.name === "AbortError" ? "paused" : "error");
-      setMsg(e.name === "AbortError" ? "일시 중지했습니다. '이어서 올리기'로 계속하세요." : e.message);
+      setMsg(e.name === "AbortError" ? "일시 중지했습니다. '이어서 올리기'로 남은 칸을 계속 올립니다." : e.message);
     }
   };
   const cancelAll = async () => {
     abort.current?.abort();
-    const uid = file && findResume(file);
-    if (uid) await api.del(`/api/admin/uploads/${uid}`).catch(() => {});
-    if (file) dropResume(file);
-    setProg(null);
+    for (const r of rows.filter((x) => x.file && x.state !== "done")) {
+      const uid = findResume(r.file);
+      if (uid) await api.del(`/api/admin/uploads/${uid}`).catch(() => {});
+      dropResume(r.file);
+    }
+    setRows((cur) => cur.map((r) => (r.state === "done" ? r : { ...r, sent: 0, state: "wait" })));
     setState("idle");
-    setMsg("업로드를 취소했습니다.");
+    setMsg("올리던 것을 취소했습니다. 칸은 그대로 남아 있습니다.");
   };
+  const total = rows.reduce((a, r) => a + (r.file?.size || 0), 0);
+  const sent = rows.reduce((a, r) => a + r.sent, 0);
+  const doneCount = rows.filter((r) => r.state === "done").length;
+  const label = (idx) => (single ? "새 파일" : where ? `${startNo + idx + 1}차시` : `영상 ${idx + 1}`);
+
   return (
     <div className="stack">
-      <input type="file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska,.mkv,.avi,.m4v" onChange={(e) => { setFile(e.target.files[0]); setProg(null); setState("idle"); }} aria-label="영상 파일" />
-      {!videoId && <input className="input" placeholder="영상 제목(비우면 파일 이름)" value={title} onChange={(e) => setTitle(e.target.value)} aria-label="영상 제목" />}
-      {file && <p className="small muted">{file.name} · {bytes(file.size)}{findResume(file) && " · 이어 올릴 수 있는 기록 있음"}</p>}
-      {prog != null && <Progress value={prog} label="업로드 진행률" />}
+      {!videoId && (
+        <fieldset className="stack" disabled={busy || doneCount > 0} style={{ border: 0, padding: 0, margin: 0 }}>
+          {!courseId && (
+            <label className="field"><span>어느 강의에 넣을까요?</span>
+              <select className="input" value={where} onChange={(e) => setWhere(e.target.value)}>
+                {can("course.manage") && <option value="new">새 강의 만들기</option>}
+                {(courses.data?.items || []).map((c) => <option key={c.id} value={c.id}>{c.title} ({c.lesson_count}차시{c.status === "published" ? "·공개" : ""}) 뒤에 이어 붙이기</option>)}
+                <option value="">강의에 넣지 않기(영상만 보관)</option>
+              </select></label>
+          )}
+          {where === "new" && <>
+            <label className="field"><span>새 강의 이름</span>
+              <input className="input" placeholder={rows.length === 1 ? (rows[0].title || (rows[0].file ? nameOf(rows[0].file) : "예: 2026 산업안전 교육")) : "예: 2026 산업안전 교육"}
+                value={courseTitle} onChange={(e) => setCourseTitle(e.target.value)} /></label>
+            <label className="field"><span>누가 볼 수 있나요?</span>
+              <select className="input" value={visibility} onChange={(e) => setVisibility(e.target.value)}>
+                <option value="tenant">기관의 모든 학습자(누구나 신청)</option><option value="assigned">배정한 사람만</option></select></label>
+          </>}
+        </fieldset>
+      )}
+
+      {!single && <div className="field" style={{ marginBottom: 0 }}><span>{where ? "차시" : "영상"}</span></div>}
+      <ol className="upload-list">
+        {rows.map((r, idx) => (
+          <LessonSlot key={r.key} row={r} no={startNo + idx + 1} label={label(idx)} locked={busy} single={single} allowMaterials={!single && !!where}
+            first={idx === 0} last={idx === rows.length - 1}
+            onChange={(p) => patch(r.key, p)} onMove={(d) => move(idx, d)}
+            onRemove={() => setRows((cur) => cur.filter((x) => x.key !== r.key))} />
+        ))}
+      </ol>
+      {!single && !busy && <button type="button" className="btn block" onClick={() => setRows((cur) => [...cur, emptyRow()])}>+ {where ? "차시" : "영상"} 추가</button>}
+
+      {!videoId && where && can("course.manage") && !alreadyPublic && (
+        <label className="check"><input type="checkbox" checked={publish} disabled={busy || doneCount > 0} onChange={(e) => setPublish(e.target.checked)} />
+          {" "}{where === "new" ? "다 올리면 바로 학습자에게 공개" : "다 올리면 이 강의도 공개"}(변환이 끝나는 대로 볼 수 있음)</label>
+      )}
+
+      {state !== "idle" && total > 0 && <Progress value={sent / total} label={`전체 ${doneCount}/${rows.length}개`} />}
       {msg && <div className={`alert ${state === "error" ? "bad" : "info"}`}>{msg}</div>}
       <div className="row">
         {state === "uploading" ? <button className="btn" onClick={() => abort.current?.abort()}>일시 중지</button>
-          : <button className="btn primary" disabled={!file || state === "done"} onClick={start}>{state === "paused" || state === "error" ? "이어서 올리기" : "올리기"}</button>}
-        {file && state !== "done" && <button className="btn danger" onClick={cancelAll}>업로드 취소</button>}
+          : <button className="btn primary" disabled={missing >= 0 || state === "done" || needCourseName} onClick={start}>
+            {state === "paused" || state === "error" ? "이어서 올리기" : rows.length > 1 ? `${rows.length}개 한 번에 올리기` : "올리기"}</button>}
+        {rows.some((r) => r.file && r.state !== "done") && (state === "uploading" || state === "paused" || state === "error") && <button className="btn danger" onClick={cancelAll}>업로드 취소</button>}
+        {missing >= 0 && rows.some((r) => r.file) && <span className="small muted">{label(missing)}에 영상 파일을 넣어 주세요.</span>}
+        {missing < 0 && needCourseName && <span className="small muted">새 강의 이름을 넣어 주세요.</span>}
       </div>
     </div>
   );
@@ -112,7 +275,7 @@ export function Videos() {
         { key: "size", label: "원본", num: true, render: (r) => bytes(r.original_size) }, { key: "created_at", label: "올린 날", render: (r) => rel(r.created_at) }]} />
       {list.data && <Pager page={list.page} size={30} total={list.data.total} onPage={list.setPage} />}
       {up && <Modal title="영상 올리기" onClose={() => { setUp(false); list.reload(); }}>
-        <Uploader onDone={(v) => { setUp(false); nav(`/admin/videos/${v.id}`); }} />
+        <Uploader onDone={(v, r) => { setUp(false); nav(r?.course_id ? `/admin/courses/${r.course_id}` : `/admin/videos/${v.id}`); }} />
         <p className="small muted" style={{ marginTop: 10 }}>파일은 8MB 조각으로 나눠 보냅니다. 창을 닫거나 연결이 끊겨도 같은 파일을 다시 고르면 이어서 올립니다.</p></Modal>}
     </Page>
   );
@@ -235,11 +398,12 @@ function Quizzes({ v, reload }) {
         { key: "act", label: "", render: (q) => <span className="row"><button className="btn sm" onClick={() => setForm(q)}>수정</button>
           <button className="btn sm danger" onClick={() => run(async () => { await api.del(`/api/admin/video-quizzes/${q.id}`); reload(); })}>삭제</button></span> }]} empty="퀴즈가 없습니다" />
       {form && <FormModal title="영상 퀴즈" initial={form} onClose={() => setForm(null)} onSubmit={async (x) => {
-        const body = { at: x.at, qtype: x.qtype, prompt: x.prompt, options: x.options || [], answer: x.answer || [], explanation: x.explanation, must_pass: !!x.must_pass };
+        const c = cleanQuestion(x);
+        const body = { at: x.at, qtype: x.qtype, prompt: x.prompt, options: c.options, answer: c.answer, explanation: x.explanation, must_pass: !!x.must_pass };
         if (form.id) await api.patch(`/api/admin/video-quizzes/${form.id}`, body); else await api.post(`/api/admin/videos/${v.id}/quizzes`, body); reload(); }}
         fields={[{ name: "at", label: "나올 시각(초)", type: "number", required: true }, { name: "qtype", label: "유형", type: "select", placeholder: false, options: [["ox", "OX"], ["single", "객관식"], ["multi", "복수 선택"], ["short", "단답형"]] },
-          { name: "prompt", label: "문제", type: "textarea", required: true, full: true }, { name: "options", label: "보기(쉼표로 구분)", type: "list", full: true, show: (x) => ["single", "multi"].includes(x.qtype) },
-          { name: "answer", label: "정답(OX: true/false, 객관식: 보기 번호 0부터, 단답: 허용 답)", type: "list", full: true },
+          { name: "prompt", label: "문제", type: "textarea", required: true, full: true },
+          { name: "answer", label: "보기·정답", type: "answer", full: true },
           { name: "explanation", label: "해설", type: "textarea", full: true }, { name: "must_pass", label: "맞혀야 이어보기·완료 인정", type: "checkbox" }]} />}
     </Card>
   );

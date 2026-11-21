@@ -20,7 +20,15 @@ def bad_request(message: str, code: str = "bad_request", details=None) -> ApiErr
 
 
 def not_found(what: str = "대상") -> ApiError:
-    return ApiError(404, "not_found", f"{what}을(를) 찾을 수 없습니다.")
+    return ApiError(404, "not_found", f"{what}{_eul(what)} 찾을 수 없습니다.")
+
+
+def _eul(word: str) -> str:
+    """받침이 있으면 '을', 없으면 '를'(한글이 아니면 '을(를)')."""
+    ch = (word or "").strip()[-1:]
+    if not ch or not ("가" <= ch <= "힣"):
+        return "을(를)"
+    return "을" if (ord(ch) - 0xAC00) % 28 else "를"
 
 
 def forbidden(message: str = "권한이 없습니다.") -> ApiError:

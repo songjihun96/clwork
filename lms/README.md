@@ -18,8 +18,8 @@ lms/
     app/services/   진행도·작업 큐·FFmpeg·저장소·AI·검색·알림·결제·추천·학습 계획·백업·모니터링…
     app/api/        라우터 17개(학습자/관리자/플랫폼 API 분리), 340여 개 경로
     app/worker.py   작업 처리기 + 스케줄러(알림 발송, 자동 알림 규칙, 온라인 출석 판정, 만료, 정리, 백업, xAPI 전달)
-    migrations/     0001 초기 스키마, 0002 PostgreSQL 행 수준 보안(선택)
-    tests/          pytest 61개
+    migrations/     0001 초기 스키마, 0002 PostgreSQL 행 수준 보안(선택), 0003~0007(댓글·계정 잇기·연회비·기관 직접 결제·사이트 꾸미기)
+    tests/          pytest 134개
     tools/loadtest.py
   frontend/     React 18 + Vite + react-router + recharts + hls.js (PWA)
     src/pages/learn     학습자 화면    src/pages/admin    관리자 화면(33개 메뉴)    src/pages/platform  최고관리자
@@ -29,6 +29,8 @@ lms/
 모듈형 모놀리스다. API 서버와 워커만 나뉘어 있고, 워커(영상 변환)는 나중에 별도 서버로 떼어 낼 수 있다.
 
 ## 핵심 설계
+
+**공용 포털** — 기관 주소가 아닌 공용 주소(BASE_DOMAIN)로 들어오면 기관을 고르는 첫 화면이 나온다. 아이디·비밀번호만으로 로그인(같은 아이디가 여러 기관이면 비밀번호가 맞은 기관 중에서 고름), 가입은 기관 이름 검색(기관이 설정에서 노출을 켠 경우만) → 그 기관 가입 화면. 고른 기관은 브라우저가 기억해 X-Tenant 로 보낸다(`/api/portal/*`).
 
 **기관 데이터 격리** — 요청마다 Host(하위 도메인·자체 도메인) → X-Tenant 헤더 순으로 기관을 정하고, DB 세션에 기관 범위를
 묶는다. 이후 모든 ORM 조회에 SQLAlchemy `with_loader_criteria` 로 `tenant_id = 현재 기관` 이 자동으로 붙고, 저장할 때 다른 기관
@@ -57,6 +59,26 @@ AI 가 만든 문제·요약·자막·채점·피드백은 모두 '초안'이며
 
 **결제** — 금액은 서버가 정하고, paid 는 결제사 승인 API(토스페이먼츠) 응답으로만 된다. 금액이 다르면 승인 API 를 부르지 않는다.
 웹훅은 결제사 조회 API 로 다시 확인. 상점 키가 없으면 개발 환경에서만 '모의 결제'가 켜지고 운영(`APP_ENV=production`)에서는 꺼진다.
+
+**강사 연회비(셀프 가입)** — 강사가 공용 주소 `/start` 에서 자기 플랫폼(기관, 유형 `instructor`)을 직접 만든다.
+무료 체험(요금제의 `trial_days`) 또는 바로 결제로 시작하고, 연회비·저장공간 추가는 **운영자 토스 계정**으로 받는다(`/api/saas/*`,
+`app/services/saas.py`). 기간이 끝나면 14일 유예, 그 뒤에는 관리 API(`/api/admin/*` 변경)와 새 판매(`POST /api/orders`)만 막고
+학습자 조회·학습은 그대로 둔다. 잠금은 요청마다 계산하고, 워커(`saas_billing`, 1시간)는 30·7·1일 전 안내와 한도 갱신만 한다.
+운영자가 계약으로 만든 기관(`plan_id` 없음)은 절대 자동으로 잠그지 않는다. 요금표·결제 내역은 플랫폼 화면 '요금제'·'연회비 결제'.
+환불은 토스 상점 관리자에서 하고 기간은 플랫폼 화면에서 고친다(자동 되돌림 없음). 학습자가 강사에게 내는 강의 대금
+(강사 계좌 무통장입금·강사 본인 PG)은 아래 '기관 직접 결제'.
+
+**기관 직접 결제(판매 설정)** — 기관 관리 '판매 설정'(`/admin/sales`, `tenant_payment_configs`)에서 판매자 정보·무통장입금 계좌·
+기관 본인 토스 키를 넣는다. 시크릿 키는 SECRET_KEY 에서 만든 키로 암호화해 저장(`core/crypto.py`, SECRET_KEY 를 바꾸면 다시 입력).
+강사 기관(`plan_id`)은 운영자 토스 키로 대신 받지 않고, 유료 판매 전에 판매자 이름·연락처가 있어야 한다. 무통장입금 주문은
+`awaiting_deposit` → 강사가 '입금 확인' → paid(이용권 지급), 기한(기본 3일)이 지나면 워커(`deposit_expire`, 30분)가 취소한다.
+무통장입금 환불은 강사가 직접 계좌로 돌려준 뒤 승인한다(결제사 호출 없음).
+
+**사이트 꾸미기** — 강사 기관은 부가 기능 `site-builder`(feature `site_builder`)를 산 동안만, 운영자 계약 기관은 늘 쓸 수 있다.
+관리 '사이트 꾸미기'(`/admin/site`)에서 템플릿(런칭형·클래스형·프리미엄형·빈 페이지)을 골라 시작하고, 편집기(`/admin/site/:id/edit`, Puck 0.20.2 — 편집 화면에서만 불러옴)에서 블록 21종(칸 나누기·상자 안에 블록 중첩, 세 겹까지)을 배치하고, 블록마다 '디자인'(배경 색·그라데이션·사진·여백·너비·정렬·등장 효과·앵커)을 고쳐
+임시 저장·게시한다. 사이트 테마(색 2가지·배경 4종·한글 구글 폰트·모서리·버튼·여백, 프리셋 6개)는 `tenants.settings.site_theme` 에 두고 모든 페이지에 입힌다(`src/site/theme.js`, `site.css`). 편집기 화면은 Puck 의 부품(`Puck.Components/Outline/Preview/Fields`)으로 한국어 틀을 직접 짰다(휴대폰·태블릿·PC 미리보기, 되돌리기, Ctrl+S). 블록마다 직접 고른 배경·글자색과 기기별 숨기기, 올린 이미지 보관함(`/api/admin/site/images`), 머리·바닥 설정(위쪽 버튼·투명 머리·바닥 문구·SNS, `settings.site_layout`), 게시 전 미리보기(`/site/<slug>?preview=1`)가 있다. 게시할 때마다 판이 남아(페이지마다 30개) 되돌릴 수 있다. 첫 화면(`home`)을 게시하면 로그인하지 않은 방문자는
+`/` 에서 그 화면을, 다른 페이지는 `/site/<slug>` 에서 본다(`/api/site/*`, 로그인 불필요). 서버는 블록 종류·글 길이·주소(http(s)·사이트 안 경로,
+영상은 유튜브·비메오만)를 다시 검사한다(`services/site.py`). 기능이 끝나면 페이지는 지우지 않고 공개 화면만 기본(로그인) 화면으로 돌아간다. 운영자 계약 기관은 키를 넣지 않으면 예전처럼 운영자 키를 쓴다.
 
 ## 로컬 실행(Windows)
 
@@ -105,7 +127,7 @@ npm run dev                                          # http://localhost:5200/?te
 ## 시험
 
 ```bash
-cd lms/backend && .venv/Scripts/python -m pytest          # 61개, 약 20초
+cd lms/backend && .venv/Scripts/python -m pytest          # 134개
 .venv/Scripts/python tools/loadtest.py --password ...       # 실행 중인 서버에 부하 시험
 ```
 

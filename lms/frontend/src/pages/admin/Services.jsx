@@ -15,15 +15,23 @@ export function AI() {
   return (
     <Page title="AI" actions={<button className="btn primary" onClick={() => setForm(s.tenant)}>기관 AI 설정</button>}>
       <div className="grid c3">
-        <Card title="제공자">{Object.entries(s.providers).filter(([k]) => k !== "default").map(([k, v]) => (
-          <div key={k} className="row between"><b>{k}</b>{v.configured ? <span className="badge good">✓ 연결됨 · {v.model}</span> : <span className="badge warn">! 연결 대기(API 키 필요)</span>}</div>))}
-          <p className="small muted">기본 제공자: {s.providers.default}. 음성 인식(자동 자막)은 OpenAI 키가 있어야 합니다. 키는 서버 환경변수에만 둡니다.</p></Card>
+        {"ready" in s.providers ? (
+          <Card title="사용 가능 여부">
+            <div className="row between"><b>AI 기능</b>{s.providers.ready ? <span className="badge good">✓ 사용 가능</span> : <span className="badge warn">준비 안 됨</span>}</div>
+            <div className="row between"><b>자동 자막(음성 인식)</b>{s.providers.stt_ready ? <span className="badge good">✓ 사용 가능</span> : <span className="badge warn">준비 안 됨</span>}</div>
+            {(!s.providers.ready || !s.providers.stt_ready) && <p className="small muted">준비 안 된 기능은 플랫폼 운영자가 설정하면 사용할 수 있습니다.</p>}
+          </Card>
+        ) : (
+          <Card title="제공자(플랫폼 관리자에게만 보임)">{Object.entries(s.providers).filter(([k]) => k !== "default").map(([k, v]) => (
+            <div key={k} className="row between"><b>{k}</b>{v.configured ? <span className="badge good">✓ 연결됨 · {v.model}</span> : <span className="badge warn">! 연결 대기(API 키 필요)</span>}</div>))}
+            <p className="small muted">기본 제공자: {s.providers.default}. 음성 인식(자동 자막)은 OpenAI 키가 있어야 합니다. 키는 서버 환경변수에만 둡니다.</p></Card>
+        )}
         <Card title="이번 달 사용"><div className="stat"><span className="value">{num(s.month_tokens)}</span><span className="sub">토큰{s.tenant.monthly_token_limit ? ` / 한도 ${num(s.tenant.monthly_token_limit)}` : " (한도 없음)"}</span></div>
           {s.tenant.monthly_token_limit && <Progress value={s.month_tokens / s.tenant.monthly_token_limit} label="한도 사용률" />}</Card>
         <Card title="최근 30일"><div className="stat"><span className="value">{num(total.req)}건</span><span className="sub">{num(total.tok)} 토큰 · 추정 ${total.cost.toFixed(2)}</span></div>
           <p className="small muted">비용은 1M 토큰당 공개 단가로 계산한 추정치입니다.</p></Card>
       </div>
-      <Card title="기능별 사용량" className="mt">{usage.loading ? <Loading /> : <DataTable rows={usage.data.rows} rowKey="feature" columns={[{ key: "feature", label: "기능" }, { key: "model", label: "모델" },
+      <Card title="기능별 사용량" className="mt">{usage.loading ? <Loading /> : <DataTable rows={usage.data.rows} rowKey="feature" columns={[{ key: "feature", label: "기능" }, ...("ready" in s.providers ? [] : [{ key: "model", label: "모델" }]),
         { key: "ok", label: "결과", render: (r) => (r.ok ? "성공" : <span className="badge bad">실패</span>) }, { key: "requests", label: "요청", num: true },
         { key: "tok", label: "토큰(입/출)", num: true, render: (r) => `${num(r.input_tokens)} / ${num(r.output_tokens)}` }, { key: "cost_usd", label: "추정 비용", num: true, render: (r) => `$${r.cost_usd}` },
         { key: "avg_latency_ms", label: "평균 응답(ms)", num: true }]} empty="사용 기록이 없습니다" />}</Card>
@@ -33,7 +41,7 @@ export function AI() {
         onSubmit={async (v) => { await api.put("/api/admin/ai/settings", { enabled: !!v.enabled, monthly_token_limit: v.monthly_token_limit || null, provider: v.provider || null, auto_stt: !!v.auto_stt,
           features: { qa: v.f_qa, summary: v.f_summary, quiz_gen: v.f_quiz_gen, grade: v.f_grade, feedback: v.f_feedback, coach: v.f_coach, stt: v.f_stt } }); st.reload(); }}
         fields={[{ name: "enabled", label: "AI 기능 사용", type: "checkbox" }, { name: "monthly_token_limit", label: "월 토큰 한도(비우면 없음)", type: "number" },
-          { name: "provider", label: "선호 제공자", type: "select", options: [["anthropic", "Anthropic"], ["openai", "OpenAI"]] }, { name: "auto_stt", label: "영상 변환 후 자동 자막 생성", type: "checkbox" },
+          ...("ready" in s.providers ? [] : [{ name: "provider", label: "선호 제공자", type: "select", options: [["anthropic", "Anthropic"], ["openai", "OpenAI"]] }]), { name: "auto_stt", label: "영상 변환 후 자동 자막 생성", type: "checkbox" },
           { name: "f_qa", label: "학습 도우미·영상 질문", type: "checkbox" }, { name: "f_summary", label: "요약·목차", type: "checkbox" }, { name: "f_quiz_gen", label: "문제 생성", type: "checkbox" },
           { name: "f_grade", label: "서술형 채점 제안", type: "checkbox" }, { name: "f_feedback", label: "과제 피드백", type: "checkbox" }, { name: "f_coach", label: "학습 상담", type: "checkbox" }, { name: "f_stt", label: "음성 인식", type: "checkbox" }]} />}
     </Page>
@@ -50,16 +58,27 @@ export function Billing() {
   );
 }
 
+const ORDER_STATUS = [["awaiting_deposit", "입금 대기"], ["pending", "결제 중"], ["paid", "결제 완료"], ["failed", "실패"], ["canceled", "취소"], ["refunded", "환불"], ["partial_refunded", "부분 환불"]];
+const PROVIDER = { toss: "카드(토스)", bank: "무통장입금", mock: "모의 결제", free: "무료" };
+
 function Orders() {
   const list = usePagedList((f) => api.get(`/api/admin/orders${qs({ ...f, size: 30 })}`), { status: "", q: "" });
+  const [run] = useAction();
+  const sum = list.data?.summary;
   return (
-    <Card actions={list.data && <span className="small">결제 합계 <b>{won(list.data.summary.paid_amount)}</b> · 환불 대기 {list.data.summary.refunds_requested}</span>}>
+    <Card actions={sum && <span className="small">결제 합계 <b>{won(sum.paid_amount)}</b> · 환불 대기 {sum.refunds_requested}
+      {sum.awaiting_deposit > 0 && <> · <button className="btn sm" onClick={() => list.setFilters({ ...list.filters, status: "awaiting_deposit" })}>입금 대기 {sum.awaiting_deposit}건 보기</button></>}</span>}>
       <div className="toolbar"><input className="input grow" placeholder="주문 번호·상품" value={list.filters.q} onChange={(e) => list.setFilters({ ...list.filters, q: e.target.value })} aria-label="검색" />
         <select className="input" value={list.filters.status} onChange={(e) => list.setFilters({ ...list.filters, status: e.target.value })} aria-label="상태">
-          <option value="">모든 상태</option>{["pending", "paid", "failed", "refunded", "partial_refunded"].map((s) => <option key={s} value={s}>{s}</option>)}</select></div>
+          <option value="">모든 상태</option>{ORDER_STATUS.map(([s, l]) => <option key={s} value={s}>{l}</option>)}</select></div>
       <DataTable rows={list.data?.items} columns={[{ key: "order_no", label: "주문 번호", render: (o) => <span className="mono">{o.order_no}</span> }, { key: "user", label: "구매자", render: (o) => o.user.name },
-        { key: "product_name", label: "상품" }, { key: "amount", label: "금액", num: true, render: (o) => won(o.amount) }, { key: "provider", label: "결제사" },
-        { key: "status", label: "상태", render: (o) => <Status value={o.status} /> }, { key: "paid_at", label: "결제", render: (o) => dt(o.paid_at) }, { key: "failure_reason", label: "실패 사유", render: (o) => <span className="small">{o.failure_reason}</span> }]} />
+        { key: "product_name", label: "상품" }, { key: "amount", label: "금액", num: true, render: (o) => won(o.amount) },
+        { key: "provider", label: "결제 방법", render: (o) => <>{PROVIDER[o.provider] || o.provider}{o.provider === "bank" && o.depositor_name && <div className="small muted">입금자 {o.depositor_name}</div>}</> },
+        { key: "status", label: "상태", render: (o) => <><Status value={o.status} />{o.status === "awaiting_deposit" && <div className="small muted">{dt(o.deposit_due_at, false)}까지</div>}</> },
+        { key: "paid_at", label: "결제", render: (o) => dt(o.paid_at) }, { key: "failure_reason", label: "메모", render: (o) => <span className="small">{o.failure_reason}</span> },
+        { key: "act", label: "", render: (o) => (o.provider === "bank" && (o.status === "awaiting_deposit" || (o.status === "canceled" && o.failure_reason === "입금 기한 지남")) ? <span className="row">
+          <button className="btn sm primary" onClick={() => { if (confirm(`${o.depositor_name || o.user.name} 님의 ${won(o.amount)} 입금을 통장에서 확인하셨나요? 확인하면 바로 수강이 열립니다.`)) run(async () => { await api.post(`/api/admin/orders/${o.id}/confirm-deposit`); list.reload(); }, "입금을 확인했습니다. 수강이 열렸습니다."); }}>입금 확인</button>
+          {o.status === "awaiting_deposit" && <button className="btn sm" onClick={() => run(async () => { await api.post(`/api/admin/orders/${o.id}/cancel`, { reason: prompt("취소 사유", "입금 확인 안 됨") || "입금 확인 안 됨" }); list.reload(); }, "주문을 취소했습니다.")}>취소</button>}</span> : null) }]} />
       {list.data && <Pager page={list.page} size={30} total={list.data.total} onPage={list.setPage} />}
     </Card>
   );
@@ -71,7 +90,10 @@ function Refunds() {
   if (loading) return <Loading />;
   return <Card><DataTable rows={data.items} columns={[{ key: "o", label: "주문", render: (r) => `${r.order.order_no} · ${r.order.product_name}` }, { key: "amount", label: "환불 금액", num: true, render: (r) => won(r.amount) },
     { key: "reason", label: "사유" }, { key: "created_at", label: "요청", render: (r) => rel(r.created_at) },
-    { key: "act", label: "", render: (r) => <span className="row"><button className="btn sm primary" onClick={() => run(async () => { await api.post(`/api/admin/refunds/${r.id}`, { approve: true }); reload(); }, "결제사에 취소를 요청하고 환불했습니다.")}>승인</button>
+    { key: "how", label: "방법", render: (r) => (r.order.provider === "bank" ? <span className="small">무통장입금 — 직접 계좌로 돌려준 뒤 승인</span> : <span className="small">{PROVIDER[r.order.provider] || r.order.provider} — 승인하면 결제 취소</span>) },
+    { key: "act", label: "", render: (r) => <span className="row"><button className="btn sm primary" onClick={() => {
+      if (r.order.provider === "bank" && !confirm(`${won(r.amount)}을(를) 학습자 계좌로 직접 돌려주셨나요? 승인하면 이용권이 회수됩니다.`)) return;
+      run(async () => { await api.post(`/api/admin/refunds/${r.id}`, { approve: true }); reload(); }, r.order.provider === "bank" ? "환불 완료로 처리했습니다." : "결제사에 취소를 요청하고 환불했습니다."); }}>승인</button>
       <button className="btn sm" onClick={() => run(async () => { await api.post(`/api/admin/refunds/${r.id}`, { approve: false, note: prompt("거절 사유") || "" }); reload(); })}>거절</button></span> }]} empty="환불 요청이 없습니다" /></Card>;
 }
 
@@ -84,8 +106,8 @@ function Products() {
   const ps = data.payment;
   return (
     <Card actions={<button className="btn primary sm" onClick={() => setForm({ kind: "course", price: 0, active: true })}>상품 추가</button>}>
-      <div className={`alert ${ps.toss.ready ? "good" : "warn"}`}>토스페이먼츠: {ps.toss.ready ? (ps.toss.test_mode ? "테스트 키로 연결됨" : "운영 키로 연결됨") : ps.toss.reason}
-        {ps.mock.ready && " · 개발 환경이라 '모의 결제'를 쓸 수 있습니다(운영에서는 꺼짐)."}</div>
+      <div className={`alert ${ps.methods?.default && ps.methods.default !== "mock" ? "good" : "warn"}`}>학습자 결제: {[ps.methods?.toss && `카드(토스${ps.methods.toss_test_mode ? " 테스트 키" : ""})`, ps.methods?.bank && "무통장입금"].filter(Boolean).join(" · ") || "아직 연결된 결제 방법이 없습니다"}
+        {" "}<a href="/admin/sales">판매 설정</a>{ps.mock?.ready && " · 개발 환경이라 '모의 결제'를 쓸 수 있습니다(운영에서는 꺼짐)."}</div>
       <DataTable rows={data.items} columns={[{ key: "name", label: "상품" }, { key: "kind", label: "종류" }, { key: "price", label: "가격", num: true, render: (p) => won(p.price) },
         { key: "duration_days", label: "기간(일)", num: true }, { key: "active", label: "판매", render: (p) => (p.active ? "판매 중" : "중지") }, { key: "act", label: "", render: (p) => <button className="btn sm" onClick={() => setForm(p)}>수정</button> }]} />
       {form && <FormModal title="상품" initial={form} onClose={() => setForm(null)} onSubmit={async (v) => { const body = { name: v.name, description: v.description, kind: v.kind, course_id: v.course_id || null, curriculum_id: v.curriculum_id || null,
@@ -102,6 +124,7 @@ function Products() {
 }
 
 function Coupons() {
+  const products = useAsync(() => api.get("/api/admin/products").catch(() => ({ items: [] })), []);
   const { data, loading, reload } = useAsync(() => api.get("/api/admin/coupons"), []);
   const [form, setForm] = useState(false);
   if (loading) return <Loading />;
@@ -112,7 +135,7 @@ function Coupons() {
       {form && <FormModal title="쿠폰" initial={{ kind: "percent", per_user_once: true, active: true, product_ids: [] }} onClose={() => setForm(false)} onSubmit={async (v) => { await api.post("/api/admin/coupons", { ...v, product_ids: (v.product_ids || []).map(Number) }); reload(); }}
         fields={[{ name: "code", label: "코드(영문·숫자)", required: true }, { name: "kind", label: "방식", type: "select", placeholder: false, options: [["percent", "비율(%)"], ["amount", "금액(원)"]] },
           { name: "value", label: "값", type: "number", required: true }, { name: "max_uses", label: "총 사용 한도", type: "number" }, { name: "starts_at", label: "시작", type: "datetime" }, { name: "ends_at", label: "끝", type: "datetime" },
-          { name: "product_ids", label: "적용 상품 번호(쉼표, 비우면 전체)", type: "list" }, { name: "per_user_once", label: "1인 1회", type: "checkbox" }]} />}
+          { name: "product_ids", label: "적용 상품(고르지 않으면 전체)", type: "list", full: true, choices: (products.data?.items || []).map((x) => [x.id, x.name]) }, { name: "per_user_once", label: "1인 1회", type: "checkbox" }]} />}
     </Card>
   );
 }
@@ -157,7 +180,7 @@ export function Integrations() {
   const [ltiForm, setLtiForm] = useState(false);
   const [run, busy] = useAction();
   return (
-    <Page title="외부 연동" desc="연결되지 않은 서비스는 '연결 대기'로 표시합니다. 비밀 키는 서버 환경변수에만 둡니다.">
+    <Page title="외부 연동" desc="'연결 대기'인 기능은 플랫폼 운영자가 설정하면 사용할 수 있습니다.">
       <Card title="연동 상태">{loading ? <Loading /> : <DataTable rows={data.items} rowKey="name" columns={[{ key: "name", label: "서비스" }, { key: "status", label: "상태", render: (r) => <Status value={r.status} label={r.status === "connected" ? "연결됨" : "연결 대기"} /> },
         { key: "tested", label: "시험", render: (r) => (r.tested === false ? <span className="badge warn">적합성 시험 안 함</span> : "") }, { key: "requires", label: "필요한 것 / 메모", render: (r) => <span className="small">{r.requires || r.note || ""}</span> }]} />}
         <button className="btn sm" style={{ marginTop: 10 }} onClick={() => run(async () => { const r = await api.post("/api/admin/integrations/email/test"); if (!r.ok) throw new Error(r.message); }, "내 메일로 시험 발송했습니다.")}>이메일 시험 발송</button></Card>
@@ -170,13 +193,13 @@ export function Integrations() {
         <form className="row" onSubmit={(e) => { e.preventDefault(); run(async () => { await api.post("/api/admin/scorm", new FormData(e.target)); e.target.reset(); scorm.reload(); }, "올렸습니다. 강의 차시에서 'SCORM'으로 연결하세요."); }}>
           <input type="file" name="file" accept=".zip" required aria-label="SCORM zip" /><input name="title" className="input" style={{ width: 200 }} placeholder="이름(선택)" aria-label="이름" /><button className="btn" disabled={busy}>올리기</button></form>
         <DataTable rows={scorm.data?.items} columns={[{ key: "title", label: "이름" }, { key: "version", label: "버전", render: (p) => `SCORM ${p.version}` }, { key: "launch_path", label: "시작 파일" }, { key: "created_at", label: "올린 날", render: (p) => dt(p.created_at, false) }]} empty="패키지가 없습니다" />
-        <p className="small muted">지원: imsmanifest.xml 해석, iframe 실행, 런타임 API(LMSGetValue/SetValue/Commit, 2004 GetValue/SetValue/Commit), 완료·성공·점수 기록. ADL 적합성 시험은 하지 않았습니다.</p></Card>
+        <p className="small muted">SCORM 1.2·2004 콘텐츠(zip)를 올리면 학습자가 바로 열어 보고, 완료·점수가 기록됩니다.</p></Card>
       <Card title="LTI 1.3(이 LMS 를 외부 플랫폼의 도구로)" actions={<button className="btn sm" onClick={() => setLtiForm(true)}>플랫폼 등록</button>}>
         {lti.data && <><p className="small">로그인 시작 주소: <span className="mono">{lti.data.tool.login_initiation_url}</span><br />리디렉션 주소: <span className="mono">{lti.data.tool.redirect_uri}</span></p>
           <DataTable rows={lti.data.items} columns={[{ key: "issuer", label: "발급자" }, { key: "client_id", label: "클라이언트 ID" }, { key: "deployment_id", label: "배포 ID" }]} empty="등록된 플랫폼이 없습니다" /></>}
-        <p className="small muted">OIDC 로그인 시작·id_token(JWKS) 검증·같은 이메일 사용자 로그인까지 구현. 성적 전송(AGS)·명단(NRPS)은 미구현이며 실제 플랫폼과의 상호 운용 시험은 하지 않았습니다.</p></Card>
+        <p className="small muted">외부 학습 플랫폼(LMS)에서 이 강의를 열 수 있게 연결합니다. 위 두 주소를 외부 플랫폼에 등록하고, 받은 정보를 '플랫폼 등록'에 넣으세요.</p></Card>
       {keyForm && <FormModal title="API 키 발급" initial={{ scopes: ["hr.sync"] }} onClose={() => setKeyForm(false)} onSubmit={async (v) => { setNewKey(await api.post("/api/admin/api-keys", v)); keys.reload(); }}
-        fields={[{ name: "name", label: "이름", required: true }, { name: "scopes", label: "범위(hr.sync, xapi.read, xapi.write, reports.read)", type: "list" }]} />}
+        fields={[{ name: "name", label: "이름", required: true }, { name: "scopes", label: "허용할 기능", type: "list", full: true, choices: [["hr.sync", "인사 정보 동기화"], ["xapi.read", "학습 기록 읽기(xAPI)"], ["xapi.write", "학습 기록 쓰기(xAPI)"], ["reports.read", "보고서 읽기"]] }]} />}
       {newKey && <Modal title="API 키" onClose={() => setNewKey(null)}><p>{newKey.notice}</p><input className="input mono" readOnly value={newKey.key} onFocus={(e) => e.target.select()} /></Modal>}
       {ltiForm && <FormModal title="LTI 플랫폼 등록" onClose={() => setLtiForm(false)} onSubmit={async (v) => { await api.post("/api/admin/lti/platforms", v); lti.reload(); }}
         fields={[{ name: "issuer", label: "Issuer", required: true, full: true }, { name: "client_id", label: "Client ID", required: true }, { name: "deployment_id", label: "Deployment ID" },
@@ -291,6 +314,15 @@ export function Settings() {
             fields={[["lesson_complete", "차시 완료"], ["course_complete", "강의 완료"], ["curriculum_complete", "교육과정 완료"], ["attendance", "출석"], ["video_quiz_correct", "영상 퀴즈 정답"], ["exam_pass", "시험 합격"], ["assignment_submit", "과제 제출"], ["qna_answer_accepted", "답변 채택"]].map(([k, l]) => ({ name: k, label: l, type: "number" }))}
             map={(v) => ({ points: v })} />
           <SettingsForm title="개인정보" section="privacy" values={s.privacy} reload={reload} fields={[{ name: "retention_days_after_withdraw", label: "탈퇴 후 학습 기록 보관(일)", type: "number" }]} map={(v) => ({ privacy: v })} />
+          <SettingsForm title="이용약관·개인정보 처리방침(기관 안내)" section="legal" values={s.legal} reload={reload}
+            fields={[{ name: "privacy_officer", label: "기관 개인정보 담당자(이름·직책)", placeholder: "예: 교육팀장 홍길동" },
+              { name: "privacy_contact", label: "담당자 연락처", placeholder: "이메일 또는 전화" },
+              { name: "terms_extra", label: "이용약관에 덧붙일 내용", type: "textarea", full: true, rows: 4 },
+              { name: "privacy_extra", label: "개인정보 처리방침에 덧붙일 내용", type: "textarea", full: true, rows: 4 }]}
+            map={(v) => ({ legal: v })} note={<>학습자는 화면 아래 <a href="/terms" target="_blank" rel="noopener">이용약관</a>·<a href="/privacy" target="_blank" rel="noopener">개인정보 처리방침</a>에서 이 내용을 함께 봅니다.</>} />
+          <SettingsForm title="공용 포털" section="portal" values={s.portal} reload={reload}
+            fields={[{ name: "listed", label: "공용 포털의 기관 검색에 노출(학습자가 기관 이름으로 찾아 가입)", type: "checkbox" }]}
+            map={(v) => ({ portal: { listed: !!v.listed } })} />
           <PrivacyRequests />
         </div>
       </div>
@@ -298,11 +330,13 @@ export function Settings() {
   );
 }
 
-function SettingsForm({ title, values, fields, map, reload }) {
+function SettingsForm({ title, values, fields, map, reload, note }) {
   const [open, setOpen] = useState(false);
+  const shown = (v) => (typeof v === "boolean" ? (v ? "켜짐" : "꺼짐") : (v === "" || v == null ? "-" : String(v)));
   return (
     <Card title={title} actions={<button className="btn sm" onClick={() => setOpen(true)}>수정</button>}>
-      <dl className="kv">{fields.map((f) => <Fragment key={f.name}><dt>{f.label}</dt><dd>{String(values?.[f.name] ?? "-")}</dd></Fragment>)}</dl>
+      {note && <p className="small muted" style={{ marginTop: 0 }}>{note}</p>}
+      <dl className="kv">{fields.map((f) => <Fragment key={f.name}><dt>{f.label}</dt><dd style={{ whiteSpace: "pre-wrap" }}>{shown(values?.[f.name])}</dd></Fragment>)}</dl>
       {open && <FormModal title={title} initial={values} fields={fields} onClose={() => setOpen(false)} onSubmit={async (v) => { await api.put("/api/admin/tenant/settings", map(v)); reload(); }} />}
     </Card>
   );

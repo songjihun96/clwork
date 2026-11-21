@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Card, DataTable, Empty, ErrorBox, Loading, Page, Pager, Progress, Stat, Status, Tabs, useAction, useAsync, usePagedList } from "../../components/ui";
 import { api, qs } from "../../lib/api";
 import { dt, hms, minutes, pct } from "../../lib/format";
-import { EnrollmentCard } from "./Home";
+import { EnrollmentList } from "./Home";
 
 const ACT_ICON = { "video.open": "▶", "video.milestone": "◔", "lesson.completed": "✓", "enrollment.completed": "🏁", "exam.started": "📝",
   "exam.submitted": "📝", "quiz.answered": "❓", "assignment.submitted": "📎", "attendance.checkin": "🙋", "enrollment.started": "➕" };
@@ -36,7 +36,7 @@ function Courses() {
       <div className="toolbar">{[["", "전체"], ["in_progress", "수강 중"], ["not_started", "미수강"], ["completed", "수강 완료"], ["expired", "기간 만료"]].map(([k, l]) =>
         <button key={k} className={`btn sm ${status === k ? "primary" : ""}`} onClick={() => setStatus(k)} aria-pressed={status === k}>{l}</button>)}</div>
       <ErrorBox error={error} />
-      {loading ? <Loading /> : data.items.length ? <div className="grid auto">{data.items.map((e) => <EnrollmentCard key={e.id} e={e} />)}</div> : <Empty title="해당하는 교육이 없습니다" />}
+      {loading ? <Loading /> : data.items.length ? <EnrollmentList items={data.items} /> : <Empty title="해당하는 교육이 없습니다" />}
     </>
   );
 }

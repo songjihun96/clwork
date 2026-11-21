@@ -1,0 +1,21 @@
+# 공개 첫 화면(포털)만 검색에 노출하고, 로그인 뒤 화면·관리 화면·API 는 막는다.
+# 배포 때 deploy/site_meta.py 가 Sitemap 주소를 실제 도메인으로 바꾼다.
+User-agent: *
+Allow: /$
+Allow: /icon
+Allow: /terms
+Allow: /privacy
+Disallow: /admin
+Disallow: /platform
+Disallow: /api/
+Disallow: /learn/
+Disallow: /account
+Disallow: /my
+Disallow: /checkin
+Disallow: /oauth/
+Disallow: /signup
+Disallow: /login
+Disallow: /store
+Disallow: /billing
+
+Sitemap: http://localhost:5200/sitemap.xml

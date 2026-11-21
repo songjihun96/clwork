@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { Card, Empty, ErrorBox, Loading, Modal, Page, Pager, Progress, Status, Tabs, useAction, useAsync, usePagedList } from "../../components/ui";
 import { api, qs, withTenant } from "../../lib/api";
 import { dt, hms, LEVELS, minutes, won } from "../../lib/format";
+import { Comments, Reflection, Satisfaction } from "./CourseFeedback";
 
 function Thumb({ c }) {
   return <div className="thumb">{c.thumbnail_url ? <img src={withTenant(c.thumbnail_url)} alt="" /> : c.title}</div>;
@@ -112,7 +113,7 @@ export function CourseDetail() {
         <> 먼저: {c.unmet_prerequisites.map((p) => <Link key={p.course_id} to={`/courses/${p.course_id}`} style={{ marginLeft: 6 }}>{p.title}</Link>)}</>}</div>}
       <div className="grid c3">
         <div style={{ gridColumn: "span 2" }}>
-          <Tabs value={tab} onChange={setTab} tabs={[["lessons", "목차"], ["about", "소개"], ["materials", "자료"], ["tasks", "시험·과제"], ["reviews", "후기"]]} />
+          <Tabs value={tab} onChange={setTab} tabs={[["lessons", "목차"], ["about", "소개"], ["materials", "자료"], ["tasks", "시험·과제"], ["reviews", "만족도"], ["reflection", "기록지"], ["comments", "댓글"]]} />
           {tab === "lessons" && (
             <Card>
               <ol style={{ listStyle: "none", padding: 0, margin: 0 }}>
@@ -140,7 +141,9 @@ export function CourseDetail() {
             <h3>시험</h3>{c.exams.length ? <ul>{c.exams.map((e) => <li key={e.id}><Link to={`/exams/${e.id}`}>{e.title}</Link> <span className="muted small">{e.close_at && `~${dt(e.close_at)}`}</span></li>)}</ul> : <p className="muted">없음</p>}
             <h3>과제</h3>{c.assignments.length ? <ul>{c.assignments.map((a) => <li key={a.id}><Link to={`/assignments/${a.id}`}>{a.title}</Link> <span className="muted small">{a.due_at && `마감 ${dt(a.due_at)}`}</span></li>)}</ul> : <p className="muted">없음</p>}
           </Card>}
-          {tab === "reviews" && <Reviews courseId={id} canWrite={!!c.enrollment} />}
+          {tab === "reviews" && <Satisfaction courseId={id} canWrite={!!c.enrollment} />}
+          {tab === "reflection" && <Reflection courseId={id} courseTitle={c.title} />}
+          {tab === "comments" && <Comments courseId={id} />}
         </div>
         <div className="stack">
           <Card title="내 진행 상황">
@@ -152,23 +155,6 @@ export function CourseDetail() {
         </div>
       </div>
     </Page>
-  );
-}
-
-function Reviews({ courseId, canWrite }) {
-  const r = useAsync(() => api.get(`/api/courses/${courseId}/reviews`), [courseId]);
-  const [rating, setRating] = useState(5);
-  const [body, setBody] = useState("");
-  const [run] = useAction();
-  if (r.loading) return <Loading />;
-  return (
-    <Card title={`후기 ${r.data.items.length}개${r.data.average ? ` · 평균 ★ ${r.data.average}` : ""}`}>
-      {canWrite && <form className="row" onSubmit={(e) => { e.preventDefault(); run(async () => { await api.put(`/api/courses/${courseId}/reviews`, { rating, body }); setBody(""); r.reload(); }, "후기를 남겼습니다."); }}>
-        <select className="input" style={{ width: 90 }} value={rating} onChange={(e) => setRating(Number(e.target.value))} aria-label="별점">{[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>★ {n}</option>)}</select>
-        <input className="input grow" style={{ flex: 1 }} value={body} onChange={(e) => setBody(e.target.value)} placeholder="한 줄 후기" aria-label="후기" />
-        <button className="btn primary">저장</button></form>}
-      <ul className="timeline" style={{ marginTop: 10 }}>{r.data.items.map((x) => <li key={x.id}><time>{"★".repeat(x.rating)}</time><span>{x.body || "(내용 없음)"} <span className="muted small">— {x.author.name}</span></span></li>)}</ul>
-    </Card>
   );
 }
 

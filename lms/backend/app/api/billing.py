@@ -4,6 +4,7 @@
 paid 가 되지 않는다. 금액은 주문을 만들 때 서버가 정해 저장하고, 승인 때 그 금액을 쓴다.
 """
 
+import re
 import secrets
 from datetime import datetime, timedelta
 from typing import List, Optional
@@ -17,7 +18,7 @@ from ..core import config
 from ..core.db import TenantScope, get_db, utcnow
 from ..core.deps import Principal, client_ip, principal, require, tenant_db
 from ..core.errors import ApiError, bad_request, conflict, forbidden, not_found
-from ..core.util import audit, paginate, system_log, to_dict
+from ..core.util import audit, paginate, system_log, to_dict, setup_reason
 from ..models import (Coupon, Course, Curriculum, Enrollment, Entitlement, Order,
                       PaymentTransaction, Product, Refund, Subscription, User)
 from ..services import notify, payments
@@ -50,14 +51,148 @@ def _check_product(db: Session, d: dict) -> None:
 
 @router.get("/products")
 def products(p: Principal = Depends(principal), db: Session = Depends(tenant_db)):
+    t = db.info["tenant"]
+    m = payments.methods_for(db, t)
     return {"items": [to_dict(x) for x in db.scalars(select(Product).where(Product.active.is_(True)).order_by(Product.price))],
-            "payment": {k: v for k, v in payments.status().items() if k in ("default", "client_key")},
-            "mock_enabled": payments.MOCK.ready()}
+            "payment": m, "mock_enabled": m["mock"], "seller": seller_public(db, t)}
+
+
+# ── 판매 설정(기관이 학습자에게 직접 받는 돈) ─────────────────────
+SELLER_FIELDS = {"name": 100, "ceo": 60, "biz_no": 20, "mail_order_no": 40, "phone": 30, "email": 120, "address": 200}
+
+
+def seller_public(db: Session, t) -> Optional[dict]:
+    """학습자에게 보여 줄 판매자 정보(전자상거래법 표시 항목). 강사 기관만 — 운영자 계약 기관은 운영자가 판매자."""
+    cfg = payments.tenant_config(db)
+    sel = {k: v for k, v in ((cfg.seller if cfg else {}) or {}).items() if v}
+    return sel or None
+
+
+def _seller_ready(db: Session, t) -> bool:
+    if not getattr(t, "plan_id", None):
+        return True
+    sel = seller_public(db, t) or {}
+    return bool(sel.get("name") and (sel.get("phone") or sel.get("email")))
+
+
+def _cfg_out(cfg, t) -> dict:
+    from ..core.crypto import mask, open_
+    secret = open_(cfg.toss_secret_enc) if cfg and cfg.toss_secret_enc else None
+    return {
+        "instructor": bool(getattr(t, "plan_id", None)),
+        "seller": (cfg.seller if cfg else {}) or {},
+        "bank": {"enabled": bool(cfg and cfg.bank_enabled), "bank_name": cfg.bank_name if cfg else None,
+                 "account": cfg.bank_account if cfg else None, "holder": cfg.bank_holder if cfg else None,
+                 "deposit_days": (cfg.deposit_days if cfg else 3) or 3},
+        "toss": {"enabled": bool(cfg and cfg.toss_enabled), "client_key": cfg.toss_client_key if cfg else None,
+                 "secret_saved": bool(cfg and cfg.toss_secret_enc), "secret_masked": mask(secret),
+                 "secret_unreadable": bool(cfg and cfg.toss_secret_enc and not secret),
+                 "test_mode": bool(secret and secret.startswith("test_"))},
+        "webhook_url": f"{config.PUBLIC_BASE_URL.rstrip('/')}/api/payments/toss/webhook",
+        "operator_toss": (not getattr(t, "plan_id", None)) and payments.TOSS.ready(),
+    }
+
+
+@router.get("/admin/sales-settings")
+def sales_settings(p: Principal = Depends(require("billing.manage")), db: Session = Depends(tenant_db)):
+    t = db.info["tenant"]
+    out = _cfg_out(payments.tenant_config(db), t)
+    out["seller_ready"] = _seller_ready(db, t)
+    out["methods"] = {k: v for k, v in payments.methods_for(db, t).items() if k in ("toss", "bank", "default")}
+    return out
+
+
+class SellerIn(BaseModel):
+    name: Optional[str] = Field(None, max_length=100)
+    ceo: Optional[str] = Field(None, max_length=60)
+    biz_no: Optional[str] = Field(None, max_length=20)
+    mail_order_no: Optional[str] = Field(None, max_length=40)
+    phone: Optional[str] = Field(None, max_length=30)
+    email: Optional[str] = Field(None, max_length=120)
+    address: Optional[str] = Field(None, max_length=200)
+
+
+class BankIn(BaseModel):
+    enabled: bool = False
+    bank_name: Optional[str] = Field(None, max_length=40)
+    account: Optional[str] = Field(None, max_length=40)
+    holder: Optional[str] = Field(None, max_length=60)
+    deposit_days: int = Field(3, ge=1, le=14)
+
+
+class TossIn(BaseModel):
+    enabled: bool = False
+    client_key: Optional[str] = Field(None, max_length=200)
+    secret_key: Optional[str] = Field(None, max_length=200)  # 비우면 저장된 키 유지
+    clear: bool = False
+
+
+class SalesIn(BaseModel):
+    seller: Optional[SellerIn] = None
+    bank: Optional[BankIn] = None
+    toss: Optional[TossIn] = None
+
+
+@router.put("/admin/sales-settings")
+def save_sales_settings(body: SalesIn, request: Request, p: Principal = Depends(require("billing.manage")),
+                        db: Session = Depends(tenant_db)):
+    from ..core.crypto import seal
+    from ..models import TenantPaymentConfig
+    t = db.info["tenant"]
+    cfg = payments.tenant_config(db)
+    if cfg is None:
+        cfg = TenantPaymentConfig(seller={}, deposit_days=3)
+        db.add(cfg)
+    changed = []
+    if body.seller is not None:
+        cfg.seller = {k: (v or "").strip() for k, v in body.seller.model_dump().items()}
+        changed.append("판매자 정보")
+    if body.bank is not None:
+        b = body.bank
+        acct = re.sub(r"[^0-9-]", "", b.account or "")
+        if b.enabled and not (b.bank_name and acct and b.holder):
+            raise bad_request("무통장입금을 켜려면 은행·계좌번호·예금주를 모두 넣어 주세요.")
+        cfg.bank_enabled, cfg.bank_name, cfg.bank_account = b.enabled, (b.bank_name or "").strip() or None, acct or None
+        cfg.bank_holder, cfg.deposit_days = (b.holder or "").strip() or None, b.deposit_days
+        changed.append("무통장입금")
+    if body.toss is not None:
+        tz = body.toss
+        if tz.clear:
+            cfg.toss_enabled, cfg.toss_client_key, cfg.toss_secret_enc = False, None, None
+        else:
+            ck = (tz.client_key or "").strip() or cfg.toss_client_key
+            sk = (tz.secret_key or "").strip()
+            if ck and not re.match(r"^(test|live)_(ck|gck)_[A-Za-z0-9]+$", ck):
+                raise bad_request("클라이언트 키 모양이 다릅니다. 토스페이먼츠 개발자센터의 'API 개별 연동 키' 중 클라이언트 키(test_ck_… 또는 live_ck_…)를 넣어 주세요.")
+            if sk and not re.match(r"^(test|live)_(sk|gsk)_[A-Za-z0-9]+$", sk):
+                raise bad_request("시크릿 키 모양이 다릅니다(test_sk_… 또는 live_sk_…).")
+            if sk and ck and sk.split("_")[0] != ck.split("_")[0]:
+                raise bad_request("클라이언트 키와 시크릿 키가 하나는 테스트, 하나는 운영 키입니다. 같은 종류로 넣어 주세요.")
+            if tz.enabled and not (ck and (sk or cfg.toss_secret_enc)):
+                raise bad_request("카드 결제를 켜려면 클라이언트 키와 시크릿 키가 모두 필요합니다.")
+            cfg.toss_client_key = ck or None
+            if sk:
+                cfg.toss_secret_enc = seal(sk)
+            cfg.toss_enabled = tz.enabled
+        changed.append("카드 결제(토스)")
+    # 감사 기록에는 비밀값을 남기지 않는다
+    audit(db, p, "billing.sales_settings", "tenant", t.id, "판매 설정 변경: " + ", ".join(changed), ip=client_ip(request))
+    db.commit()
+    out = _cfg_out(cfg, t)
+    out["seller_ready"] = _seller_ready(db, t)
+    out["methods"] = {k: v for k, v in payments.methods_for(db, t).items() if k in ("toss", "bank", "default")}
+    return out
 
 
 @router.get("/admin/products")
 def admin_products(p: Principal = Depends(require("billing.manage")), db: Session = Depends(tenant_db)):
-    return {"items": [to_dict(x) for x in db.scalars(select(Product).order_by(Product.id.desc()))], "payment": payments.status()}
+    ps = payments.status()
+    ps["methods"] = {k: v for k, v in payments.methods_for(db, db.info["tenant"]).items() if k in ("toss", "bank", "default", "toss_test_mode")}
+    for k in ("toss", "mock"):
+        ps[k] = {**ps[k], "reason": setup_reason(p, ps[k].get("reason"))}
+    if not p.is_platform_admin:
+        ps.pop("mock", None)   # 개발용 모의 결제는 기관 화면에 보이지 않게
+    return {"items": [to_dict(x) for x in db.scalars(select(Product).order_by(Product.id.desc()))], "payment": ps}
 
 
 @router.post("/admin/products")
@@ -136,7 +271,8 @@ def _apply_coupon(db: Session, user_id: int, product: Product, code: Optional[st
 class OrderIn(BaseModel):
     product_id: int
     coupon: Optional[str] = Field(None, max_length=40)
-    provider: Optional[str] = Field(None, pattern="^(toss|mock)$")
+    provider: Optional[str] = Field(None, pattern="^(toss|mock|bank)$")
+    depositor_name: Optional[str] = Field(None, max_length=60)
 
 
 @router.post("/orders")
@@ -144,26 +280,51 @@ def create_order(body: OrderIn, p: Principal = Depends(principal), db: Session =
     product = db.get(Product, body.product_id)
     if product is None or not product.active:
         raise not_found("상품")
+    t = db.info["tenant"]
     coupon, discount = _apply_coupon(db, p.id, product, body.coupon)
     amount = product.price - discount
-    provider = "free" if amount == 0 else (body.provider or payments.default_provider())
-    if provider not in ("free", "toss", "mock"):
-        raise ApiError(503, "payment_unavailable", "결제가 연결되지 않았습니다(토스페이먼츠 상점 키 필요).")
+    methods = payments.methods_for(db, t)
+    provider = "free" if amount == 0 else (body.provider or methods["default"])
+    if provider != "free" and not _seller_ready(db, t):
+        raise ApiError(503, "seller_info_required", "판매자 정보가 아직 등록되지 않아 결제할 수 없습니다. 강사(관리자)에게 문의하세요.")
     if provider == "mock" and not payments.MOCK.ready():
         raise forbidden("모의 결제는 운영 환경에서 쓸 수 없습니다.")
-    if provider == "toss" and not payments.TOSS.ready():
-        raise ApiError(503, "payment_unavailable", "토스페이먼츠 키가 설정되지 않았습니다.")
+    toss = payments.toss_for(db, t) if provider == "toss" else None
+    if provider == "toss" and toss is None:
+        raise ApiError(503, "payment_unavailable", "카드 결제가 연결되지 않았습니다. 다른 결제 방법을 골라 주세요.")
+    bank = methods["bank"] if provider == "bank" else None
+    if provider == "bank" and not bank:
+        raise ApiError(503, "payment_unavailable", "무통장입금을 받지 않는 곳입니다.")
+    if provider not in ("free", "toss", "mock", "bank"):
+        raise ApiError(503, "payment_unavailable", "결제가 아직 연결되지 않았습니다. 관리자에게 문의하세요.")
+    if provider == "bank":
+        dup = db.scalar(select(Order).where(Order.user_id == p.id, Order.product_id == product.id,
+                                            Order.status == "awaiting_deposit"))
+        if dup is not None:
+            raise conflict("같은 상품의 입금 대기 주문이 이미 있습니다. 결제 내역에서 확인하거나 취소한 뒤 다시 주문하세요.",
+                           "awaiting_exists")
     o = Order(order_no=f"O{utcnow().strftime('%y%m%d')}{secrets.token_hex(6).upper()}", user_id=p.id, product_id=product.id,
               product_name=product.name, list_price=product.price, discount=discount, amount=amount,
               coupon_id=coupon.id if coupon else None, provider=provider)
+    if provider == "bank":
+        o.status = "awaiting_deposit"
+        o.depositor_name = (body.depositor_name or p.user.name or "").strip()[:60]
+        o.deposit_due_at = utcnow() + timedelta(days=bank["deposit_days"])
+        o.bank_info = {"bank_name": bank["bank_name"], "account": bank["account"], "holder": bank["holder"]}
+        o.method = "무통장입금"
     db.add(o)
     db.flush()
     if provider == "free":
         _mark_paid(db, o, {"method": "무료"}, None)
+    if provider == "bank":
+        notify.notify(db, p.user, "payment.awaiting_deposit",
+                      {"title": o.product_name, "amount": f"{o.amount:,}", "bank": f"{bank['bank_name']} {bank['account']} ({bank['holder']})",
+                       "due": o.deposit_due_at.strftime("%Y-%m-%d"), "depositor": o.depositor_name},
+                      dedupe=f"awaiting:{o.id}", link="/billing?tab=orders")
     db.commit()
     out = to_dict(o)
     if provider == "toss":
-        out["toss"] = {"client_key": config.TOSS_CLIENT_KEY, "order_id": o.order_no, "amount": o.amount,
+        out["toss"] = {"client_key": toss.client_key, "order_id": o.order_no, "amount": o.amount,
                        "order_name": o.product_name[:100], "customer_name": p.user.name}
     if provider == "mock":
         out["mock_payment_key"] = payments.MOCK.new_key()
@@ -232,7 +393,7 @@ def confirm(body: ConfirmIn, p: Principal = Depends(principal), db: Session = De
         db.commit()
         system_log("warning", "payment", "결제 금액 불일치", {"order": o.order_no}, o.tenant_id)
         raise bad_request("결제 금액이 주문 금액과 다릅니다.", "amount_mismatch")
-    ad = payments.adapter(o.provider)
+    ad = payments.adapter_for_order(db, db.info["tenant"], o.provider)
     if ad is None or not ad.ready():
         raise ApiError(503, "payment_unavailable", "결제사가 연결되지 않았습니다.")
     ok, data, msg = ad.confirm(body.payment_key, o.order_no, o.amount)
@@ -262,11 +423,20 @@ async def toss_webhook(request: Request, db: Session = Depends(get_db)):
     data = body.get("data") or {}
     key, order_no = data.get("paymentKey"), data.get("orderId")
     db.info["tenant_scope"] = TenantScope(None, platform=True)
+    if order_no and key and order_no.startswith("S"):
+        # 기관이 운영자에게 낸 연회비·부가 기능 주문(api/saas.py)
+        from .saas import handle_webhook
+        handle_webhook(db, order_no, key, body.get("eventType"))
+        db.commit()
+        return {"ok": True}
     o = db.scalar(select(Order).where(Order.order_no == order_no)) if order_no else None
     if o is None or not key:
         return {"ok": True}
     db.info["tenant_scope"] = TenantScope(o.tenant_id)
-    ok, info, msg = payments.TOSS.lookup(key) if payments.TOSS.ready() else (False, {}, "미설정")
+    from ..models import Tenant
+    tenant = db.get(Tenant, o.tenant_id)
+    ad = payments.toss_for(db, tenant) if o.provider == "toss" else None
+    ok, info, msg = ad.lookup(key) if ad is not None else (False, {}, "미설정")
     db.add(PaymentTransaction(order_id=o.id, kind="webhook", ok=ok, payload={"event": body.get("eventType"),
                                                                               "status": info.get("status")}, message=msg or None))
     if ok and info.get("orderId") == o.order_no:
@@ -333,6 +503,57 @@ def request_refund(oid: int, body: RefundIn, p: Principal = Depends(principal), 
     return to_dict(r)
 
 
+@router.post("/orders/{oid}/cancel")
+def cancel_my_order(oid: int, p: Principal = Depends(principal), db: Session = Depends(tenant_db)):
+    """입금 전인 무통장입금 주문은 학습자가 직접 취소한다."""
+    o = db.get(Order, oid)
+    if o is None or o.user_id != p.id:
+        raise not_found("주문")
+    if o.status != "awaiting_deposit":
+        raise conflict("입금 대기 중인 주문만 취소할 수 있습니다.")
+    o.status, o.failure_reason = "canceled", "구매자 취소"
+    db.commit()
+    return to_dict(o)
+
+
+@router.post("/admin/orders/{oid}/confirm-deposit")
+def confirm_deposit(oid: int, request: Request, p: Principal = Depends(require("billing.manage")),
+                    db: Session = Depends(tenant_db)):
+    """강사(관리자)가 통장에서 입금을 확인했을 때. 이때 이용권·수강이 열린다."""
+    o = db.get(Order, oid)
+    if o is None:
+        raise not_found("주문")
+    if o.provider != "bank" or o.status not in ("awaiting_deposit", "canceled"):
+        raise conflict("입금 대기 중인 무통장입금 주문만 확인할 수 있습니다.")
+    if o.status == "canceled" and o.failure_reason not in ("입금 기한 지남",):
+        raise conflict("취소된 주문입니다.")
+    o.status = "pending"  # _mark_paid 가 paid 로 바꾼다
+    _mark_paid(db, o, {"method": "무통장입금"}, None)
+    o.failure_reason = None
+    audit(db, p, "billing.deposit_confirm", "order", o.id, f"입금 확인 {o.order_no} {o.amount:,}원 ({o.depositor_name})",
+          ip=client_ip(request))
+    db.commit()
+    return to_dict(o)
+
+
+class CancelIn(BaseModel):
+    reason: str = Field("입금 확인 안 됨", max_length=200)
+
+
+@router.post("/admin/orders/{oid}/cancel")
+def admin_cancel_order(oid: int, body: CancelIn, request: Request, p: Principal = Depends(require("billing.manage")),
+                       db: Session = Depends(tenant_db)):
+    o = db.get(Order, oid)
+    if o is None:
+        raise not_found("주문")
+    if o.status not in ("awaiting_deposit", "pending"):
+        raise conflict("결제 전 주문만 취소할 수 있습니다. 결제된 주문은 환불로 처리하세요.")
+    o.status, o.failure_reason = "canceled", body.reason
+    audit(db, p, "billing.order_cancel", "order", o.id, f"주문 취소 {o.order_no}: {body.reason}", ip=client_ip(request))
+    db.commit()
+    return to_dict(o)
+
+
 @router.get("/admin/orders")
 def admin_orders(status: Optional[str] = None, q: Optional[str] = None, page: int = 1, size: int = 30,
                  p: Principal = Depends(require("billing.manage")), db: Session = Depends(tenant_db)):
@@ -345,7 +566,8 @@ def admin_orders(status: Optional[str] = None, q: Optional[str] = None, page: in
                    mapper=lambda o: {**to_dict(o), "user": {"id": o.user_id, "name": db.get(User, o.user_id).name}})
     res["summary"] = {"paid_amount": db.scalar(select(func.coalesce(func.sum(Order.amount - Order.refunded_amount), 0)).where(
         Order.status.in_(("paid", "partial_refunded")))) or 0,
-        "refunds_requested": db.scalar(select(func.count()).select_from(Refund).where(Refund.status == "requested")) or 0}
+        "refunds_requested": db.scalar(select(func.count()).select_from(Refund).where(Refund.status == "requested")) or 0,
+        "awaiting_deposit": db.scalar(select(func.count()).select_from(Order).where(Order.status == "awaiting_deposit")) or 0}
     return res
 
 
@@ -379,7 +601,9 @@ def decide_refund(rid: int, body: RefundDecisionIn, request: Request, p: Princip
         db.commit()
         return to_dict(r)
     if o.provider in ("toss", "mock"):
-        ad = payments.adapter(o.provider)
+        ad = payments.adapter_for_order(db, db.info["tenant"], o.provider)
+        if ad is None:
+            raise ApiError(503, "payment_unavailable", "결제할 때 쓴 카드 결제 연결이 지금 없습니다. 판매 설정에서 토스 키를 확인하세요.")
         partial = r.amount < o.amount - o.refunded_amount
         ok, data, msg = ad.cancel(o.payment_key, r.reason, r.amount if partial else None, idem=f"refund-{r.id}")
         db.add(PaymentTransaction(order_id=o.id, kind="cancel", ok=ok, payload={"status": data.get("status")}, message=msg or None))

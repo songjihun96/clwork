@@ -94,8 +94,21 @@ export function ErrorBox({ error, onRetry }) {
   return <div className="alert bad" role="alert"><span>{error.message}</span>{onRetry && <button className="btn sm" onClick={onRetry}>다시 시도</button>}</div>;
 }
 
+// 다른 화면 안에 끼워 넣을 때(예: 강의 화면의 '시험·과제' 탭) — 제목·문서 제목 없이 버튼과 내용만
+export const EmbedContext = createContext(false);
+export function Embedded({ children }) { return <EmbedContext.Provider value={true}>{children}</EmbedContext.Provider>; }
+
 export function Page({ title, desc, actions, children }) {
-  useEffect(() => { if (title) document.title = title; }, [title]);
+  const embedded = useContext(EmbedContext);
+  useEffect(() => { if (title && !embedded) document.title = title; }, [title, embedded]);
+  if (embedded) {
+    return (
+      <section className="embedded">
+        {(title || actions) && <div className="card-head"><h3>{title}</h3>{actions && <div className="row">{actions}</div>}</div>}
+        {children}
+      </section>
+    );
+  }
   return (
     <main className="page" id="main">
       {(title || actions) && (
@@ -162,7 +175,112 @@ export function Field({ label, hint, error, children, full }) {
   return <label className={`field ${full ? "full" : ""}`}><span>{label}</span>{children}{hint && <span className="hint">{hint}</span>}{error && <span className="err">{error}</span>}</label>;
 }
 
+// 여러 값 입력: 한 줄에 하나, '+ 추가'로 늘리고 ✕로 지운다(쉼표로 나눠 쓰지 않게).
+export function ListEditor({ value, onChange, placeholder, addLabel = "추가", number, disabled, label }) {
+  const items = Array.isArray(value) && value.length ? value.map((x) => String(x)) : [""];
+  const out = (arr) => {
+    const clean = arr.map((x) => x.trim()).filter(Boolean);
+    onChange(number ? clean.map(Number).filter((n) => !Number.isNaN(n)) : clean);
+  };
+  // 빈 줄도 화면에는 남겨 둬야 입력할 수 있으므로 화면용 상태를 따로 둔다
+  const [rows, setRows] = useState(items);
+  useEffect(() => {
+    const now = (Array.isArray(value) ? value : []).map(String);
+    if (now.join("|") !== rows.map((x) => x.trim()).filter(Boolean).join("|")) setRows(now.length ? now : [""]);
+  }, [value]); // eslint-disable-line
+  const update = (next) => { setRows(next.length ? next : [""]); out(next); };
+  return (
+    <div className="list-editor">
+      {rows.map((r, i) => (
+        <div key={i} className="list-row">
+          <input className="input" value={r} placeholder={placeholder} disabled={disabled} inputMode={number ? "numeric" : undefined}
+            aria-label={`${label || "항목"} ${i + 1}`}
+            onChange={(e) => update(rows.map((x, j) => (j === i ? e.target.value : x)))}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); update([...rows, ""]); } }} />
+          <button type="button" className="btn ghost sm" disabled={disabled || (rows.length === 1 && !r)} aria-label={`${i + 1}번째 지우기`}
+            onClick={() => update(rows.filter((_, j) => j !== i))}>✕</button>
+        </div>
+      ))}
+      <button type="button" className="btn sm" disabled={disabled} onClick={() => setRows([...rows, ""])}>+ {addLabel}</button>
+    </div>
+  );
+}
+
+// 정해진 것 중 여러 개 고르기(체크 상자)
+function CheckGroup({ value, onChange, options }) {
+  const cur = new Set((value || []).map(String));
+  return (
+    <div className="check-group">
+      {options.map((o) => { const [k, l] = Array.isArray(o) ? o : [o, o]; return (
+        <label key={k} className="check"><input type="checkbox" checked={cur.has(String(k))}
+          onChange={(e) => { const n = new Set(cur); if (e.target.checked) n.add(String(k)); else n.delete(String(k)); onChange(options.map((x) => (Array.isArray(x) ? x[0] : x)).filter((x) => n.has(String(x)))); }} /> {l}</label>); })}
+    </div>
+  );
+}
+
+// 문제의 보기·정답을 한 곳에서: 객관식은 보기마다 줄 + 정답 표시, OX 는 O/X, 단답은 허용 답 목록.
+// value 는 문제 전체({ qtype, options, answer })이고, 보기 번호(0부터)로 정답을 저장한다.
+export function AnswerEditor({ value, onChange }) {
+  const t = value.qtype;
+  const opts = value.options?.length ? value.options : ["", ""];
+  const ans = (value.answer || []).map(String);
+  if (t === "single" || t === "multi") {
+    const setOpts = (next, nextAns = ans) => onChange({ options: next, answer: nextAns.filter((a) => Number(a) < next.length) });
+    const toggle = (i) => {
+      const k = String(i);
+      if (t === "single") onChange({ options: opts, answer: [k] });
+      else onChange({ options: opts, answer: ans.includes(k) ? ans.filter((a) => a !== k) : [...ans, k].sort() });
+    };
+    const remove = (i) => {
+      const next = opts.filter((_, j) => j !== i);
+      const nextAns = ans.filter((a) => Number(a) !== i).map((a) => String(Number(a) > i ? Number(a) - 1 : Number(a)));
+      setOpts(next.length ? next : [""], nextAns);
+    };
+    return (
+      <div className="list-editor">
+        <span className="hint">{t === "single" ? "정답 하나에 ● 표시" : "정답 모두에 ☑ 표시"}</span>
+        {opts.map((o, i) => (
+          <div key={i} className={`list-row ${ans.includes(String(i)) ? "correct" : ""}`}>
+            <label className="check" title="정답" style={{ flex: "none" }}>
+              <input type={t === "single" ? "radio" : "checkbox"} name="answer-pick" checked={ans.includes(String(i))} onChange={() => toggle(i)} aria-label={`${i + 1}번 보기를 정답으로`} />
+              <span className="mono small">{i + 1}</span></label>
+            <input className="input" value={o} placeholder={`보기 ${i + 1}`} aria-label={`보기 ${i + 1}`}
+              onChange={(e) => setOpts(opts.map((x, j) => (j === i ? e.target.value : x)))} />
+            <button type="button" className="btn ghost sm" disabled={opts.length <= 2} onClick={() => remove(i)} aria-label={`${i + 1}번 보기 지우기`}>✕</button>
+          </div>
+        ))}
+        <button type="button" className="btn sm" onClick={() => setOpts([...opts, ""])}>+ 보기 추가</button>
+      </div>
+    );
+  }
+  if (t === "ox") {
+    const cur = ans[0];
+    return (
+      <div className="row">
+        {[["true", "O (맞다)"], ["false", "X (틀리다)"]].map(([k, l]) => (
+          <label key={k} className={`btn ${cur === k ? "primary" : ""}`} style={{ cursor: "pointer" }}>
+            <input type="radio" name="ox" hidden checked={cur === k} onChange={() => onChange({ answer: [k] })} />{l}</label>
+        ))}
+      </div>
+    );
+  }
+  if (t === "short") return <ListEditor value={value.answer} onChange={(a) => onChange({ answer: a })} addLabel="허용 답 추가" placeholder="정답으로 인정할 답" label="허용 답" />;
+  return null;
+}
+
+// 객관식 보기에 빈 줄이 섞여 저장되지 않게(정답 번호도 함께 당긴다)
+export function cleanQuestion(v) {
+  if (!["single", "multi"].includes(v.qtype)) return { ...v, options: v.options || [], answer: v.answer || [] };
+  const map = {};
+  const options = [];
+  (v.options || []).forEach((o, i) => { if (String(o).trim()) { map[i] = options.length; options.push(String(o).trim()); } });
+  const answer = (v.answer || []).filter((a) => map[Number(a)] !== undefined).map((a) => String(map[Number(a)]));
+  return { ...v, options, answer };
+}
+
 // 필드 정의로 폼을 그린다: [{name, label, type, options, hint, full, required}]
+//  type "list": 여러 값(줄마다 하나, + 추가). choices 를 주면 체크 상자로 고른다.
+//  type "answer": 문제 보기·정답 편집기(값 전체의 qtype·options·answer 를 다룬다)
 export function FormFields({ fields, value, onChange }) {
   const set = (k, v) => onChange({ ...value, [k]: v });
   return (
@@ -186,9 +304,14 @@ export function FormFields({ fields, value, onChange }) {
         else if (f.type === "datetime") input = <input {...common} type="datetime-local" value={toLocalInput(v)} onChange={(e) => set(f.name, toIso(e.target.value))} />;
         else if (f.type === "number") input = <input {...common} type="number" step={f.step || "any"} min={f.min} max={f.max} value={v ?? ""}
                                                     onChange={(e) => set(f.name, e.target.value === "" ? null : Number(e.target.value))} />;
-        else if (f.type === "list") input = <input {...common} value={(v || []).join(", ")} placeholder={f.placeholder}
-                                                  onChange={(e) => set(f.name, e.target.value.split(",").map((x) => x.trim()).filter(Boolean))} />;
+        else if (f.type === "list") input = f.choices
+          ? <CheckGroup value={v} options={f.choices} onChange={(x) => set(f.name, x)} />
+          : <ListEditor value={v} placeholder={f.placeholder} number={f.number} addLabel={f.addLabel} label={f.label} disabled={f.disabled} onChange={(x) => set(f.name, x)} />;
+        else if (f.type === "answer") return (
+          <div key={f.name} className={`field ${f.full ? "full" : ""}`}><span>{f.label}</span>
+            <AnswerEditor value={value} onChange={(patch) => onChange({ ...value, ...patch })} /></div>);
         else input = <input {...common} type={f.type || "text"} value={v ?? ""} placeholder={f.placeholder} onChange={(e) => set(f.name, e.target.value)} />;
+        if (f.type === "list") return <div key={f.name} className={`field ${f.full ? "full" : ""}`}><span>{f.label}</span>{input}{f.hint && <span className="hint">{f.hint}</span>}</div>;
         return <Field key={f.name} label={f.label + (f.required ? " *" : "")} hint={f.hint} full={f.full}>{input}</Field>;
       })}
     </div>
@@ -207,7 +330,7 @@ export function FormModal({ title, fields, initial, onSubmit, onClose, submitLab
       await onSubmit(value);
       onClose();
     } catch (ex) {
-      setErr(ex);
+      if (!ex?.keepOpen) setErr(ex);
     } finally {
       setBusy(false);
     }

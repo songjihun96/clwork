@@ -23,36 +23,46 @@ from ..models import (CourseInstructor, Department, Tenant, TenantDomain, User,
                       UserRole, UserSession)
 
 
-def resolve_tenant(db: Session, host: str, header_slug: Optional[str]) -> Optional[Tenant]:
+def resolve_tenant_via(db: Session, host: str, header_slug: Optional[str]):
+    """(기관, 찾은 방법). 찾은 방법: domain(자체 도메인) | subdomain | header(포털에서 고른 기관) | default(개발용)."""
     host = (host or "").split(":")[0].lower()
     if host:
         dom = db.scalar(unscoped(select(TenantDomain).where(TenantDomain.domain == host)))
         if dom:
-            return db.get(Tenant, dom.tenant_id)
+            return db.get(Tenant, dom.tenant_id), "domain"
         base = config.BASE_DOMAIN
         if base and host.endswith("." + base):
             sub = host[: -len(base) - 1]
             if sub and "." not in sub and sub not in ("www", "admin", "api"):
                 t = db.scalar(unscoped(select(Tenant).where(Tenant.slug == sub)))
                 if t:
-                    return t
-    slug = (header_slug or "").strip().lower() or config.DEFAULT_TENANT
+                    return t, "subdomain"
+    # 공용 포털(udlms.ggm.kr): 학습자가 고른 기관을 화면이 X-Tenant 로 알려 준다.
+    # 기관을 고르는 것뿐이고, 데이터 접근은 여전히 그 기관 계정의 토큰이 있어야 한다.
+    slug = (header_slug or "").strip().lower()
     if slug:
-        return db.scalar(unscoped(select(Tenant).where(Tenant.slug == slug)))
-    return None
+        return db.scalar(unscoped(select(Tenant).where(Tenant.slug == slug))), "header"
+    if config.DEFAULT_TENANT:
+        return db.scalar(unscoped(select(Tenant).where(Tenant.slug == config.DEFAULT_TENANT))), "default"
+    return None, None
+
+
+def resolve_tenant(db: Session, host: str, header_slug: Optional[str]) -> Optional[Tenant]:
+    return resolve_tenant_via(db, host, header_slug)[0]
 
 
 def tenant_db(request: Request, db: Session = Depends(get_db),
               x_tenant: Optional[str] = Header(None)) -> Session:
     """기관 범위가 걸린 DB 세션. 기관 API 는 모두 이것을 쓴다."""
     # <img>·<a download> 처럼 헤더를 못 붙이는 요청은 ?tenant= 로 기관을 알린다(도메인이 우선).
-    tenant = resolve_tenant(db, request.headers.get("host", ""), x_tenant or request.query_params.get("tenant"))
+    tenant, via = resolve_tenant_via(db, request.headers.get("host", ""), x_tenant or request.query_params.get("tenant"))
     if tenant is None:
         raise ApiError(404, "tenant_not_found", "기관을 찾을 수 없습니다. 주소를 확인해 주세요.")
     if tenant.status != "active":
         raise ApiError(403, "tenant_inactive", "이용이 중지된 기관입니다.")
     db.info["tenant_scope"] = TenantScope(tenant.id)
     db.info["tenant"] = tenant
+    db.info["tenant_via"] = via
     request.state.tenant_id = tenant.id
     return db
 
@@ -200,7 +210,26 @@ def principal(request: Request, db: Session = Depends(tenant_db)) -> Principal:
         raise forbidden("이 기관의 계정이 아닙니다.")
     p = build_principal(db, user, tenant, sess.sid)
     request.state.user_id = user.id
+    _check_billing_lock(request, tenant, p)
     return p
+
+
+# 연회비 기간이 끝난 강사 기관: 관리 화면의 변경과 새 판매만 막는다.
+# 조회(GET)·학습·연회비 결제(/api/saas)는 그대로 된다 — 학습자는 이미 받은 강의를 계속 본다.
+_LOCK_EXEMPT = ("/api/saas/",)
+
+
+def _check_billing_lock(request: Request, tenant: Tenant, p: "Principal") -> None:
+    if not tenant.plan_id or p.is_platform_admin or request.method in ("GET", "HEAD", "OPTIONS"):
+        return
+    path = request.url.path
+    if path.startswith(_LOCK_EXEMPT):
+        return
+    if not (path.startswith("/api/admin/") or path == "/api/orders"):
+        return
+    from ..services import saas
+    if saas.is_locked(tenant):
+        raise ApiError(403, "tenant_locked", saas.lock_message(tenant), {"billing": saas.state_of(tenant)["state"]})
 
 
 def optional_principal(request: Request, db: Session = Depends(tenant_db)) -> Optional[Principal]:

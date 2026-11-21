@@ -1,21 +1,50 @@
 import { Link } from "react-router-dom";
 import { Card, Empty, ErrorBox, Loading, Page, Progress, Stat, Status, useAsync } from "../../components/ui";
 import { api, withTenant } from "../../lib/api";
+import { useState } from "react";
+import { JoinTenantModal } from "../../components/TenantSwitch";
 import { useAuth } from "../../lib/auth";
 import { dt, hms, minutes, rel } from "../../lib/format";
 
-export function EnrollmentCard({ e }) {
+// 내 교육: 강의가 많아도 한눈에 보이게 한 줄에 하나(높이가 모두 같다)
+const ORDER = { in_progress: 0, not_started: 1, completed: 2, expired: 3, canceled: 4 };
+export const sortEnrollments = (list) => [...list].sort((a, b) => (ORDER[a.status] ?? 9) - (ORDER[b.status] ?? 9));
+
+export function EnrollmentRow({ e }) {
   const to = e.kind === "curriculum" ? `/curricula/${e.ref_id}` : `/courses/${e.ref_id}`;
+  const pctv = Math.round((e.progress || 0) * 100);
   return (
-    <Link to={to} className="card course-card" aria-label={`${e.title}, 진행률 ${Math.round(e.progress * 100)}%`}>
-      <div className="meta">
-        <div className="row between"><Status value={e.status} />{e.days_left != null && e.status !== "completed" &&
-          <span className={`badge ${e.days_left <= 3 ? "bad" : e.days_left <= 7 ? "warn" : ""}`}>{e.days_left < 0 ? "마감 지남" : `D-${e.days_left}`}</span>}</div>
-        <h3>{e.title}</h3>
-        <span className="muted small">{e.kind === "curriculum" ? `교육과정 · 강의 ${e.courses.length}개` : "단일 강의"}{e.due_at && ` · 마감 ${dt(e.due_at, false)}`}</span>
-        <Progress value={e.progress} label={`${e.title} 진행률`} />
-      </div>
-    </Link>
+    <li className="en-row">
+      <Status value={e.status} />
+      <Link to={to} className="en-title" title={e.title}>
+        <b>{e.title}</b>
+        <span className="muted small">{e.kind === "curriculum" ? `교육과정 · 강의 ${e.courses.length}개` : "강의"}{e.due_at && ` · 마감 ${dt(e.due_at, false)}`}</span>
+      </Link>
+      <span className="en-progress" aria-label={`진행률 ${pctv}%`}>
+        <span className="en-bar"><i style={{ width: `${pctv}%` }} /></span><b>{pctv}%</b>
+      </span>
+      <span className="en-due">{e.days_left != null && e.status !== "completed" &&
+        <span className={`badge ${e.days_left <= 3 ? "bad" : e.days_left <= 7 ? "warn" : ""}`}>{e.days_left < 0 ? "마감 지남" : `D-${e.days_left}`}</span>}</span>
+      <Link className={`btn sm ${e.status === "in_progress" ? "primary" : ""}`} to={to}>
+        {e.status === "completed" ? "다시 보기" : e.status === "in_progress" ? "이어서 학습" : "시작"}</Link>
+    </li>
+  );
+}
+
+export function EnrollmentList({ items }) {
+  return <ul className="en-list">{sortEnrollments(items).map((e) => <EnrollmentRow key={e.id} e={e} />)}</ul>;
+}
+
+// 일반 회원 홈: 소속 기관이 있으면 거기에 가입하도록 안내
+function GeneralJoinCard() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="card join-card">
+      <div><b>소속 기관이 있나요?</b>
+        <p className="small muted" style={{ margin: "2px 0 0" }}>기관에서 받은 초대 코드나 기관 이름으로 가입하면, 지금 계정 그대로 그 기관 강의를 들을 수 있습니다.</p></div>
+      <button className="btn primary" onClick={() => setOpen(true)}>기관 가입하기</button>
+      {open && <JoinTenantModal onClose={() => setOpen(false)} />}
+    </div>
   );
 }
 
@@ -27,6 +56,7 @@ export function Home() {
   if (error) return <Page><ErrorBox error={error} onRetry={reload} /></Page>;
   const s = d.summary;
   const next = d.enrollments.find((e) => e.status === "in_progress") || d.enrollments.find((e) => e.status === "not_started");
+  const joinCard = tenant?.is_general && <GeneralJoinCard />;
   return (
     <Page>
       <div className="hero">
@@ -40,10 +70,12 @@ export function Home() {
         <Stat label="수강 완료" value={s.completed} />
         <Stat label="총 학습 시간" value={minutes(s.total_watch_seconds)} sub={`레벨 ${d.points.level} · ${d.points.points}P`} />
       </div>
+      {joinCard}
       <div className="grid c3">
         <div style={{ gridColumn: "span 2" }} className="stack">
-          <Card title="내 교육" actions={<Link to="/my">전체 보기</Link>}>
-            {d.enrollments.length ? <div className="grid auto">{d.enrollments.slice(0, 6).map((e) => <EnrollmentCard key={e.id} e={e} />)}</div>
+          <Card title={`내 교육 ${d.enrollments.length}개`} actions={<Link to="/my">전체 보기</Link>}>
+            {d.enrollments.length ? <><EnrollmentList items={sortEnrollments(d.enrollments).slice(0, 5)} />
+              {d.enrollments.length > 5 && <Link className="btn ghost block" style={{ marginTop: 8 }} to="/my">나머지 {d.enrollments.length - 5}개 더 보기</Link>}</>
               : <Empty title="배정된 교육이 없습니다"><Link to="/catalog">강의 둘러보기</Link></Empty>}
           </Card>
           <Card title="이어보기">

@@ -12,6 +12,7 @@
 import shutil
 import subprocess
 import sys
+import time
 import zipfile
 from pathlib import Path
 
@@ -56,7 +57,9 @@ def main() -> None:
             data = p.read_bytes()
             if p.name.endswith(LF_SUFFIX):
                 data = data.replace(b"\r\n", b"\n")
-            info = zipfile.ZipInfo(rel, date_time=(2026, 1, 1, 0, 0, 0))
+            # 실제 수정 시각을 넣는다. 고정 날짜를 쓰면 서버의 rsync 가 '같은 파일'로 보고
+            # index.html 을 건너뛰어, 지워진 옛 화면 파일을 찾다가 흰 화면이 된다.
+            info = zipfile.ZipInfo(rel, date_time=time.localtime(max(p.stat().st_mtime, 315532800))[:6])
             info.create_system = 3                      # 유닉스 권한으로 해석되게
             info.external_attr = (0o100644 << 16)       # -rw-r--r--
             info.compress_type = zipfile.ZIP_DEFLATED

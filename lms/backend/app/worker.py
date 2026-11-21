@@ -123,6 +123,41 @@ def task_expire():
     return f"만료 {n}건"
 
 
+def task_deposit_expire():
+    """무통장입금 주문의 입금 기한이 지나면 취소한다(늦게 입금했으면 강사가 '입금 확인'으로 되살릴 수 있다)."""
+    from .models import Order, User
+    now = utcnow()
+    n = 0
+    for tid in _tenants():
+        with _tenant(tid) as db:
+            for o in db.scalars(select(Order).where(Order.status == "awaiting_deposit", Order.deposit_due_at < now)):
+                o.status, o.failure_reason = "canceled", "입금 기한 지남"
+                notify.notify(db, db.get(User, o.user_id), "payment.deposit_expired", {"title": o.product_name},
+                              dedupe=f"deposit-expired:{o.id}", link="/billing?tab=orders")
+                n += 1
+            db.commit()
+    return f"입금 기한 지난 주문 {n}건 취소"
+
+
+def task_saas_billing():
+    """연회비 기관: 한도(부가 기능 만료 반영)를 다시 맞추고, 체험 종료·만료 임박·유예·잠김 안내를 관리자에게 보낸다.
+    잠금 자체는 요청마다 계산하므로 이 작업이 늦어도 잠금은 정확하다."""
+    from .services import saas
+    with _platform() as db:
+        ids = [t.id for t in db.scalars(select(Tenant).where(Tenant.status == "active", Tenant.plan_id.isnot(None)))]
+    sent = 0
+    for tid in ids:
+        with _tenant(tid) as db:
+            t = db.get(Tenant, tid)
+            saas.apply_limits(db, t)
+            for key, ctx, dedupe in saas.notices_due(t):
+                for u in saas.tenant_admins(db, t):
+                    sent += notify.notify(db, u, key, ctx, channels=["inapp", "email"], dedupe=f"{dedupe}:{u.id}",
+                                          link="/admin/plan")
+            db.commit()
+    return f"연회비 기관 {len(ids)}곳 확인, 안내 {sent}건"
+
+
 def task_cleanup():
     """시간이 지난 업로드 조각·임시 파일 정리."""
     now = utcnow()
@@ -192,6 +227,8 @@ SCHEDULE = [
     ("rules", timedelta(minutes=15), task_rules),
     ("attendance", timedelta(minutes=30), task_attendance),
     ("expire", timedelta(hours=1), task_expire),
+    ("saas_billing", timedelta(hours=1), task_saas_billing),
+    ("deposit_expire", timedelta(minutes=30), task_deposit_expire),
     ("cleanup", timedelta(hours=1), task_cleanup),
     ("xapi_forward", timedelta(minutes=10), task_xapi_forward),
     ("backup", timedelta(hours=24), task_backup),

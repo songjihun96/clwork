@@ -26,8 +26,9 @@ export function Users() {
   const [bulk, setBulk] = useState(false);
   const [created, setCreated] = useState(null);
   const f = list.filters;
+  const [invite, setInvite] = useState(false);
   return (
-    <Page title="사용자" actions={can("user.manage") && <><button className="btn" onClick={() => setBulk(true)}>일괄 처리(엑셀·CSV)</button><button className="btn primary" onClick={() => setCreate(true)}>사용자 등록</button></>}>
+    <Page title="사용자" actions={can("user.manage") && <><button className="btn" onClick={() => setBulk(true)}>일괄 처리(엑셀·CSV)</button><button className="btn" onClick={() => setCreate(true)}>사용자 직접 등록</button><button className="btn primary" onClick={() => setInvite(true)}>+ 초대 링크 만들기</button></>}>
       <div className="toolbar" role="search">
         <input className="input grow" placeholder="이름·아이디·이메일·사번" value={f.q} onChange={(e) => list.setFilters({ ...f, q: e.target.value })} aria-label="검색" />
         <select className="input" value={f.department_id} onChange={(e) => list.setFilters({ ...f, department_id: e.target.value })} aria-label="부서">
@@ -55,6 +56,7 @@ export function Users() {
       {created && <Modal title="임시 비밀번호" onClose={() => setCreated(null)}><p>{created.name}({created.login_id})의 임시 비밀번호입니다. 지금 한 번만 보여 줍니다.</p>
         <p className="mono" style={{ fontSize: 18 }}>{created.temporary_password}</p></Modal>}
       {bulk && <BulkImport onClose={() => { setBulk(false); list.reload(); }} />}
+      {invite && <InviteModal onClose={() => setInvite(false)} />}
     </Page>
   );
 }
@@ -239,30 +241,57 @@ export function Roles() {
   );
 }
 
+// 초대 링크 만들기(어디서든 연다: 왼쪽 메뉴 맨 위 버튼·사용자 화면·초대 화면)
+export function InviteModal({ onClose, onMade }) {
+  const depts = useDepts();
+  const curs = useAsync(() => api.get("/api/admin/curricula?size=100").catch(() => ({ items: [] })), []);
+  const [made, setMade] = useState(null);
+  const [copied, setCopied] = useState(false);
+  if (made) {
+    const copy = async () => { try { await navigator.clipboard.writeText(made.link); setCopied(true); } catch { /* 직접 복사 */ } };
+    return (
+      <Modal title="초대 링크가 만들어졌습니다" onClose={onClose} footer={<button className="btn primary" onClick={onClose}>닫기</button>}>
+        <p>이 링크를 문자·메신저·메일로 보내세요. 누르면 이 기관이 선택된 가입 화면이 열립니다.</p>
+        <div className="row" style={{ flexWrap: "nowrap" }}>
+          <input className="input mono" readOnly value={made.link} onFocus={(e) => e.target.select()} aria-label="초대 링크" />
+          <button className="btn primary" onClick={copy}>{copied ? "✓ 복사됨" : "복사"}</button>
+        </div>
+        <p className="small muted" style={{ marginTop: 8 }}>초대 코드: <span className="mono">{made.code}</span> (링크 대신 코드만 알려 줘도 회원가입 화면에서 넣을 수 있습니다)</p>
+      </Modal>
+    );
+  }
+  return (
+    <FormModal title="초대 링크 만들기" submitLabel="링크 만들기" onClose={onClose}
+      initial={{ role_key: "learner", max_uses: 100, expires_days: 30, curriculum_ids: [] }}
+      onSubmit={async (v) => { const r = await api.post("/api/admin/invitations", { ...v, email: v.email || null, curriculum_ids: v.curriculum_ids || [] }); setMade(r); onMade?.(r); throw Object.assign(new Error(""), { keepOpen: true }); }}
+      fields={[{ name: "role_key", label: "어떤 사람으로 초대하나요?", type: "select", placeholder: false, options: Object.entries(ROLE_NAMES) },
+        { name: "max_uses", label: "몇 명까지 가입할 수 있나요?", type: "number", min: 1, hint: "링크를 여러 사람에게 돌리면 넉넉히" },
+        { name: "expires_days", label: "며칠 동안 쓸 수 있나요?", type: "number", min: 1 },
+        { name: "department_id", label: "부서(선택)", type: "select", number: true, options: deptOptions(depts.data?.items) },
+        { name: "email", label: "특정 한 사람만(이메일, 선택)", type: "email", full: true },
+        { name: "send_email", label: "그 사람에게 초대 메일도 보내기", type: "checkbox", show: (v) => !!v.email }]}>
+      {(v, setV) => (curs.data?.items || []).length > 0 && <div className="field full"><span>가입하면 바로 배정할 교육과정(선택)</span>
+        <div className="check-group">{curs.data.items.map((c) => (
+          <label key={c.id} className="check"><input type="checkbox" checked={(v.curriculum_ids || []).includes(c.id)}
+            onChange={(e) => setV({ ...v, curriculum_ids: e.target.checked ? [...(v.curriculum_ids || []), c.id] : (v.curriculum_ids || []).filter((x) => x !== c.id) })} /> {c.title}</label>))}</div></div>}
+    </FormModal>
+  );
+}
+
 export function Invitations() {
   const list = usePagedList((f) => api.get(`/api/admin/invitations${qs({ ...f, size: 30 })}`));
-  const depts = useDepts();
-  const curs = useAsync(() => api.get("/api/admin/curricula?size=100"), []);
   const [form, setForm] = useState(false);
-  const [made, setMade] = useState(null);
+  const [copied, setCopied] = useState(null);
   const [run] = useAction();
   return (
-    <Page title="초대" actions={<button className="btn primary" onClick={() => setForm(true)}>초대 만들기</button>}>
+    <Page title="초대" desc="초대 링크를 만들어 보내면, 받은 사람이 이 기관 소속으로 가입합니다." actions={<button className="btn primary" onClick={() => setForm(true)}>+ 초대 링크 만들기</button>}>
       <DataTable rows={list.data?.items} columns={[{ key: "code", label: "코드", render: (r) => <span className="mono">{r.code}</span> }, { key: "email", label: "대상", render: (r) => r.email || "누구나" },
         { key: "role_key", label: "역할", render: (r) => ROLE_NAMES[r.role_key] || r.role_key }, { key: "uses", label: "사용", render: (r) => `${r.uses}/${r.max_uses}` },
         { key: "expires_at", label: "만료", render: (r) => dt(r.expires_at) }, { key: "s", label: "상태", render: (r) => (r.revoked ? <span className="badge">취소</span> : r.expires_at && new Date(r.expires_at) < new Date() ? <span className="badge">만료</span> : <span className="badge good">사용 가능</span>) },
-        { key: "act", label: "", render: (r) => !r.revoked && <span className="row"><button className="btn sm" onClick={() => navigator.clipboard?.writeText(`${location.origin}/signup?code=${r.code}`)}>링크 복사</button>
+        { key: "act", label: "", render: (r) => !r.revoked && <span className="row"><button className="btn sm" onClick={() => { navigator.clipboard?.writeText(r.link).then(() => setCopied(r.id)).catch(() => prompt("이 링크를 복사하세요", r.link)); }}>{copied === r.id ? "✓ 복사됨" : "링크 복사"}</button>
           <button className="btn sm" onClick={() => run(async () => { await api.del(`/api/admin/invitations/${r.id}`); list.reload(); }, "취소했습니다.")}>취소</button></span> }]} />
       {list.data && <Pager page={list.page} size={30} total={list.data.total} onPage={list.setPage} />}
-      {form && <FormModal title="초대 만들기" onClose={() => setForm(false)} initial={{ role_key: "learner", max_uses: 1, expires_days: 14, curriculum_ids: [] }}
-        onSubmit={async (v) => { setMade(await api.post("/api/admin/invitations", { ...v, email: v.email || null, curriculum_ids: v.curriculum_ids || [] })); list.reload(); }}
-        fields={[{ name: "email", label: "대상 이메일(비우면 링크를 가진 누구나)", type: "email", full: true }, { name: "role_key", label: "역할", type: "select", placeholder: false, options: Object.entries(ROLE_NAMES) },
-          { name: "department_id", label: "부서", type: "select", number: true, options: deptOptions(depts.data?.items) }, { name: "max_uses", label: "사용 횟수", type: "number", min: 1 },
-          { name: "expires_days", label: "유효 기간(일)", type: "number", min: 1 }, { name: "send_email", label: "초대 메일 보내기(SMTP 연결 시)", type: "checkbox" }]}>
-        {(v, setV) => <label className="field"><span>가입 시 자동 배정할 교육과정</span><select className="input" multiple style={{ height: 90 }} value={(v.curriculum_ids || []).map(String)}
-          onChange={(e) => setV({ ...v, curriculum_ids: [...e.target.selectedOptions].map((o) => Number(o.value)) })}>{(curs.data?.items || []).map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select></label>}
-      </FormModal>}
-      {made && <Modal title="초대 링크" onClose={() => setMade(null)}><p>아래 링크를 전달하세요.</p><input className="input mono" readOnly value={location.origin + "/signup?code=" + made.code} onFocus={(e) => e.target.select()} /></Modal>}
+      {form && <InviteModal onClose={() => { setForm(false); list.reload(); }} />}
     </Page>
   );
 }

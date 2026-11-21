@@ -3,7 +3,7 @@
 서버 한 대에 LMS 를 올려 `https://udlms.ggm.kr` 로 공개하는 순서입니다.
 
 ```
-[방문자] → udlms.ggm.kr / 회사명.udlms.ggm.kr (HTTPS)
+[방문자] → udlms.ggm.kr(공용 포털: 기관 골라 로그인·가입) / 기관 전용 주소(선택) (HTTPS)
          → nginx ┬→ /api        → API(gunicorn, 127.0.0.1:8300) ─┬→ PostgreSQL
                  │                                               └→ /srv/lms/storage (영상·자료)
                  └→ /           → 화면 파일(/srv/lms/frontend/dist)
@@ -124,32 +124,54 @@ sudo -u lms .venv/bin/python -m app.manage create-platform-admin 관리자아이
 ```
 비밀번호를 두 번 묻습니다(8자 이상, 영문·숫자·기호 중 두 가지 이상). 데모 데이터(`seed-demo`)는 운영에서 실행되지 않습니다.
 
-## 9단계 — 첫 기관 만들고 대표 주소 연결
+## 9단계 — 첫 기관 만들기(공용 포털 방식)
 
+`https://udlms.ggm.kr` 은 **어느 기관에도 연결하지 않고 공용 포털로 둡니다.**
+학습자는 모두 이 주소 하나로 들어와서
+
+- **로그인**: 아이디·비밀번호만 넣으면 계정이 있는 기관으로 바로 들어갑니다.
+  같은 아이디가 여러 기관에 있으면(비밀번호가 맞는 기관만) 고르는 화면이 나옵니다.
+- **회원가입**: "회원가입" 탭의 양식 하나로 끝납니다.
+  - 소속 기관(선택): 이름으로 찾아 고르면 그 기관 소속. 초대만 받는 기관이면 초대 코드가 필요합니다.
+  - 초대 코드만 넣어도 초대한 기관으로 가입됩니다.
+  - 둘 다 비우면 **일반 회원**으로 가입합니다(플랫폼의 '일반 회원' 기관 — 첫 가입 때 주소 `general` 로 자동 생성).
+    일반 회원에게 보여 줄 강의는 플랫폼 → 기관 목록에서 '일반 회원'의 "기관 화면으로"로 들어가 올립니다.
+- 초대 링크로 들어오면 기관이 자동 선택된 가입 화면이 그대로 열립니다.
+- 어느 로그인 화면에서든 다른 기관 계정으로 로그인하면 그 기관으로 바로 바뀝니다.
+
+순서:
 1. `https://udlms.ggm.kr/platform` → 8단계 계정으로 로그인
-2. **기관 → 기관 만들기**: 기관명, 주소(예: `ggm`), 첫 기관 관리자 아이디·비밀번호
-3. 방금 만든 기관 **관리 → 도메인**에 `udlms.ggm.kr` 추가
-   → 이제 `https://udlms.ggm.kr` 이 이 기관의 홈페이지입니다(로그인 화면이 나옴).
-4. 기관 관리자로 로그인 → **관리 → 기관 설정**에서 로고·색·문구, 가입 방식(초대/누구나) 정하기
+2. **기관 → 기관 만들기**: 기관명, 주소(영문, 예: `ggm`), 첫 기관 관리자 아이디·비밀번호
+   - `udlms.ggm.kr` 을 이 기관의 **도메인으로 등록하지 마세요.** 등록하면 포털이 그 기관 전용이 됩니다.
+3. 기관 관리자는 `https://udlms.ggm.kr` 에서 로그인하면 됩니다(관리자도 포털 로그인으로 들어가고, 오른쪽 위 **관리**).
+4. **관리 → 기관 설정**
+   - 로고·색·문구
+   - 가입·보안 → 가입 방식(초대받은 사람만 / 누구나)
+   - **공용 포털 → "기관 검색에 노출" 켜기** — 켜야 학습자가 이름으로 찾을 수 있습니다.
+     (끈 기관도 초대 링크로는 들어오고, 포털 로그인도 됩니다.)
+5. 초대 링크·출석 QR 은 `https://udlms.ggm.kr/...?tenant=기관주소` 로 만들어져 누르면 그 기관이 자동 선택됩니다.
 
-> 도메인을 등록하지 않은 상태에서 `udlms.ggm.kr` 에 들어가면 "기관을 찾을 수 없습니다"가 나옵니다. 정상입니다.
+포털 첫 화면 제목은 `/srv/lms/backend/.env` 의 `PORTAL_TITLE=` 로 바꿉니다(바꾼 뒤 `systemctl restart lms-api`).
 
-## 10단계 — 다른 기관 추가하기(회사명.udlms.ggm.kr)
+## 10단계 — 기관 전용 주소(선택)
 
-1. 플랫폼 → 기관 만들기 → 주소 `company-a`
-   (와일드카드 레코드가 없다면 도메인 관리 화면에서 `company-a` A 레코드 → 서버 IP 를 먼저 만들기)
-2. 인증서에 주소 추가(이미 있는 이름을 모두 함께 적어야 합니다 — `certbot certificates` 로 확인):
+기관 관리자나 학습자가 기관 이름이 들어간 주소를 원할 때만 합니다. 포털만 써도 기능은 똑같습니다.
+
+**하위 주소(회사명.udlms.ggm.kr)**
+1. 도메인 관리 화면(lrl.kr)에서 `company-a.udlms` A 레코드 → 서버 IP
+2. 인증서에 주소 추가(이미 있는 이름을 모두 함께 — `certbot certificates` 로 확인):
    ```bash
    certbot --nginx --expand -d udlms.ggm.kr -d company-a.udlms.ggm.kr
    ```
-3. `https://company-a.udlms.ggm.kr` 접속 → 그 기관 로그인 화면
+3. `https://company-a.udlms.ggm.kr` → 그 기관 로그인 화면(기관 고르기 없이 바로)
 
-기관마다 데이터는 완전히 분리됩니다. 초대 링크·출석 QR 은 각 기관 주소로 만들어집니다.
-
-**기관 자체 도메인**(예: `learn.company.co.kr`)을 쓰려면:
+**기관 자체 도메인**(예: `learn.company.co.kr`)
 기관 쪽 DNS 에 `CNAME learn → udlms.ggm.kr` → 플랫폼에서 그 기관 도메인에 등록 →
 `/etc/nginx/sites-available/lms` 의 `server_name` 줄에 도메인 추가 → `nginx -t && systemctl reload nginx`
 → `certbot --nginx -d learn.company.co.kr`.
+자체 도메인을 등록한 기관은 초대 링크·출석 QR 도 그 도메인으로 만들어집니다.
+
+어느 주소로 들어와도 데이터는 같은 기관 것이고, 기관끼리는 완전히 분리됩니다.
 
 ## 11단계 — 외부 서비스 연결(필요한 것만)
 
@@ -163,7 +185,57 @@ sudo -u lms .venv/bin/python -m app.manage create-platform-admin 관리자아이
 | 이메일 알림 | `SMTP_HOST` `SMTP_PORT` `SMTP_USER` `SMTP_PASSWORD` `SMTP_FROM` | 관리 → 외부 연동 → '이메일 시험 발송'으로 확인 |
 | 문자·알림톡 | `SMS_PROVIDER=solapi` `SMS_API_KEY` `SMS_API_SECRET` `SMS_SENDER` (+ 알림톡 `KAKAO_*`) | 발신번호 등록·알림톡 템플릿 승인 필요 |
 | 결제 | `TOSS_SECRET_KEY` `TOSS_CLIENT_KEY` | 먼저 `test_` 키로 시험. 운영에서 모의 결제는 자동으로 꺼짐 |
-| 소셜 로그인 | `GOOGLE_*` `KAKAO_*` `NAVER_*` | 리디렉션 주소 `https://udlms.ggm.kr/oauth/google` 등. **지금은 대표 주소 기관에서만 동작** |
+| 소셜 로그인 | `GOOGLE_*` `KAKAO_*` `NAVER_*` | 리디렉션 주소 `https://udlms.ggm.kr/oauth/google` 등. 포털에서 기관을 고른 뒤 그 기관 로그인 화면에 버튼이 나옵니다(실제 키로는 아직 시험 안 함) |
+
+## 12단계 — 검색 엔진 등록(네이버 서치어드바이저 · 구글 서치 콘솔)
+
+준비돼 있는 것: `https://udlms.ggm.kr/robots.txt`(공개 첫 화면만 허용, 관리·학습·API 화면은 막음),
+`https://udlms.ggm.kr/sitemap.xml`, 검색 결과 제목·설명·공유 미리보기(og) 태그. 배포할 때마다 `.env` 값으로 자동으로 채워집니다.
+
+**구글 서치 콘솔**(search.google.com/search-console)
+1. 속성 추가 → **URL 접두어** → `https://udlms.ggm.kr/`
+2. 확인 방법 **HTML 태그** → 나오는 `<meta name="google-site-verification" content="…">` 에서 content 값을 복사
+3. udlms.ggm.kr 의 코드는 이미 `deploy/site.env` 에 들어 있어 배포만 하면 태그가 붙습니다.
+   코드가 바뀌면 `/srv/lms/backend/.env` 의 `SITE_VERIFY_GOOGLE=` 에 새 값을 넣습니다(태그 전체를 붙여 넣어도 됩니다. `.env` 값이 먼저).
+4. 적용: `python3 /srv/lms/deploy/site_meta.py /srv/lms` (서비스 재시작 필요 없음) → 콘솔에서 **확인**
+5. 왼쪽 **Sitemaps** → `sitemap.xml` 입력 → 제출
+
+**네이버 서치어드바이저**(searchadvisor.naver.com → 웹마스터 도구)
+1. 사이트 등록 → `https://udlms.ggm.kr`
+2. 소유 확인 **HTML 태그** → content 값을 `.env` 의 `SITE_VERIFY_NAVER=` 에 → 위 4번 명령 → **소유 확인**
+3. 요청 → **사이트맵 제출**: `https://udlms.ggm.kr/sitemap.xml`
+4. 검증 → **robots.txt** 에서 수집 허용 확인
+
+검색 결과 설명을 바꾸려면 `.env` 의 `SITE_DESCRIPTION=`(비우면 기본 문구), 제목은 `PORTAL_TITLE=` → 4번 명령.
+로그인해야 보이는 강의·기관 화면은 검색에 나오지 않습니다(개인정보·유료 콘텐츠 보호).
+사이트맵에는 첫 화면과 `/terms`(이용약관)·`/privacy`(개인정보 처리방침)가 들어갑니다.
+
+## 13단계 — 이용약관·개인정보 처리방침 운영자 정보
+
+`https://udlms.ggm.kr/terms`, `https://udlms.ggm.kr/privacy` 는 이미 열립니다. 위탁 업체·국외 이전(AI)·보관 기간은
+서버에 실제로 켜 둔 설정에서 자동으로 채워집니다. 운영자·개인정보 보호책임자 정보는 `deploy/site.env` 에 이미 들어 있어
+배포만 하면 나옵니다. 바꾸거나 사업자 정보(대표자·사업자등록번호·주소)를 더하려면 서버 `.env` 에 적습니다(`.env` 값이 먼저).
+
+```bash
+nano /srv/lms/backend/.env
+```
+```
+SITE_OPERATOR=운영하는 회사·기관 이름
+SITE_OPERATOR_CEO=대표자
+SITE_BIZ_NO=사업자등록번호(있으면)
+SITE_ADDRESS=주소
+SITE_CONTACT=문의 이메일 또는 전화
+SITE_HOSTING=네이버클라우드
+PRIVACY_OFFICER=개인정보 보호책임자 이름·직책
+PRIVACY_OFFICER_CONTACT=보호책임자 이메일 또는 전화
+```
+```bash
+systemctl restart lms-api
+```
+플랫폼 관리자 → **외부 연동** 표의 '약관·개인정보 운영자 정보' 줄이 ✓ 로 바뀌면 다 채운 것입니다.
+기관 관리자는 **기관 설정 → 이용약관·개인정보 처리방침(기관 안내)** 에서 기관 담당자와 덧붙일 내용을 적을 수 있고,
+그 기관 학습자에게는 그 내용이 함께 보입니다.
+문구는 일반적인 기준으로 쓴 초안입니다. 유료 판매나 미성년자 대상 운영을 시작하기 전에는 전문가 검토를 권합니다.
 
 ## 운영
 
@@ -192,7 +264,8 @@ DB 백업에 들어가지 않으니 블록 스토리지 스냅샷으로 보호�
 | 증상 | 확인 |
 |---|---|
 | 502 Bad Gateway | `journalctl -u lms-api -n 50` — 대개 .env 오타 |
-| "기관을 찾을 수 없습니다" | 9단계 도메인 등록 / 하위 도메인 주소가 기관 주소와 같은지 |
+| 포털 검색에 기관이 안 나옴 | 그 기관 관리 → 기관 설정 → 공용 포털 "기관 검색에 노출" 켜기, 기관이 이용 중지 상태인지 |
+| 하위 주소로 들어가면 포털 화면이 나옴 | 하위 주소(`company-a`)가 기관 주소와 같은지, 인증서에 그 주소가 들어갔는지 |
 | 화면이 500 | `stat -c '%A %U' /srv/lms` 가 `drwxr-xr-x lms` 인지(아니면 `chmod 755 /srv/lms`) |
 | 영상이 계속 '변환 중' | `journalctl -u lms-worker -n 50`, 관리 → 파일·작업에서 작업 오류 보기 |
 | 큰 파일 업로드가 413 | 자료는 100MB, SCORM 은 500MB 까지(.env `MAX_FILE_MB` 와 nginx `client_max_body_size` 함께 조정) |

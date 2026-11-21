@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { BarsChart } from "../../components/charts";
-import { Card, DataTable, Empty, FormModal, Loading, Modal, Page, Pager, Status, Tabs, useAction, useAsync, usePagedList } from "../../components/ui";
+import { Card, DataTable, Empty, FormModal, ListEditor, Loading, Modal, Page, Pager, Status, Tabs, useAction, useAsync, usePagedList } from "../../components/ui";
 import { api, download, qs } from "../../lib/api";
 import { dt, rel } from "../../lib/format";
 
@@ -30,7 +30,7 @@ export function Boards() {
         fields={[{ name: "key", label: "키(영문)", required: true }, { name: "name", label: "이름", required: true }, { name: "kind", label: "종류", type: "select", placeholder: false, options: [["free", "자유"], ["qna", "질문과 답변"], ["notice", "공지"]] },
           { name: "write_perm", label: "글쓰기 권한(비우면 모든 회원, 예: board.moderate)" }, { name: "allow_attachments", label: "첨부 허용", type: "checkbox" }]} />}
       {words && <FormModal title="금지어" initial={{ words }} onClose={() => setWords(null)} onSubmit={(v) => api.put("/api/admin/tenant/settings", { community: { forbidden_words: v.words || [] } })}
-        fields={[{ name: "words", label: "금지어(쉼표로 구분)", type: "list", full: true }]} />}
+        fields={[{ name: "words", label: "금지어", type: "list", full: true, placeholder: "금지어", addLabel: "금지어 추가" }]} />}
     </Page>
   );
 }
@@ -118,8 +118,7 @@ function SurveyBuilder({ initial, onClose }) {
             <input className="input" style={{ flex: 1 }} value={q.text} onChange={(e) => setQ(i, { text: e.target.value })} aria-label="문항" />
             <label className="check small"><input type="checkbox" checked={q.required !== false} onChange={(e) => setQ(i, { required: e.target.checked })} />필수</label>
             <button className="btn ghost sm" onClick={() => setV({ ...v, questions: qsList.filter((_, j) => j !== i) })} aria-label="문항 삭제">✕</button></div>
-          {["single", "multi"].includes(q.type) && <input className="input" style={{ marginTop: 6 }} placeholder="보기(쉼표로 구분)" value={(q.options || []).join(", ")}
-            onChange={(e) => setQ(i, { options: e.target.value.split(",").map((x) => x.trim()).filter(Boolean) })} aria-label="보기" />}
+          {["single", "multi"].includes(q.type) && <div style={{ marginTop: 6 }}><ListEditor value={q.options} onChange={(o) => setQ(i, { options: o })} placeholder="보기" addLabel="보기 추가" label="보기" /></div>}
         </div>))}
       <button className="btn sm" onClick={() => setV({ ...v, questions: [...qsList, { id: `q${qsList.length + 1}`, type: "single", text: "", options: [], required: true }] })}>문항 추가</button>
     </Modal>
@@ -161,7 +160,7 @@ function Rules() {
           if (form.id) await api.patch(`/api/admin/notification-rules/${form.id}`, body); else await api.post("/api/admin/notification-rules", body); reload(); }}
         fields={[{ name: "name", label: "이름", required: true }, { name: "trigger", label: "조건", type: "select", placeholder: false, options: Object.entries(TRIGGERS) },
           { name: "days", label: "n(일)", type: "number" }, { name: "curriculum_id", label: "대상 교육과정(비우면 전체)", type: "select", number: true, options: (curs.data?.items || []).map((c) => [c.id, c.title]) },
-          { name: "channels", label: "채널(inapp, email, sms, kakao, push)", type: "list" }, { name: "template_key", label: "템플릿 키(비우면 기본)" }, { name: "enabled", label: "사용", type: "checkbox" }]} />}
+          { name: "channels", label: "보낼 곳", type: "list", full: true, choices: [["inapp", "앱 안 알림"], ["email", "이메일"], ["sms", "문자"], ["kakao", "알림톡"], ["push", "푸시"]] }, { name: "template_key", label: "템플릿 키(비우면 기본)" }, { name: "enabled", label: "사용", type: "checkbox" }]} />}
     </Card>
   );
 }
@@ -186,7 +185,7 @@ function Announcements() {
           { name: "target", label: "대상", type: "select", placeholder: false, options: [["all", "기관 전체"], ["dept", "부서"], ["cur", "교육과정 수강자"]] },
           { name: "department_id", label: "부서", type: "select", number: true, show: (v) => v.target === "dept", options: (depts.data?.items || []).map((d) => [d.id, d.name]) },
           { name: "curriculum_id", label: "교육과정", type: "select", number: true, show: (v) => v.target === "cur", options: (curs.data?.items || []).map((c) => [c.id, c.title]) },
-          { name: "channels", label: "채널(inapp, email, sms, kakao, push)", type: "list" }, { name: "send_at", label: "예약 시각(비우면 지금)", type: "datetime" },
+          { name: "channels", label: "보낼 곳", type: "list", full: true, choices: [["inapp", "앱 안 알림"], ["email", "이메일"], ["sms", "문자"], ["kakao", "알림톡"], ["push", "푸시"]] }, { name: "send_at", label: "예약 시각(비우면 지금)", type: "datetime" },
           { name: "repeat_days", label: "반복(일마다)", type: "number" }, { name: "repeat_until", label: "반복 끝", type: "datetime" }]} />}
     </Card>
   );

@@ -19,6 +19,9 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 
 ROUTERS = [
     ("auth", ["router", "platform_router"]),
+    ("portal", ["router"]),
+    ("saas", ["router", "platform_router"]),
+    ("site", ["router"]),
     ("admin_org", ["router"]),
     ("courses", ["router"]),
     ("videos", ["router"]),
@@ -28,6 +31,7 @@ ROUTERS = [
     ("grades", ["router"]),
     ("attendance", ["router"]),
     ("community", ["router"]),
+    ("feedback", ["router"]),
     ("notifications", ["router"]),
     ("analytics", ["router"]),
     ("ai", ["router"]),
@@ -35,6 +39,7 @@ ROUTERS = [
     ("integrations", ["router"]),
     ("ops", ["router"]),
     ("platform", ["router"]),
+    ("legal", ["router"]),
 ]
 
 

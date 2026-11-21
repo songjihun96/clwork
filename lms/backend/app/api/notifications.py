@@ -98,7 +98,8 @@ def push_subscribe(body: PushIn, p: Principal = Depends(principal), db: Session 
 # ── 관리 ────────────────────────────────────────────────────
 @router.get("/admin/notifications/channels")
 def channels(p: Principal = Depends(require("notification.manage"))):
-    return notify.channel_status()
+    from ..core.util import setup_reason
+    return {c: {**v, "reason": setup_reason(p, v.get("reason"))} for c, v in notify.channel_status().items()}
 
 
 class TemplateIn(BaseModel):

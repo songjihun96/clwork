@@ -19,6 +19,9 @@ DEFAULT_SETTINGS = {
     "points": {},
     "community": {"forbidden_words": []},
     "privacy": {"retention_days_after_withdraw": 365},
+    "portal": {"listed": False},
+    # 이용약관·개인정보 처리방침에 기관이 덧붙이는 내용(기관 회원의 개인정보는 기관이 처리자)
+    "legal": {"privacy_officer": "", "privacy_contact": "", "terms_extra": "", "privacy_extra": ""},  # 공용 포털의 기관 검색에 보일지(기관이 직접 켠다)
 }
 
 DEFAULT_BRANDING = {"primary_color": "#2457d6", "site_title": None, "hero_title": "배움을 이어가는 곳",
@@ -69,16 +72,12 @@ def role_by_key(db, key: str) -> Optional[Role]:
 
 
 def tenant_url(db, tenant: Tenant, path: str) -> str:
-    """이 기관 사용자가 실제로 접속하는 주소로 만든 링크(초대 링크·출석 QR 처럼 밖으로 나가는 링크).
-
-    등록한 자체 도메인이 있으면 그 도메인, 없으면 '기관주소.BASE_DOMAIN'(하위 도메인)을 쓴다.
-    둘 다 쓸 수 없는 개발 환경(localhost)에서는 PUBLIC_BASE_URL 에 ?tenant= 를 붙인다.
-    """
+    """학습자에게 보내는 링크(초대 링크·출석 QR). 자체 도메인이 있으면 그 도메인으로,
+    없으면 공용 포털 주소에 ?tenant= 를 붙인다 — 화면이 그 기관을 기억해 두고 이어서 쓴다.
+    (하위 도메인은 기관마다 DNS·인증서가 따로 필요해 학습자 링크에는 쓰지 않는다.)"""
     scheme = urlsplit(config.PUBLIC_BASE_URL).scheme or "https"
     dom = db.scalar(unscoped(select(TenantDomain).where(TenantDomain.tenant_id == tenant.id).order_by(TenantDomain.id)))
     if dom:
         return f"{scheme}://{dom.domain}{path}"
-    if config.BASE_DOMAIN and config.BASE_DOMAIN != "localhost":
-        return f"{scheme}://{tenant.slug}.{config.BASE_DOMAIN}{path}"
     sep = "&" if "?" in path else "?"
     return f"{config.PUBLIC_BASE_URL.rstrip('/')}{path}{sep}tenant={tenant.slug}"

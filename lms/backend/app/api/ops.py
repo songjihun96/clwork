@@ -74,6 +74,11 @@ class SettingsIn(BaseModel):
     points: Optional[dict] = None
     community: Optional[dict] = None
     privacy: Optional[dict] = None
+    portal: Optional[dict] = None
+    legal: Optional[dict] = None
+
+
+LEGAL_LIMITS = {"privacy_officer": 100, "privacy_contact": 200, "terms_extra": 5000, "privacy_extra": 5000}
 
 
 @router.put("/tenant/settings")
@@ -88,6 +93,16 @@ def set_settings(body: SettingsIn, request: Request, p: Principal = Depends(requ
         for k in ("max_sessions", "max_devices"):
             if k in data["security"] and not (0 <= int(data["security"][k]) <= 50):
                 raise bad_request(f"{k} 는 0~50 이어야 합니다(0 은 제한 없음).")
+    if "legal" in data:
+        lg = {}
+        for k, v in (data["legal"] or {}).items():
+            if k not in LEGAL_LIMITS:
+                continue
+            v = "" if v is None else str(v).strip()
+            if len(v) > LEGAL_LIMITS[k]:
+                raise bad_request(f"약관·개인정보 항목은 {LEGAL_LIMITS[k]}자까지 쓸 수 있습니다.")
+            lg[k] = v
+        data["legal"] = lg
     for k, v in data.items():
         s[k] = {**(s.get(k) or {}), **(v or {})}
     t.settings = s
@@ -106,9 +121,30 @@ def list_jobs(status: Optional[str] = None, kind: Optional[str] = None, page: in
         stmt = stmt.where(Job.status == status)
     if kind:
         stmt = stmt.where(Job.kind == kind)
+    plat = p.is_platform_admin
+
+    def err(j):
+        if not j.last_error:
+            return ""
+        if plat:
+            return j.last_error[:500]
+        # 기관에는 원문(서버 경로·스택)을 보내지 않는다 — 첫 줄에서 경로를 지운 짧은 설명만
+        import re
+        line = j.last_error.strip().splitlines()[0] if j.last_error.strip() else ""
+        line = re.sub(r"(/[\w.\-]+){2,}|[A-Za-z]:\[^\s]+", "(파일)", line)
+        return (line[:160] or "처리 중 오류가 났습니다.")
     res = paginate(db, stmt.order_by(Job.id.desc()), page, size,
-                   mapper=lambda j: {**to_dict(j, exclude=("last_error",)), "error": (j.last_error or "")[:500]})
-    res["stats"] = {k: v for k, v in jobs.queue_stats(db).items()}
+                   mapper=lambda j: {**to_dict(j, exclude=("last_error",)), "error": err(j)})
+    if plat:
+        res["stats"] = {k: v for k, v in jobs.queue_stats(db).items()}
+    else:
+        # 다른 기관의 작업량이 보이지 않게 이 기관 것만 센다
+        rows = db.execute(select(Job.kind, Job.status, func.count()).where(Job.tenant_id == tid)
+                          .group_by(Job.kind, Job.status)).all()
+        stats = {}
+        for kind, st, n in rows:
+            stats.setdefault(kind, {})[st] = n
+        res["stats"] = stats
     return res
 
 

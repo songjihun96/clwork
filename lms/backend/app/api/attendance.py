@@ -130,6 +130,12 @@ def create_session(cid: int, body: SessionIn, p: Principal = Depends(require("at
         raise bad_request("오프라인 출석은 출석 가능 시간(시작·끝)이 필요합니다.")
     if body.opens_at and body.closes_at and body.closes_at <= body.opens_at:
         raise bad_request("끝 시각이 시작보다 뒤여야 합니다.")
+    if body.required_lesson_ids:
+        from ..models import CurriculumItem, Lesson
+        course_ids = select(CurriculumItem.course_id).where(CurriculumItem.curriculum_id == cid)
+        ok = set(db.scalars(select(Lesson.id).where(Lesson.id.in_(body.required_lesson_ids), Lesson.course_id.in_(course_ids))))
+        if ok != set(body.required_lesson_ids):
+            raise bad_request("필수 차시는 이 교육과정에 들어 있는 강의의 차시만 고를 수 있습니다.")
     s = AttendanceSession(curriculum_id=cid, qr_secret=secrets.token_hex(16) if body.kind == "offline" else None,
                           **body.model_dump())
     db.add(s)

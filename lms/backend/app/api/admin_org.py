@@ -586,7 +586,13 @@ class InviteIn(BaseModel):
 def list_invitations(page: int = 1, size: int = 20, p: Principal = Depends(require("user.manage")),
                      db: Session = Depends(tenant_db)):
     from ..core.util import to_dict
-    return paginate(db, select(Invitation).order_by(Invitation.id.desc()), page, size, mapper=to_dict)
+    from ..services.tenants import tenant_url
+    base = tenant_url(db, db.info["tenant"], "/signup?code=")   # 공용 주소면 ?tenant= 까지 붙은 링크
+    def out(inv):
+        d = to_dict(inv)
+        d["link"] = base.replace("code=", f"code={inv.code}", 1)
+        return d
+    return paginate(db, select(Invitation).order_by(Invitation.id.desc()), page, size, mapper=out)
 
 
 @router.post("/invitations")

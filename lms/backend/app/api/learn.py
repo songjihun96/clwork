@@ -63,7 +63,8 @@ def lesson_player(lid: int, p: Principal = Depends(principal), db: Session = Dep
         "playback": playback_info(db, p, l),
         "progress": progress.state(db, prog, l, c) if prog else {
             "position": 0, "coverage": [], "ratio": 0, "progress": 0, "completed": False,
-            "rule": progress.lesson_rule(l, c), "max_rate": progress.lesson_max_rate(l, c)},
+            "rule": progress.lesson_rule(l, c), "max_rate": progress.lesson_max_rate(l, c),
+            "sequential": progress.is_sequential(progress.lesson_rule(l, c)), "frontier": 0},
         "chapters": chapters, "quizzes": quizzes,
         "prev": lessons[idx - 1].id if idx > 0 else None,
         "next": lessons[idx + 1].id if idx + 1 < len(lessons) else None,
@@ -81,11 +82,37 @@ class StartIn(BaseModel):
     device: Optional[str] = Field(None, max_length=120)
 
 
+def _ensure_enrolled(db: Session, p: Principal, c) -> None:
+    """보기 시작하면 '수강 중'으로. 수강 기록이 없으면 만든다(관리자·강사가 공개 강의를 볼 때 포함),
+    신청만 해 두고 안 보던 수강은 바로 '수강 중'으로 바꾼다."""
+    from ..models import Enrollment
+    now = utcnow()
+    en = access.enrollment_for_course(db, p.id, c.id)
+    if en is None:
+        if not access.course_is_live(c):
+            return  # 공개 전 강의를 관리자가 미리 보는 것은 수강으로 치지 않는다
+        if not access.is_staff_for(p, c.id) and not access.can_self_enroll(db, p, c)[0]:
+            return
+        en = db.scalar(select(Enrollment).where(Enrollment.user_id == p.id, Enrollment.course_id == c.id,
+                                                Enrollment.curriculum_id.is_(None)))
+        if en is None:
+            en = Enrollment(user_id=p.id, course_id=c.id, source="self" if c.price == 0 else "purchase",
+                            due_at=now + timedelta(days=c.enroll_days) if c.enroll_days else None)
+            db.add(en)
+        en.status = "not_started"
+        progress.log_activity(db, p.id, "enrollment.started", f"{c.title} 수강 시작", course_id=c.id, ref_type="course", ref_id=c.id)
+    if en.status == "not_started":
+        en.status, en.started_at = "in_progress", en.started_at or now
+        en.last_activity_at = now
+    db.flush()
+
+
 @router.post("/lessons/{lid}/watch/start")
 def watch_start(lid: int, body: StartIn, request: Request, p: Principal = Depends(principal), db: Session = Depends(tenant_db)):
     l, c = _lesson_for_viewer(db, p, lid)
     if l.kind not in ("video", "external"):
         raise bad_request("영상 차시가 아닙니다.")
+    _ensure_enrolled(db, p, c)
     sid = secrets.token_hex(16)
     ws = progress.start_session(db, p.id, l, sid, p.session_id, body.device, client_ip(request))
     dur = progress.lesson_duration(db, l)

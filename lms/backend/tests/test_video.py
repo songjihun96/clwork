@@ -160,3 +160,38 @@ def test_subtitles_chapters_quiz_and_heatmap(as_, client):
     with db_session() as dbs:
         hits = search.search(dbs, "안전모 착용", [cid])
     assert hits and "안전모" in hits[0]["text"] and hits[0]["start"] == 0
+
+
+@needs_ffmpeg
+def test_upload_places_video_in_new_course_and_publishes(as_, sample_mp4):
+    """올리기 한 번으로 새 강의 + 1차시 + 공개까지."""
+    adm = as_("admin")
+    uid, off, data = _upload(adm, sample_mp4)
+    r = adm.post(f"/api/admin/uploads/{uid}/complete",
+                 json={"title": "안전교육 1강", "new_course_title": "한 번에 만든 강의", "publish": True})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["course_id"] and body["lesson_id"] and body["course_status"] == "published"
+    c = adm.get(f"/api/admin/courses/{body['course_id']}").json()
+    assert c["title"] == "한 번에 만든 강의" and c["status"] == "published"
+    assert [(l["title"], l["video_id"]) for l in c["lessons"]] == [("안전교육 1강", body["video"]["id"])]
+
+    # 같은 강의에 두 번째 영상 → 2차시로 붙는다(차시 이름 따로)
+    uid, off, data = _upload(adm, sample_mp4)
+    r = adm.post(f"/api/admin/uploads/{uid}/complete",
+                 json={"title": "원본2", "course_id": body["course_id"], "lesson_title": "2강 보호구"})
+    assert r.status_code == 200, r.text
+    c = adm.get(f"/api/admin/courses/{body['course_id']}").json()
+    assert [l["title"] for l in c["lessons"]] == ["안전교육 1강", "2강 보호구"]
+
+
+@needs_ffmpeg
+def test_upload_placement_checks_permission_before_saving(as_, sample_mp4):
+    """강의를 만들 권한이 없으면 업로드를 끝내지 않는다(파일은 남아 다시 시도할 수 있다)."""
+    t = as_("teacher")
+    uid, off, data = _upload(t, sample_mp4)
+    r = t.post(f"/api/admin/uploads/{uid}/complete", json={"new_course_title": "몰래 만든 강의", "publish": True})
+    assert r.status_code == 403
+    assert t.get(f"/api/admin/uploads/{uid}").json()["status"] == "open"
+    r = t.post(f"/api/admin/uploads/{uid}/complete", json={"title": "영상만"})
+    assert r.status_code == 200 and r.json()["course_id"] is None

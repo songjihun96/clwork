@@ -12,6 +12,17 @@ from .db import SessionLocal, utcnow
 log = logging.getLogger("lms")
 
 
+# 서버 설정(환경변수 이름·키·모델·인프라)은 플랫폼 운영자만 본다. 기관 관리자에게는 '쓸 수 있나'만 알려 준다.
+NOT_READY_FOR_TENANT = "플랫폼 운영자가 설정하면 사용할 수 있습니다."
+
+
+def setup_reason(p, reason):
+    """준비 안 된 이유. 플랫폼 관리자에게는 그대로, 기관 사용자에게는 일반 문구로."""
+    if not reason:
+        return None
+    return reason if getattr(p, "is_platform_admin", False) else NOT_READY_FOR_TENANT
+
+
 def paginate(db: Session, stmt, page: int = 1, size: int = 20, mapper=None,
              scalars: bool = True, max_size: int = 200) -> dict:
     """{"items", "total", "page", "size"} 모양의 목록. scalars=False 면 여러 열 행을 그대로."""

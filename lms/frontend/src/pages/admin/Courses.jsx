@@ -1,14 +1,27 @@
 // 관리자: 강의·차시·자료·담당 강사·선수 강의·수정 이력, 교육과정, 수강 배정·현황.
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Card, Confirm, DataTable, Empty, ErrorBox, FormModal, Loading, Modal, Page, Pager, Progress, Status, Tabs, useAction, useAsync, usePagedList } from "../../components/ui";
-import { api, qs, withTenant } from "../../lib/api";
+import { Card, Confirm, DataTable, Embedded, Empty, ErrorBox, FormModal, Loading, Modal, Page, Pager, Progress, Status, Tabs, useAction, useAsync, usePagedList } from "../../components/ui";
+import { Assignments, Exams } from "./Assess";
+import { Comments, Distribution } from "../learn/CourseFeedback";
+import { api, download, qs, withTenant } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { dt, hms, LEVELS, rel, won } from "../../lib/format";
+import { Uploader } from "./Videos";
+
+// 영상 하나 올리면 강의·차시·공개까지 한 번에(강의 목록·강의 화면에서 같이 쓴다)
+function UploadModal({ courseId, coursePublished, lessonCount, onClose, onDone }) {
+  return (
+    <Modal title={courseId ? "영상 올려 차시 추가" : "영상 올리기"} onClose={onClose}>
+      <Uploader courseId={courseId} coursePublished={coursePublished} lessonCount={lessonCount} onDone={onDone} />
+      <p className="small muted" style={{ marginTop: 10 }}>창을 닫거나 연결이 끊겨도 같은 파일을 다시 고르면 이어서 올립니다.</p>
+    </Modal>
+  );
+}
 
 const COURSE_FIELDS = (cats) => [
   { name: "title", label: "강의명", required: true, full: true }, { name: "summary", label: "한 줄 소개", full: true },
-  { name: "description", label: "설명", type: "textarea", full: true }, { name: "objectives", label: "학습 목표(쉼표로 구분)", type: "list", full: true },
+  { name: "description", label: "설명", type: "textarea", full: true }, { name: "objectives", label: "학습 목표", type: "list", full: true, placeholder: "학습 목표 한 가지", addLabel: "목표 추가" },
   { name: "category_id", label: "분류", type: "select", number: true, options: (cats || []).map((c) => [c.id, c.name]) },
   { name: "level", label: "난이도", type: "select", placeholder: false, options: Object.entries(LEVELS) },
   { name: "visibility", label: "공개 범위", type: "select", placeholder: false, options: [["tenant", "기관 전체(누구나 신청)"], ["assigned", "배정된 사람만"]] },
@@ -25,8 +38,11 @@ export function Courses() {
   const list = usePagedList((f) => api.get(`/api/admin/courses${qs({ ...f, size: 30 })}`), { q: "", status: "" });
   const [form, setForm] = useState(false);
   const [cat, setCat] = useState(false);
+  const [up, setUp] = useState(false);
   return (
-    <Page title="강의" actions={can("course.manage") && <><button className="btn" onClick={() => setCat(true)}>분류 관리</button><button className="btn primary" onClick={() => setForm(true)}>강의 등록</button></>}>
+    <Page title="강의" desc="영상을 올리면서 강의·차시·공개를 한 번에 정할 수 있습니다." actions={<>
+      {can("course.manage") && <><button className="btn" onClick={() => setCat(true)}>분류 관리</button><button className="btn" onClick={() => setForm(true)}>빈 강의 만들기</button></>}
+      <button className="btn primary" onClick={() => setUp(true)}>영상 올리기</button></>}>
       <div className="toolbar"><input className="input grow" placeholder="강의 검색" value={list.filters.q} onChange={(e) => list.setFilters({ ...list.filters, q: e.target.value })} aria-label="검색" />
         <select className="input" value={list.filters.status} onChange={(e) => list.setFilters({ ...list.filters, status: e.target.value })} aria-label="상태">
           <option value="">모든 상태</option><option value="draft">초안</option><option value="published">공개</option><option value="closed">종료</option></select></div>
@@ -37,9 +53,10 @@ export function Courses() {
         { key: "status", label: "상태", render: (r) => <>{<Status value={r.status} />}{r.status === "published" && !r.live && <span className="badge warn">예약/종료</span>}</> },
         { key: "price", label: "가격", num: true, render: (r) => (r.price ? won(r.price) : "무료") }, { key: "updated_at", label: "수정", render: (r) => rel(r.updated_at) }]} />
       {list.data && <Pager page={list.page} size={30} total={list.data.total} onPage={list.setPage} />}
-      {form && <FormModal title="강의 등록" wide onClose={() => setForm(false)} initial={{ level: "basic", visibility: "tenant", price: 0, max_playback_rate: 2, objectives: [] }}
+      {form && <FormModal title="빈 강의 만들기" wide onClose={() => setForm(false)} initial={{ level: "basic", visibility: "tenant", price: 0, max_playback_rate: 2, objectives: [] }}
         fields={COURSE_FIELDS(cats.data?.items)} onSubmit={async (v) => { const c = await api.post("/api/admin/courses", v); nav(`/admin/courses/${c.id}`); }} />}
       {cat && <Categories cats={cats} onClose={() => setCat(false)} />}
+      {up && <UploadModal onClose={() => { setUp(false); list.reload(); }} onDone={(v, r) => { setUp(false); if (r?.course_id) nav(`/admin/courses/${r.course_id}`); else nav(`/admin/videos/${v.id}`); }} />}
     </Page>
   );
 }
@@ -56,6 +73,28 @@ function Categories({ cats, onClose }) {
   );
 }
 
+// 필수 구간: 줄마다 시작~끝(분:초 또는 초). 폼 저장은 숨은 칸(segments)으로 넘긴다.
+const toSec = (t) => { const p = String(t).trim().split(":").map(Number); return p.some(Number.isNaN) ? NaN : p.reduce((a, x) => a * 60 + x, 0); };
+const toMs = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+function SegmentsField({ initial }) {
+  const [rows, setRows] = useState(initial.length ? initial.map(([a, b]) => [toMs(a), toMs(b)]) : [["", ""]]);
+  const ok = rows.map(([a, b]) => [toSec(a), toSec(b)]).filter(([a, b]) => a >= 0 && b > a);
+  const set = (i, k, v) => setRows(rows.map((r, j) => (j === i ? (k ? [r[0], v] : [v, r[1]]) : r)));
+  return (
+    <div className="list-editor">
+      <input type="hidden" name="segments" value={ok.map(([a, b]) => `${a}-${b}`).join(",")} />
+      {rows.map(([a, b], i) => (
+        <div key={i} className="list-row">
+          <input className="input" style={{ maxWidth: 110 }} placeholder="시작 0:00" value={a} onChange={(e) => set(i, 0, e.target.value)} aria-label={`${i + 1}번 구간 시작`} />
+          <span>~</span>
+          <input className="input" style={{ maxWidth: 110 }} placeholder="끝 1:00" value={b} onChange={(e) => set(i, 1, e.target.value)} aria-label={`${i + 1}번 구간 끝`} />
+          <button type="button" className="btn ghost sm" disabled={rows.length === 1} onClick={() => setRows(rows.filter((_, j) => j !== i))} aria-label={`${i + 1}번 구간 지우기`}>✕</button>
+        </div>))}
+      <button type="button" className="btn sm" onClick={() => setRows([...rows, ["", ""]])}>+ 구간 추가</button>
+    </div>
+  );
+}
+
 const RULE_TYPES = [["coverage", "실제 시청 구간 비율"], ["chapters", "필수 챕터 모두 시청"], ["segments", "지정 구간 시청"]];
 
 export function CourseEditor() {
@@ -67,6 +106,8 @@ export function CourseEditor() {
   const [tab, setTab] = useState("lessons");
   const [edit, setEdit] = useState(false);
   const [lesson, setLesson] = useState(null);
+  const [upload, setUpload] = useState(false);
+  const [assign, setAssign] = useState(false);
   const [confirm, setConfirm] = useState(null);
   const [run] = useAction();
   if (loading) return <Page><Loading /></Page>;
@@ -86,8 +127,17 @@ export function CourseEditor() {
         {c.status !== "published" ? <button className="btn primary" onClick={() => run(async () => { await api.patch(`/api/admin/courses/${id}`, { status: "published", change_note: "공개" }); reload(); }, "공개했습니다.")}>공개</button>
           : <button className="btn" onClick={() => run(async () => { await api.patch(`/api/admin/courses/${id}`, { status: "draft", change_note: "비공개" }); reload(); }, "비공개로 바꿨습니다.")}>비공개</button>}
         <button className="btn danger" onClick={() => setConfirm(true)}>삭제</button></>}</>}>
-      <Tabs value={tab} onChange={setTab} tabs={[["lessons", "차시"], ["materials", "자료"], ["rule", "완료 기준"], ["people", "강사·선수 강의"], ["versions", "수정 이력"]]} />
-      {tab === "lessons" && <Card title="차시" actions={<button className="btn primary sm" onClick={() => setLesson({ kind: "video", required: true })}>차시 추가</button>}>
+      <Tabs value={tab} onChange={setTab} tabs={[["lessons", "차시"], ["materials", "자료"], ["assess", "시험·과제"], ["learners", "수강생"], ["feedback", "학습자 의견"], ["rule", "완료 기준"], ["people", "강사·선수 강의"], ["versions", "수정 이력"]]} />
+      {tab === "assess" && <Embedded><div className="stack">
+        <Card><Exams courseId={id} /></Card>
+        <Card><Assignments courseId={id} /></Card>
+      </div></Embedded>}
+      {tab === "learners" && <Embedded><Card>
+        <Enrollments courseId={id} actions={can("enrollment.manage") && <button className="btn primary sm" onClick={() => setAssign(true)}>수강 배정</button>} />
+      </Card></Embedded>}
+      {tab === "feedback" && <LearnerFeedback courseId={id} title={c.title} />}
+      {assign && <AssignModal target={{ course_id: Number(id) }} title={c.title} onClose={() => setAssign(false)} />}
+      {tab === "lessons" && <Card title="차시" actions={<><button className="btn primary sm" onClick={() => setUpload(true)}>영상 올려 차시 추가</button><button className="btn sm" onClick={() => setLesson({ kind: "video", required: true })}>차시 직접 추가</button></>}>
         {c.lessons.length ? <DataTable rows={c.lessons} columns={[
           { key: "sort", label: "순서", render: (l) => { const i = c.lessons.indexOf(l); return <span className="row"><button className="btn ghost sm" disabled={i === 0} onClick={() => move(i, -1)} aria-label="위로">↑</button>
             <button className="btn ghost sm" disabled={i === c.lessons.length - 1} onClick={() => move(i, 1)} aria-label="아래로">↓</button></span>; } },
@@ -102,15 +152,17 @@ export function CourseEditor() {
       </Card>}
       {tab === "materials" && <Materials c={c} reload={reload} />}
       {tab === "rule" && <Card title="완료 기준">
-        <p className="small muted">영상 차시는 '실제로 재생된 구간'으로만 판정합니다. 재생바를 끝으로 옮겨도 완료되지 않습니다.</p>
+        <p className="small muted">영상 차시는 '실제로 재생된 구간'으로만 판정합니다. 재생바를 끝으로 옮겨도 완료되지 않습니다.
+          '순서대로 시청'을 켜 두면(기본) 처음부터 이어서 본 부분만 진도로 치고, 학습자는 아직 안 본 곳으로 건너뛸 수 없습니다.</p>
         <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.target); const type = fd.get("type");
           const r = type === "coverage" ? { type, threshold: Number(fd.get("threshold")) / 100 } : type === "segments"
             ? { type, segments: fd.get("segments").split(",").map((x) => x.split("-").map(Number)).filter((x) => x.length === 2) } : { type };
-          run(async () => { await api.patch(`/api/admin/courses/${id}`, { completion_rule: { ...r, require_exams_passed: fd.get("exams") === "on" }, change_note: "완료 기준 변경" }); reload(); }, "저장했습니다."); }}>
+          run(async () => { await api.patch(`/api/admin/courses/${id}`, { completion_rule: { ...r, sequential: fd.get("sequential") === "on", require_exams_passed: fd.get("exams") === "on" }, change_note: "완료 기준 변경" }); reload(); }, "저장했습니다."); }}>
           <div className="form-grid">
             <label className="field"><span>방식</span><select name="type" className="input" defaultValue={rule.type || "coverage"}>{RULE_TYPES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
             <label className="field"><span>시청 구간 비율(%)</span><input name="threshold" type="number" min={10} max={100} className="input" defaultValue={Math.round((rule.threshold || 0.9) * 100)} /></label>
-            <label className="field full"><span>필수 구간(초, 예: 0-60, 120-180)</span><input name="segments" className="input" defaultValue={(rule.segments || []).map((s) => s.join("-")).join(", ")} /></label>
+            <div className="field full"><span>필수 구간('지정 구간 시청' 방식일 때)</span><SegmentsField initial={rule.segments || []} /></div>
+            <label className="check full"><input type="checkbox" name="sequential" defaultChecked={rule.sequential !== false} />순서대로 시청 — 처음부터 이어서 본 부분만 진도로 치고, 아직 안 본 곳으로 건너뛰기 막기</label>
             <label className="check full"><input type="checkbox" name="exams" defaultChecked={rule.require_exams_passed} />강의의 공개 시험에 합격해야 강의 완료</label>
           </div>
           <p className="small muted">'필수 챕터' 방식은 영상 화면에서 챕터에 '필수'를 표시해 정합니다. 영상 중간 '통과 필수' 퀴즈가 있으면 맞혀야 완료됩니다.</p>
@@ -121,6 +173,7 @@ export function CourseEditor() {
         onSubmit={async (v) => { const keys = COURSE_FIELDS([]).map((f) => f.name); await api.patch(`/api/admin/courses/${id}`, Object.fromEntries(keys.map((k) => [k, v[k]]))); reload(); }}>
         {() => <ThumbUpload id={id} reload={reload} has={!!c.thumbnail_url} />}</FormModal>}
       {lesson && <LessonForm courseId={id} lesson={lesson} onClose={() => setLesson(null)} reload={reload} />}
+      {upload && <UploadModal courseId={id} coursePublished={c.status === "published"} lessonCount={c.lessons.length} onClose={() => { setUpload(false); reload(); }} onDone={() => { setUpload(false); reload(); }} />}
       {confirm && <Confirm danger text="강의를 삭제할까요? 수강 기록은 남고, 강의는 목록에서 사라집니다." onNo={() => setConfirm(null)} onYes={() => run(async () => { await api.del(`/api/admin/courses/${id}`); nav("/admin/courses"); }, "삭제했습니다.")} />}
     </Page>
   );
@@ -272,6 +325,39 @@ export function CurriculumEditor() {
   );
 }
 
+// 강의별 학습자 의견: 만족도 분포·기록지 모아 보기(내려받기)·댓글 관리
+function LearnerFeedback({ courseId, title }) {
+  const fb = useAsync(() => api.get(`/api/admin/courses/${courseId}/feedback`), [courseId]);
+  const [open, setOpen] = useState(null);
+  const [run] = useAction();
+  if (fb.loading) return <Loading />;
+  if (fb.error) return <ErrorBox error={fb.error} />;
+  const s = fb.data.satisfaction;
+  const refl = fb.data.reflections;
+  return (
+    <div className="stack">
+      <div className="grid c2">
+        <Card title={`만족도 ${s.count}명${s.average ? ` · 평균 ${s.average}점` : ""}`}>
+          {s.count ? <Distribution dist={s.distribution} count={s.count} /> : <Empty title="아직 응답이 없습니다" />}
+        </Card>
+        <Card title={`기록지 ${refl.length}장`} actions={refl.length > 0 && <span className="row">
+          <button className="btn sm" onClick={() => run(() => download(`/api/admin/courses/${courseId}/reflections/export?format=xlsx`, `학습기록지_${title}.xlsx`))}>엑셀로 받기</button>
+          <button className="btn sm" onClick={() => run(() => download(`/api/admin/courses/${courseId}/reflections/export?format=pdf`, `학습기록지_${title}.pdf`))}>PDF로 받기</button></span>}>
+          {refl.length ? <DataTable rows={refl} onRowClick={setOpen} columns={[{ key: "name", label: "이름", render: (r) => r.user.name },
+            { key: "dept", label: "소속", render: (r) => r.user.department || "-" },
+            { key: "imp", label: "느낀 점", render: (r) => <span className="small">{(r.impressions || "").slice(0, 40)}{(r.impressions || "").length > 40 ? "…" : ""}</span> },
+            { key: "at", label: "작성", render: (r) => rel(r.updated_at) }]} /> : <Empty title="아직 기록지가 없습니다" />}
+        </Card>
+      </div>
+      <Comments courseId={courseId} />
+      {open && <Modal title={`${open.user.name}의 기록지`} onClose={() => setOpen(null)}>
+        <h4>느낀 점</h4><p style={{ whiteSpace: "pre-wrap" }}>{open.impressions || "(작성하지 않음)"}</p>
+        <h4>앞으로 실천할 내용</h4><p style={{ whiteSpace: "pre-wrap" }}>{open.action_plan || "(작성하지 않음)"}</p>
+        <p className="small muted">마지막 저장 {dt(open.updated_at)}</p></Modal>}
+    </div>
+  );
+}
+
 export function AssignModal({ target, title, onClose }) {
   const depts = useAsync(() => api.get("/api/admin/departments"), []);
   const [q, setQ] = useState("");
@@ -298,21 +384,21 @@ export function AssignModal({ target, title, onClose }) {
   );
 }
 
-export function Enrollments() {
+export function Enrollments({ courseId, actions }) {
   const curs = useAsync(() => api.get("/api/admin/curricula?size=200"), []);
   const depts = useAsync(() => api.get("/api/admin/departments"), []);
-  const list = usePagedList((f) => api.get(`/api/admin/enrollments${qs({ ...f, size: 30 })}`),
+  const list = usePagedList((f) => api.get(`/api/admin/enrollments${qs({ ...f, course_id: courseId || "", size: 30 })}`),
     { curriculum_id: "", status: "", department_id: "", q: "", inactive_days: "", due_within_days: "", min_progress: "", max_progress: "" });
   const [edit, setEdit] = useState(null);
   const f = list.filters;
   const set = (k) => (e) => list.setFilters({ ...f, [k]: e.target.value });
   return (
-    <Page title="수강 현황">
+    <Page title={courseId ? "수강생" : "수강 현황"} actions={actions}>
       <div className="toolbar">
         <input className="input grow" placeholder="이름·아이디" value={f.q} onChange={set("q")} aria-label="검색" />
-        <select className="input" value={f.curriculum_id} onChange={set("curriculum_id")} aria-label="교육과정"><option value="">모든 교육과정</option>{(curs.data?.items || []).map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select>
+        {!courseId && <select className="input" value={f.curriculum_id} onChange={set("curriculum_id")} aria-label="교육과정"><option value="">모든 교육과정</option>{(curs.data?.items || []).map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select>}
         <select className="input" value={f.department_id} onChange={set("department_id")} aria-label="부서"><option value="">모든 부서</option>{(depts.data?.items || []).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
-        <select className="input" value={f.status} onChange={set("status")} aria-label="상태"><option value="">모든 상태</option>{["not_started", "in_progress", "completed", "expired", "canceled"].map((s) => <option key={s} value={s}>{s}</option>)}</select>
+        <select className="input" value={f.status} onChange={set("status")} aria-label="상태"><option value="">모든 상태</option>{[["not_started", "미수강"], ["in_progress", "수강 중"], ["completed", "완료"], ["expired", "만료"], ["canceled", "배정 취소"]].map(([s, l]) => <option key={s} value={s}>{l}</option>)}</select>
         <select className="input" value={f.max_progress} onChange={set("max_progress")} aria-label="진행률"><option value="">진행률 전체</option><option value="0.25">25% 이하</option><option value="0.5">50% 이하</option><option value="0.99">미완료</option></select>
         <select className="input" value={f.inactive_days} onChange={set("inactive_days")} aria-label="미학습"><option value="">최근 학습 전체</option>{[3, 7, 14].map((d) => <option key={d} value={d}>{d}일 이상 학습 없음</option>)}</select>
         <select className="input" value={f.due_within_days} onChange={set("due_within_days")} aria-label="마감"><option value="">마감 전체</option>{[1, 3, 7].map((d) => <option key={d} value={d}>{d}일 안 마감</option>)}<option value="0">마감 지남</option></select>

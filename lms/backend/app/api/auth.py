@@ -53,8 +53,20 @@ def public_tenant(t: Tenant) -> dict:
             "signup_mode": s["signup"]["mode"],
             "oauth": [p for p, v in config.OAUTH.items() if v["client_id"] and v["client_secret"]],
             "watermark": s["security"].get("watermark", True),
-            "payment_client_key": pay_status()["client_key"],
-            "vapid_public_key": config.VAPID_PUBLIC_KEY or None}
+            # 강사 기관은 자기 토스 키를 쓴다(운영자 키를 내주지 않는다) — 결제 화면은 /api/products 의 값을 쓴다
+            "payment_client_key": None if t.plan_id else pay_status()["client_key"],
+            "vapid_public_key": config.VAPID_PUBLIC_KEY or None,
+            "is_general": t.slug == config.GENERAL_TENANT,
+            "billing": _billing_brief(t)}
+
+
+def _billing_brief(t: Tenant):
+    """연회비 기관이면 관리 화면 위쪽 안내(체험·만료 임박·유예·잠김)에 쓸 최소 정보."""
+    if not t.plan_id:
+        return None
+    from ..services.saas import state_of
+    s = state_of(t)
+    return {"state": s["state"], "ends_at": s["ends_at"], "grace_until": s["grace_until"], "days_left": s["days_left"]}
 
 
 def user_out(u: User, p: Optional[Principal] = None) -> dict:
@@ -71,8 +83,13 @@ def user_out(u: User, p: Optional[Principal] = None) -> dict:
 
 
 @router.get("/tenant")
-def tenant_info(t: Tenant = Depends(current_tenant)):
-    return public_tenant(t)
+def tenant_info(db: Session = Depends(tenant_db)):
+    out = public_tenant(db.info["tenant"])
+    # header = 공용 포털에서 고른 기관 → 화면에 '다른 기관 선택'을 보여 준다
+    out["via"] = db.info.get("tenant_via")
+    from .site import site_brief
+    out["site"] = site_brief(db, db.info["tenant"])  # 꾸민 공개 페이지(첫 화면·메뉴)
+    return out
 
 
 @router.get("/logo")
@@ -149,12 +166,33 @@ def login(body: LoginIn, request: Request, db: Session = Depends(tenant_db)):
     ident = body.login_id.strip()
     user = db.scalar(select(User).where(User.tenant_id == tenant.id,
                                         or_(User.login_id == ident, func.lower(User.email) == ident.lower())))
+    if user is None:
+        # 기관 화면에서 플랫폼 관리자 계정을 넣은 경우 → 플랫폼 토큰을 주고 화면이 /platform 으로 보낸다
+        admin = db.scalar(unscoped(select(User).where(User.tenant_id.is_(None), User.is_platform_admin.is_(True),
+                                                      User.login_id == ident)))
+        if admin is not None:
+            return platform_session(db, admin, request, body)
     _check_password_login(db, user, body.password, tenant.id, client_ip(request))
+    return complete_login(db, user, tenant, request, body)
+
+
+def platform_session(db: Session, admin: User, request: Request, body: LoginIn) -> dict:
+    """플랫폼 관리자 로그인(어느 화면에서 들어왔든). 기관 범위를 벗어나 플랫폼 범위로 기록한다."""
+    db.info["tenant_scope"] = TenantScope(None, platform=True)
+    _check_password_login(db, admin, body.password, None, client_ip(request))
+    token = _issue_session(db, admin, None, request, body.device_id, body.device_label)
+    audit(db, admin, "auth.login", "user", admin.id, "플랫폼 관리자 로그인", ip=client_ip(request), tenant_id=None)
+    db.commit()
+    return {"platform": True, "token": token, "user": user_out(admin, build_principal(db, admin, None, ""))}
+
+
+def complete_login(db: Session, user: User, tenant: Tenant, request: Request, body: LoginIn) -> dict:
+    """비밀번호 확인이 끝난 뒤: 세션 발급·감사 기록. 기관 화면과 공용 포털 로그인이 같이 쓴다."""
     token = _issue_session(db, user, tenant, request, body.device_id, body.device_label)
     audit(db, user, "auth.login", "user", user.id, "로그인", ip=client_ip(request), tenant_id=tenant.id)
     db.commit()
     p = build_principal(db, user, tenant, "")
-    return {"token": token, "user": user_out(user, p)}
+    return {"token": token, "user": user_out(user, p), "tenant": {"slug": tenant.slug, "name": tenant.name}}
 
 
 @router.post("/logout")
@@ -285,15 +323,26 @@ def signup(body: SignupIn, request: Request, db: Session = Depends(tenant_db)):
     why = password_problem(body.password)
     if why:
         raise bad_request(why, "weak_password")
+    u, token = create_member(db, request, tenant, login_id=body.login_id, name=body.name,
+                             email=str(body.email) if body.email else None, phone=body.phone,
+                             password_hash=hash_password(body.password), inv=inv)
+    return {"token": token, "user": user_out(u, build_principal(db, u, tenant, ""))}
+
+
+def create_member(db: Session, request: Request, tenant: Tenant, *, login_id: str, name: str, email: Optional[str],
+                  phone: Optional[str], password_hash: str, inv: Optional[Invitation], account_group: Optional[str] = None,
+                  note: str = "회원가입"):
+    """기관에 계정을 만든다(회원가입·'기관 가입하기'가 같이 쓴다). db 는 그 기관 범위여야 한다."""
     if tenant.max_users:
         n = db.scalar(select(func.count()).select_from(User).where(User.status != "withdrawn")) or 0
         if n >= tenant.max_users:
             raise forbidden("기관의 사용자 수 한도에 도달했습니다. 관리자에게 문의하세요.")
-    if db.scalar(select(User.id).where(User.login_id == body.login_id)):
+    if db.scalar(select(User.id).where(User.login_id == login_id)):
         raise conflict("이미 쓰고 있는 아이디입니다.", "login_taken")
-    u = User(login_id=body.login_id, name=body.name, email=str(body.email) if body.email else None, phone=body.phone,
-             password_hash=hash_password(body.password), department_id=inv.department_id if inv else None,
-             profile={"consent": {"terms": True, "privacy": True, "at": utcnow().isoformat()}})
+    u = User(login_id=login_id, name=name, email=email, phone=phone, password_hash=password_hash,
+             department_id=inv.department_id if inv else None, account_group=account_group,
+             profile={"consent": {"terms": True, "privacy": True, "at": utcnow().isoformat(),
+                                  "version": config.LEGAL_EFFECTIVE_DATE}})
     db.add(u)
     db.flush()
     role = role_by_key(db, inv.role_key if inv else "learner") or role_by_key(db, "learner")
@@ -313,9 +362,100 @@ def signup(body: SignupIn, request: Request, db: Session = Depends(tenant_db)):
                 events.enrollment_assigned(db, en, cur.title)
     notify.notify(db, u, "user.welcome", {}, channels=["inapp", "email"], dedupe=f"welcome:{u.id}")
     token = _issue_session(db, u, tenant, request, request.headers.get("x-device-id"), None)
-    audit(db, u, "user.signup", "user", u.id, "회원가입" + (" (초대)" if inv else ""), ip=client_ip(request))
+    audit(db, u, "user.signup", "user", u.id, note + (" (초대)" if inv else ""), ip=client_ip(request))
     db.commit()
-    return {"token": token, "user": user_out(u, build_principal(db, u, tenant, ""))}
+    return u, token
+
+
+# ── 다른 기관에 가입하기 · 기관 전환 ────────────────────────────
+class JoinIn(BaseModel):
+    invitation_code: Optional[str] = Field(None, max_length=40)
+    tenant: Optional[str] = Field(None, max_length=60)
+
+
+@router.post("/join-tenant")
+def join_tenant(body: JoinIn, request: Request, p: Principal = Depends(principal), db: Session = Depends(tenant_db)):
+    """로그인한 사람이 다른 기관에 가입: 같은 아이디·이름·연락처·비밀번호로 그 기관 계정을 만들고 두 계정을 잇는다.
+    학습 기록은 기관마다 따로라 옮기지 않는다."""
+    me, here = p.user, db.info["tenant"]
+    if me.is_platform_admin:
+        raise forbidden("플랫폼 관리자 계정은 기관에 가입하지 않습니다.")
+    db.info["tenant_scope"] = TenantScope(None, platform=True)
+    code = (body.invitation_code or "").strip()
+    inv = None
+    if code:
+        inv = db.scalar(unscoped(select(Invitation).where(Invitation.code == code)))
+        if inv is None:
+            raise bad_request("초대 코드를 찾을 수 없습니다. 받은 코드를 다시 확인해 주세요.", "invalid_invitation")
+        target = db.get(Tenant, inv.tenant_id)
+    elif body.tenant:
+        target = db.scalar(select(Tenant).where(Tenant.slug == body.tenant.strip().lower()))
+        if target is None:
+            raise not_found("기관")
+    else:
+        raise bad_request("초대 코드를 넣거나 가입할 기관을 고르세요.")
+    if target.id == here.id:
+        raise bad_request("이미 이 기관 소속입니다.")
+    if target.status != "active":
+        raise forbidden("이용이 중지된 기관입니다.")
+    if not inv and merged_settings(target)["signup"]["mode"] != "open":
+        raise forbidden("이 기관은 초대받은 사람만 가입할 수 있습니다. 받은 초대 코드를 넣어 주세요.")
+    if inv:
+        why = _invitation_problem(inv)
+        if why:
+            raise bad_request(why, "invalid_invitation")
+        if inv.email and (me.email or "").lower() != inv.email.lower():
+            raise bad_request("이 초대는 다른 이메일로 받은 것입니다.", "invitation_email_mismatch")
+    group = me.account_group or random_token(12)[:32]
+    me.account_group = group
+    db.flush()
+    db.info["tenant_scope"] = TenantScope(target.id)
+    db.info["tenant"] = target
+    if db.scalar(select(User.id).where(User.login_id == me.login_id)):
+        db.rollback()
+        raise conflict(f"{target.name}에 같은 아이디가 이미 있습니다. 그 계정으로 로그인하거나 기관 담당자에게 문의하세요.", "login_taken")
+    u, token = create_member(db, request, target, login_id=me.login_id, name=me.name, email=me.email, phone=me.phone,
+                             password_hash=me.password_hash, inv=inv, account_group=group,
+                             note=f"기관 가입({here.name} 계정에서)")
+    return {"token": token, "user": user_out(u, build_principal(db, u, target, "")), "tenant": {"slug": target.slug, "name": target.name}}
+
+
+def _linked(db: Session, me: User):
+    if not me.account_group:
+        return []
+    return db.execute(unscoped(select(User, Tenant).join(Tenant, Tenant.id == User.tenant_id).where(
+        User.account_group == me.account_group, User.status == "active", Tenant.status == "active")
+        .order_by(Tenant.name))).all()
+
+
+@router.get("/my-tenants")
+def my_tenants(p: Principal = Depends(principal), db: Session = Depends(tenant_db)):
+    """'기관 가입하기'로 이어진 내 계정들(기관 전환 메뉴)."""
+    here = db.info["tenant"]
+    rows = _linked(db, p.user) or [(p.user, here)]
+    return {"items": [{"slug": t.slug, "name": t.name, "current": t.id == here.id} for _, t in rows]}
+
+
+class SwitchIn(BaseModel):
+    tenant: str = Field(min_length=1, max_length=60)
+    device_id: Optional[str] = Field(None, max_length=64)
+
+
+@router.post("/switch-tenant")
+def switch_tenant(body: SwitchIn, request: Request, p: Principal = Depends(principal), db: Session = Depends(tenant_db)):
+    """이어진 다른 기관 계정으로 바로 들어간다(다시 로그인하지 않음). 이어지지 않은 계정으로는 못 간다."""
+    slug = body.tenant.strip().lower()
+    hit = next(((u, t) for u, t in _linked(db, p.user) if t.slug == slug), None)
+    if hit is None:
+        raise not_found("이어진 기관 계정")
+    u, t = hit
+    db.info["tenant_scope"] = TenantScope(t.id)
+    db.info["tenant"] = t
+    request.state.tenant_id = t.id
+    token = _issue_session(db, u, t, request, body.device_id, None)
+    audit(db, u, "auth.switch", "user", u.id, "기관 전환으로 로그인", ip=client_ip(request), tenant_id=t.id)
+    db.commit()
+    return {"token": token, "user": user_out(u, build_principal(db, u, t, "")), "tenant": {"slug": t.slug, "name": t.name}}
 
 
 class WithdrawIn(BaseModel):

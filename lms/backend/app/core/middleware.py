@@ -96,7 +96,7 @@ class CoreMiddleware:
         ip = headers.get("x-forwarded-for", "").split(",")[0].strip() or (scope.get("client") or ("",))[0]
 
         if path.startswith("/api/"):
-            is_login = path.endswith("/auth/login") or "/auth/password" in path
+            is_login = path.endswith("/login") or "/auth/password" in path
             limit = config.LOGIN_RATE_LIMIT_PER_MINUTE if is_login else config.RATE_LIMIT_PER_MINUTE
             if not LIMITER.allow(("L:" if is_login else "A:") + ip, limit):
                 return await _json(send, 429, '{"error":{"code":"rate_limited","message":"요청이 너무 많습니다. 잠시 후 다시 시도해 주세요."}}')

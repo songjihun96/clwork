@@ -192,8 +192,14 @@ def summary_to_chapters(sid: int, p: Principal = Depends(require("content.manage
 @router.get("/admin/ai/status")
 def ai_status(p: Principal = Depends(require("ai.manage")), db: Session = Depends(tenant_db)):
     t = db.info["tenant"]
-    return {"providers": ai.providers_status(), "tenant": ai.tenant_ai_settings(t),
-            "month_tokens": ai.month_tokens(db, t.id), "prices_per_mtok_usd": ai.PRICES}
+    pv = ai.providers_status()
+    if not p.is_platform_admin:
+        # 기관에는 '쓸 수 있나'만(제공자·모델 이름은 서버 설정이라 숨긴다)
+        pv = {"ready": pv["anthropic"]["configured"] or pv["openai"]["configured"], "stt_ready": pv["openai"]["configured"]}
+    return {"providers": pv, "tenant": ai.tenant_ai_settings(t),
+            "month_tokens": ai.month_tokens(db, t.id),
+            # 모델별 단가표는 모델 이름이 들어 있어 플랫폼 관리자에게만
+            **({"prices_per_mtok_usd": ai.PRICES} if p.is_platform_admin else {})}
 
 
 class AISettingsIn(BaseModel):
@@ -225,7 +231,8 @@ def ai_usage(days: int = 30, p: Principal = Depends(require("ai.manage")), db: S
                       .group_by(AIUsage.feature, AIUsage.model, AIUsage.ok)).all()
     errors = db.scalars(select(AIUsage).where(AIUsage.tenant_id == t.id, AIUsage.ok.is_(False), AIUsage.created_at >= since)
                         .order_by(AIUsage.id.desc()).limit(30)).all()
+    plat = p.is_platform_admin
     return {"since": since,
-            "rows": [{"feature": f, "model": m, "ok": ok, "requests": n, "input_tokens": int(i or 0), "output_tokens": int(o or 0),
+            "rows": [{"feature": f, "model": m if plat else None, "ok": ok, "requests": n, "input_tokens": int(i or 0), "output_tokens": int(o or 0),
                       "cost_usd": round(float(c or 0), 4), "avg_latency_ms": int(lat or 0)} for f, m, ok, n, i, o, c, lat in rows],
-            "errors": [{"feature": e.feature, "error": e.error, "at": e.created_at} for e in errors]}
+            "errors": [{"feature": e.feature, "error": e.error if plat else "AI 응답을 받지 못했습니다.", "at": e.created_at} for e in errors]}

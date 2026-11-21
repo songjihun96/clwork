@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import { reportClientError } from "./lib/api";
 import "./styles.css";
+import "./site/site.css";
 
 window.addEventListener("error", (e) => reportClientError(e.message, { file: e.filename, line: e.lineno }));
 window.addEventListener("unhandledrejection", (e) => {

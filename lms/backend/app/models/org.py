@@ -25,6 +25,9 @@ class Tenant(IdMixin, TimestampMixin, Base):
     # 운영 정책: 동시 접속, 기기 수, 학습 중단 기준, AI 한도, 포인트 규칙, 금지어 …
     settings: Mapped[dict] = mapped_column(JSON, default=dict)
     closed_at: Mapped[Optional[datetime]]
+    # 연회비로 쓰는 기관(강사가 직접 가입). 비어 있으면 운영자가 계약으로 관리하는 기관이라 자동으로 잠그지 않는다.
+    plan_id: Mapped[Optional[int]] = mapped_column(ForeignKey("platform_plans.id", ondelete="SET NULL"))
+    billing_mode: Mapped[Optional[str]] = mapped_column(String(10))  # trial|paid
 
 
 class TenantDomain(IdMixin, TimestampMixin, Base):
@@ -78,6 +81,8 @@ class User(IdMixin, TenantMixin, TimestampMixin, Base):
     password_changed_at: Mapped[Optional[datetime]]
     withdrawn_at: Mapped[Optional[datetime]]
     external_id: Mapped[Optional[str]] = mapped_column(String(120))  # 인사 시스템 연동용
+    # 같은 사람이 여러 기관에 가진 계정을 잇는 표시('기관 가입하기'로 만든 계정끼리만). 기관 전환에 쓴다.
+    account_group: Mapped[Optional[str]] = mapped_column(String(32), index=True)
 
     department: Mapped[Optional[Department]] = relationship(lazy="joined")
     __table_args__ = (

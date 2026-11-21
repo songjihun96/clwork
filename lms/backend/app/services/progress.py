@@ -1,6 +1,9 @@
 """시청 진행도.
 
-**진행도 = 실제로 재생된 콘텐츠 구간의 합집합 / 영상 길이**
+**진행도 = 처음(0초)부터 끊기지 않고 이어서 재생된 지점 / 영상 길이** (기본, 규칙 sequential=true)
+  건너뛰어 띄엄띄엄 본 구간은 기록(히트맵·이어보기)에는 남지만 진도로 치지 않는다.
+  빈 곳을 나중에 채우면 그때 이어진 만큼 한꺼번에 인정된다.
+  강의 완료 기준에서 '순서대로 시청'을 끄면(sequential=false) 재생된 구간의 합집합으로 센다.
 
 재생바 위치(position)는 이어보기에만 쓰고 진행도 계산에는 쓰지 않는다.
 플레이어는 '방금 재생된 구간'([[시작, 끝, 배속], …])을 보내고, 서버는 그 구간을
@@ -70,6 +73,30 @@ def covered_in(coverage: list, lo: float, hi: float) -> float:
     return length(clip(coverage, lo, hi))
 
 
+SEQ_START_TOL = 2.0   # 0초에서 이만큼 늦게 시작해도 '처음부터'로 본다(첫 프레임·이어보기 오차)
+SEQ_GAP = 1.5         # 순서대로 볼 때 이만큼의 빈틈은 이어진 것으로 본다(네트워크·타이머 오차)
+
+
+def frontier(coverage: Iterable) -> float:
+    """처음부터 끊기지 않고 이어서 본 마지막 지점(초)."""
+    runs = merge(coverage or [], gap=SEQ_GAP)
+    if not runs or runs[0][0] > SEQ_START_TOL:
+        return 0.0
+    return runs[0][1]
+
+
+def is_sequential(rule: dict) -> bool:
+    return bool(rule.get("sequential", True))
+
+
+def counted_coverage(coverage: list, rule: dict) -> list:
+    """진도로 인정하는 구간. 순서대로 시청이면 [0, 이어 본 지점] 하나뿐."""
+    if not is_sequential(rule):
+        return coverage or []
+    f = frontier(coverage)
+    return [[0.0, f]] if f > 0 else []
+
+
 # ── 규칙 ────────────────────────────────────────────────────
 def lesson_rule(lesson: Lesson, course: Course) -> dict:
     return lesson.completion_rule or course.completion_rule or {"type": "coverage", "threshold": 0.9}
@@ -86,16 +113,17 @@ def evaluate_completion(db: Session, prog: VideoProgress, lesson: Lesson, course
     if dur <= 0:
         return False
     kind = rule.get("type", "coverage")
+    cov = counted_coverage(prog.coverage, rule)
     ok = False
     if kind == "coverage":
-        ok = prog.covered_seconds / dur >= float(rule.get("threshold", 0.9)) - 1e-6
+        ok = length(cov) / dur >= float(rule.get("threshold", 0.9)) - 1e-6
     elif kind == "segments":
-        ok = all(covered_in(prog.coverage, s, e) >= (e - s) * 0.95 for s, e in rule.get("segments", []))
+        ok = all(covered_in(cov, s, e) >= (e - s) * 0.95 for s, e in rule.get("segments", []))
         ok = ok and bool(rule.get("segments"))
     elif kind == "chapters":
         chapters = db.scalars(select(Chapter).where(Chapter.video_id == lesson.video_id, Chapter.required.is_(True))).all()
         ok = bool(chapters) and all(
-            covered_in(prog.coverage, c.start, c.end or dur) >= ((c.end or dur) - c.start) * 0.9 for c in chapters)
+            covered_in(cov, c.start, c.end or dur) >= ((c.end or dur) - c.start) * 0.9 for c in chapters)
     if ok and lesson.video_id:
         must = db.scalars(select(VideoQuiz.id).where(VideoQuiz.video_id == lesson.video_id, VideoQuiz.must_pass.is_(True))).all()
         if must:
@@ -238,7 +266,9 @@ def heartbeat(db: Session, ws: WatchSession, lesson: Lesson, course: Course, seq
     before_ratio = prog.ratio or 0
     if accepted:
         prog.coverage = merge(list(prog.coverage or []) + [[s, e] for s, e, _ in accepted])
-        prog.covered_seconds = length(prog.coverage)
+    # 진도로 인정하는 시간: 순서대로 시청이면 처음부터 이어 본 만큼만(규칙을 바꾸면 다음 하트비트부터 반영)
+    prog.covered_seconds = length(counted_coverage(prog.coverage, lesson_rule(lesson, course)))
+    if accepted:
         prog.watched_seconds = round((prog.watched_seconds or 0) + played, 2)
         prog.first_watched_at = prog.first_watched_at or now
     prog.last_watched_at = now
@@ -281,12 +311,15 @@ def _f(v):
 
 
 def state(db: Session, prog: VideoProgress, lesson: Lesson, course: Course, **extra) -> dict:
+    rule = lesson_rule(lesson, course)
     out = {
         "position": prog.position, "duration": prog.duration, "coverage": prog.coverage or [],
+        # 플레이어가 '아직 안 본 곳으로 건너뛰기'를 막는 기준
+        "sequential": is_sequential(rule), "frontier": frontier(prog.coverage),
         "covered_seconds": prog.covered_seconds, "watched_seconds": prog.watched_seconds,
         "ratio": prog.ratio, "progress": lesson_ratio(prog, lesson, course),
         "completed": prog.completed, "completed_at": prog.completed_at,
-        "rule": lesson_rule(lesson, course), "max_rate": lesson_max_rate(lesson, course),
+        "rule": rule, "max_rate": lesson_max_rate(lesson, course),
     }
     out.update(extra)
     return out

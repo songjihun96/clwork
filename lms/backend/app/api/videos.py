@@ -155,6 +155,54 @@ def cancel_upload(uid: str, p: Principal = Depends(principal), db: Session = Dep
 class CompleteIn(BaseModel):
     title: Optional[str] = Field(None, max_length=200)
     description: Optional[str] = None
+    # 올리면서 바로 강의에 넣기(한 번에 끝내기). 둘 다 비우면 영상만 보관.
+    course_id: Optional[int] = None                                   # 기존 강의에 차시로 추가
+    new_course_title: Optional[str] = Field(None, max_length=200)     # 새 강의를 만들어 첫 차시로
+    visibility: str = Field("tenant", pattern="^(tenant|assigned)$")  # 새 강의의 공개 범위
+    lesson_title: Optional[str] = Field(None, max_length=200)
+    publish: bool = False                                             # 강의를 바로 공개
+
+
+def _check_placement(db: Session, p: Principal, body: CompleteIn):
+    """파일을 옮기기 전에 권한·대상부터 확인한다(중간에 실패해 영상만 덩그러니 남지 않게)."""
+    from .courses import _can_edit, _course
+    if body.course_id and body.new_course_title:
+        raise bad_request("기존 강의와 새 강의 중 하나만 고르세요.")
+    if body.new_course_title is not None and not body.new_course_title.strip():
+        raise bad_request("새 강의 이름을 넣어 주세요.")
+    course = None
+    if body.course_id:
+        course = _course(db, body.course_id)
+        _can_edit(p, course.id)
+    elif body.new_course_title and not p.can("course.manage"):
+        raise forbidden("강의를 새로 만들 권한이 없습니다.")
+    if body.publish and (course or body.new_course_title) and not p.can("course.manage"):
+        raise forbidden("강의 공개는 관리자만 할 수 있습니다.")
+    return course
+
+
+def _place_video(db: Session, p: Principal, v: Video, body: CompleteIn, course: Optional[Course]):
+    from .courses import _snapshot
+    from ..services import search
+    if course is None and not body.new_course_title:
+        return None, None
+    if course is None:
+        course = Course(title=body.new_course_title.strip(), visibility=body.visibility, created_by=p.id,
+                        completion_rule={"type": "coverage", "threshold": 0.9})
+        db.add(course)
+        db.flush()
+    else:
+        _snapshot(db, course, p, f"영상 올려 차시 추가 {v.title}")
+    sort = (db.scalar(select(func.max(Lesson.sort)).where(Lesson.course_id == course.id)) or 0) + 1
+    lesson = Lesson(course_id=course.id, sort=sort, title=(body.lesson_title or "").strip() or v.title,
+                    kind="video", video_id=v.id, required=True)
+    db.add(lesson)
+    if body.publish and course.status != "published":
+        course.status = "published"
+    db.flush()
+    db.refresh(course)
+    search.rebuild_course(db, course)
+    return course, lesson
 
 
 @router.post("/admin/uploads/{uid}/complete")
@@ -163,6 +211,7 @@ def complete_upload(uid: str, body: CompleteIn, request: Request, p: Principal =
     up = _upload(db, p, uid)
     if up.status != "open":
         raise conflict("이미 끝났거나 취소된 업로드입니다.")
+    course = None if up.target_id else _check_placement(db, p, body)
     real = os.path.getsize(up.temp_path)
     if real != up.total_size:
         raise ApiError(409, "incomplete", "아직 다 올라오지 않았습니다.", {"received": real, "total": up.total_size})
@@ -194,10 +243,15 @@ def complete_upload(uid: str, body: CompleteIn, request: Request, p: Principal =
     v.status, v.error = "processing", None
     db.add(StoredFile(key=key, kind="video_original", size=size, owner_type="video", owner_id=v.id))
     up.status = "complete"
+    course, lesson = (None, None) if up.target_id else _place_video(db, p, v, body, course)
     job = jobs.enqueue(db, "video.process", {"video_id": v.id}, tenant_id=tenant_id, dedupe_key=f"video:{v.id}", priority=3)
-    audit(db, p, "video.upload", "video", v.id, f"영상 업로드 {up.filename} ({size // (1024 * 1024)}MB)", ip=client_ip(request))
+    note = f"영상 업로드 {up.filename} ({size // (1024 * 1024)}MB)"
+    if course:
+        note += f" → 강의 {course.title} {lesson.sort}차시" + (" · 공개" if course.status == "published" else "")
+    audit(db, p, "video.upload", "video", v.id, note, ip=client_ip(request))
     db.commit()
-    return {"video": video_out(v), "job_id": job.id}
+    return {"video": video_out(v), "job_id": job.id, "course_id": course.id if course else None,
+            "lesson_id": lesson.id if lesson else None, "course_status": course.status if course else None}
 
 
 # ── 영상 관리 ───────────────────────────────────────────────

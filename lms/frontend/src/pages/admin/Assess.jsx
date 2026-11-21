@@ -3,7 +3,7 @@ import QRCode from "qrcode";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { BarsChart } from "../../components/charts";
-import { Card, DataTable, Empty, ErrorBox, FormFields, FormModal, Loading, Modal, Page, Pager, Status, Tabs, useAction, useAsync, usePagedList } from "../../components/ui";
+import { Card, cleanQuestion, DataTable, Empty, ErrorBox, FormFields, FormModal, Loading, Modal, Page, Pager, Status, Tabs, useAction, useAsync, usePagedList } from "../../components/ui";
 import { api, download, qs } from "../../lib/api";
 import { dt, pct, QTYPES, rel } from "../../lib/format";
 
@@ -14,8 +14,7 @@ const Q_FIELDS = (courses) => [
   { name: "course_id", label: "강의", type: "select", number: true, options: courseOpts(courses) },
   { name: "qtype", label: "유형", type: "select", placeholder: false, options: Object.entries(QTYPES) },
   { name: "body", label: "문제", type: "textarea", required: true, full: true },
-  { name: "options", label: "보기(쉼표로 구분)", type: "list", full: true, show: (v) => ["single", "multi"].includes(v.qtype) },
-  { name: "answer", label: "정답(객관식: 보기 번호 0부터 / OX: true·false / 단답: 허용 답 쉼표)", type: "list", full: true, show: (v) => !["essay", "subjective"].includes(v.qtype) },
+  { name: "answer", label: "보기·정답", type: "answer", full: true, show: (v) => !["essay", "subjective"].includes(v.qtype) },
   { name: "rubric", label: "채점 기준(서술형·주관식)", type: "textarea", full: true, show: (v) => ["essay", "subjective"].includes(v.qtype) },
   { name: "explanation", label: "해설", type: "textarea", full: true }, { name: "points", label: "배점", type: "number" },
   { name: "difficulty", label: "난이도", type: "select", placeholder: false, options: [["easy", "쉬움"], ["medium", "보통"], ["hard", "어려움"]] },
@@ -51,7 +50,7 @@ export function Questions() {
           <button className="btn sm danger" onClick={() => run(async () => { await api.del(`/api/admin/questions/${q.id}`); list.reload(); })}>삭제</button></span> }]} />
       {list.data && <Pager page={list.page} size={30} total={list.data.total} onPage={list.setPage} />}
       {form && <FormModal title={form.id ? "문제 수정" : "문제 등록"} wide initial={form} fields={Q_FIELDS(courses)} onClose={() => setForm(null)}
-        onSubmit={async (v) => { const keys = Q_FIELDS([]).map((x) => x.name); const body = Object.fromEntries(keys.map((k) => [k, v[k]])); body.options = body.options || []; body.answer = body.answer || [];
+        onSubmit={async (v) => { const keys = [...Q_FIELDS([]).map((x) => x.name), "options"]; const body = cleanQuestion(Object.fromEntries(keys.map((k) => [k, v[k]])));
           if (form.id) await api.patch(`/api/admin/questions/${form.id}`, body); else await api.post("/api/admin/questions", body); list.reload(); }} />}
       {gen && <GenerateModal courses={courses} onClose={() => { setGen(false); list.reload(); }} />}
     </Page>
@@ -69,26 +68,26 @@ function GenerateModal({ courses, onClose }) {
       <FormFields value={v} onChange={setV} fields={[{ name: "course_id", label: "강의(자막·자료를 근거로 만듭니다)", type: "select", number: true, required: true, options: courseOpts(courses) },
         { name: "topic", label: "주제(선택)" }, { name: "count", label: "문제 수", type: "number", min: 1, max: 20 },
         { name: "difficulty", label: "난이도", type: "select", placeholder: false, options: [["easy", "쉬움"], ["medium", "보통"], ["hard", "어려움"]] },
-        { name: "types", label: "유형(single, multi, ox, short 중 쉼표)", type: "list" }]} />
+        { name: "types", label: "유형", type: "list", full: true, choices: ["single", "multi", "ox", "short"].map((k) => [k, QTYPES[k]]) }]} />
       {res && <div className="alert info" style={{ display: "block" }}>초안 {res.created.length}개를 문제은행에 넣었습니다. 검토 후 '승인'해야 시험에 쓸 수 있습니다.
         {res.skipped.length > 0 && <ul>{res.skipped.map((x, i) => <li key={i} className="small">제외: {x.reason} — {x.body.slice(0, 40)}</li>)}</ul>}</div>}
     </Modal>
   );
 }
 
-export function Exams() {
+export function Exams({ courseId }) {
   const courses = useCourses();
   const nav = useNavigate();
-  const [cid, setCid] = useState("");
+  const [cid, setCid] = useState(courseId ? String(courseId) : "");
   const { data, loading } = useAsync(() => api.get(`/api/admin/exams${qs({ course_id: cid })}`), [cid]);
   const [form, setForm] = useState(false);
   return (
     <Page title="시험" actions={<button className="btn primary" onClick={() => setForm(true)}>시험 만들기</button>}>
-      <div className="toolbar"><select className="input" value={cid} onChange={(e) => setCid(e.target.value)} aria-label="강의"><option value="">모든 강의</option>{courseOpts(courses).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
-      {loading ? <Loading /> : <DataTable rows={data.items} onRowClick={(r) => nav(`/admin/exams/${r.id}`)} columns={[{ key: "title", label: "시험" }, { key: "status", label: "상태", render: (e) => <Status value={e.status} /> },
+      {!courseId && <div className="toolbar"><select className="input" value={cid} onChange={(e) => setCid(e.target.value)} aria-label="강의"><option value="">모든 강의</option>{courseOpts(courses).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>}
+      {loading ? <Loading /> : <DataTable rows={data.items} empty="시험이 없습니다" onRowClick={(r) => nav(`/admin/exams/${r.id}`)} columns={[{ key: "title", label: "시험" }, { key: "status", label: "상태", render: (e) => <Status value={e.status} /> },
         { key: "question_count", label: "문항", num: true }, { key: "time", label: "제한", render: (e) => (e.time_limit_minutes ? `${e.time_limit_minutes}분` : "-") },
         { key: "period", label: "기간", render: (e) => `${dt(e.open_at)} ~ ${dt(e.close_at)}` }, { key: "max_attempts", label: "응시 횟수", num: true }, { key: "pass_score", label: "합격", num: true }]} />}
-      {form && <FormModal title="시험 만들기" wide onClose={() => setForm(false)} initial={{ max_attempts: 1, pass_score: 60, show_answers: true }} onSubmit={async (v) => { const e = await api.post("/api/admin/exams", v); nav(`/admin/exams/${e.id}`); }}
+      {form && <FormModal title="시험 만들기" wide onClose={() => setForm(false)} initial={{ max_attempts: 1, pass_score: 60, show_answers: true, course_id: courseId ? Number(courseId) : undefined }} onSubmit={async (v) => { const e = await api.post("/api/admin/exams", v); nav(`/admin/exams/${e.id}`); }}
         fields={EXAM_FIELDS(courses)} />}
     </Page>
   );
@@ -212,20 +211,20 @@ function EssayGrade({ it, reload, run }) {
 const A_FIELDS = (courses) => [{ name: "course_id", label: "강의", type: "select", number: true, required: true, options: courseOpts(courses) },
   { name: "title", label: "과제명", required: true }, { name: "description", label: "안내", type: "textarea", full: true },
   { name: "open_at", label: "제출 시작", type: "datetime" }, { name: "due_at", label: "마감", type: "datetime" }, { name: "late_until", label: "지각 제출 허용 끝", type: "datetime" },
-  { name: "max_score", label: "만점", type: "number" }, { name: "allowed_ext", label: "허용 확장자(쉼표, 비우면 기본 문서·이미지)", type: "list" },
+  { name: "max_score", label: "만점", type: "number" }, { name: "allowed_ext", label: "허용 확장자(비우면 기본 문서·이미지)", type: "list", placeholder: "예: pdf", addLabel: "확장자 추가" },
   { name: "max_files", label: "최대 파일 수", type: "number" }, { name: "max_file_mb", label: "파일당 최대(MB)", type: "number" },
   { name: "rubric", label: "평가 기준(AI 피드백에도 씀)", type: "textarea", full: true },
   { name: "allow_text", label: "글 제출 허용", type: "checkbox" }, { name: "allow_files", label: "파일 제출 허용", type: "checkbox" }, { name: "allow_withdraw", label: "마감 전 제출 취소 허용", type: "checkbox" }];
 
-export function Assignments() {
+export function Assignments({ courseId }) {
   const courses = useCourses();
   const nav = useNavigate();
-  const { data, loading, reload } = useAsync(() => api.get("/api/admin/assignments"), []);
+  const { data, loading, reload } = useAsync(() => api.get(`/api/admin/assignments${qs({ course_id: courseId || "" })}`), [courseId]);
   const [form, setForm] = useState(null);
   const [run] = useAction();
   return (
-    <Page title="과제" actions={<button className="btn primary" onClick={() => setForm({ allow_text: true, allow_files: true, allow_withdraw: true, max_files: 3, max_file_mb: 20, max_score: 100, allowed_ext: [] })}>과제 만들기</button>}>
-      {loading ? <Loading /> : <DataTable rows={data.items} columns={[{ key: "title", label: "과제", render: (a) => <Link to={`/admin/assignments/${a.id}`}>{a.title}</Link> },
+    <Page title="과제" actions={<button className="btn primary" onClick={() => setForm({ allow_text: true, allow_files: true, allow_withdraw: true, max_files: 3, max_file_mb: 20, max_score: 100, allowed_ext: [], course_id: courseId ? Number(courseId) : undefined })}>과제 만들기</button>}>
+      {loading ? <Loading /> : <DataTable rows={data.items} empty="과제가 없습니다" columns={[{ key: "title", label: "과제", render: (a) => <Link to={`/admin/assignments/${a.id}`}>{a.title}</Link> },
         { key: "status", label: "상태", render: (a) => <Status value={a.status} /> }, { key: "due_at", label: "마감", render: (a) => dt(a.due_at) },
         { key: "submitted", label: "제출", num: true }, { key: "graded", label: "평가 완료", num: true },
         { key: "act", label: "", render: (a) => <span className="row"><button className="btn sm" onClick={() => setForm(a)}>수정</button>
@@ -317,12 +316,27 @@ export function Grades() {
 }
 
 // ── 출석 ────────────────────────────────────────────────────
+// 교육과정에 든 강의들의 차시 목록(출석 '그날 필수 차시' 고르기)
+function useCurriculumLessons(cid) {
+  return useAsync(async () => {
+    if (!cid) return [];
+    const cur = await api.get(`/api/admin/curricula/${cid}`);
+    const out = [];
+    for (const it of cur.items) {
+      const c = await api.get(`/api/admin/courses/${it.course_id}`).catch(() => null);
+      (c?.lessons || []).forEach((l, i) => out.push([l.id, `${it.title} · ${i + 1}차시 ${l.title}`]));
+    }
+    return out;
+  }, [cid]);
+}
+
 export function Attendance() {
   const [sp, setSp] = useSearchParams();
   const curs = useAsync(() => api.get("/api/admin/curricula?size=200"), []);
   const cid = sp.get("curriculum") || "";
   const sessions = useAsync(() => (cid ? api.get(`/api/admin/curricula/${cid}/attendance-sessions`) : Promise.resolve(null)), [cid]);
   const stats = useAsync(() => (cid ? api.get(`/api/admin/curricula/${cid}/attendance-stats`) : Promise.resolve(null)), [cid]);
+  const lessonChoices = useCurriculumLessons(cid);
   const [policy, setPolicy] = useState(null);
   const [form, setForm] = useState(false);
   const [open, setOpen] = useState(null);
@@ -359,7 +373,7 @@ export function Attendance() {
           { name: "title", label: "이름" }, { name: "location", label: "장소", show: (v) => v.kind === "offline" },
           { name: "opens_at", label: "출석 시작", type: "datetime", show: (v) => v.kind === "offline" }, { name: "late_at", label: "이후 지각", type: "datetime", show: (v) => v.kind === "offline" },
           { name: "closes_at", label: "출석 마감", type: "datetime", show: (v) => v.kind === "offline" }, { name: "qr_rotate_seconds", label: "QR 바뀌는 간격(초)", type: "number", show: (v) => v.kind === "offline" },
-          { name: "required_lesson_ids", label: "그날 필수 차시 번호(쉼표)", type: "list", show: (v) => v.kind === "online" }]} />}
+          { name: "required_lesson_ids", label: "그날 꼭 들어야 하는 차시(고르지 않으면 그날 학습 활동만 봅니다)", type: "list", full: true, choices: lessonChoices.data || [], show: (v) => v.kind === "online" }]} />}
       {open && <Roster s={open} onClose={() => { setOpen(null); sessions.reload(); stats.reload(); }} />}
     </Page>
   );

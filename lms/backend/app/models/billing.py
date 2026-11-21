@@ -57,6 +57,10 @@ class Order(IdMixin, TenantMixin, TimestampMixin, Base):
     receipt_url: Mapped[Optional[str]] = mapped_column(String(500))
     refunded_amount: Mapped[int] = mapped_column(Integer, default=0)
     failure_reason: Mapped[Optional[str]] = mapped_column(String(300))
+    # 무통장입금(provider=bank): 입금자명·입금 기한·주문 때의 계좌(나중에 계좌를 바꿔도 주문에 안내한 계좌가 남는다)
+    depositor_name: Mapped[Optional[str]] = mapped_column(String(60))
+    deposit_due_at: Mapped[Optional[datetime]]
+    bank_info: Mapped[Optional[dict]] = mapped_column(JSON)
 
 
 class PaymentTransaction(IdMixin, TenantMixin, TimestampMixin, Base):
@@ -124,3 +128,24 @@ class TenantContract(IdMixin, TimestampMixin, Base):
     status: Mapped[str] = mapped_column(String(20), default="active")
     invoice_status: Mapped[str] = mapped_column(String(20), default="unbilled")  # unbilled|billed|paid
     note: Mapped[Optional[str]] = mapped_column(Text)
+
+
+class TenantPaymentConfig(IdMixin, TenantMixin, TimestampMixin, Base):
+    """기관이 학습자에게 직접 돈을 받는 방법. 강사 기관은 이 돈이 운영자를 거치지 않는다.
+
+    seller   판매자 정보(전자상거래법 표시 항목): name, ceo, biz_no, mail_order_no, phone, email, address
+    bank     무통장입금: 강사 본인 계좌로 받고, 강사가 입금을 확인해 승인한다
+    toss     강사 본인 토스페이먼츠 상점 키(시크릿 키는 암호화해 저장)
+    """
+
+    __tablename__ = "tenant_payment_configs"
+    seller: Mapped[dict] = mapped_column(JSON, default=dict)
+    bank_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    bank_name: Mapped[Optional[str]] = mapped_column(String(40))
+    bank_account: Mapped[Optional[str]] = mapped_column(String(40))
+    bank_holder: Mapped[Optional[str]] = mapped_column(String(60))
+    deposit_days: Mapped[int] = mapped_column(Integer, default=3)
+    toss_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    toss_client_key: Mapped[Optional[str]] = mapped_column(String(200))
+    toss_secret_enc: Mapped[Optional[str]] = mapped_column(Text)
+    __table_args__ = (UniqueConstraint("tenant_id", name="uq_tenant_payment_config"),)

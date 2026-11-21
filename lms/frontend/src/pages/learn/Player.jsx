@@ -10,11 +10,16 @@ import { MaterialsList } from "./Catalog";
 
 const RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3];
 
-function Coverage({ coverage, duration }) {
+// 초록 = 진도로 인정된 부분. 순서대로 시청이면 '처음부터 이어 본 곳'까지만 초록이고,
+// 건너뛰어 본 곳은 흐리게(빈 곳을 채우면 그때 이어져 초록이 된다).
+function Coverage({ coverage, duration, frontier, sequential }) {
   if (!duration) return null;
+  const counted = (s) => !sequential || s <= (frontier || 0) + 0.01;
   return (
-    <div className="coverage" role="img" aria-label={`실제 시청 구간 ${coverage.map(([s, e]) => `${hms(s)}~${hms(e)}`).join(", ") || "없음"}`}>
-      {coverage.map(([s, e], i) => <i key={i} style={{ left: `${(s / duration) * 100}%`, width: `${((e - s) / duration) * 100}%` }} />)}
+    <div className="coverage" role="img" aria-label={sequential
+      ? `처음부터 이어서 본 곳 ${hms(frontier || 0)}까지`
+      : `실제 시청 구간 ${coverage.map(([s, e]) => `${hms(s)}~${hms(e)}`).join(", ") || "없음"}`}>
+      {coverage.map(([s, e], i) => <i key={i} className={counted(s) ? "" : "extra"} style={{ left: `${(s / duration) * 100}%`, width: `${((e - s) / duration) * 100}%` }} />)}
     </div>
   );
 }
@@ -127,6 +132,10 @@ export function Player() {
   const ytRef = useRef(null);
   const trackerRef = useRef(null);
   const hlsRef = useRef(null);
+  // 순서대로 시청: 처음부터 이어서 본 마지막 지점. 이보다 앞으로는 건너뛸 수 없다(완료한 차시는 자유).
+  const frontierRef = useRef(0);
+  const lockRef = useRef(false);
+  const warnedRef = useRef(0);
   const [state, setState] = useState(null);
   const [levels, setLevels] = useState([]);
   const [level, setLevel] = useState(-1);
@@ -173,7 +182,9 @@ export function Player() {
         });
       } else if (v.canPlayType("application/vnd.apple.mpegurl")) v.src = pb.hls;
     } else if (pb.mp4) v.src = pb.mp4;
-    const start = data.progress.position || 0;
+    // 이어보기: 순서대로 시청인데 예전 위치가 이어 본 곳보다 뒤라면 이어 본 곳에서 시작
+    const pr = data.progress;
+    const start = pr.sequential && !pr.completed ? Math.min(pr.position || 0, pr.frontier || 0) : (pr.position || 0);
     const seekStart = () => { if (start > 1 && start < (v.duration || Infinity) - 3) v.currentTime = start; };
     v.addEventListener("loadedmetadata", seekStart, { once: true });
     return () => { hlsRef.current?.destroy(); hlsRef.current = null; };
@@ -196,7 +207,13 @@ export function Player() {
     return () => { tr.stop(); trackerRef.current = null; };
   }, [data, yt]); // eslint-disable-line
 
-  useEffect(() => { if (data) setState(data.progress); }, [data]);
+  useEffect(() => { if (data) { setState(data.progress); frontierRef.current = data.progress.frontier || 0; } }, [data]);
+  useEffect(() => {
+    const p = state || data?.progress;
+    if (!p) return;
+    frontierRef.current = Math.max(frontierRef.current, p.frontier || 0);
+    lockRef.current = !!p.sequential && !p.completed;
+  }, [state, data]);
 
   // 비디오 이벤트: 배속 제한·탐색·구간 반복·영상 퀴즈
   useEffect(() => {
@@ -206,12 +223,25 @@ export function Player() {
     const onTime = () => {
       const t = v.currentTime;
       setNow(t);
+      // 끊김 없이 재생해 온 경우에만 이어 본 지점을 늘린다(건너뛴 뒤의 재생은 늘리지 않음)
+      if (!v.paused && !v.seeking && t > frontierRef.current && t - frontierRef.current < 3) frontierRef.current = t;
       if (loopAB.a != null && loopAB.b != null && t >= loopAB.b) v.currentTime = loopAB.a;
       const q = data.quizzes.find((x) => !answered[x.id] && t >= x.at && lastTime < x.at + 1 && t - x.at < 2);
       if (q && !quiz) { v.pause(); setQuiz(q); }
       lastTime = t;
     };
-    const onSeeking = () => trackerRef.current?.onSeek(lastTime, v.currentTime);
+    const onSeeking = () => {
+      if (lockRef.current && v.currentTime > frontierRef.current + 1.5) {
+        // 아직 안 본 곳으로는 못 간다 → 이어 본 곳까지만
+        v.currentTime = frontierRef.current;
+        if (Date.now() - warnedRef.current > 4000) {
+          warnedRef.current = Date.now();
+          toast(`아직 보지 않은 부분으로는 건너뛸 수 없습니다. ${hms(frontierRef.current)}부터 이어서 보세요.`);
+        }
+        return;
+      }
+      trackerRef.current?.onSeek(lastTime, v.currentTime);
+    };
     const onRate = () => { if (v.playbackRate > maxRate + 0.001) { v.playbackRate = maxRate; toast(`이 강의는 최대 ${maxRate}배속까지 허용됩니다.`); } setRate(v.playbackRate); };
     const onPause = () => trackerRef.current?.event("pause");
     const onEnded = () => {
@@ -299,11 +329,14 @@ export function Player() {
           {["video", "external"].includes(lesson.kind) && (
             <Card title="학습 진행" actions={p.completed ? <span className="badge good">✓ 완료</span> : <span className="badge">진행 중</span>}>
               <Progress value={p.progress} label="완료 기준 대비 진행률" />
-              <div style={{ marginTop: 8 }}><Coverage coverage={p.coverage || []} duration={p.duration} /></div>
+              <div style={{ marginTop: 8 }}><Coverage coverage={p.coverage || []} duration={p.duration} frontier={p.frontier} sequential={p.sequential} /></div>
               <p className="small muted" style={{ marginTop: 6 }}>
-                실제 시청 구간 {pct(p.ratio)} ({hms(p.covered_seconds)}) · 누적 재생 {hms(p.watched_seconds)} ·
+                {p.sequential ? "처음부터 이어서 본 곳" : "실제 시청 구간"} {pct(p.ratio)} ({hms(p.covered_seconds)}) · 누적 재생 {hms(p.watched_seconds)} ·
                 완료 기준: {p.rule?.type === "coverage" ? `시청 구간 ${Math.round((p.rule.threshold || 0.9) * 100)}%` : p.rule?.type === "chapters" ? "필수 챕터" : "지정 구간"}
-                {data.quizzes.some((q) => q.must_pass) && " + 필수 퀴즈 통과"}. 재생바를 옮긴 구간은 시청으로 치지 않습니다.</p>
+                {data.quizzes.some((q) => q.must_pass) && " + 필수 퀴즈 통과"}.{" "}
+                {p.sequential
+                  ? (p.completed ? "완료한 차시는 자유롭게 옮겨 볼 수 있습니다." : "처음부터 차례대로 본 부분만 진도로 칩니다. 아직 안 본 곳으로는 건너뛸 수 없고, 이미 본 곳은 다시 볼 수 있습니다.")
+                  : "재생바를 옮긴 구간은 시청으로 치지 않습니다."}</p>
             </Card>)}
         </div>
 

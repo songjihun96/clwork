@@ -42,7 +42,8 @@ id lms >/dev/null 2>&1 || useradd --system --create-home --home-dir /home/lms --
 echo "== 2/7 코드 복사 → $APP"
 mkdir -p "$APP" "$APP/storage" "$APP/backups"
 if [ "$SRC" != "$APP" ]; then
-  rsync -a --delete \
+  # --checksum: 시각·크기가 같아도 내용이 다르면 바꾼다(index.html 이 안 바뀌어 흰 화면이 되는 사고 방지)
+  rsync -a --checksum --delete \
     --exclude '/backend/.env' --exclude '/backend/.venv/' --exclude '/backend/.dev-secret' \
     --exclude '/storage/' --exclude '/backups/' --exclude '__pycache__/' \
     "$SRC"/ "$APP"/
@@ -95,6 +96,9 @@ sudo -u lms "$APP/backend/.venv/bin/pip" install -q -r "$APP/backend/requirement
 echo "== 5/7 DB 마이그레이션(기존 데이터 보존)"
 ( cd "$APP/backend" && sudo -u lms .venv/bin/python -m app.manage migrate )
 
+# 검색 엔진 등록 정보(제목·설명·주소·소유 확인 태그·robots·sitemap) — .env 값으로 채운다
+python3 "$APP/deploy/site_meta.py" "$APP" || echo "   (검색 정보 채우기를 건너뜀)"
+
 echo "== 6/7 권한·서비스"
 # 코드: 디렉터리 755·파일 644(nginx 가 화면 파일을 읽어야 한다). 비밀·데이터: lms 만.
 find "$APP" -path "$APP/backend/.venv" -prune -o -path "$APP/storage" -prune -o -path "$APP/backups" -prune \
@@ -117,6 +121,10 @@ if [ ! -f /etc/nginx/sites-available/lms ] || [ "${FORCE_NGINX:-0}" = 1 ]; then
   echo "   nginx 설정을 설치했습니다. HTTPS 는 안내서 7단계(certbot)로 켭니다."
 else
   echo "   nginx 설정이 이미 있어 그대로 둡니다(다시 쓰려면 FORCE_NGINX=1)."
+fi
+# index.html 은 배포 때마다 바뀌므로 브라우저가 저장해 두지 않게(certbot 이 고친 설정에도 한 줄만 끼워 넣는다)
+if ! grep -q 'location = /index.html' /etc/nginx/sites-available/lms; then
+  sed -i 's|^\(\s*\)location = /sw.js.*$|&\n\1location = /index.html { add_header Cache-Control "no-cache"; }|' /etc/nginx/sites-available/lms
 fi
 nginx -t -q && systemctl reload nginx
 

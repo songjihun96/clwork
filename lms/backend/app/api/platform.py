@@ -29,7 +29,7 @@ router = APIRouter(prefix="/api/platform", tags=["platform"])
 class TenantIn(BaseModel):
     slug: str = Field(min_length=2, max_length=60, pattern=r"^[a-z0-9][a-z0-9-]*$")
     name: str = Field(min_length=1, max_length=200)
-    kind: str = Field("company", pattern="^(company|school|academy|public)$")
+    kind: str = Field("company", pattern="^(company|school|academy|public|instructor)$")
     admin_login_id: str = Field(min_length=2, max_length=120)
     admin_name: str = Field("관리자", max_length=100)
     admin_email: Optional[str] = None
@@ -50,6 +50,11 @@ def tenant_out(db: Session, t: Tenant) -> dict:
     out["storage_bytes"] = int(db.scalar(select(func.coalesce(func.sum(StoredFile.size), 0)).where(
         StoredFile.tenant_id == t.id, StoredFile.deleted_at.is_(None))) or 0)
     out["domains"] = [d.domain for d in db.scalars(select(TenantDomain).where(TenantDomain.tenant_id == t.id))]
+    from ..models import PlatformPlan
+    from ..services.saas import state_of
+    plan = db.get(PlatformPlan, t.plan_id) if t.plan_id else None
+    out["plan_name"] = plan.name if plan else None
+    out["billing_state"] = state_of(t)["state"]
     return out
 
 
@@ -286,6 +291,13 @@ def maintenance(body: MaintenanceIn, p: Principal = Depends(platform_admin), db:
     audit(db, p, "platform.maintenance", "platform", None, f"점검 모드 {'켬' if body.on else '끔'}", tenant_id=None)
     db.commit()
     return MAINTENANCE
+
+
+@router.get("/integrations")
+def platform_integrations(p: Principal = Depends(platform_admin), db: Session = Depends(platform_db)):
+    """서버 연동 설정 상태(환경변수 이름·모델·인프라). 플랫폼 운영자만."""
+    from .integrations import detailed_status
+    return {"items": detailed_status(db)}
 
 
 @router.get("/ai-usage")

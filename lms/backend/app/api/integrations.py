@@ -31,7 +31,8 @@ from ..core.db import TenantScope, get_db, utcnow
 from ..core.deps import Principal, build_principal, principal, require, tenant_db
 from ..core.errors import ApiError, bad_request, forbidden, not_found
 from ..core.security import random_token, sha256, sign_media, verify_media
-from ..core.util import audit, paginate, to_dict
+from ..core.db import unscoped
+from ..core.util import NOT_READY_FOR_TENANT, audit, paginate, to_dict
 from ..models import (ApiKey, Course, Department, IntegrationSetting, Lesson,
                       LtiPlatform, ScormAttempt, ScormPackage, StoredFile, Tenant,
                       User, UserRole, XapiStatement)
@@ -42,17 +43,18 @@ from ..services.tenants import role_by_key
 router = APIRouter(prefix="/api", tags=["integrations"])
 
 
-@router.get("/admin/integrations")
-def status(p: Principal = Depends(require("integration.manage")), db: Session = Depends(tenant_db)):
-    """연동별 '연결됨 / 연결 대기'. 키가 없으면 무엇이 필요한지 알려 준다. 비밀값은 내보내지 않는다."""
-    def row(name, ready, need, tested=None, note=None):
-        return {"name": name, "status": "connected" if ready else "pending", "requires": None if ready else need,
-                "tested": tested, "note": note}
+def _row(name, ready, need, tested=None, note=None):
+    return {"name": name, "status": "connected" if ready else "pending", "requires": None if ready else need,
+            "tested": tested, "note": note}
+
+
+def detailed_status(db: Session) -> list:
+    """플랫폼 운영자용: 서버 설정 이름·모델·인프라까지. 기관 화면에는 내보내지 않는다."""
+    row = _row
     ch = notify.channel_status()
     ps = payments.status()
     pv = ai.providers_status()
-    settings = {s.key: s for s in db.scalars(select(IntegrationSetting).where(IntegrationSetting.tenant_id == db.info["tenant"].id))}
-    items = [
+    return [
         row("Google 로그인", bool(config.OAUTH["google"]["client_id"]), "GOOGLE_CLIENT_ID·GOOGLE_CLIENT_SECRET"),
         row("Kakao 로그인", bool(config.OAUTH["kakao"]["client_id"]), "KAKAO_CLIENT_ID·KAKAO_CLIENT_SECRET"),
         row("Naver 로그인", bool(config.OAUTH["naver"]["client_id"]), "NAVER_CLIENT_ID·NAVER_CLIENT_SECRET"),
@@ -67,15 +69,54 @@ def status(p: Principal = Depends(require("integration.manage")), db: Session = 
         row("OpenAI API(음성 인식)", pv["openai"]["configured"], "OPENAI_API_KEY", note=pv["openai"]["stt_model"]),
         row("객체 저장소(S3/NCP)", config.STORAGE_BACKEND == "s3", "STORAGE_BACKEND=s3, S3_* (지금은 로컬 디스크)"),
         row("CDN", bool(config.CDN_BASE_URL), "CDN_BASE_URL 과 CDN 쪽 토큰 인증 설정"),
+        row("약관·개인정보 운영자 정보", bool(config.SITE_OPERATOR and config.PRIVACY_OFFICER and (config.PRIVACY_OFFICER_CONTACT or config.SITE_CONTACT)),
+            "SITE_OPERATOR·SITE_CONTACT·PRIVACY_OFFICER·PRIVACY_OFFICER_CONTACT (/terms·/privacy 에 들어감)",
+            note=f"시행일 {config.LEGAL_EFFECTIVE_DATE}"),
         row("일정 구독(ICS)", True, None, note="Google·Outlook 캘린더에서 '주소로 추가'"),
         row("Google Calendar API 직접 동기화", False, "Google OAuth 동의 화면 검수·캘린더 범위 승인이 필요해 구현하지 않음(ICS 구독으로 대체)"),
         row("인사 시스템 동기화 API", True, None, note="기관 API 키(hr.sync)로 /api/integrations/hr/sync 호출"),
         row("xAPI 내부 LRS", True, None),
         row("xAPI 외부 LRS 전달", bool(config.XAPI_FORWARD_ENDPOINT), "XAPI_FORWARD_ENDPOINT·XAPI_FORWARD_AUTH"),
         row("SCORM 1.2 / 2004", True, None, tested=False, note="패키지 실행·기록 구현, ADL 적합성 테스트 미실시"),
-        row("LTI 1.3 (도구)", bool(db.scalar(select(LtiPlatform.id).limit(1))), "외부 플랫폼 등록 필요", tested=False,
+        row("LTI 1.3 (도구)", bool(db.scalar(unscoped(select(LtiPlatform.id).limit(1)))), "외부 플랫폼 등록 필요", tested=False,
             note="실제 플랫폼과 상호 운용 시험 미실시"),
     ]
+
+
+def tenant_status(db: Session) -> list:
+    """기관 관리자용: 기관이 쓸 수 있는 기능과 '사용 가능/준비 안 됨'만."""
+    ch = notify.channel_status()
+    ps = payments.status()
+    pv = ai.providers_status()
+    wait = NOT_READY_FOR_TENANT
+
+    def row(name, ready, note=None, ready_note=None):
+        return {"name": name, "status": "connected" if ready else "pending", "requires": None if ready else (note or wait),
+                "tested": None, "note": ready_note if ready else None}
+    return [
+        row("Google 로그인", bool(config.OAUTH["google"]["client_id"])),
+        row("카카오 로그인", bool(config.OAUTH["kakao"]["client_id"])),
+        row("네이버 로그인", bool(config.OAUTH["naver"]["client_id"])),
+        row("이메일 발송", ch["email"]["ready"]),
+        row("문자 발송", ch["sms"]["ready"]),
+        row("카카오 알림톡", ch["kakao"]["ready"]),
+        row("웹 푸시 알림", ch["push"]["ready"]),
+        row("온라인 결제", ps["toss"]["ready"]),
+        row("AI 기능(학습 도우미·요약·문제 만들기)", pv["anthropic"]["configured"] or pv["openai"]["configured"]),
+        row("자동 자막(음성 인식)", pv["openai"]["configured"]),
+        row("일정 구독(캘린더)", True, ready_note="Google·Outlook 캘린더에서 '주소로 추가'"),
+        row("인사 시스템 동기화", True, ready_note="아래 'API 키'에서 인사 동기화 키를 만들어 연결"),
+        row("학습 기록 내보내기(xAPI)", True),
+        row("SCORM 콘텐츠", True),
+        row("LTI 1.3 연결", bool(db.scalar(select(LtiPlatform.id).limit(1))), note="아래 'LTI 플랫폼'에서 외부 플랫폼을 등록하면 쓸 수 있습니다."),
+    ]
+
+
+@router.get("/admin/integrations")
+def status(p: Principal = Depends(require("integration.manage")), db: Session = Depends(tenant_db)):
+    """연동별 '사용 가능 / 준비 안 됨'. 비밀값은 물론 서버 설정 이름도 기관에는 내보내지 않는다(플랫폼 관리자만 자세히)."""
+    items = detailed_status(db) if p.is_platform_admin else tenant_status(db)
+    settings = {s.key: s for s in db.scalars(select(IntegrationSetting).where(IntegrationSetting.tenant_id == db.info["tenant"].id))}
     return {"items": items, "settings": {k: {"enabled": s.enabled, "config": s.config, "last_test_ok": s.last_test_ok,
                                              "last_tested_at": s.last_tested_at} for k, s in settings.items()}}
 

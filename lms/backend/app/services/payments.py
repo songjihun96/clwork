@@ -23,16 +23,29 @@ TOSS_API = "https://api.tosspayments.com/v1"
 
 
 class TossAdapter:
+    """키를 주지 않으면 운영자 키(.env), 주면 그 기관(강사) 본인 상점 키로 결제사와 이야기한다."""
+
     name = "toss"
 
+    def __init__(self, secret: Optional[str] = None, client_key: Optional[str] = None, owner: str = "operator"):
+        self._secret, self._client, self.owner = secret, client_key, owner
+
+    @property
+    def secret(self) -> str:
+        return self._secret if self._secret is not None else config.TOSS_SECRET_KEY
+
+    @property
+    def client_key(self) -> str:
+        return self._client if self._client is not None else config.TOSS_CLIENT_KEY
+
     def ready(self) -> bool:
-        return bool(config.TOSS_SECRET_KEY and config.TOSS_CLIENT_KEY)
+        return bool(self.secret and self.client_key)
 
     def test_mode(self) -> bool:
-        return config.TOSS_SECRET_KEY.startswith("test_")
+        return self.secret.startswith("test_")
 
     def _headers(self):
-        token = base64.b64encode(f"{config.TOSS_SECRET_KEY}:".encode()).decode()
+        token = base64.b64encode(f"{self.secret}:".encode()).decode()
         return {"Authorization": f"Basic {token}", "Content-Type": "application/json"}
 
     def _post(self, path: str, body: dict, idem: Optional[str] = None) -> Tuple[bool, dict, str]:
@@ -118,6 +131,57 @@ def default_provider() -> Optional[str]:
     if MOCK.ready():
         return "mock"
     return None
+
+
+# ── 기관별 결제 수단 ─────────────────────────────────────────
+def tenant_config(db):
+    """기관 범위 세션에서 그 기관의 결제 설정(없으면 None)."""
+    from ..models import TenantPaymentConfig
+    from sqlalchemy import select
+    return db.scalar(select(TenantPaymentConfig))
+
+
+def toss_for(db, tenant) -> Optional[TossAdapter]:
+    """이 기관이 카드 결제에 쓸 토스 연결.
+    - 기관이 자기 상점 키를 켜 두었으면 그 키(돈이 기관 계좌로 바로 간다)
+    - 강사 연회비 기관(plan_id)은 운영자 키로 대신 받지 않는다 → 없으면 None
+    - 운영자 계약 기관은 예전처럼 운영자 키"""
+    from ..core.crypto import open_
+    cfg = tenant_config(db)
+    if cfg and cfg.toss_enabled and cfg.toss_client_key and cfg.toss_secret_enc:
+        secret = open_(cfg.toss_secret_enc)
+        if secret:
+            return TossAdapter(secret, cfg.toss_client_key, owner="tenant")
+        return None  # SECRET_KEY 가 바뀌어 풀 수 없음 → 기관이 키를 다시 넣어야 한다
+    if getattr(tenant, "plan_id", None):
+        return None
+    return TOSS if TOSS.ready() else None
+
+
+def bank_for(db) -> Optional[dict]:
+    cfg = tenant_config(db)
+    if cfg and cfg.bank_enabled and cfg.bank_name and cfg.bank_account and cfg.bank_holder:
+        return {"bank_name": cfg.bank_name, "account": cfg.bank_account, "holder": cfg.bank_holder,
+                "deposit_days": cfg.deposit_days or 3}
+    return None
+
+
+def adapter_for_order(db, tenant, provider: str):
+    if provider == "toss":
+        return toss_for(db, tenant)
+    if provider == "mock":
+        return MOCK
+    return None
+
+
+def methods_for(db, tenant) -> dict:
+    """학습자 결제 화면에 보여 줄 결제 수단."""
+    toss = toss_for(db, tenant)
+    bank = bank_for(db)
+    return {"toss": bool(toss), "client_key": toss.client_key if toss else None,
+            "toss_test_mode": bool(toss and toss.test_mode()),
+            "bank": bank, "mock": MOCK.ready(),
+            "default": "toss" if toss else ("bank" if bank else ("mock" if MOCK.ready() else None))}
 
 
 def status() -> dict:

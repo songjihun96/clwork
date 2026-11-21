@@ -5,6 +5,9 @@ import { BarsChart } from "../../components/charts";
 import { Card, DataTable, Empty, FormModal, Loading, Modal, Pager, Progress, Stat, Status, Tabs, useAction, useAsync, usePagedList } from "../../components/ui";
 import { api, deviceId, qs, tokens } from "../../lib/api";
 import { bytes, dt, num, pct, rel, won } from "../../lib/format";
+import { BILLING_STATE } from "../../components/BillingBanner";
+
+const KIND = { company: "기업", school: "학교", academy: "교육기관", public: "공공기관", instructor: "강사" };
 
 function PLogin({ onDone }) {
   const [f, setF] = useState({ login_id: "", password: "" });
@@ -29,14 +32,14 @@ export function Platform() {
     <div className="admin">
       <aside className="side" aria-label="플랫폼 메뉴">
         <div className="brand" style={{ padding: "6px 8px 14px" }}><span className="dot">P</span>플랫폼 관리</div>
-        {[["/platform", "전체 현황"], ["/platform/tenants", "기관"], ["/platform/monitor", "서버 상태"], ["/platform/logs", "로그"], ["/platform/backups", "백업"], ["/platform/ai", "AI 사용량"], ["/platform/audit", "감사 기록"]].map(([to, l]) =>
+        {[["/platform", "전체 현황"], ["/platform/tenants", "기관"], ["/platform/plans", "요금제"], ["/platform/saas-orders", "연회비 결제"], ["/platform/monitor", "서버 상태"], ["/platform/logs", "로그"], ["/platform/backups", "백업"], ["/platform/ai", "AI 사용량"], ["/platform/integrations", "외부 연동"], ["/platform/audit", "감사 기록"]].map(([to, l]) =>
           <NavLink key={to} to={to} end={to === "/platform"}>{l}</NavLink>)}
         <h5>나</h5><a href="#" onClick={(e) => { e.preventDefault(); tokens.setPlatform(null); setOk(false); }}>로그아웃</a>
       </aside>
       <div className="admin-main"><main className="page" id="main">
         <Routes>
-          <Route index element={<Overview />} /><Route path="tenants" element={<Tenants />} /><Route path="monitor" element={<Monitor />} />
-          <Route path="logs" element={<Logs />} /><Route path="backups" element={<Backups />} /><Route path="ai" element={<AIUsage />} /><Route path="audit" element={<AuditAll />} />
+          <Route index element={<Overview />} /><Route path="tenants" element={<Tenants />} /><Route path="plans" element={<Plans />} /><Route path="saas-orders" element={<SaasOrders />} /><Route path="monitor" element={<Monitor />} />
+          <Route path="logs" element={<Logs />} /><Route path="backups" element={<Backups />} /><Route path="ai" element={<AIUsage />} /><Route path="integrations" element={<Integrations />} /><Route path="audit" element={<AuditAll />} />
         </Routes>
       </main></div>
     </div>
@@ -71,14 +74,15 @@ function Tenants() {
     <>
       <div className="page-head"><h1>기관</h1><button className="btn primary" onClick={() => setForm(true)}>기관 만들기</button></div>
       <div className="toolbar"><input className="input grow" placeholder="이름·주소" value={list.filters.q} onChange={(e) => list.setFilters({ ...list.filters, q: e.target.value })} aria-label="검색" /></div>
-      <DataTable rows={list.data?.items} columns={[{ key: "name", label: "기관" }, { key: "slug", label: "주소", render: (t) => <span className="mono">{t.slug}</span> }, { key: "kind", label: "유형" },
-        { key: "status", label: "상태", render: (t) => <Status value={t.status} /> }, { key: "users", label: "사용자", render: (t) => `${t.users}${t.max_users ? `/${t.max_users}` : ""}` },
+      <DataTable rows={list.data?.items} columns={[{ key: "name", label: "기관" }, { key: "slug", label: "주소", render: (t) => <span className="mono">{t.slug}</span> }, { key: "kind", label: "유형", render: (t) => KIND[t.kind] || t.kind },
+        { key: "status", label: "상태", render: (t) => <Status value={t.status} /> },
+        { key: "billing_state", label: "연회비", render: (t) => { const [l, tone] = BILLING_STATE[t.billing_state] || ["-", ""]; return t.plan_name ? <span className={`badge ${tone}`} title={t.plan_name}>{l}{t.contract_end ? ` · ${dt(t.contract_end, false)}` : ""}</span> : <span className="small muted">계약</span>; } }, { key: "users", label: "사용자", render: (t) => `${t.users}${t.max_users ? `/${t.max_users}` : ""}` },
         { key: "storage", label: "저장", render: (t) => `${bytes(t.storage_bytes)}${t.storage_quota_mb ? ` / ${t.storage_quota_mb}MB` : ""}` }, { key: "domains", label: "도메인", render: (t) => t.domains.join(", ") || "-" },
         { key: "act", label: "", render: (t) => <span className="row"><button className="btn sm" onClick={() => setSel(t)}>관리</button><button className="btn sm" onClick={() => enter(t)}>기관 화면으로</button></span> }]} />
       {list.data && <Pager page={list.page} size={30} total={list.data.total} onPage={list.setPage} />}
       {form && <FormModal title="기관 만들기" wide initial={{ kind: "company", admin_name: "관리자" }} onClose={() => setForm(false)} onSubmit={async (v) => { await api.post("/api/platform/tenants", v); list.reload(); }}
-        fields={[{ name: "name", label: "기관명", required: true }, { name: "slug", label: "주소(영문 소문자, 예: company-a)", required: true, hint: "company-a.기본도메인 으로 접속" },
-          { name: "kind", label: "유형", type: "select", placeholder: false, options: [["company", "기업"], ["school", "학교"], ["academy", "교육기관"], ["public", "공공기관"]] },
+        fields={[{ name: "name", label: "기관명", required: true }, { name: "slug", label: "주소(영문 소문자, 예: company-a)", required: true, hint: "기관을 구분하는 영문 이름. 초대 링크(?tenant=company-a)와 전용 주소(선택)에 쓰이며 나중에 바꾸기 어렵습니다" },
+          { name: "kind", label: "유형", type: "select", placeholder: false, options: [["company", "기업"], ["school", "학교"], ["academy", "교육기관"], ["public", "공공기관"], ["instructor", "강사"]] },
           { name: "max_users", label: "사용자 수 한도", type: "number" }, { name: "storage_quota_mb", label: "저장 공간 한도(MB)", type: "number" },
           { name: "contract_start", label: "이용 시작", type: "datetime" }, { name: "contract_end", label: "이용 끝", type: "datetime" },
           { name: "admin_login_id", label: "첫 기관 관리자 아이디", required: true }, { name: "admin_name", label: "관리자 이름" }, { name: "admin_email", label: "관리자 이메일" },
@@ -208,6 +212,89 @@ function AuditAll() {
       <h1>감사 기록(전체)</h1>
       <DataTable rows={list.data?.items} columns={[{ key: "created_at", label: "시각", render: (a) => dt(a.created_at) }, { key: "tenant_id", label: "기관" }, { key: "actor_name", label: "누가" },
         { key: "action", label: "행위", render: (a) => <span className="mono">{a.action}</span> }, { key: "summary", label: "내용" }, { key: "ip", label: "IP" }]} />
+      {list.data && <Pager page={list.page} size={50} total={list.data.total} onPage={list.setPage} />}
+    </>
+  );
+}
+
+
+// 서버 연동 설정 상태(환경변수 이름·모델·인프라 포함). 기관 관리자 화면에는 '사용 가능/준비 안 됨'만 나간다.
+function Integrations() {
+  const { data, loading } = useAsync(() => api.get("/api/platform/integrations"), []);
+  return (
+    <>
+      <div className="page-head"><div><h1>외부 연동</h1><p>서버 환경변수로 켜는 연동입니다. 기관 관리자에게는 이 표 대신 '사용 가능 / 준비 안 됨'만 보입니다.</p></div></div>
+      {loading ? <Loading /> : <DataTable rows={data.items} rowKey="name" columns={[{ key: "name", label: "서비스" },
+        { key: "status", label: "상태", render: (r) => (r.status === "connected" ? <span className="badge good">✓ 연결됨</span> : <span className="badge warn">! 연결 대기</span>) },
+        { key: "tested", label: "시험", render: (r) => (r.tested === false ? <span className="badge warn">적합성 시험 안 함</span> : "") },
+        { key: "requires", label: "필요한 것 / 메모", render: (r) => <span className="small">{r.requires || r.note || ""}</span> }]} />}
+    </>
+  );
+}
+
+
+// 연회비 요금제·부가 기능. 가격을 바꾸면 그다음 주문부터 적용된다(이미 낸 기간은 그대로).
+function Plans() {
+  const { data, loading, reload } = useAsync(() => api.get("/api/platform/plans"), []);
+  const [edit, setEdit] = useState(null);
+  const [addon, setAddon] = useState(null);
+  if (loading) return <Loading />;
+  const planFields = (isNew) => [
+    ...(isNew ? [{ name: "key", label: "코드(영문, 예: basic)", required: true }] : []),
+    { name: "name", label: "이름", required: true }, { name: "annual_price", label: "연회비(원)", type: "number", required: true },
+    { name: "storage_mb", label: "저장공간(MB)", type: "number", required: true, hint: "1GB = 1024MB" }, { name: "max_users", label: "회원 수 한도(비우면 제한 없음)", type: "number" },
+    { name: "trial_days", label: "무료 체험(일, 0이면 없음)", type: "number" }, { name: "trial_max_users", label: "체험 중 회원 한도", type: "number" },
+    { name: "trial_storage_mb", label: "체험 중 저장공간(MB)", type: "number" }, { name: "sort", label: "정렬", type: "number" },
+    { name: "active", label: "가입 화면에 보이기", type: "checkbox" }, { name: "description", label: "설명", type: "textarea", full: true }];
+  const addonFields = (isNew) => [
+    ...(isNew ? [{ name: "key", label: "코드(영문, 예: storage-50g)", required: true },
+      { name: "kind", label: "종류", type: "select", placeholder: false, options: [["storage", "저장공간 묶음"], ["feature", "기능(예: 사이트 꾸미기)"]] },
+      { name: "feature", label: "기능 이름(기능일 때, 예: site_builder)" }] : []),
+    { name: "name", label: "이름", required: true }, { name: "annual_price", label: "1년 가격(원, 1개)", type: "number", required: true },
+    { name: "storage_mb", label: "저장공간(MB, 1개당)", type: "number" }, { name: "max_quantity", label: "최대 수량", type: "number" },
+    { name: "sort", label: "정렬", type: "number" }, { name: "active", label: "판매", type: "checkbox" }, { name: "description", label: "설명", type: "textarea", full: true }];
+  const save = (url, isNew) => async (v) => {
+    const body = { ...v };
+    ["id", "tenants", "features", "created_at", "updated_at"].forEach((k) => delete body[k]);
+    if (!isNew) ["key", "kind", "feature"].forEach((k) => delete body[k]);
+    await (isNew ? api.post(url, body) : api.patch(url, body));
+    reload();
+  };
+  return (
+    <>
+      <div className="page-head"><div><h1>요금제</h1><p>강사가 /start 에서 직접 가입할 때 쓰는 연회비와 부가 기능입니다. 기간이 끝나면 {data.grace_days}일 유예 뒤 관리 기능과 새 판매가 잠깁니다.</p></div>
+        <div className="row"><button className="btn" onClick={() => setAddon({ kind: "storage", active: true, max_quantity: 10, storage_mb: 51200, sort: 0 })}>부가 기능 추가</button>
+          <button className="btn primary" onClick={() => setEdit({ active: true, trial_days: 14, sort: 0 })}>요금제 추가</button></div></div>
+      <Card title="연회비"><DataTable rows={data.plans} columns={[{ key: "name", label: "이름" }, { key: "key", label: "코드", render: (r) => <span className="mono">{r.key}</span> },
+        { key: "annual_price", label: "연회비", num: true, render: (r) => won(r.annual_price) }, { key: "storage_mb", label: "저장공간", num: true, render: (r) => bytes(r.storage_mb * 1048576) },
+        { key: "max_users", label: "회원", num: true, render: (r) => r.max_users || "제한 없음" }, { key: "trial_days", label: "체험", render: (r) => (r.trial_days ? `${r.trial_days}일` : "없음") },
+        { key: "tenants", label: "쓰는 기관", num: true }, { key: "active", label: "", render: (r) => (r.active ? <span className="badge good">판매</span> : <span className="badge">숨김</span>) },
+        { key: "act", label: "", render: (r) => <button className="btn sm" onClick={() => setEdit(r)}>고치기</button> }]} /></Card>
+      <Card title="부가 기능" className="mt"><DataTable rows={data.addons} columns={[{ key: "name", label: "이름" }, { key: "kind", label: "종류", render: (r) => (r.kind === "storage" ? "저장공간" : `기능 · ${r.feature}`) },
+        { key: "annual_price", label: "1년 가격", num: true, render: (r) => won(r.annual_price) }, { key: "storage_mb", label: "용량", num: true, render: (r) => (r.storage_mb ? bytes(r.storage_mb * 1048576) : "-") },
+        { key: "max_quantity", label: "최대", num: true }, { key: "active", label: "", render: (r) => (r.active ? <span className="badge good">판매</span> : <span className="badge">숨김</span>) },
+        { key: "act", label: "", render: (r) => <button className="btn sm" onClick={() => setAddon(r)}>고치기</button> }]} empty="부가 기능이 없습니다" /></Card>
+      {edit && <FormModal title={edit.id ? `요금제 고치기: ${edit.name}` : "요금제 추가"} wide initial={edit} onClose={() => setEdit(null)}
+        onSubmit={save(edit.id ? `/api/platform/plans/${edit.id}` : "/api/platform/plans", !edit.id)} fields={planFields(!edit.id)} />}
+      {addon && <FormModal title={addon.id ? `부가 기능 고치기: ${addon.name}` : "부가 기능 추가"} wide initial={addon} onClose={() => setAddon(null)}
+        onSubmit={save(addon.id ? `/api/platform/addons/${addon.id}` : "/api/platform/addons", !addon.id)} fields={addonFields(!addon.id)} />}
+    </>
+  );
+}
+
+function SaasOrders() {
+  const list = usePagedList((f) => api.get(`/api/platform/saas-orders${qs({ ...f, size: 50 })}`), { status: "" });
+  return (
+    <>
+      <div className="page-head"><div><h1>연회비 결제</h1><p>기관(강사)이 운영자에게 낸 연회비·부가 기능 결제입니다. 환불은 토스 상점 관리자에서 하고, 기간은 기관 관리에서 고칩니다.</p></div></div>
+      {list.data && <p className="small muted">최근 1년 결제 합계 {won(list.data.paid_365d)}</p>}
+      <div className="toolbar"><select className="input" value={list.filters.status} onChange={(e) => list.setFilters({ ...list.filters, status: e.target.value })} aria-label="상태">
+        <option value="">모든 상태</option><option value="paid">결제 완료</option><option value="pending">대기</option><option value="failed">실패</option><option value="refunded">환불</option></select></div>
+      <DataTable rows={list.data?.items} columns={[{ key: "created_at", label: "주문일", render: (o) => dt(o.created_at) }, { key: "tenant_name", label: "기관", render: (o) => <>{o.tenant_name} <span className="mono small muted">{o.tenant_slug}</span></> },
+        { key: "title", label: "내용" }, { key: "amount", label: "금액", num: true, render: (o) => won(o.amount) },
+        { key: "period", label: "기간", render: (o) => (o.period_start ? `${dt(o.period_start, false)} ~ ${dt(o.period_end, false)}` : "-") },
+        { key: "provider", label: "결제", render: (o) => (o.provider === "mock" ? "모의" : o.method || o.provider) }, { key: "status", label: "상태", render: (o) => <Status value={o.status} /> },
+        { key: "note", label: "메모", render: (o) => <span className="small">{o.failure_reason || o.note || ""}</span> }]} empty="결제가 없습니다" />
       {list.data && <Pager page={list.page} size={50} total={list.data.total} onPage={list.setPage} />}
     </>
   );

@@ -239,7 +239,8 @@ def test_tenant_url_uses_the_address_people_actually_visit(monkeypatch):
         assert tenant_url(s, alpha, "/signup?code=x") == "http://localhost:5200/signup?code=x&tenant=alpha"
         monkeypatch.setattr(config, "BASE_DOMAIN", "udlms.ggm.kr")
         monkeypatch.setattr(config, "PUBLIC_BASE_URL", "https://udlms.ggm.kr")
-        assert tenant_url(s, alpha, "/checkin?s=1") == "https://alpha.udlms.ggm.kr/checkin?s=1"
+        # 하위 도메인은 기관마다 DNS·인증서가 필요하므로 학습자 링크는 공용 포털 주소 + ?tenant=
+        assert tenant_url(s, alpha, "/checkin?s=1") == "https://udlms.ggm.kr/checkin?s=1&tenant=alpha"
         beta = s.get(Tenant, TENANTS["beta"])
         # 자체 도메인을 등록한 기관은 그 도메인으로(test_custom_domain_and_subdomain 에서 등록)
         assert tenant_url(s, beta, "/signup").startswith("https://") and "beta-school.kr" in tenant_url(s, beta, "/signup")

@@ -1,0 +1,265 @@
+"""연회비 기관(강사 셀프 가입)의 상태·금액·한도 계산.
+
+상태
+  managed  운영자가 계약으로 관리하는 기관(plan_id 없음). 자동으로 잠그지 않는다.
+  trial    무료 체험 중
+  active   연회비 기간 중
+  grace    기간이 끝났지만 유예 기간(GRACE_DAYS) 중 — 다 쓸 수 있고 안내만 한다
+  locked   유예도 끝남 — 학습자는 이미 받은 강의를 계속 보지만, 관리 기능 변경과 새 판매가 막힌다
+  unpaid   한 번도 결제하지 않았고 체험도 끝남(또는 체험 없이 가입) — locked 와 같이 막는다
+
+잠금은 요청마다 이 계산으로 판단한다(워커가 늦게 돌아도 정확하다). 워커는 안내 알림과 한도 갱신만 한다.
+"""
+
+import math
+import secrets
+from datetime import datetime, timedelta
+from typing import Optional
+
+from sqlalchemy import select
+
+from ..core.db import utcnow
+from ..core.errors import bad_request, not_found
+from ..models import (PlatformAddon, PlatformOrder, PlatformPlan, Role, Tenant,
+                      TenantAddon, TenantContract, User, UserRole)
+
+GRACE_DAYS = 14
+NOTICE_DAYS = (30, 7, 1)
+RENEW_WINDOW_DAYS = 60  # 기간이 이만큼 남았을 때부터 다음 해를 미리 결제할 수 있다
+LOCKED = ("locked", "unpaid")
+
+# 처음 한 번 깔리는 요금표. 가격은 임시값 — 플랫폼 관리 화면에서 바꾼다.
+DEFAULT_PLANS = [
+    {"key": "basic", "name": "강사 연회비", "description": "강사 플랫폼 1개, 강의·영상·시험·과제·커뮤니티 전체 기능",
+     "annual_price": 360000, "max_users": None, "storage_mb": 20 * 1024, "trial_days": 14,
+     "trial_max_users": 10, "trial_storage_mb": 2 * 1024, "features": {}, "sort": 0},
+]
+DEFAULT_ADDONS = [
+    {"key": "storage-50g", "name": "저장공간 +50GB", "description": "영상·자료를 더 올릴 수 있습니다. 연회비 기간 끝에 함께 끝납니다.",
+     "kind": "storage", "annual_price": 120000, "storage_mb": 50 * 1024, "max_quantity": 20, "sort": 0},
+    {"key": "site-builder", "name": "사이트 꾸미기", "description": "블록을 끌어다 놓아 첫 화면·소개 페이지를 직접 꾸밉니다. 연회비 기간 끝에 함께 끝납니다.",
+     "kind": "feature", "annual_price": 99000, "storage_mb": 0, "feature": "site_builder", "max_quantity": 1, "sort": 10},
+]
+
+
+def ensure_catalog(db) -> None:
+    """요금표가 아예 비어 있을 때만 기본값을 깐다(관리자가 고친 값은 건드리지 않는다)."""
+    if db.scalar(select(PlatformPlan.id).limit(1)) is None:
+        for p in DEFAULT_PLANS:
+            db.add(PlatformPlan(**p))
+    # 부가 기능은 코드로 새로 생긴 기본 항목을 이어서 깐다(관리자가 숨긴 것은 지우지 않으므로 다시 생기지 않는다)
+    have = set(db.scalars(select(PlatformAddon.key)))
+    for a in DEFAULT_ADDONS:
+        if a["key"] not in have:
+            db.add(PlatformAddon(**a))
+    db.flush()
+
+
+def state_of(t: Tenant, now: Optional[datetime] = None) -> dict:
+    now = now or utcnow()
+    if not t.plan_id:
+        return {"state": "managed", "ends_at": t.contract_end, "grace_until": None, "days_left": None}
+    end = t.contract_end
+    if end is None:
+        return {"state": "unpaid", "ends_at": None, "grace_until": None, "days_left": 0}
+    days_left = math.ceil((end - now).total_seconds() / 86400)
+    if t.billing_mode == "trial":
+        st = "trial" if now < end else "unpaid"
+        return {"state": st, "ends_at": end, "grace_until": None, "days_left": max(days_left, 0)}
+    grace = end + timedelta(days=GRACE_DAYS)
+    if now < end:
+        st = "active"
+    elif now < grace:
+        st = "grace"
+    else:
+        st = "locked"
+    return {"state": st, "ends_at": end, "grace_until": grace, "days_left": max(days_left, 0)}
+
+
+def is_locked(t: Tenant) -> bool:
+    return state_of(t)["state"] in LOCKED
+
+
+def lock_message(t: Tenant) -> str:
+    st = state_of(t)["state"]
+    if st == "unpaid":
+        return "무료 체험이 끝났거나 아직 연회비를 내지 않았습니다. 연회비를 결제하면 바로 다시 쓸 수 있습니다."
+    return "이용 기간이 끝나 관리 기능과 새 판매가 잠겼습니다. 연회비를 결제하면 바로 풀립니다."
+
+
+def active_addons(db, t: Tenant, now: Optional[datetime] = None) -> list:
+    now = now or utcnow()
+    return list(db.scalars(select(TenantAddon).where(TenantAddon.tenant_id == t.id, TenantAddon.canceled_at.is_(None),
+                                                     TenantAddon.starts_at <= now, TenantAddon.ends_at > now)))
+
+
+def apply_limits(db, t: Tenant) -> None:
+    """요금제·부가 기능에 맞춰 기관의 사용자 수·저장공간 한도를 다시 정한다."""
+    if not t.plan_id:
+        return
+    plan = db.get(PlatformPlan, t.plan_id)
+    if plan is None:
+        return
+    if t.billing_mode == "trial":
+        t.max_users = plan.trial_max_users or plan.max_users
+        t.storage_quota_mb = plan.trial_storage_mb or plan.storage_mb
+        return
+    extra = 0
+    for ta in active_addons(db, t):
+        a = db.get(PlatformAddon, ta.addon_id)
+        if a and a.kind == "storage":
+            extra += a.storage_mb * ta.quantity
+    t.max_users = plan.max_users
+    t.storage_quota_mb = plan.storage_mb + extra
+
+
+def features_of(db, t: Tenant) -> set:
+    out = set()
+    if t.plan_id:
+        plan = db.get(PlatformPlan, t.plan_id)
+        out |= {k for k, v in ((plan.features if plan else {}) or {}).items() if v}
+        if t.billing_mode == "paid":
+            for ta in active_addons(db, t):
+                a = db.get(PlatformAddon, ta.addon_id)
+                if a and a.kind == "feature" and a.feature:
+                    out.add(a.feature)
+    return out
+
+
+def prorate(annual_price: int, quantity: int, start: datetime, end: datetime) -> int:
+    """기간 중간에 사는 부가 기능: 남은 날짜만큼, 100원 단위 올림."""
+    days = max((end - start).total_seconds() / 86400, 0)
+    raw = annual_price * quantity * min(days, 366) / 365
+    return int(math.ceil(raw / 100.0) * 100)
+
+
+def quote(db, t: Tenant, kind: str, plan_key: Optional[str] = None, addon_key: Optional[str] = None,
+          quantity: int = 1, keep_addons: bool = True) -> dict:
+    """결제할 금액과 기간을 서버가 정한다. 화면은 이것을 보여 주기만 한다."""
+    now = utcnow()
+    st = state_of(t, now)
+    if kind == "plan":
+        plan = db.scalar(select(PlatformPlan).where(PlatformPlan.key == (plan_key or ""), PlatformPlan.active.is_(True))) \
+            if plan_key else (db.get(PlatformPlan, t.plan_id) if t.plan_id else None)
+        if plan is None or not plan.active:
+            raise not_found("요금제")
+        paid_running = t.billing_mode == "paid" and st["state"] == "active"
+        if paid_running:
+            if st["days_left"] > RENEW_WINDOW_DAYS:
+                raise bad_request(f"다음 해 연회비는 기간이 {RENEW_WINDOW_DAYS}일 남았을 때부터 미리 낼 수 있습니다.", "too_early")
+            if plan.id != t.plan_id:
+                raise bad_request("요금제를 바꾸는 것은 지금 기간이 끝난 뒤에 할 수 있습니다.", "plan_change_later")
+            start = t.contract_end
+        else:
+            start = now  # 체험 중이거나 기간이 끝났으면 결제한 날부터 1년
+        end = start + timedelta(days=365)
+        lines = [{"label": f"{plan.name} (1년)", "amount": plan.annual_price}]
+        renew = []
+        if keep_addons and t.billing_mode == "paid":
+            # 지금 쓰는 부가 기능은 다음 기간에도 그대로 이어 쓴다(전체 1년 가격)
+            for ta in active_addons(db, t, now) if st["state"] == "active" else _last_period_addons(db, t):
+                a = db.get(PlatformAddon, ta.addon_id)
+                if a and a.active:
+                    renew.append({"addon_id": a.id, "quantity": ta.quantity})
+                    lines.append({"label": f"{a.name} × {ta.quantity} (1년)", "amount": a.annual_price * ta.quantity})
+        return {"kind": "plan", "plan": plan, "addon": None, "quantity": 1, "title": plan.name if "연회비" in plan.name else f"{plan.name} 연회비",
+                "period_start": start, "period_end": end, "lines": lines,
+                "amount": sum(x["amount"] for x in lines), "meta": {"renew_addons": renew}}
+    if kind == "addon":
+        a = db.scalar(select(PlatformAddon).where(PlatformAddon.key == (addon_key or ""), PlatformAddon.active.is_(True)))
+        if a is None:
+            raise not_found("부가 기능")
+        if not (t.billing_mode == "paid" and st["state"] in ("active",)):
+            raise bad_request("부가 기능은 연회비 기간 중에 살 수 있습니다. 먼저 연회비를 결제해 주세요.", "need_plan")
+        if quantity < 1 or quantity > a.max_quantity:
+            raise bad_request(f"수량은 1~{a.max_quantity}개입니다.")
+        if a.kind == "feature" and any(x.addon_id == a.id for x in active_addons(db, t, now)):
+            raise bad_request("이미 쓰고 있는 기능입니다.", "already_have")
+        owned = sum(x.quantity for x in active_addons(db, t, now) if x.addon_id == a.id)
+        if owned + quantity > a.max_quantity:
+            raise bad_request(f"이 부가 기능은 최대 {a.max_quantity}개까지 살 수 있습니다(지금 {owned}개).")
+        amount = prorate(a.annual_price, quantity, now, t.contract_end)
+        days = math.ceil((t.contract_end - now).total_seconds() / 86400)
+        return {"kind": "addon", "plan": None, "addon": a, "quantity": quantity,
+                "title": f"{a.name}" + (f" × {quantity}" if quantity > 1 else ""),
+                "period_start": now, "period_end": t.contract_end,
+                "lines": [{"label": f"{a.name} × {quantity} (남은 {days}일)", "amount": amount}],
+                "amount": amount, "meta": {}}
+    raise bad_request("알 수 없는 결제 종류입니다.")
+
+
+def _last_period_addons(db, t: Tenant) -> list:
+    """기간이 끝난 뒤 다시 결제할 때: 마지막 기간 끝에 함께 끝난 부가 기능."""
+    if not t.contract_end:
+        return []
+    return list(db.scalars(select(TenantAddon).where(TenantAddon.tenant_id == t.id, TenantAddon.canceled_at.is_(None),
+                                                     TenantAddon.ends_at == t.contract_end)))
+
+
+def new_order(db, t: Tenant, user_id: Optional[int], q: dict, provider: str) -> PlatformOrder:
+    o = PlatformOrder(order_no=f"S{utcnow().strftime('%y%m%d')}{secrets.token_hex(6).upper()}", tenant_id=t.id,
+                      user_id=user_id, kind=q["kind"], plan_id=q["plan"].id if q["plan"] else None,
+                      addon_id=q["addon"].id if q["addon"] else None, quantity=q["quantity"], title=q["title"],
+                      lines=q["lines"], meta=q["meta"], period_start=q["period_start"], period_end=q["period_end"],
+                      amount=q["amount"], provider=provider)
+    db.add(o)
+    db.flush()
+    return o
+
+
+def mark_paid(db, o: PlatformOrder, data: dict, payment_key: Optional[str]) -> None:
+    """결제사 승인(또는 조회)으로 확인된 뒤에만 부른다. 두 번 불려도 한 번만 반영한다."""
+    if o.status == "paid":
+        return
+    now = utcnow()
+    o.status, o.paid_at = "paid", now
+    o.payment_key = payment_key or o.payment_key
+    o.method = data.get("method") or o.method
+    o.receipt_url = ((data.get("receipt") or {}).get("url")) or o.receipt_url
+    t = db.get(Tenant, o.tenant_id)
+    if o.kind == "plan":
+        start, end = o.period_start, o.period_end
+        if not (t.billing_mode == "paid" and t.contract_end and t.contract_end >= start):
+            t.contract_start = start
+        t.plan_id, t.billing_mode, t.contract_end = o.plan_id, "paid", end
+        for r in (o.meta or {}).get("renew_addons", []):
+            db.add(TenantAddon(tenant_id=t.id, addon_id=r["addon_id"], quantity=r["quantity"],
+                               starts_at=start, ends_at=end, order_id=o.id))
+        db.add(TenantContract(tenant_id=t.id, title=o.title, starts_at=start, ends_at=end, amount=o.amount,
+                              invoice_status="paid", note=f"온라인 결제 {o.order_no}"))
+    elif o.kind == "addon":
+        db.add(TenantAddon(tenant_id=t.id, addon_id=o.addon_id, quantity=o.quantity,
+                           starts_at=o.period_start, ends_at=o.period_end, order_id=o.id))
+    db.flush()
+    apply_limits(db, t)
+
+
+def tenant_admins(db, t: Tenant) -> list:
+    """기관 관리자(연회비 안내를 받을 사람). 플랫폼 범위 세션에서도 쓸 수 있게 기관을 직접 건다."""
+    role_ids = list(db.scalars(select(Role.id).where(Role.tenant_id == t.id, Role.key == "tenant_admin")))
+    if not role_ids:
+        return []
+    uids = set(db.scalars(select(UserRole.user_id).where(UserRole.tenant_id == t.id, UserRole.role_id.in_(role_ids))))
+    return [u for u in db.scalars(select(User).where(User.id.in_(uids or {-1}))) if u.status == "active"]
+
+
+def notices_due(t: Tenant, now: Optional[datetime] = None) -> list:
+    """지금 보낼 안내(키, 문구 값, 중복 방지 키). 워커가 한 시간마다 부른다."""
+    now = now or utcnow()
+    s = state_of(t, now)
+    if s["state"] == "managed" or not s["ends_at"]:
+        return []
+    end = s["ends_at"]
+    stamp = end.strftime("%Y%m%d")
+    out = []
+    if s["state"] in ("trial", "active"):
+        for d in sorted(NOTICE_DAYS):
+            if s["days_left"] <= d:
+                key = "saas.trial_ending" if s["state"] == "trial" else "saas.expiring"
+                out.append((key, {"days": s["days_left"], "ends": end.strftime("%Y-%m-%d")}, f"saas:{t.id}:{stamp}:{key}:{d}"))
+                break  # 지금 들어선 가장 가까운 단계 하나만(30일 안내를 보냈으면 7일이 될 때까지 다시 안 보냄)
+    elif s["state"] == "grace":
+        out.append(("saas.grace", {"until": s["grace_until"].strftime("%Y-%m-%d")}, f"saas:{t.id}:{stamp}:grace"))
+    elif s["state"] in LOCKED:
+        out.append(("saas.locked", {}, f"saas:{t.id}:{stamp}:locked"))
+    return out

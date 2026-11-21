@@ -1,6 +1,6 @@
 // 로그인 상태와 기관 정보(브랜딩). 기관 색·이름은 여기서 화면 전체에 입힌다.
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { api, deviceId, setAuthLostHandler, tokens } from "./api";
+import { api, deviceId, setAuthLostHandler, setTenantSlug, tokens } from "./api";
 
 const Ctx = createContext(null);
 
@@ -51,8 +51,37 @@ export function AuthProvider({ children }) {
     load();
   }, [load]);
 
-  const login = async (login_id, password) => {
-    const r = await api.post("/api/auth/login", { login_id, password, device_id: deviceId(), device_label: navigator.userAgent.slice(0, 180) });
+  // pick: 같은 아이디가 여러 기관에 있을 때 고른 기관
+  const login = async (login_id, password, pick) => {
+    const dev = { device_id: deviceId(), device_label: navigator.userAgent.slice(0, 180) };
+    let r;
+    if (tenant?.via === "header") {
+      // 공용 포털로 들어와 고른 기관: 기관을 몰라도 어느 기관 계정이든 로그인된다(통합 로그인).
+      try {
+        r = await api.post("/api/portal/login", { login_id, password, tenant: pick || null, ...dev });
+      } catch (e) {
+        // 지금 보고 있는 기관에도 계정이 있으면 굳이 묻지 않고 이 기관으로
+        if (e.code === "choose_tenant" && !pick && (e.details?.tenants || []).some((t) => t.slug === tenant.slug)) {
+          return login(login_id, password, tenant.slug);
+        }
+        throw e;
+      }
+      if (!r.platform && r.tenant?.slug && r.tenant.slug !== tenant.slug) {
+        // 다른 기관 계정 → 그 기관으로 바꿔서 시작(브랜딩·메뉴를 새로 불러오려고 새로 고침)
+        setTenantSlug(r.tenant.slug);
+        tokens.set(r.token);
+        try { localStorage.setItem("lms_last_tenant", r.tenant.slug); } catch { /* */ }
+        location.href = "/";
+        return new Promise(() => {});
+      }
+    } else {
+      r = await api.post("/api/auth/login", { login_id, password, ...dev });
+    }
+    if (r.platform) {  // 플랫폼 관리자 계정이면 플랫폼 관리 화면으로
+      tokens.setPlatform(r.token);
+      location.href = "/platform";
+      return new Promise(() => {});
+    }
     tokens.set(r.token);
     setUser(r.user);
     setLostReason(null);

@@ -4,7 +4,16 @@ import { AdminLayout, LearnerLayout } from "./components/Layouts";
 import { Loading, ToastHost } from "./components/ui";
 import { AuthProvider, useAuth } from "./lib/auth";
 
-const L = (f, name) => lazy(() => f().then((m) => ({ default: m[name] })));
+// 배포 전에 열어 둔 탭은 지워진 옛 화면 파일을 찾는다 → 한 번만 새로 고쳐 새 파일을 받는다(흰 화면 방지)
+const L = (f, name) => lazy(() => f().then((m) => {
+  try { sessionStorage.removeItem("lms_chunk_reload"); } catch { /* */ }
+  return { default: m[name] };
+}, (err) => {
+  let tried = false;
+  try { tried = sessionStorage.getItem("lms_chunk_reload") === "1"; sessionStorage.setItem("lms_chunk_reload", "1"); } catch { /* */ }
+  if (!tried) { location.reload(); return new Promise(() => {}); }
+  throw err;
+}));
 const learnAuth = () => import("./pages/learn/Auth");
 const home = () => import("./pages/learn/Home");
 const catalog = () => import("./pages/learn/Catalog");
@@ -22,8 +31,13 @@ const aAssess = () => import("./pages/admin/Assess");
 const aEngage = () => import("./pages/admin/Engage");
 const aServices = () => import("./pages/admin/Services");
 const plat = () => import("./pages/platform/Platform");
+const legal = () => import("./pages/Legal");
+const plan = () => import("./pages/admin/Plan");
+const sales = () => import("./pages/admin/Sales");
+const siteAdmin = () => import("./pages/admin/Site");
 
 const P = {
+  Portal: L(() => import("./pages/learn/Portal"), "Portal"),
   Login: L(learnAuth, "Login"), Signup: L(learnAuth, "Signup"), OAuthDone: L(learnAuth, "OAuthDone"), CheckIn: L(learnAuth, "CheckIn"),
   Home: L(home, "Home"), Catalog: L(catalog, "Catalog"), Course: L(catalog, "CourseDetail"), Curriculum: L(catalog, "CurriculumDetail"),
   Player: L(player, "Player"), My: L(my, "My"), Exam: L(exam, "ExamPage"), Attempt: L(exam, "AttemptPage"), Assignment: L(exam, "AssignmentPage"),
@@ -39,13 +53,17 @@ const P = {
   ABoards: L(aEngage, "Boards"), AInquiries: L(aEngage, "Inquiries"), ASurveys: L(aEngage, "Surveys"), ANotif: L(aEngage, "Notifications"),
   AAI: L(aServices, "AI"), ABilling: L(aServices, "Billing"), AIntegrations: L(aServices, "Integrations"), AStorage: L(aServices, "Storage"),
   ASecurity: L(aServices, "Security"), AAudit: L(aServices, "Audit"), ASettings: L(aServices, "Settings"),
-  Platform: L(plat, "Platform"),
+  Platform: L(plat, "Platform"), Start: L(() => import("./pages/Start"), "Start"), APlan: L(plan, "Plan"), ASales: L(sales, "Sales"), ASite: L(siteAdmin, "Site"),
+  SiteEditor: L(() => import("./pages/admin/SiteEditor"), "SiteEditor"), SitePublic: L(() => import("./pages/SitePublic"), "SitePublic"),
+  Terms: L(legal, "Terms"), Privacy: L(legal, "Privacy"),
 };
 
 function RequireAuth({ children, staff }) {
-  const { user, ready, isStaff } = useAuth();
+  const { user, ready, isStaff, tenant } = useAuth();
   const loc = useLocation();
   if (!ready) return <Loading />;
+  // 꾸민 첫 화면이 있으면 로그인하지 않은 방문자는 그 화면을 본다
+  if (!user && loc.pathname === "/" && tenant?.site?.home) return <P.SitePublic slug="home" />;
   if (!user) return <Navigate to={`/login?next=${encodeURIComponent(loc.pathname + loc.search)}`} replace />;
   if (staff && !isStaff) return <Navigate to="/" replace />;
   return children;
@@ -55,6 +73,8 @@ function TenantGate({ children }) {
   const { ready, tenantError } = useAuth();
   if (!ready) return <Loading />;
   if (tenantError) {
+    // 공용 주소(기관 도메인이 아닌 곳)로 들어왔으면 기관을 고르는 포털을 보여 준다
+    if (tenantError.code === "tenant_not_found") return <P.Portal />;
     return (
       <div className="auth-wrap"><div className="card auth-card">
         <h1>기관을 찾을 수 없습니다</h1>
@@ -73,6 +93,9 @@ export default function App() {
         <Suspense fallback={<Loading />}>
           <Routes>
             <Route path="/platform/*" element={<P.Platform />} />
+            <Route path="/start" element={<P.Start />} />
+            <Route path="/terms" element={<P.Terms />} />
+            <Route path="/privacy" element={<P.Privacy />} />
             <Route path="*" element={
               <AuthProvider>
                 <TenantGate>
@@ -82,6 +105,8 @@ export default function App() {
                       <Route path="/signup" element={<P.Signup />} />
                       <Route path="/oauth/:provider" element={<P.OAuthDone />} />
                       <Route path="/checkin" element={<RequireAuth><P.CheckIn /></RequireAuth>} />
+                      <Route path="/site/:slug" element={<P.SitePublic />} />
+                      <Route path="/admin/site/:id/edit" element={<RequireAuth staff><P.SiteEditor /></RequireAuth>} />
                       <Route path="/admin/attendance/qr/:sid" element={<RequireAuth staff><P.AQr /></RequireAuth>} />
                       <Route element={<RequireAuth><LearnerLayout /></RequireAuth>}>
                         <Route path="/" element={<P.Home />} />
@@ -135,6 +160,9 @@ export default function App() {
                         <Route path="notifications" element={<P.ANotif />} />
                         <Route path="ai" element={<P.AAI />} />
                         <Route path="billing" element={<P.ABilling />} />
+                        <Route path="plan" element={<P.APlan />} />
+                        <Route path="sales" element={<P.ASales />} />
+                        <Route path="site" element={<P.ASite />} />
                         <Route path="integrations" element={<P.AIntegrations />} />
                         <Route path="storage" element={<P.AStorage />} />
                         <Route path="security" element={<P.ASecurity />} />

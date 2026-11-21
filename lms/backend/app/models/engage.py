@@ -218,3 +218,22 @@ class PushSubscription(IdMixin, TenantMixin, TimestampMixin, Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     endpoint: Mapped[str] = mapped_column(String(600), unique=True)
     keys: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class CourseComment(IdMixin, TenantMixin, TimestampMixin, Base):
+    """강의 공개 댓글(같은 기관 사람에게 보인다). 한 사람이 여러 개 남길 수 있다."""
+    __tablename__ = "course_comments"
+    course_id: Mapped[int] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    body: Mapped[str] = mapped_column(Text)
+    hidden: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class CourseReflection(IdMixin, TenantMixin, TimestampMixin, Base):
+    """강의 기록지: 느낀 점·앞으로 실천할 내용(본인과 관리자만 본다). 강의마다 한 장."""
+    __tablename__ = "course_reflections"
+    course_id: Mapped[int] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    impressions: Mapped[Optional[str]] = mapped_column(Text)
+    action_plan: Mapped[Optional[str]] = mapped_column(Text)
+    __table_args__ = (UniqueConstraint("course_id", "user_id", name="uq_reflection_once"),)

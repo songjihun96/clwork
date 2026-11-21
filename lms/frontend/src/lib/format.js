@@ -62,7 +62,7 @@ export const STATUS = {
   graded: ["채점 완료", "good"], resubmit: ["재제출 요청", "warn"], answered: ["답변 완료", "good"], resolved: ["해결", "good"],
   assigned: ["담당 배정", "info"], sent: ["발송", "good"], skipped: ["연결 대기", "warn"], approved: ["승인", "good"], archived: ["보관", ""],
   requested: ["요청", "warn"], rejected: ["거절", "bad"], connected: ["연결됨", "good"], dismissed: ["해당 없음", ""], confirmed: ["확인", "bad"],
-  scheduled: ["예약", "info"], normal: ["정상", "good"], suspicious: ["의심", "warn"], in_review: ["검토", "warn"],
+  scheduled: ["예약", "info"], awaiting_deposit: ["입금 대기", "warn"], normal: ["정상", "good"], suspicious: ["의심", "warn"], in_review: ["검토", "warn"],
 };
 
 export const ROLE_NAMES = { tenant_admin: "기관 관리자", dept_manager: "부서 관리자", instructor: "강사", analyst: "통계 열람", learner: "학습자" };

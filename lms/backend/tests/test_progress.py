@@ -4,7 +4,7 @@ from datetime import timedelta
 
 from sqlalchemy import select
 
-from app.models import SuspicionRecord, VideoProgress, WatchSession
+from app.models import SuspicionRecord, User, VideoProgress, WatchSession
 from app.services.progress import length, merge
 
 from conftest import db_session
@@ -18,8 +18,8 @@ def test_merge_union():
     assert length(merge([[0, 600], [0, 600]])) == 600
 
 
-def _enroll(as_, cid):
-    kim = as_("kim")
+def _enroll(as_, cid, login="kim"):
+    kim = as_(login)
     r = kim.post(f"/api/courses/{cid}/enroll")
     assert r.status_code == 200, r.text
     return kim
@@ -41,7 +41,8 @@ def _start(api, lid):
 
 
 def test_out_of_order_segments_union_and_idempotent(as_, make_course):
-    cid, (lid,) = make_course("구간 테스트", seconds=60)
+    """'순서대로 시청'을 끈 강의: 재생된 구간의 합집합으로 센다."""
+    cid, (lid,) = make_course("구간 테스트", seconds=60, completion_rule={"type": "coverage", "threshold": 0.9, "sequential": False})
     kim = _enroll(as_, cid)
     sid = _start(kim, lid)
     _age(sid, 15)
@@ -49,7 +50,7 @@ def test_out_of_order_segments_union_and_idempotent(as_, make_course):
     assert r.json()["covered_seconds"] == 10
     _age(sid, 15)
     r = kim.post(f"/api/learn/lessons/{lid}/watch/beat", json={"session_id": sid, "seq": 2, "position": 30, "segments": [[20, 30, 1]]})
-    assert r.json()["covered_seconds"] == 20
+    assert r.json()["covered_seconds"] == 20 and r.json()["sequential"] is False
     # 같은 순번 재전송 → 아무것도 바뀌지 않는다
     r = kim.post(f"/api/learn/lessons/{lid}/watch/beat", json={"session_id": sid, "seq": 2, "position": 30, "segments": [[20, 30, 1]]})
     assert r.json()["duplicate"] is True and r.json()["covered_seconds"] == 20
@@ -171,3 +172,58 @@ def test_heatmap(as_, make_course):
         segs = s.scalars(select(WatchSession).where(WatchSession.sid == sid)).all()
         assert segs
     # 영상 기반 히트맵은 test_video.py 에서 실제 영상으로 확인한다
+
+
+def test_sequential_counts_only_from_start(as_, make_course):
+    """기본(순서대로 시청): 건너뛰어 본 구간은 진도로 치지 않고, 빈 곳을 채우면 그때 이어진 만큼 인정."""
+    cid, (lid,) = make_course("순서대로", seconds=100)
+    kim = _enroll(as_, cid)
+    sid = _start(kim, lid)
+    beat = lambda seq, pos, segs: kim.post(f"/api/learn/lessons/{lid}/watch/beat",
+                                          json={"session_id": sid, "seq": seq, "position": pos, "segments": segs}).json()
+    _age(sid, 15)
+    b = beat(1, 10, [[0, 10, 1]])
+    assert b["covered_seconds"] == 10 and b["frontier"] == 10 and b["sequential"] is True
+    # 앞으로 건너뛰어 50~60 을 봄 → 기록은 남지만 진도는 그대로
+    _age(sid, 15)
+    b = beat(2, 60, [[50, 60, 1]])
+    assert b["coverage"] == [[0, 10], [50, 60]] and b["covered_seconds"] == 10 and b["frontier"] == 10
+    # 빈 곳(10~50)을 채우면 0~60 이 이어져 한꺼번에 인정
+    _age(sid, 50)
+    b = beat(3, 50, [[10, 50, 1]])
+    assert b["covered_seconds"] == 60 and b["frontier"] == 60
+    # 처음을 안 보고 중간부터만 본 사람은 0
+    lee = _enroll(as_, cid, "lee")
+    sid2 = _start(lee, lid)
+    _age(sid2, 40)
+    b = lee.post(f"/api/learn/lessons/{lid}/watch/beat",
+                 json={"session_id": sid2, "seq": 1, "position": 90, "segments": [[60, 95, 1]]}).json()
+    assert b["covered_seconds"] == 0 and b["completed"] is False
+
+
+def test_sequential_tolerates_small_gaps():
+    from app.services.progress import frontier
+    assert frontier([[0.4, 10], [11.2, 20]]) == 20      # 1.2초 빈틈은 이어진 것으로
+    assert frontier([[0, 10], [15, 20]]) == 10          # 5초 건너뛴 곳부터는 끊김
+    assert frontier([[3, 10]]) == 0                     # 처음 3초를 안 봄
+    assert frontier([]) == 0
+
+
+def test_starting_to_watch_marks_enrollment_in_progress(as_, make_course):
+    """수강 신청만 해 둔 강의는 보기 시작하면 바로 '수강 중', 관리자가 공개 강의를 보면 수강 기록이 생긴다."""
+    cid, (lid,) = make_course("보기 시작", seconds=60)
+    kim = _enroll(as_, cid)
+    _start(kim, lid)
+    with db_session("alpha") as s:
+        from app.models import Enrollment
+        en = s.query(Enrollment).filter(Enrollment.course_id == cid, Enrollment.user_id == s.query(User.id).filter(User.login_id == "kim").scalar()).one()
+        assert en.status == "in_progress" and en.started_at is not None
+    adm = as_("admin")
+    _start(adm, lid)
+    with db_session("alpha") as s:
+        from app.models import Enrollment
+        uid = s.query(User.id).filter(User.login_id == "admin").scalar()
+        en = s.query(Enrollment).filter(Enrollment.course_id == cid, Enrollment.user_id == uid).one()
+        assert en.status == "in_progress"
+    r = adm.get(f"/api/admin/enrollments?course_id={cid}")
+    assert {e["user"]["login_id"] for e in r.json()["items"]} == {"kim", "admin"}

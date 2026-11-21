@@ -51,8 +51,14 @@ DEFAULT_TEMPLATES = {
     "payment.paid": ("결제가 완료되었습니다", "'{{title}}' {{amount}}원 결제가 완료되었습니다."),
     "payment.failed": ("결제에 실패했습니다", "'{{title}}' 결제가 완료되지 않았습니다: {{reason}}"),
     "payment.refunded": ("환불이 처리되었습니다", "'{{title}}' {{amount}}원이 환불되었습니다."),
+    "payment.awaiting_deposit": ("입금을 기다리고 있습니다", "'{{title}}' {{amount}}원을 {{due}}까지 {{bank}} 으로 입금해 주세요(입금자명: {{depositor}}). 입금이 확인되면 바로 수강할 수 있습니다."),
+    "payment.deposit_expired": ("입금 기한이 지나 주문이 취소되었습니다", "'{{title}}' 주문의 입금 기한이 지나 취소되었습니다. 이미 입금하셨다면 판매자에게 문의해 주세요."),
     "entitlement.expiring": ("이용권 만료 안내", "'{{title}}' 이용권이 {{ends}} 에 만료됩니다."),
     "system.alert": ("[시스템] {{title}}", "{{body}}"),
+    "saas.trial_ending": ("무료 체험이 {{days}}일 남았습니다", "{{site}} 무료 체험이 {{ends}}에 끝납니다. 연회비를 결제하면 만든 강의와 회원을 그대로 이어 씁니다."),
+    "saas.expiring": ("연회비 기간이 {{days}}일 남았습니다", "{{site}} 이용 기간이 {{ends}}에 끝납니다. 관리 화면의 '이용권·연회비'에서 다음 해를 미리 결제할 수 있습니다."),
+    "saas.grace": ("이용 기간이 끝났습니다(유예 중)", "{{site}} 이용 기간이 끝났습니다. {{until}}까지 결제하지 않으면 관리 기능과 새 판매가 잠깁니다."),
+    "saas.locked": ("관리 기능이 잠겼습니다", "{{site}} 이용 기간이 끝나 관리 기능과 새 판매가 잠겼습니다. 학습자는 이미 받은 강의를 계속 볼 수 있고, 연회비를 결제하면 바로 풀립니다."),
 }
 
 
@@ -133,6 +139,10 @@ def notify(db, user: User, key: str, ctx: dict, channels: Optional[Iterable[str]
             continue
         subj, body, _ = template_for(db, key, ch)
         subject, text = render(subj, base), render(body, base)
+        if ch in ("email", "sms", "kakao") and tenant is not None:
+            # 받은 사람이 바로 들어올 수 있게 주소를 붙인다(공용 주소면 기관까지 붙은 주소)
+            from .tenants import tenant_url
+            text = f"{text}\n\n바로가기: {tenant_url(db, tenant, link or '/')}"
         to = {"email": user.email, "sms": user.phone, "kakao": user.phone}.get(ch)
         d = NotificationDelivery(tenant_id=user.tenant_id, user_id=user.id, channel=ch, template_key=key,
                                  dedupe_key=dedupe, to_address=to, subject=subject[:200], body=text,

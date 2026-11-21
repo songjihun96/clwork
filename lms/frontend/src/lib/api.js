@@ -15,6 +15,11 @@ export function tenantSlug() {
   try { return localStorage.getItem("lms_tenant") || ""; } catch { return ""; }
 }
 
+// 공용 포털에서 기관을 고르거나 바꿀 때. 빈 값이면 기관 선택을 지운다(→ 포털 첫 화면).
+export function setTenantSlug(slug) {
+  try { slug ? localStorage.setItem("lms_tenant", slug) : localStorage.removeItem("lms_tenant"); } catch { /* */ }
+}
+
 export function deviceId() {
   try {
     let d = localStorage.getItem("lms_device");
