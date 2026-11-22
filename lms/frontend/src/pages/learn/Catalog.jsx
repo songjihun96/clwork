@@ -1,20 +1,39 @@
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Card, Empty, ErrorBox, Loading, Modal, Page, Pager, Progress, Status, Tabs, useAction, useAsync, usePagedList } from "../../components/ui";
 import { api, qs, withTenant } from "../../lib/api";
 import { dt, hms, LEVELS, minutes, won } from "../../lib/format";
 import { Comments, Reflection, Satisfaction } from "./CourseFeedback";
+import { InstructorGrid, InstructorMini, PopularStrip, RankingList, RANK_TABS, RelatedCourses } from "./Discover";
+
+// 강의 목록 위 보기 고르기: 전체 · 인기 · 급상승 · 평점 높은 · 새 강의 · 강사
+const VIEWS = [["all", "전체 강의"], ...RANK_TABS, ["instructors", "강사"]];
 
 function Thumb({ c }) {
   return <div className="thumb">{c.thumbnail_url ? <img src={withTenant(c.thumbnail_url)} alt="" /> : c.title}</div>;
 }
 
 export function Catalog() {
+  const [sp, setSp] = useSearchParams();
+  const view = VIEWS.some(([k]) => k === sp.get("rank")) ? sp.get("rank") : "all";
+  const setView = (k) => setSp(k === "all" ? {} : { rank: k }, { replace: true });
+  return (
+    <Page title="강의" desc="수강할 수 있는 강의입니다.">
+      <div className="dc-views" role="tablist" aria-label="강의 보기">
+        {VIEWS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={view === k} className={view === k ? "on" : ""} onClick={() => setView(k)}>{l}</button>)}
+      </div>
+      {view === "all" ? <AllCourses /> : view === "instructors" ? <InstructorGrid /> : <RankingList kind={view} />}
+    </Page>
+  );
+}
+
+function AllCourses() {
   const cats = useAsync(() => api.get("/api/categories"), []);
   const list = usePagedList((f) => api.get(`/api/catalog${qs({ ...f, size: 24 })}`), { q: "", category_id: "", level: "" });
   const f = list.filters;
   return (
-    <Page title="강의" desc="수강할 수 있는 강의입니다.">
+    <>
+      {!f.q && !f.category_id && !f.level && list.page === 1 && <PopularStrip title="이번 주 많이 듣는 강의" />}
       <div className="toolbar" role="search">
         <input className="input grow" placeholder="강의 이름 검색" aria-label="강의 검색" value={f.q} onChange={(e) => list.setFilters({ ...f, q: e.target.value })} />
         <select className="input" aria-label="분류" value={f.category_id} onChange={(e) => list.setFilters({ ...f, category_id: e.target.value })}>
@@ -36,14 +55,14 @@ export function Catalog() {
                     {c.enrolled && <span className="badge info">수강 중</span>}{c.price > 0 && <span className="badge brand">{won(c.price)}</span>}</div>
                   <h3>{c.title}</h3>
                   <span className="muted small">{c.summary}</span>
-                  <span className="muted small">차시 {c.lesson_count}개 · {minutes(c.total_seconds)}{c.rating && ` · ★ ${c.rating}`}</span>
+                  <span className="muted small">{c.instructors?.length > 0 && `${c.instructors.map((i) => i.name).join(", ")} · `}차시 {c.lesson_count}개 · {minutes(c.total_seconds)}{c.rating && ` · ★ ${c.rating}`}{c.review_count > 0 && ` (${c.review_count})`}</span>
                 </div>
               </Link>))}
           </div>
           <Pager page={list.page} size={24} total={list.data.total} onPage={list.setPage} />
         </>
       ) : <Empty title="강의가 없습니다" />}
-    </Page>
+    </>
   );
 }
 
@@ -134,7 +153,7 @@ export function CourseDetail() {
           {tab === "about" && <Card><p style={{ whiteSpace: "pre-wrap" }}>{c.description || "소개가 없습니다."}</p>
             {c.objectives?.length > 0 && <><h3>학습 목표</h3><ul>{c.objectives.map((o) => <li key={o}>{o}</li>)}</ul></>}
             <dl className="kv"><dt>난이도</dt><dd>{LEVELS[c.level]}</dd><dt>예상 시간</dt><dd>{c.estimated_minutes ? `${c.estimated_minutes}분` : minutes(c.total_seconds)}</dd>
-              <dt>강사</dt><dd>{c.instructors.map((i) => i.name).join(", ") || "-"}</dd><dt>허용 배속</dt><dd>최대 {c.max_playback_rate}배</dd>
+              <dt>강사</dt><dd>{c.instructors.length ? c.instructors.map((i, k) => <span key={i.id}>{k > 0 && ", "}<Link to={`/instructors/${i.id}`}>{i.name}</Link></span>) : "-"}</dd><dt>허용 배속</dt><dd>최대 {c.max_playback_rate}배</dd>
               <dt>완료 기준</dt><dd>{c.completion_rule?.type === "coverage" ? `실제 시청 구간 ${Math.round((c.completion_rule.threshold || 0.9) * 100)}% 이상` : c.completion_rule?.type === "chapters" ? "필수 챕터 모두 시청" : "지정 구간 시청"}</dd></dl></Card>}
           {tab === "materials" && <Card><MaterialsList items={c.materials} /></Card>}
           {tab === "tasks" && <Card>
@@ -151,9 +170,11 @@ export function CourseDetail() {
             <p className="small muted" style={{ marginTop: 8 }}>{c.progress.completed ? "✓ 수강 완료" : `남은 필수 차시 ${c.progress.remaining_required.length}개`} · 학습 시간 {minutes(c.progress.watched_seconds)}</p>
             {c.enrollment?.due_at && <p className="small">마감 {dt(c.enrollment.due_at)}</p>}
           </Card>
+          {c.instructors.slice(0, 2).map((i) => <InstructorMini key={i.id} id={i.id} />)}
           {c.can_view && <Card title="강의 소통"><Link className="btn block" to={`/community?course=${id}`}>질문과 답변 · 게시판</Link></Card>}
         </div>
       </div>
+      <div style={{ marginTop: 16 }}><RelatedCourses courseId={id} /></div>
     </Page>
   );
 }

@@ -33,10 +33,13 @@ const aServices = () => import("./pages/admin/Services");
 const plat = () => import("./pages/platform/Platform");
 const legal = () => import("./pages/Legal");
 const plan = () => import("./pages/admin/Plan");
+const discover = () => import("./pages/learn/Discover");
+const profile = () => import("./pages/admin/Profile");
 const sales = () => import("./pages/admin/Sales");
 const siteAdmin = () => import("./pages/admin/Site");
 
 const P = {
+  Instructor: L(discover, "InstructorPage"), AProfile: L(profile, "Profile"),
   Portal: L(() => import("./pages/learn/Portal"), "Portal"),
   Login: L(learnAuth, "Login"), Signup: L(learnAuth, "Signup"), OAuthDone: L(learnAuth, "OAuthDone"), CheckIn: L(learnAuth, "CheckIn"),
   Home: L(home, "Home"), Catalog: L(catalog, "Catalog"), Course: L(catalog, "CourseDetail"), Curriculum: L(catalog, "CurriculumDetail"),
@@ -112,6 +115,7 @@ export default function App() {
                       <Route element={<RequireAuth><LearnerLayout /></RequireAuth>}>
                         <Route path="/" element={<P.Home />} />
                         <Route path="/catalog" element={<P.Catalog />} />
+                        <Route path="/instructors/:id" element={<P.Instructor />} />
                         <Route path="/courses/:id" element={<P.Course />} />
                         <Route path="/curricula/:id" element={<P.Curriculum />} />
                         <Route path="/learn/:lessonId" element={<P.Player />} />
@@ -141,6 +145,7 @@ export default function App() {
                         <Route path="roles" element={<P.ARoles />} />
                         <Route path="invitations" element={<P.AInv />} />
                         <Route path="courses" element={<P.ACourses />} />
+                        <Route path="profile" element={<P.AProfile />} />
                         <Route path="courses/:id" element={<P.ACourse />} />
                         <Route path="curricula" element={<P.ACurricula />} />
                         <Route path="curricula/:id" element={<P.ACurriculum />} />

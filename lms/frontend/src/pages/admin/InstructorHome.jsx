@@ -53,6 +53,7 @@ const ACTIONS = [
   ["✉️", "학습자 초대", "/admin/invitations", ["user.manage"]],
   ["📣", "공지 쓰기", "/admin/boards", ["board.moderate"]],
   ["🏦", "판매 설정", "/admin/sales", ["billing.manage"]],
+  ["🧑‍🏫", "내 강사 프로필", "/admin/profile", ["course.manage", "content.manage", "tenant.settings"]],
 ];
 
 export function InstructorHome() {

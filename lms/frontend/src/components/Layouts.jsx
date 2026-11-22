@@ -84,7 +84,7 @@ const ADMIN_MENU = [
   ]],
   ["교육", [
     ["강의·영상", [["/admin/courses", "강의", ["course.manage", "content.manage"]], ["/admin/curricula", "교육과정", "course.manage"],
-      ["/admin/videos", "영상 보관함", ["course.manage", "content.manage"]]]],
+      ["/admin/videos", "영상 보관함", ["course.manage", "content.manage"]], ["/admin/profile", "내 강사 프로필", ["course.manage", "content.manage", "tenant.settings"]]]],
     ["수강·출석", [["/admin/enrollments", "수강 현황", ["enrollment.manage", "progress.read"]], ["/admin/attendance", "출석", "attendance.manage"]]],
     ["시험·과제", [["/admin/exams", "시험", ["exam.manage", "exam.grade", "course.manage"]], ["/admin/assignments", "과제", ["assignment.manage", "assignment.grade", "course.manage"]],
       ["/admin/questions", "문제은행", ["exam.manage", "course.manage"]], ["/admin/grades", "종합 성적", "grade.manage"]]],

@@ -23,6 +23,7 @@ ROUTERS = [
     ("saas", ["router", "platform_router"]),
     ("site", ["router"]),
     ("instructor_home", ["router"]),
+    ("discovery", ["router"]),
     ("admin_org", ["router"]),
     ("courses", ["router"]),
     ("videos", ["router"]),

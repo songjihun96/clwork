@@ -3,6 +3,7 @@ import { Card, Empty, ErrorBox, Loading, Page, Status, useAsync } from "../../co
 import { api } from "../../lib/api";
 import { useState } from "react";
 import { JoinTenantModal } from "../../components/TenantSwitch";
+import { PopularStrip } from "./Discover";
 import { useAuth } from "../../lib/auth";
 import { dt, hms, minutes, rel } from "../../lib/format";
 
@@ -141,6 +142,7 @@ export function Home() {
         </div>)}
 
       {tenant?.is_general && <GeneralJoinCard />}
+      <PopularStrip />
 
       <div className={side.length ? "grid c3" : ""}>
         <div style={side.length ? { gridColumn: "span 2" } : undefined} className="stack">

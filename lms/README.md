@@ -18,8 +18,8 @@ lms/
     app/services/   진행도·작업 큐·FFmpeg·저장소·AI·검색·알림·결제·추천·학습 계획·백업·모니터링…
     app/api/        라우터 17개(학습자/관리자/플랫폼 API 분리), 340여 개 경로
     app/worker.py   작업 처리기 + 스케줄러(알림 발송, 자동 알림 규칙, 온라인 출석 판정, 만료, 정리, 백업, xAPI 전달)
-    migrations/     0001 초기 스키마, 0002 PostgreSQL 행 수준 보안(선택), 0003~0007(댓글·계정 잇기·연회비·기관 직접 결제·사이트 꾸미기)
-    tests/          pytest 138개
+    migrations/     0001 초기 스키마, 0002 PostgreSQL 행 수준 보안(선택), 0003~0008(댓글·계정 잇기·연회비·기관 직접 결제·사이트 꾸미기·강사 프로필)
+    tests/          pytest 143개
     tools/loadtest.py
   frontend/     React 18 + Vite + react-router + recharts + hls.js (PWA)
     src/pages/learn     학습자 화면    src/pages/admin    관리자 화면(33개 메뉴)    src/pages/platform  최고관리자
@@ -131,7 +131,7 @@ npm run dev                                          # http://localhost:5200/?te
 ## 시험
 
 ```bash
-cd lms/backend && .venv/Scripts/python -m pytest          # 138개
+cd lms/backend && .venv/Scripts/python -m pytest          # 143개
 .venv/Scripts/python tools/loadtest.py --password ...       # 실행 중인 서버에 부하 시험
 ```
 
@@ -155,3 +155,15 @@ cd lms/backend && .venv/Scripts/python -m pytest          # 138개
 | HWP(바이너리) 본문 추출 | 미지원(업로드·다운로드는 됨) |
 | 오프라인 영상 저장(PWA) | **제공하지 않음**(보호 영상 복제 위험). PWA 는 화면 껍데기·오프라인 안내만 저장 |
 | 화면 녹화 차단 | 불가능(브라우저 한계). 사용자 워터마크·원본 다운로드 제한·서명 URL 만 |
+
+## 강의 찾기(랭킹·추천·강사 프로필)
+
+유튜브·클래스101 방식을 '강사가 자기 학습자에게 파는 곳'에 맞게 옮겼다(`app/services/discovery.py`, `recommend.py`).
+- 랭킹 `GET /api/rankings?kind=popular|rising|rating|new`: 인기(누적·최근 28일 새 수강생·최근 14일 시청자·별점(후기 수만큼 믿음)·완강률),
+  급상승(이번 주 새 수강생 ÷ 지난 3주 주평균), 평점(베이지안 평균, 기준은 기관 평균이되 4.0 상한), 새 강의(30일).
+- 함께 들으면 좋은 강의 `GET /api/courses/{cid}/related`: 함께 들은 강의(리프트 = 함께 들은 수 ÷ √인기) → 같은 강사 → 같은 분류 → 인기.
+- 개인 추천(`/api/learn/recommendations`, 홈): 기존 신호(이어 듣기·약한 분류·다음 단계·같은 부서)에 나와 비슷한 수강생이 함께 들은 강의,
+  오래 본 분야(시청 시간), 좋아한 강사(완강·★4 이상)의 다른 강의, 품질·새로움 가산, 처음 온 사람은 인기 강의, 분야당 2개(다양성).
+- 강사 프로필 `instructor_profiles`(0008): `GET /api/instructors`, `/api/instructors/{uid}`(후기 작성자 이름은 가림), 관리 '내 강사 프로필'(`/admin/profile`).
+화면: 강의 목록 위 '전체·인기·급상승·평점 높은·새 강의·강사', 강의 상세 옆 강사 카드와 아래 '함께 들으면 좋은 강의', 학습 홈 인기 띠, `/instructors/:id`.
+
