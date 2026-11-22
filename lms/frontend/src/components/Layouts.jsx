@@ -53,7 +53,7 @@ export function LearnerLayout() {
           </nav>
           <div className="top-actions">
             <TenantSwitcher />
-            {isStaff && <NavLink className="btn sm" to="/admin">관리</NavLink>}
+            {isStaff && <NavLink className="btn sm" to="/admin" onClick={() => { try { sessionStorage.removeItem("lms_learner_view"); } catch { /* */ } }}>관리</NavLink>}
             <NotifBell />
             <NavLink to="/account" className="btn ghost sm" title="내 계정">{user?.name}</NavLink>
             <button className="btn ghost sm" onClick={async () => { await logout(); nav("/login"); }}>로그아웃</button>
@@ -154,7 +154,7 @@ export function AdminLayout() {
         ))}
         <h5>나</h5>
         <div style={{ padding: "2px 4px" }}><TenantSwitcher /></div>
-        <NavLink to="/">학습 화면으로</NavLink>
+        <NavLink to="/?learner=1">학습 화면으로</NavLink>
         {user?.is_platform_admin && <NavLink to="/platform">플랫폼 관리</NavLink>}
         <a href="#" onClick={async (e) => { e.preventDefault(); await logout(); nav("/login"); }}>로그아웃 ({user?.name})</a>
       </aside>

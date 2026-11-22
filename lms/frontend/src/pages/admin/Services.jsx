@@ -49,7 +49,7 @@ export function AI() {
 }
 
 export function Billing() {
-  const [tab, setTab] = useState("orders");
+  const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).get("tab") || "orders");
   return (
     <Page title="결제·이용권">
       <Tabs value={tab} onChange={setTab} tabs={[["orders", "주문"], ["refunds", "환불 요청"], ["products", "상품"], ["coupons", "쿠폰"], ["grants", "이용권 지급"]]} />

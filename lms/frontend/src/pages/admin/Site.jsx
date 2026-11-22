@@ -62,7 +62,7 @@ function WizardForm({ a, setA }) {
 
 function NewPage({ home, onClose, onMade }) {
   const [mode, setMode] = useState(home ? "wizard" : "template");
-  const [tpl, setTpl] = useState(home ? "launch" : "blank");
+  const [tpl, setTpl] = useState("launch");
   const [f, setF] = useState({ title: home ? "홈" : "", slug: home ? "home" : "", in_menu: true });
   const [ans, setAns] = useState(emptyAnswers);
   const [prompt, setPrompt] = useState("");
@@ -109,7 +109,7 @@ function NewPage({ home, onClose, onMade }) {
         </div>)}
       {mode === "template" && <>
         <div className="field"><span>템플릿</span>
-          <div className="sb-tpls">{TEMPLATES.map((x) => {
+          <div className="sb-tpls">{TEMPLATES.filter((x) => !x.hidden).map((x) => {
             const v = themeVars(x.theme || DEFAULT_THEME);
             return (
               <button key={x.key} type="button" className={`sb-tpl ${tpl === x.key ? "on" : ""}`} onClick={() => setTpl(x.key)} aria-pressed={tpl === x.key}>

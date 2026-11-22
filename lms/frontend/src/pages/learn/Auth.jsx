@@ -24,11 +24,6 @@ function AuthShell({ title, children }) {
           <p>{b.login_message || b.hero_text}</p>
         </div>
         <div className="card">{children}</div>
-        {tenant?.via === "header" && (
-          <p className="small muted" style={{ textAlign: "center", marginTop: 12 }}>
-            {tenant.name} · <button className="link-btn" type="button" onClick={leaveTenant}>다른 기관 선택</button>
-          </p>
-        )}
         <SiteFooter className="compact" />
       </div>
     </main>

@@ -1,6 +1,6 @@
-import { Link } from "react-router-dom";
-import { Card, Empty, ErrorBox, Loading, Page, Progress, Stat, Status, useAsync } from "../../components/ui";
-import { api, withTenant } from "../../lib/api";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
+import { Card, Empty, ErrorBox, Loading, Page, Status, useAsync } from "../../components/ui";
+import { api } from "../../lib/api";
 import { useState } from "react";
 import { JoinTenantModal } from "../../components/TenantSwitch";
 import { useAuth } from "../../lib/auth";
@@ -48,70 +48,123 @@ function GeneralJoinCard() {
   );
 }
 
+// 강사 기관의 관리자(강사)는 첫 화면 대신 '강사 홈'(관리)으로 보낸다.
+// 학습자 화면을 보고 싶으면 '학습자 화면으로 보기'(/?learner=1) — 이번 창에서는 그대로 학습 화면에 머문다.
+function useLearnerView() {
+  const [sp] = useSearchParams();
+  const want = sp.get("learner") === "1";
+  try {
+    if (want) sessionStorage.setItem("lms_learner_view", "1");
+    return want || sessionStorage.getItem("lms_learner_view") === "1";
+  } catch { return want; }
+}
+
+function NextUp({ next, resume }) {
+  if (resume) {
+    const pctv = resume.duration ? Math.min(100, Math.round((resume.position / resume.duration) * 100)) : null;
+    return (
+      <Link to={`/learn/${resume.lesson_id}`} className="lh-next">
+        <span className="lh-play" aria-hidden="true">▶</span>
+        <span className="lh-next-t"><small>이어서 보기</small><b>{resume.course}</b><span>{resume.lesson} · {hms(resume.position)}부터</span>
+          {pctv != null && <span className="lh-bar"><i style={{ width: `${pctv}%` }} /></span>}</span>
+      </Link>
+    );
+  }
+  if (next) {
+    const to = next.kind === "curriculum" ? `/curricula/${next.ref_id}` : `/courses/${next.ref_id}`;
+    const pctv = Math.round((next.progress || 0) * 100);
+    return (
+      <Link to={to} className="lh-next">
+        <span className="lh-play" aria-hidden="true">▶</span>
+        <span className="lh-next-t"><small>{next.status === "in_progress" ? "이어서 학습" : "시작하기"}</small><b>{next.title}</b>
+          <span>{pctv}% 진행{next.due_at && ` · 마감 ${dt(next.due_at, false)}`}</span><span className="lh-bar"><i style={{ width: `${pctv}%` }} /></span></span>
+      </Link>
+    );
+  }
+  return null;
+}
+
 export function Home() {
-  const { tenant, user } = useAuth();
-  const { data: d, error, loading, reload } = useAsync(() => api.get("/api/learn/dashboard"), []);
-  const b = tenant?.branding || {};
-  if (loading) return <Page><Loading /></Page>;
+  const { tenant, user, isStaff } = useAuth();
+  const learnerView = useLearnerView();
+  const toAdmin = !!tenant?.billing && isStaff && !learnerView;
+  const { data: d, error, loading, reload } = useAsync(() => (toAdmin ? Promise.resolve(null) : api.get("/api/learn/dashboard")), [toAdmin]);
+  if (toAdmin) return <Navigate to="/admin" replace />;
+  // 기관이 바꾸지 않은 기본 문구(서버 DEFAULT_BRANDING)는 학습 홈에서는 쓰지 않고 상황에 맞는 말을 보여 준다
+  const br = tenant?.branding || {};
+  const b = { hero_title: br.hero_title !== "배움을 이어가는 곳" ? br.hero_title : null, hero_text: br.hero_text !== "필요한 교육을 언제 어디서나." ? br.hero_text : null };
+  if (loading || !d) return <Page><Loading /></Page>;
   if (error) return <Page><ErrorBox error={error} onRetry={reload} /></Page>;
   const s = d.summary;
   const next = d.enrollments.find((e) => e.status === "in_progress") || d.enrollments.find((e) => e.status === "not_started");
-  const joinCard = tenant?.is_general && <GeneralJoinCard />;
+  const empty = d.enrollments.length === 0;
+  const side = [
+    d.plan_today.length > 0 && (
+      <Card key="plan" title="오늘의 학습 계획" actions={<Link to="/my?tab=plan">계획</Link>}>
+        <ul className="timeline">{d.plan_today.map((i) => <li key={i.id}><time>{i.minutes}분</time><span>{i.done ? "✓ " : ""}{i.title}</span></li>)}</ul>
+      </Card>),
+    d.upcoming.length > 0 && (
+      <Card key="up" title="다가오는 일정">
+        <ul className="timeline">{d.upcoming.slice(0, 8).map((u, i) => (
+          <li key={i}><time>{dt(u.at, false).slice(5)}</time><span>
+            {u.kind === "exam" ? <Link to={`/exams/${u.ref_id}`}>📝 {u.title}</Link> : u.kind === "assignment" ? <Link to={`/assignments/${u.ref_id}`}>📎 {u.title}</Link> : <>⏰ {u.title}</>}
+          </span></li>))}</ul>
+      </Card>),
+    d.notices.length > 0 && (
+      <Card key="notice" title="공지사항" actions={<Link to="/community">더보기</Link>}>
+        <ul className="timeline">{d.notices.map((n) => <li key={n.id}><time>{dt(n.created_at, false).slice(5)}</time><Link to={`/posts/${n.id}`}>{n.title}</Link></li>)}</ul>
+      </Card>),
+  ].filter(Boolean);
   return (
     <Page>
-      <div className="hero">
-        <h1>{b.hero_title || `${user.name}님, 안녕하세요`}</h1>
-        <p>{next ? <>다음 할 일: <b>{next.title}</b> — {Math.round(next.progress * 100)}% 진행{next.due_at && `, 마감 ${dt(next.due_at, false)}`}</> : (b.hero_text || "배정된 교육이 없습니다. 강의를 둘러보세요.")}</p>
-        {d.resume[0] && <Link className="btn" style={{ marginTop: 12 }} to={`/learn/${d.resume[0].lesson_id}`}>▶ 이어보기: {d.resume[0].lesson} ({hms(d.resume[0].position)})</Link>}
-      </div>
-      <div className="grid c4" style={{ marginBottom: 14 }}>
-        <Stat label="전체 진행률" value={`${Math.round(s.overall_progress * 100)}%`} sub={`수강 ${s.total}건`} />
-        <Stat label="수강 중" value={s.in_progress} sub={`미수강 ${s.not_started}`} />
-        <Stat label="수강 완료" value={s.completed} />
-        <Stat label="총 학습 시간" value={minutes(s.total_watch_seconds)} sub={`레벨 ${d.points.level} · ${d.points.points}P`} />
-      </div>
-      {joinCard}
-      <div className="grid c3">
-        <div style={{ gridColumn: "span 2" }} className="stack">
-          <Card title={`내 교육 ${d.enrollments.length}개`} actions={<Link to="/my">전체 보기</Link>}>
-            {d.enrollments.length ? <><EnrollmentList items={sortEnrollments(d.enrollments).slice(0, 5)} />
-              {d.enrollments.length > 5 && <Link className="btn ghost block" style={{ marginTop: 8 }} to="/my">나머지 {d.enrollments.length - 5}개 더 보기</Link>}</>
-              : <Empty title="배정된 교육이 없습니다"><Link to="/catalog">강의 둘러보기</Link></Empty>}
-          </Card>
-          <Card title="이어보기">
-            {d.resume.length ? <ul className="timeline">{d.resume.map((r) => (
-              <li key={r.lesson_id}><time>{rel(r.last_watched_at)}</time>
-                <div className="row between"><span><b>{r.course}</b> · {r.lesson}</span><Link className="btn sm" to={`/learn/${r.lesson_id}`}>{hms(r.position)}부터</Link></div></li>))}</ul>
-              : <Empty title="이어 볼 영상이 없습니다" />}
-          </Card>
-          <Card title="추천 강의">
-            {d.recommendations.length ? <div className="stack">{d.recommendations.map((r) => (
-              <div key={r.course_id} className="row between"><div><Link to={`/courses/${r.course_id}`}><b>{r.title}</b></Link>
-                <div className="small muted">{r.reasons.join(" · ")}{r.suggest_first.length > 0 && ` · 먼저 들으면 좋은 강의: ${r.suggest_first.join(", ")}`}</div></div>
-                {r.enrolled ? <span className="badge info">수강 중</span> : <Link className="btn sm" to={`/courses/${r.course_id}`}>보기</Link>}</div>))}</div>
-              : <Empty title="추천할 강의가 아직 없습니다" />}
+      <section className="lh-hero">
+        <div className="lh-hero-text">
+          <p className="lh-hello">{user.name}님, 반가워요</p>
+          <h1>{b.hero_title || (empty ? "무엇을 배워 볼까요?" : "오늘도 한 걸음 더")}</h1>
+          <p>{b.hero_text || (empty ? "아직 듣는 강의가 없어요. 강의를 둘러보고 시작해 보세요." : `수강 중 ${s.in_progress}개 · 완료 ${s.completed}개`)}</p>
+          {empty && <div className="row" style={{ gap: 8, marginTop: 14, flexWrap: "wrap" }}>
+            <Link className="btn lh-btn" to="/catalog">강의 둘러보기</Link>
+            <Link className="btn ghost lh-btn-ghost" to="/store">이용권 보기</Link>
+            {tenant?.site?.home && <Link className="btn ghost lh-btn-ghost" to="/site/home">소개 보기</Link>}
+          </div>}
+        </div>
+        <NextUp next={next} resume={d.resume[0]} />
+      </section>
+
+      {!empty && (
+        <div className="lh-stats" role="list">
+          <div role="listitem"><b>{Math.round(s.overall_progress * 100)}%</b><span>전체 진행률</span></div>
+          <div role="listitem"><b>{s.in_progress}</b><span>수강 중</span></div>
+          <div role="listitem"><b>{s.completed}</b><span>완료</span></div>
+          <div role="listitem"><b>{minutes(s.total_watch_seconds)}</b><span>학습 시간</span></div>
+          <div role="listitem"><b>Lv.{d.points.level}</b><span>{d.points.points}P</span></div>
+        </div>)}
+
+      {tenant?.is_general && <GeneralJoinCard />}
+
+      <div className={side.length ? "grid c3" : ""}>
+        <div style={side.length ? { gridColumn: "span 2" } : undefined} className="stack">
+          {!empty && (
+            <Card title={`내 강의 ${d.enrollments.length}개`} actions={<Link to="/my">전체 보기</Link>}>
+              <EnrollmentList items={sortEnrollments(d.enrollments).slice(0, 6)} />
+              {d.enrollments.length > 6 && <Link className="btn ghost block" style={{ marginTop: 8 }} to="/my">나머지 {d.enrollments.length - 6}개 더 보기</Link>}
+            </Card>)}
+          {d.resume.length > 1 && (
+            <Card title="최근 본 영상">
+              <ul className="timeline">{d.resume.slice(1).map((r) => (
+                <li key={r.lesson_id}><time>{rel(r.last_watched_at)}</time>
+                  <div className="row between"><span><b>{r.course}</b> · {r.lesson}</span><Link className="btn sm" to={`/learn/${r.lesson_id}`}>{hms(r.position)}부터</Link></div></li>))}</ul>
+            </Card>)}
+          <Card title={empty ? "이런 강의는 어때요?" : "추천 강의"} actions={<Link to="/catalog">강의 전체</Link>}>
+            {d.recommendations.length ? <div className="lh-recs">{d.recommendations.map((r) => (
+              <Link key={r.course_id} to={`/courses/${r.course_id}`} className="lh-rec">
+                <span className="lh-rec-thumb" aria-hidden="true">{r.title.slice(0, 1)}</span>
+                <span><b>{r.title}</b><span className="small muted">{r.enrolled ? "수강 중" : r.reasons.join(" · ")}</span></span>
+              </Link>))}</div>
+              : <Empty title="아직 추천할 강의가 없어요"><Link to="/catalog">강의 둘러보기</Link></Empty>}
           </Card>
         </div>
-        <div className="stack">
-          <Card title="오늘의 학습 계획" actions={<Link to="/my?tab=plan">계획</Link>}>
-            {d.plan_today.length ? <ul className="timeline">{d.plan_today.map((i) => <li key={i.id}><time>{i.minutes}분</time><span>{i.done ? "✓ " : ""}{i.title}</span></li>)}</ul>
-              : <Empty title="오늘 계획이 없습니다"><Link to="/my?tab=plan">학습 계획 만들기</Link></Empty>}
-          </Card>
-          <Card title="다가오는 일정">
-            {d.upcoming.length ? <ul className="timeline">{d.upcoming.slice(0, 8).map((u, i) => (
-              <li key={i}><time>{dt(u.at, false).slice(5)}</time><span>
-                {u.kind === "exam" ? <Link to={`/exams/${u.ref_id}`}>📝 {u.title}</Link> : u.kind === "assignment" ? <Link to={`/assignments/${u.ref_id}`}>📎 {u.title}</Link> : <>⏰ {u.title}</>}
-              </span></li>))}</ul> : <Empty title="2주 안에 마감이 없습니다" />}
-          </Card>
-          <Card title="공지사항" actions={<Link to="/community">더보기</Link>}>
-            {d.notices.length ? <ul className="timeline">{d.notices.map((n) => <li key={n.id}><time>{dt(n.created_at, false).slice(5)}</time><Link to={`/posts/${n.id}`}>{n.title}</Link></li>)}</ul>
-              : <Empty title="공지가 없습니다" />}
-          </Card>
-          <Card title="포인트·배지">
-            <div className="stat"><span className="value">Lv.{d.points.level}</span><span className="sub">{d.points.points}P{d.points.next_level_at && ` · 다음 레벨까지 ${d.points.next_level_at - d.points.points}P`}</span></div>
-            <div className="row" style={{ marginTop: 8 }}>{d.points.badges.map((b) => <span key={b.key} className="badge brand" title={b.description}>🏅 {b.name}</span>)}</div>
-          </Card>
-        </div>
+        {side.length > 0 && <div className="stack">{side}</div>}
       </div>
     </Page>
   );

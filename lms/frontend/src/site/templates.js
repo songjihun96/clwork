@@ -74,6 +74,7 @@ export const TEMPLATES = [
   },
   {
     key: "blank", name: "빈 페이지", desc: "블록 하나 없이 직접 처음부터", theme: null,
+    hidden: true,  // 2026-11-22 잠시 숨김(보완 뒤 공개)
     data: () => ({ root: { props: { title: "홈" } }, content: [] }),
   },
 ];

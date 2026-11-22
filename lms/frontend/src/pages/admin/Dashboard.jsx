@@ -6,8 +6,15 @@ import { Card, DataTable, Empty, ErrorBox, Loading, Page, Progress, Stat, Status
 import { api, download, qs } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { dt, hms, num, pct, rel } from "../../lib/format";
+import { InstructorHome } from "./InstructorHome";
 
+// 강사 기관(연회비)은 '강사 홈', 계약 기관은 기존 학습 통계 대시보드
 export function Dashboard() {
+  const { tenant } = useAuth();
+  return tenant?.billing ? <InstructorHome /> : <StatsDashboard />;
+}
+
+function StatsDashboard() {
   const { can, tenant } = useAuth();
   const ov = useAsync(() => (can("analytics.read") ? api.get("/api/admin/analytics/overview") : Promise.resolve(null)), []);
   const tr = useAsync(() => (can("analytics.read") ? api.get("/api/admin/analytics/trends?months=6") : Promise.resolve(null)), []);
