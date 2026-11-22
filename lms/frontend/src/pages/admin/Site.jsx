@@ -60,7 +60,7 @@ function WizardForm({ a, setA }) {
   );
 }
 
-function NewPage({ home, onClose, onMade }) {
+function NewPage({ home, aiReady, onClose, onMade }) {
   const [mode, setMode] = useState(home ? "wizard" : "template");
   const [tpl, setTpl] = useState("launch");
   const [f, setF] = useState({ title: home ? "홈" : "", slug: home ? "home" : "", in_menu: true });
@@ -95,8 +95,9 @@ function NewPage({ home, onClose, onMade }) {
         {busy ? (mode === "ai" ? "AI 가 쓰는 중… (30초쯤)" : "만드는 중…") : "만들고 편집"}</button></>}>
       {err && <div className="alert bad" role="alert">{err}</div>}
       <div className="sb-modes" role="tablist">
-        {[["wizard", "도우미로 만들기", "몇 가지만 답하면 완성"], ["ai", "AI로 만들기", "말로 설명하면 글을 써 줌"], ["template", "템플릿 고르기", "디자인 골라 시작"]].map(([k, t, d]) => (
-          <button key={k} type="button" role="tab" aria-selected={mode === k} className={mode === k ? "on" : ""} onClick={() => setMode(k)}><b>{t}</b><span>{d}</span></button>))}
+        {[["wizard", "도우미로 만들기", "몇 가지만 답하면 완성"], ["ai", "AI로 만들기", aiReady ? "말로 설명하면 글을 써 줌" : "준비 중이에요"], ["template", "템플릿 고르기", "디자인 골라 시작"]].map(([k, t, d]) => (
+          <button key={k} type="button" role="tab" aria-selected={mode === k} className={mode === k ? "on" : ""} disabled={k === "ai" && !aiReady}
+            title={k === "ai" && !aiReady ? "AI 기능이 아직 연결되지 않았습니다" : undefined} onClick={() => setMode(k)}><b>{t}</b><span>{d}</span></button>))}
       </div>
       {mode === "wizard" && <WizardForm a={ans} setA={setAns} />}
       {mode === "ai" && (
@@ -218,7 +219,7 @@ export function Site() {
       </Card>
       <div className="mt"><ThemeCard theme={{ ...DEFAULT_THEME, ...(data.theme || {}) }} enabled={data.enabled} onSaved={reload} /></div>
       <div className="mt"><LayoutCard layout={data.layout || { header_style: "solid", socials: {} }} enabled={data.enabled} onSaved={reload} /></div>
-      {form && <NewPage home={form.home} onClose={() => setForm(null)} onMade={edit} />}
+      {form && <NewPage home={form.home} aiReady={data.ai_ready} onClose={() => setForm(null)} onMade={edit} />}
       {hist && <Versions page={hist} onClose={() => setHist(null)} onRestored={reload} />}
     </Page>
   );

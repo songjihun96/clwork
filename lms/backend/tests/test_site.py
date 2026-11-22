@@ -264,3 +264,24 @@ def test_ai_draft(client, monkeypatch):
         assert r.status_code == 400 and r.json()["error"]["code"] == "ai_daily_limit"
     finally:
         ai.set_test_provider(None)
+
+
+def test_env_comment_only_value_is_empty(monkeypatch):
+    # "KEY=    # 설명" 줄은 dotenv 가 "# 설명" 을 값으로 넘긴다 → 빈 값으로 읽어야 한다(운영에서 설명을 API 키로 쓴 사고).
+    from app.core.config import _env
+    monkeypatch.setenv("X_ONLY_COMMENT", "# 음성 인식은 OpenAI 만")
+    monkeypatch.setenv("X_VALUE_COMMENT", "abc   # 설명")
+    monkeypatch.setenv("X_HASH_INSIDE", "sk-a#b")
+    assert _env("X_ONLY_COMMENT") == "" and _env("X_VALUE_COMMENT") == "abc" and _env("X_HASH_INSIDE") == "sk-a#b"
+
+
+def test_ai_draft_without_provider(client, monkeypatch):
+    from app.core import config
+    from app.services import ai
+    ai.set_test_provider(None)
+    monkeypatch.setattr(config, "ANTHROPIC_API_KEY", "")
+    monkeypatch.setattr(config, "OPENAI_API_KEY", "")
+    slug, adm = _instructor(client)
+    assert adm.get("/api/admin/site").json()["ai_ready"] is False
+    r = adm.post("/api/admin/site/ai-draft", json={"prompt": "코딩 초보자를 위한 기초 강의입니다"})
+    assert r.status_code == 400 and "도우미로 만들기" in r.text

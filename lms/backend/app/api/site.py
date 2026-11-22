@@ -121,7 +121,12 @@ def admin_site(p: Principal = Depends(require("tenant.settings")), db: Session =
     return {"enabled": svc.enabled(db, t), "instructor": bool(t.plan_id), "theme": svc.theme_of(t), "layout": svc.layout_of(t),
             "addon": {"key": addon.key, "name": addon.name, "annual_price": addon.annual_price} if addon else None,
             "pages": [_page_out(x) for x in db.scalars(select(SitePage).order_by(SitePage.sort, SitePage.id))],
-            "max_pages": svc.MAX_PAGES}
+            "max_pages": svc.MAX_PAGES, "ai_ready": _ai_ready(db, t)}
+
+
+def _ai_ready(db, t) -> bool:
+    from ..services import ai
+    return ai.check_allowed(db, t, "site_page") is None
 
 
 class NewPageIn(BaseModel):
@@ -426,6 +431,11 @@ def ai_draft(body: AIDraftIn, p: Principal = Depends(require("tenant.settings"))
     from ..services import ai
     t = db.info["tenant"]
     svc.require_enabled(db, t)
+    why = ai.check_allowed(db, t, "site_page")
+    if why:
+        if "제공자" in why:
+            why = "AI 기능이 아직 연결되지 않았습니다. '도우미로 만들기'로 만들어 주세요."
+        raise bad_request(why, "ai_unavailable")
     since = utcnow() - timedelta(days=1)
     used = db.scalar(select(func.count()).select_from(AuditLog).where(AuditLog.tenant_id == t.id, AuditLog.action == "site.ai_draft", AuditLog.created_at >= since)) or 0
     if used >= AI_DRAFTS_PER_DAY:

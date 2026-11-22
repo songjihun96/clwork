@@ -8,6 +8,7 @@ SECRET_KEY 가 없거나 개발용 값이면 서버가 시작하지 않는다.
 """
 
 import os
+import re
 import secrets
 from pathlib import Path
 
@@ -31,9 +32,13 @@ def _site_defaults() -> None:
 _site_defaults()
 
 
+_COMMENT = re.compile(r"(?:^|\s)#")
+
+
 def _env(name: str, default: str = "") -> str:
-    # .env 에 "값  # 설명" 처럼 적어도 설명은 버린다.
-    return (os.getenv(name, default) or "").split(" #", 1)[0].strip()
+    # .env 에 "값  # 설명" 처럼 적어도 설명은 버린다. "KEY=    # 설명"(값 없음)은 dotenv 가
+    # 앞 공백을 지우고 "# 설명" 을 값으로 넘기므로, 맨 앞의 # 도 설명으로 본다(2026-11-22 운영 키 오인 사고).
+    return _COMMENT.split(os.getenv(name, default) or "", maxsplit=1)[0].strip()
 
 
 def _int(name: str, default: int) -> int:
