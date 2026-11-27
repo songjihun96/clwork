@@ -3,13 +3,9 @@ import { useNavigate } from "react-router-dom";
 import { api, PLAN_LABEL } from "../api";
 import SchoolDetailView from "../components/SchoolDetailView";
 import { useSeo } from "../seo";
+import { categoryIcon } from "../categoryIcon";
 import CareerChat from "../components/CareerChat";
 import CareerChatExport from "../components/CareerChatReport";
-
-const CATEGORY_ICONS = {
-  특성화고: "🏫", 마이스터고: "⚙️", 과학고: "🔬", 외국어고: "🌐",
-  국제고: "🌏", 예술고: "🎨", 체육고: "🏅", 자율고: "📘", 일반고: "🎓",
-};
 
 const AXIS_COLOR = {
   TECH: "#f2603f",
@@ -22,7 +18,7 @@ const AXIS_COLOR = {
 
 // 단계: intro(위치·통학) -> quiz(문항) -> result(결과)
 export default function Quiz() {
-  useSeo({ title: "진로 적성 검사", description: "간단한 진로 적성 검사로 나에게 맞는 특성화고 계열과 학교를 추천받으세요.", path: "/quiz" });
+  useSeo({ title: "진로 적성 검사", description: "간단한 진로 적성 검사로 나에게 맞는 직업계고(특성화고·마이스터고) 계열과 학교를 추천받으세요.", path: "/quiz" });
   const navigate = useNavigate();
   const [stage, setStage] = useState("intro");
   const [meta, setMeta] = useState(null);
@@ -238,7 +234,7 @@ function Intro({ meta, location, setLocation, addressSearchAvailable, commute, s
 
         {location ? (
           <div className="notice notice-ok" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-            <span>📍 {location.label} 기준으로 추천합니다</span>
+            <span><span className="msi" aria-hidden="true" style={{ fontSize: 18, verticalAlign: "-4px", marginRight: 4 }}>location_on</span>{location.label} 기준으로 추천합니다</span>
             <button className="btn btn-ghost btn-sm" onClick={() => setLocation(null)}>바꾸기</button>
           </div>
         ) : (
@@ -274,7 +270,7 @@ function Intro({ meta, location, setLocation, addressSearchAvailable, commute, s
 
             {/* 현재 위치 */}
             <button className="btn btn-ghost" onClick={useCurrentLocation} disabled={gpsBusy} style={{ width: "100%" }}>
-              {gpsBusy ? "위치 확인 중…" : "📍 현재 위치 사용하기"}
+              {gpsBusy ? "위치 확인 중…" : <><span className="msi" aria-hidden="true" style={{ fontSize: 18, verticalAlign: "-4px", marginRight: 4 }}>my_location</span>현재 위치 사용하기</>}
             </button>
           </div>
         )}
@@ -440,7 +436,7 @@ function Result({ result, cardRef, onSaveImage, onRestart, onOpenSchool, navigat
 
       {result.quality && result.quality.reliable === false && (
         <div className="notice notice-error" style={{ marginBottom: 14 }}>
-          ⚠️ {result.quality.note} 다시 하기를 눌러 조금 더 신중하게 답해보세요.
+          <span className="msi" aria-hidden="true" style={{ fontSize: 18, verticalAlign: "-4px", marginRight: 4 }}>warning</span>{result.quality.note} 다시 하기를 눌러 조금 더 신중하게 답해보세요.
         </div>
       )}
 
@@ -551,7 +547,7 @@ function Result({ result, cardRef, onSaveImage, onRestart, onOpenSchool, navigat
                 <button type="button" data-html2canvas-ignore="true"
                   className="btn btn-sm" style={{ marginTop: 10 }}
                   onClick={() => setChatGroup(d.label)}>
-                  💬 이 직업들, AI에게 물어보기
+                  <span className="msi" aria-hidden="true" style={{ fontSize: 17, verticalAlign: "-4px", marginRight: 4 }}>chat</span>이 직업들, AI에게 물어보기
                 </button>
               </div>
             ))}
@@ -588,7 +584,7 @@ function Result({ result, cardRef, onSaveImage, onRestart, onOpenSchool, navigat
             {result.schools.map((s) => (
               <button key={s.id} className={`school-card plan-${s.plan}`} onClick={() => onOpenSchool(s.id)}>
                 <div className="card-photo">
-                  {CATEGORY_ICONS[s.category] || "🏫"}
+                  <span className="msi" aria-hidden="true">{categoryIcon(s.category)}</span>
                   <span className="card-photo-badge">{s.category}</span>
                 </div>
                 <div className="card-main">

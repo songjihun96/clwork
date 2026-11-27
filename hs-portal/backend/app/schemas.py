@@ -39,6 +39,10 @@ def youtube_video_id(url: str) -> str:
     return cand if _YT_ID_RE.match(cand) else ""
 
 
+# 학교 소개 영상(유튜브) 최대 개수. 학교 관리 화면·저장 검사·상세 화면이 모두 이 값을 따른다.
+MAX_SCHOOL_VIDEOS = 10
+
+
 def youtube_videos(raw: str) -> List[dict]:
     """저장된 줄바꿈 목록을 화면에서 바로 쓸 수 있는 꼴로 바꾼다."""
     out = []
@@ -53,7 +57,7 @@ def youtube_videos(raw: str) -> List[dict]:
             "embed_url": f"https://www.youtube-nocookie.com/embed/{vid}",
             "thumbnail": f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
         })
-        if len(out) == 4:
+        if len(out) == MAX_SCHOOL_VIDEOS:
             break
     return out
 
@@ -228,7 +232,7 @@ class SchoolProfileUpdate(BaseModel):
     departments: Optional[str] = None
     facilities: Optional[str] = None
     admission_info: Optional[str] = None      # 화면 표기: '학교 상세 안내'
-    youtube_urls: Optional[str] = None        # 줄바꿈으로 구분, 최대 4개
+    youtube_urls: Optional[str] = None        # 줄바꿈으로 구분, 최대 10개
     inquiry_notify_email: Optional[str] = None   # 문의 알림 받을 주소(비우면 끔)
     employment_rate: Optional[float] = None
     student_count: Optional[int] = None
@@ -253,7 +257,7 @@ class SchoolProfileUpdate(BaseModel):
     @field_validator("youtube_urls")
     @classmethod
     def check_youtube(cls, v: Optional[str]) -> Optional[str]:
-        """유튜브 주소만, 최대 3개까지 받는다.
+        """유튜브 주소만, 최대 MAX_SCHOOL_VIDEOS(10)개까지 받는다.
 
         상세 페이지에서 iframe 으로 그대로 트는 값이라, 여기서 막지 않으면
         아무 사이트나 학교 페이지 안에 끼워 넣을 수 있게 된다.
@@ -261,8 +265,8 @@ class SchoolProfileUpdate(BaseModel):
         if v is None:
             return v
         lines = [x.strip() for x in v.replace(",", "\n").splitlines() if x.strip()]
-        if len(lines) > 4:
-            raise ValueError("영상은 최대 4개까지 등록할 수 있습니다.")
+        if len(lines) > MAX_SCHOOL_VIDEOS:
+            raise ValueError(f"영상은 최대 {MAX_SCHOOL_VIDEOS}개까지 등록할 수 있습니다.")
         clean = []
         for line in lines:
             if not youtube_video_id(line):
@@ -770,6 +774,17 @@ class ChangePhoneIn(BaseModel):
     current_password: str
     new_phone: str = Field(min_length=10, max_length=30)
     phone_verification_token: str = Field(min_length=1)
+
+
+class EmailChangeSendIn(BaseModel):
+    """가입 이메일 변경 1단계: 현재 비밀번호 확인 + 새 주소로 인증코드 발송."""
+    current_password: str
+    new_email: EmailStr
+
+
+class EmailChangeConfirmIn(BaseModel):
+    """가입 이메일 변경 2단계: 새 주소로 받은 6자리 코드."""
+    code: str = Field(min_length=6, max_length=6)
 
 
 class FloatingButtonIn(BaseModel):

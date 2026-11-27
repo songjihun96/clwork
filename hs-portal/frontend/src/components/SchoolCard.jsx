@@ -1,9 +1,6 @@
 import { PLAN_LABEL } from "../api";
-
-const CATEGORY_ICONS = {
-  특성화고: "🏫", 마이스터고: "⚙️", 과학고: "🔬", 외국어고: "🌐",
-  국제고: "🌏", 예술고: "🎨", 체육고: "🏅", 자율고: "📘", 일반고: "🎓",
-};
+import { categoryIcon } from "../categoryIcon";
+import Icon from "../Icon";
 
 export function PlanBadge({ plan, visible = true }) {
   // 플랜 마크는 내부용(관리자·학교계정)에게만 노출한다.
@@ -27,7 +24,7 @@ export function QuickInquiryBadge({ available }) {
   if (available) {
     return (
       <span className="badge badge-quick" title="학교가 답변을 등록하면 이메일로 받아보실 수 있습니다">
-        ⚡ 빠른 문의 가능
+        <span className="msi" aria-hidden="true" style={{ fontSize: 14, verticalAlign: "-2px", marginRight: 2 }}>bolt</span>빠른 문의 가능
       </span>
     );
   }
@@ -51,7 +48,7 @@ export default function SchoolCard({ school, onOpen, onToggleFavorite, showFavor
   return (
     <div className={`school-card ${planClass}`} onClick={() => onOpen(school.id)}>
       <div className="card-photo" style={school.hero_image ? { backgroundImage: `url(${school.hero_image})` } : undefined}>
-        {!school.hero_image && (CATEGORY_ICONS[school.category] || "🏫")}
+        {!school.hero_image && <span className="msi" aria-hidden="true">{categoryIcon(school.category)}</span>}
         <span className="card-photo-badge">{school.category}</span>
         {showFavorite && (
           <button
@@ -62,7 +59,7 @@ export default function SchoolCard({ school, onOpen, onToggleFavorite, showFavor
               onToggleFavorite(school);
             }}
           >
-            {school.is_favorite ? "★" : "☆"}
+            <Icon name="star" size={20} filled={!!school.is_favorite} />
           </button>
         )}
       </div>

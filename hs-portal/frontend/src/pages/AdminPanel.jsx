@@ -8,6 +8,7 @@ import { kstDate } from "../components/NoticeSettings";
 import { ApplicationsPanel } from "./AdminApplications";
 import { api, PLAN_LABEL, ROLE_LABEL } from "../api";
 import { errMsg, okMsg, toast } from "../toast";
+import AdminDevInquiries from "../components/AdminDevInquiries";
 
 const PLAN_COLORS = { 무료: "#b6c0c8", 베이직: "#6ba3d6", 프리미엄: "#7b61c7", 플래티넘: "#ffc53d" };
 
@@ -658,7 +659,7 @@ function ArticleManageTab() {
                   {/* 모바일에서는 말줄임보다 줄바꿈이 낫다. 한글 제목은 잘리면 알아볼 수 없다. */}
                   <div style={{ fontSize: 13.5, fontWeight: 600, overflowWrap: "anywhere" }}>{a.title}</div>
                   <div style={{ fontSize: 12, color: "var(--steel-light)", overflowWrap: "anywhere" }}>
-                    {a.school_name ? `🏫 ${a.school_name}` : "미연결"} · {a.source === "manual" ? "직접등록" : "자동수집"}
+                    {a.school_name ? <><span className="msi" aria-hidden="true" style={{ fontSize: 14, verticalAlign: "-2px", marginRight: 2 }}>school</span>{a.school_name}</> : "미연결"} · {a.source === "manual" ? "직접등록" : "자동수집"}
                     {a.published_at ? ` · ${a.published_at}` : ""}
                   </div>
                 </div>
@@ -881,9 +882,9 @@ function SchoolManageTab() {
               <span style={{ flex: 1, fontWeight: 500 }}>
                 {c.category}
                 <span style={{ color: "var(--steel-light)", fontSize: 12.5, marginLeft: 6 }}>
-                  {c.visible
+                  {c.hidden === 0
                     ? `${c.count}개 노출 중`
-                    : c.hidden === c.count
+                    : c.shown === 0
                     ? `${c.count}개 전체 숨김`
                     : `${c.shown}개 노출 · ${c.hidden}개 숨김`}
                 </span>
@@ -1223,6 +1224,72 @@ function SchoolRegionEmployers({ detail, onSaved, setMsg }) {
   );
 }
 
+// UTC ISO 시각 → 한국 시각 "YYYY-MM-DD HH:MM"
+function kstDateTime(iso) {
+  if (!iso) return "";
+  const d = new Date(/Z|[+-]\d\d:\d\d$/.test(iso) ? iso : `${iso}Z`);
+  const k = new Date(d.getTime() + 9 * 3600 * 1000).toISOString();
+  return `${k.slice(0, 10)} ${k.slice(11, 16)}`;
+}
+
+const SUSPEND_PRESETS = [["1", "1일"], ["3", "3일"], ["7", "7일"], ["30", "30일"], ["date", "날짜 고르기"], ["forever", "무기한"]];
+
+// 운영자 계정 정지(2026-11-24): 기간·사유를 정한다. UDJ·기록해·준비해 모두 막히고, 기간이 끝나면 저절로 풀린다.
+function SuspendForm({ user, onCancel, onDone }) {
+  const [kind, setKind] = useState("7");
+  const [until, setUntil] = useState("");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const tomorrow = new Date(Date.now() + 9 * 3600 * 1000 + 86400000).toISOString().slice(0, 10);
+  const submit = async () => {
+    setErr("");
+    let body;
+    if (kind === "forever") body = { indefinite: true };
+    else if (kind === "date") {
+      if (!until) return setErr("정지가 끝나는 날을 골라 주세요.");
+      body = { until };
+    } else body = { days: Number(kind) };
+    const label = kind === "forever" ? "무기한" : kind === "date" ? `${until}까지` : `${kind}일 동안`;
+    if (!window.confirm(`${user.name} 계정을 ${label} 정지할까요?\n우리동네 직업계고·기록해·준비해 모두 로그인할 수 없어요.`)) return;
+    setBusy(true);
+    try { await api.suspendUser(user.id, { ...body, reason: reason.trim() }); onDone(); }
+    catch (e) { setErr(e.message); }
+    setBusy(false);
+  };
+  return (
+    <div style={{ display: "grid", gap: 10, padding: "6px 0" }}>
+      <div style={{ fontWeight: 600 }}>{user.name} 계정 정지</div>
+      <div role="radiogroup" aria-label="정지 기간" style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+        {SUSPEND_PRESETS.map(([v, l]) => (
+          <label key={v} className={`btn btn-sm ${kind === v ? "btn-signal" : "btn-ghost"}`} style={{ cursor: "pointer" }}>
+            <input type="radio" name={`susp-${user.id}`} value={v} checked={kind === v} onChange={() => setKind(v)}
+              style={{ position: "absolute", opacity: 0, width: 1, height: 1 }} />
+            {l}
+          </label>
+        ))}
+        {kind === "date" ? (
+          <input className="input" type="date" min={tomorrow} value={until} aria-label="정지 끝나는 날"
+            onChange={(e) => setUntil(e.target.value)} style={{ width: "auto" }} />
+        ) : null}
+      </div>
+      <div className="field" style={{ margin: 0 }}>
+        <label className="label" htmlFor={`suspReason-${user.id}`}>사유 <span style={{ fontWeight: 400, color: "var(--steel-light)" }}>(선택 · 로그인할 때 본인에게 보여요)</span></label>
+        <input id={`suspReason-${user.id}`} className="input" maxLength={200} value={reason}
+          placeholder="예: 게시판 욕설 신고 누적" onChange={(e) => setReason(e.target.value)} />
+      </div>
+      <div style={{ fontSize: 12.5, color: "var(--steel)" }}>
+        {kind === "forever" ? "직접 풀 때까지 막혀요." : "기간이 끝나면 저절로 풀려요."} 기록해·준비해에 로그인해 있던 사람도 5분 안에 로그아웃돼요.
+      </div>
+      {err ? <div className="notice notice-error">{err}</div> : null}
+      <div style={{ display: "flex", gap: 6 }}>
+        <button className="btn btn-signal btn-sm" disabled={busy} onClick={submit}>{busy ? "정지하는 중…" : "정지하기"}</button>
+        <button className="btn btn-ghost btn-sm" onClick={onCancel}>취소</button>
+      </div>
+    </div>
+  );
+}
+
 function AccountsTab({ users, reload }) {
   const [form, setForm] = useState({ email: "", password: "", name: "", school_id: "" });
   const [search, setSearch] = useState("");
@@ -1232,6 +1299,7 @@ function AccountsTab({ users, reload }) {
 
   // 계정 검색(개인정보 보호: 검색해야만 학생·학교 계정이 보인다)
   const [acctQuery, setAcctQuery] = useState("");
+  const [suspending, setSuspending] = useState(null);   // 정지 칸을 연 계정 id(2026-11-24)
   const [acctResults, setAcctResults] = useState(users);
   const [searched, setSearched] = useState(false);
 
@@ -1388,13 +1456,26 @@ function AccountsTab({ users, reload }) {
             <tr><th>이름</th><th>이메일</th><th>연락처</th><th>구분</th><th>연결 학교</th><th>가입일</th><th></th></tr>
           </thead>
           <tbody>
-            {acctResults.map((u) => (
-              <tr key={u.id} style={{ opacity: u.is_active ? 1 : 0.45 }}>
+            {acctResults.map((u) => {
+              const blocked = !u.is_active || !!u.suspended_until;
+              const refresh = () => (searched ? searchAccounts() : reload());
+              return (
+              <Fragment key={u.id}>
+              <tr style={{ opacity: blocked ? 0.6 : 1 }}>
                 <td style={{ fontWeight: 600 }}>{u.name}</td>
                 <td style={{ fontFamily: "var(--font-mono)", fontSize: 12 }}>{u.email}</td>
                 <td style={{ fontSize: 12.5 }}>{u.phone || "—"}</td>
                 <td><span className="badge">{ROLE_LABEL[u.role]}</span></td>
-                <td>{u.school_name || "—"}</td>
+                <td>{u.school_name || "—"}
+                  {blocked ? (
+                    <div style={{ marginTop: 4 }}>
+                      <span className="badge" style={{ background: "var(--alert)", color: "#fff" }}>
+                        {u.suspended_until ? `${kstDateTime(u.suspended_until)}까지 정지` : "무기한 정지"}
+                      </span>
+                      {u.suspend_reason ? <div style={{ fontSize: 12, color: "var(--steel)", marginTop: 2 }}>사유: {u.suspend_reason}</div> : null}
+                    </div>
+                  ) : null}
+                </td>
                 <td>{u.created_at.slice(0, 10)}</td>
                 <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
                   {u.role !== "admin" && (
@@ -1411,19 +1492,33 @@ function AccountsTab({ users, reload }) {
                         }}>
                         비번 초기화
                       </button>
-                      <button className="btn btn-ghost btn-sm"
-                        onClick={async () => {
-                          await api.toggleUser(u.id, !u.is_active);
-                          // 검색 상태면 재검색, 아니면 목록 새로고침
-                          if (searched) searchAccounts(); else reload();
-                        }}>
-                        {u.is_active ? "정지" : "해제"}
-                      </button>
+                      {blocked ? (
+                        <button className="btn btn-ghost btn-sm"
+                          onClick={async () => {
+                            if (!window.confirm(`${u.name} 계정의 정지를 풀까요? 바로 다시 로그인할 수 있어요.`)) return;
+                            try { await api.unsuspendUser(u.id); refresh(); } catch (e) { alert(e.message); }
+                          }}>
+                          정지 풀기
+                        </button>
+                      ) : (
+                        <button className="btn btn-ghost btn-sm" aria-expanded={suspending === u.id}
+                          onClick={() => setSuspending(suspending === u.id ? null : u.id)}>
+                          정지
+                        </button>
+                      )}
                     </>
                   )}
                 </td>
               </tr>
-            ))}
+              {suspending === u.id && !blocked ? (
+                <tr><td colSpan={7}>
+                  <SuspendForm user={u} onCancel={() => setSuspending(null)}
+                    onDone={() => { setSuspending(null); refresh(); }} />
+                </td></tr>
+              ) : null}
+              </Fragment>
+              );
+            })}
           </tbody>
         </table>
         )}
@@ -1449,7 +1544,7 @@ function StatsTab({ stats }) {
     <div style={{ display: "grid", gap: 16 }}>
       <div style={{ display: "flex", justifyContent: "flex-end", flexWrap: "wrap" }}>
         <button className="btn btn-ghost btn-sm" onClick={download} disabled={downloading}>
-          {downloading ? "생성 중…" : "⬇ 현황 리포트 (CSV)"}
+          {downloading ? "생성 중…" : <><span className="msi" aria-hidden="true" style={{ fontSize: 17, verticalAlign: "-4px", marginRight: 4 }}>download</span>현황 리포트 (CSV)</>}
         </button>
       </div>
       <div className="stat-grid">
@@ -1831,8 +1926,11 @@ export default function AdminPanel() {
         <button className={`tab ${tab === "scaccounts" ? "active" : ""}`} onClick={() => setTab("scaccounts")}>학교 계정</button>
         <button className={`tab ${tab === "notices" ? "active" : ""}`} onClick={() => setTab("notices")}>공지 관리</button>
         <button className={`tab ${tab === "vocnotices" ? "active" : ""}`} onClick={() => setTab("vocnotices")}>우리동네직업계고 공지</button>
+        <button className={`tab ${tab === "devinq" ? "active" : ""}`} onClick={() => setTab("devinq")}>개발자에게 보내기</button>
         <button className={`tab ${tab === "apply" ? "active" : ""}`} onClick={() => setTab("apply")}>신청 관리</button>
         <button className={`tab ${tab === "special" ? "active" : ""}`} onClick={() => setTab("special")}>특강 관리</button>
+        {/* 대학·순위·진학 실적 검토는 화면이 커서 따로 둔다(주소로 바로 열 수 있게). */}
+        <Link className="tab" to="/admin/universities">대학·진학 데이터 →</Link>
       </div>
 
       {tab === "screq" && <SchoolRequestsTab onCount={setReqPending} />}
@@ -1859,6 +1957,7 @@ export default function AdminPanel() {
         </div>
       )}
       {tab === "vocnotices" && <NoticeManager kind="vocational" />}
+      {tab === "devinq" && <AdminDevInquiries />}
       {tab === "scaccounts" && <SchoolAccountsTab />}
     </div>
   );

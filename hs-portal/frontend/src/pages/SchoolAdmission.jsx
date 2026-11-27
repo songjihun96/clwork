@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from "reac
 import { api } from "../api";
 import { useSeo } from "../seo";
 import { BarList, Donut, RankList, TrendChart, pct } from "../components/AdmissionCharts";
+import UniversityCard from "../components/UniversityCard";
 
 /** 학교 취업/진학 정보 공개 페이지 (플래티넘 학교가 공개한 경우만 열린다).
  *  [진학 정보] [취업 정보] [주요 취업처] 세 갈래로 나눠 보여 준다.
@@ -162,6 +163,8 @@ export default function SchoolAdmission() {
             </div>
           </div>
 
+          <UniversityCards schoolId={id} year={data.selected_year} />
+
           {vocational && (
             <div className="panel">
               <Donut title="진학 계열 (고교 전공 기준)" empty="동일·비동일 계열이 입력되지 않았습니다."
@@ -219,6 +222,43 @@ export default function SchoolAdmission() {
         {data.last_updated && <p>데이터 최종 수정일 {fmtDate(data.last_updated)}</p>}
       </div>
     </div>
+  );
+}
+
+/** 진학 대학 카드. 학교가 공개한 연도의 대학별 인원(집계)과, 대학 정보가 연결된 경우
+ *  대학 로고·출처가 확인된 공식 순위를 함께 보여 준다. 실패해도 위 통계는 그대로 보인다. */
+function UniversityCards({ schoolId, year }) {
+  const [d, setD] = useState(null);
+  const [err, setErr] = useState("");
+  const [all, setAll] = useState(false);
+  useEffect(() => {
+    setErr("");
+    api.schoolAdmissionUniversities(schoolId, year).then(setD).catch((e) => setErr(e.message));
+  }, [schoolId, year]);
+  if (err) return <div className="panel"><p className="adm-empty">진학 대학 정보를 불러오지 못했습니다. {err}</p></div>;
+  if (!d) return <div className="panel"><p className="adm-empty">진학 대학을 불러오는 중…</p></div>;
+  if (d.cards.length === 0) return null;
+  const yl = d.selected_years.length > 1 ? `${d.selected_years.join("·")}년` : `${d.selected_years[0]}년`;
+  const shown = all ? d.cards : d.cards.slice(0, 9);
+  return (
+    <section className="panel" aria-labelledby="adm-univ-cards">
+      <h4 className="adm-chart-title" id="adm-univ-cards">진학 대학 ({d.cards.length}곳)</h4>
+      <p className="adm-note" style={{ marginTop: 0 }}>
+        카드를 누르면 대학 정보와 우리 학교의 연도별 진학 실적을 볼 수 있습니다.
+        <b> 공식 순위</b>는 출처가 확인된 자료만 싣고, <b>우리 학교 진학</b> 인원은 학교가 직접 입력한 집계입니다.
+      </p>
+      <div className="univ-grid">
+        {shown.map((c, i) => (
+          <UniversityCard key={c.university.id || `n${i}`} card={c} schoolId={schoolId} yearLabel={yl} />
+        ))}
+      </div>
+      {d.cards.length > 9 && (
+        <button className="btn btn-ghost btn-sm" style={{ marginTop: 12 }} onClick={() => setAll((v) => !v)}>
+          {all ? "접기" : `${d.cards.length - 9}곳 더 보기`}
+        </button>
+      )}
+      <p className="adm-note">※ {d.ranking_notice}</p>
+    </section>
   );
 }
 

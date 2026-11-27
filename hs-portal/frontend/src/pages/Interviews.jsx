@@ -86,7 +86,7 @@ export default function Interviews() {
 
       {!user && (
         <div className="notice notice-info iv-members-note">
-          <span>🔒 인터뷰 영상은 <b>회원만</b> 볼 수 있어요. 가입은 무료예요.</span>
+          <span><span className="msi" aria-hidden="true" style={{ fontSize: 18, verticalAlign: "-4px", marginRight: 4 }}>lock</span>인터뷰 영상은 <b>회원만</b> 볼 수 있어요. 가입은 무료예요.</span>
           <span style={{ display: "flex", gap: 6 }}>
             <Link className="btn btn-signal btn-sm" to={`/signup?next=${next}`}>무료 회원가입</Link>
             <Link className="btn btn-ghost btn-sm" to={`/login?next=${next}`}>로그인</Link>

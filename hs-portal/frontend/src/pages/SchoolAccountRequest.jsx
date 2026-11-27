@@ -29,7 +29,7 @@ export default function SchoolAccountRequest() {
 
   useSeo({
     title: "학교 계정 신청",
-    description: "직업계고·특성화고 선생님을 위한 학교 계정 발급 신청. 담당자 확인 전화 후 계정을 보내드립니다.",
+    description: "직업계고(특성화고·마이스터고) 선생님을 위한 학교 계정 발급 신청. 담당자 확인 전화 후 계정을 보내드립니다.",
     path: "/school-account-request",
   });
 
@@ -88,7 +88,7 @@ export default function SchoolAccountRequest() {
       <form onSubmit={submit} style={{ display: "grid", gap: 14, marginTop: 20 }}>
         <fieldset className="level-pick">
           <legend className="label">학교 유형</legend>
-          {[["high", "고등학교", "직업계고·특성화고 — 학교 정보·학과·사진, 학교 일정, 문의 답변을 직접 관리합니다."],
+          {[["high", "고등학교", "직업계고(특성화고·마이스터고) — 학교 정보·학과·사진, 학교 일정, 문의 답변을 직접 관리합니다."],
             ["middle", "중학교", "직업계고 진학을 준비하는 중학교 — 직업계고 정보 탐색과 진학 지원 자료를 이용합니다."]]
             .map(([k, label, desc]) => (
               <label key={k} className={`level-opt${f.school_level === k ? " on" : ""}`}>

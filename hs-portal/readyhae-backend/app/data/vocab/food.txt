@@ -1,0 +1,410 @@
+# 조리·제과제빵 계열 영어단어·전공용어(2026-11-13 추가). 운영사 검수 전 초안.
+[words]
+cook | 요리하다, 요리사
+chef | 셰프, 주방장
+kitchen | 주방
+restaurant | 식당
+cafe | 카페
+food | 음식
+meal | 식사
+dish | 요리, 접시
+course | 코스
+appetizer | 전채 요리
+main dish | 주요리
+side dish | 반찬, 곁들임
+soup | 수프, 국
+salad | 샐러드
+sauce | 소스
+dressing | 드레싱
+seasoning | 양념
+spice | 향신료
+herb | 허브
+salt | 소금
+pepper | 후추
+vinegar | 식초
+soy sauce | 간장
+oil | 기름
+olive oil | 올리브유
+garlic | 마늘
+onion | 양파
+ginger | 생강
+green onion | 파
+chili | 고추
+vegetable | 채소
+fruit | 과일
+meat | 고기
+beef | 소고기
+pork | 돼지고기
+chicken | 닭고기
+lamb | 양고기
+fish | 생선
+seafood | 해산물
+shrimp | 새우
+egg | 달걀
+yolk | 노른자
+egg white | 흰자
+milk | 우유
+cream | 크림
+whipped cream | 휘핑크림
+cheese | 치즈
+rice | 쌀, 밥
+noodle | 국수, 면
+bread | 빵
+grain | 곡물
+bean | 콩
+tofu | 두부
+nut | 견과류
+almond | 아몬드
+chocolate | 초콜릿
+cocoa | 코코아
+vanilla | 바닐라
+honey | 꿀
+syrup | 시럽
+jam | 잼
+starch | 전분
+baking powder | 베이킹파우더
+baking soda | 베이킹소다
+gelatin | 젤라틴
+water | 물
+ice | 얼음
+fresh | 신선한
+frozen | 냉동된
+raw | 날것의
+cooked | 익힌
+boil | 끓이다, 삶다
+simmer | 약한 불로 끓이다
+steam | 찌다
+fry | 튀기다, 볶다
+deep-fry | 튀기다
+stir-fry | 볶다
+grill | 굽다(석쇠)
+roast | 굽다(오븐)
+braise | 조리다, 찜하다
+saute | 소테(살짝 볶다)
+blanch | 데치다
+poach | 약한 불에 삶다
+smoke | 훈제하다
+marinate | 재우다
+chop | 다지다, 썰다
+slice | 얇게 썰다
+dice | 깍둑썰기하다
+mince | 곱게 다지다
+peel | 껍질을 벗기다
+grate | 갈다
+whisk | 거품기, 휘젓다
+beat | 세게 젓다
+fold | 섞다(가볍게 접듯이)
+sift | 체로 치다
+melt | 녹이다
+season | 간을 하다
+taste | 맛, 맛보다
+flavor | 풍미
+sweet | 단
+salty | 짠
+sour | 신
+bitter | 쓴
+spicy | 매운
+texture | 식감
+crispy | 바삭한
+tender | 연한
+juicy | 즙이 많은
+golden brown | 노릇노릇한
+knife | 칼
+cutting board | 도마
+pot | 냄비
+pan | 팬
+frying pan | 프라이팬
+wok | 웍
+ladle | 국자
+spatula | 주걱
+tongs | 집게
+bowl | 볼, 그릇
+mixing bowl | 믹싱 볼
+measuring cup | 계량컵
+measuring spoon | 계량스푼
+scale | 저울
+thermometer | 온도계
+timer | 타이머
+mixer | 반죽기, 믹서
+blender | 블렌더
+rolling pin | 밀대
+piping bag | 짤주머니
+nozzle | 깍지
+baking tray | 오븐 팬
+mold | 틀
+cake pan | 케이크 틀
+cooling rack | 식힘망
+parchment paper | 유산지
+proofer | 발효기
+refrigerator | 냉장고
+freezer | 냉동고
+stove | 가스레인지
+burner | 화구
+microwave | 전자레인지
+dishwasher | 식기세척기
+sink | 개수대
+apron | 앞치마
+chef hat | 조리모
+pastry | 페이스트리, 제과
+cake | 케이크
+cookie | 쿠키
+pie | 파이
+tart | 타르트
+muffin | 머핀
+croissant | 크루아상
+baguette | 바게트
+sponge cake | 스펀지케이크
+cream puff | 슈크림
+macaron | 마카롱
+pudding | 푸딩
+mousse | 무스
+icing | 아이싱
+frosting | 프로스팅
+decoration | 장식
+topping | 토핑
+filling | 속, 필링
+crust | 껍질, 크러스트
+crumb | 빵 속, 부스러기
+gluten | 글루텐
+proof | 발효시키다
+rise | 부풀다
+shape | 성형하다
+divide | 분할하다
+rest | 휴지시키다
+glaze | 윤기를 내다
+coffee | 커피
+bean roasting | 원두 볶기
+grind | 분쇄하다
+brew | 우려내다, 추출하다
+cappuccino | 카푸치노
+americano | 아메리카노
+tea | 차
+beverage | 음료
+juice | 주스
+smoothie | 스무디
+hygiene | 위생
+sanitation | 위생 관리
+clean | 깨끗한, 청소하다
+wash | 씻다
+sanitize | 소독하다
+contamination | 오염
+bacteria | 세균
+food poisoning | 식중독
+expiration date | 유통기한
+storage | 보관
+label | 라벨
+allergen | 알레르기 유발 물질
+gluten-free | 글루텐 없는
+vegetarian | 채식주의자, 채식의
+vegan | 완전 채식의
+nutrition | 영양
+calorie | 열량
+protein | 단백질
+fat | 지방
+carbohydrate | 탄수화물
+vitamin | 비타민
+mineral | 무기질
+diet | 식단
+portion | 1인분, 양
+serving | 제공량, 서빙
+serve | 내다, 서빙하다
+plate | 접시, 담다
+plating | 플레이팅
+garnish | 고명, 가니시
+table setting | 상차림
+reservation | 예약
+waiter | 웨이터
+service | 서비스
+bill | 계산서
+tip | 팁
+staff | 직원
+team | 팀
+order ticket | 주문서
+prep | 밑 손질
+mise en place | 미장플라스(조리 전 준비)
+cost | 원가
+price | 가격
+profit | 이익
+inventory | 재고
+supplier | 납품 업체
+delivery | 배달, 납품
+catering | 출장 요리
+buffet | 뷔페
+franchise | 프랜차이즈
+hotel | 호텔
+banquet | 연회
+cruise | 크루즈
+Korean food | 한식
+Western food | 양식
+Chinese food | 중식
+Japanese food | 일식
+kimchi | 김치
+fermented | 발효된
+# 학교·직장 공통 단어
+student | 학생
+teacher | 선생님
+school | 학교
+class | 수업, 반
+classroom | 교실
+lesson | 수업, 차시
+subject | 과목
+major | 전공
+homework | 숙제
+assignment | 과제
+exam | 시험
+practical exam | 실기 시험
+written exam | 필기 시험
+grade | 학년, 성적
+score | 점수
+certificate | 자격증, 증명서
+qualification | 자격
+training | 훈련, 연수
+practice | 연습, 실습
+skill | 기술, 능력
+knowledge | 지식
+experience | 경험
+attendance | 출석
+absent | 결석한
+late | 늦은, 지각한
+on time | 제시간에
+uniform | 교복, 작업복
+locker | 사물함
+notice | 공지
+rule | 규칙
+question | 질문
+answer | 대답, 답
+explain | 설명하다
+understand | 이해하다
+remember | 기억하다
+prepare | 준비하다
+finish | 끝내다
+start | 시작하다
+try | 시도하다
+improve | 개선하다, 늘다
+help | 돕다, 도움
+ask | 묻다, 부탁하다
+follow | 따르다
+listen | 듣다
+speak | 말하다
+discuss | 토론하다
+cooperate | 협력하다
+responsible | 책임감 있는
+careful | 조심하는
+honest | 정직한
+diligent | 성실한
+future | 미래
+dream | 꿈
+job interview | 취업 면접
+field training | 현장 실습
+apprenticeship | 도제 교육
+employment | 취업, 고용
+graduate | 졸업하다, 졸업생
+graduation | 졸업
+university | 대학교
+college | 대학
+military service | 병역
+portfolio | 포트폴리오
+self-introduction | 자기소개
+cover letter | 자기소개서
+workplace | 직장
+working hours | 근무 시간
+overtime | 초과 근무
+holiday | 휴일
+vacation | 휴가
+full-time | 정규직의, 전일제의
+part-time | 시간제의
+health | 건강
+[terms]
+조리 | 식재료를 다듬고 익혀 먹기 좋은 음식으로 만드는 일입니다.
+조리 기능사 | 한식·양식·중식·일식·복어 조리 능력을 인정하는 국가 기술 자격입니다.
+제과와 제빵 | 이스트 발효 없이 만드는 과자·케이크가 제과, 이스트로 발효시켜 만드는 빵이 제빵입니다.
+칼질 기본 | 손가락 끝을 안으로 구부려(고양이 손) 칼등에 대고 써는 것이 안전합니다.
+채썰기 | 재료를 얇게 썬 뒤 가늘고 길게 써는 방법입니다.
+다지기 | 재료를 아주 잘게 써는 방법입니다.
+깍둑썰기 | 재료를 주사위 모양으로 써는 방법입니다.
+돌려깎기 | 오이·호박 등을 돌려 가며 껍질 쪽을 얇게 깎아 내는 방법입니다.
+데치기 | 끓는 물에 재료를 잠깐 넣었다 빼는 조리. 색을 살리고 떫은맛을 없앱니다.
+조림 | 간장 등 양념에 재료를 넣고 국물이 줄도록 끓이는 조리입니다.
+찜 | 수증기로 익히거나 양념해 오래 끓여 익히는 조리입니다.
+볶음 | 적은 기름에 센 불로 재료를 빠르게 익히는 조리입니다.
+튀김 | 많은 기름에 재료를 넣어 높은 온도에서 익히는 조리입니다.
+구이 | 불이나 오븐의 열로 재료를 직접 익히는 조리입니다.
+전 | 재료에 밀가루와 달걀을 입혀 기름에 지지는 한식 조리입니다.
+육수 | 고기·뼈·채소·멸치 등을 끓여 우려낸 국물입니다.
+스톡 | 서양 요리의 기본 국물. 뼈·채소를 끓여 만듭니다.
+루 | 버터와 밀가루를 볶은 것. 소스를 걸쭉하게 할 때 씁니다.
+모체 소스 | 서양 요리의 기본 소스 5가지(베샤멜·벨루테·에스파뇰·토마토·홀랜다이즈)입니다.
+유화 | 물과 기름을 고르게 섞어 놓은 상태. 마요네즈가 예입니다.
+마이야르 반응 | 고기를 구울 때 겉이 갈색으로 변하며 맛있는 향이 나는 반응입니다.
+캐러멜화 | 설탕이 높은 온도에서 갈색으로 변하며 단맛과 향이 나는 반응입니다.
+간 맞추기 | 음식의 짠맛을 알맞게 조절하는 일. 조금씩 넣고 맛보며 맞춥니다.
+한식 양념 | 간장·된장·고추장·소금·식초·설탕 등 맛을 내는 재료입니다.
+고명 | 음식 위에 얹어 모양과 색을 살리는 재료(지단·실고추 등)입니다.
+지단 | 달걀의 흰자와 노른자를 따로 얇게 부쳐 썬 고명입니다.
+장류 | 콩을 발효해 만든 간장·된장·고추장 등입니다.
+발효 식품 | 미생물이 작용해 만든 음식. 김치·장류·요구르트·빵 등이 있습니다.
+양식 조리 | 서양 요리. 스톡·소스·스테이크·파스타 등이 기본입니다.
+스테이크 굽기 정도 | 레어·미디엄·웰던 등 고기 속이 익은 정도를 나눈 단계입니다.
+중식 조리 | 센 불과 웍을 써 짧은 시간에 볶고 튀기는 요리가 많습니다.
+일식 조리 | 재료 본연의 맛을 살리고 칼 솜씨와 담음새를 중시하는 요리입니다.
+위생 관리 | 식중독을 막도록 손·도구·재료·작업장을 깨끗하게 관리하는 일입니다.
+HACCP | 식품을 만드는 각 단계의 위험 요소를 미리 찾아 집중 관리하는 위생 관리 제도입니다.
+식중독 | 세균·바이러스·독소가 든 음식을 먹고 생기는 병입니다.
+식중독 예방 3원칙 | 청결(깨끗이), 신속(빨리), 냉각 또는 가열입니다.
+위험 온도 구간 | 세균이 빨리 자라는 약 5~60℃ 구간. 음식을 이 온도에 오래 두지 않습니다.
+교차 오염 방지 | 날고기·생선용과 채소용 칼·도마를 색으로 구분해 씁니다.
+손 씻기 | 비누로 30초 이상 손가락 사이와 손톱 밑까지 씻는 것이 기본입니다.
+선입선출 | 먼저 들어온 재료를 먼저 쓰는 보관 원칙입니다.
+냉장과 냉동 온도 | 냉장은 0~5℃, 냉동은 -18℃ 이하로 보관합니다.
+해동 | 냉동 재료를 녹이는 일. 냉장고에서 천천히 녹이는 것이 안전합니다.
+소비기한 | 표시된 보관 방법을 지키면 먹어도 안전한 기한. 2023년부터 유통기한 대신 씁니다.
+식품 알레르기 표시 | 달걀·우유·밀·땅콩·새우 등 알레르기 유발 재료를 메뉴에 알리는 것입니다.
+영양소 | 탄수화물·단백질·지방·비타민·무기질 등 몸에 필요한 성분입니다.
+식품 위생법 | 식품 안전과 위생에 관해 지켜야 할 것을 정한 법입니다.
+조리용 계량 | 1컵은 200 mL, 1큰술은 15 mL, 1작은술은 5 mL 입니다.
+베이커스 퍼센트 계산 | 밀가루를 100%로 놓고 다른 재료의 무게를 비율로 정하는 방법입니다.
+강력분·중력분·박력분 | 단백질(글루텐)이 많은 순서. 빵은 강력분, 과자·케이크는 박력분을 씁니다.
+이스트 | 반죽 속 당을 먹고 이산화 탄소를 내 빵을 부풀게 하는 효모입니다.
+화학 팽창제 | 베이킹파우더·베이킹소다처럼 가스를 내 과자를 부풀리는 재료입니다.
+믹싱 | 재료를 섞어 반죽을 만드는 단계. 빵은 글루텐이 잘 생기도록 충분히 칩니다.
+반죽 온도 | 발효가 잘되도록 맞추는 반죽 온도. 빵은 보통 27℃ 안팎입니다.
+분할 | 반죽을 정해진 무게로 나누는 일입니다.
+둥글리기 | 나눈 반죽을 둥글게 말아 표면을 매끄럽게 하는 일입니다.
+중간 발효 | 둥글린 반죽을 잠시 쉬게 해 성형하기 쉽게 하는 단계입니다.
+2차 발효 | 성형한 반죽을 굽기 전에 한 번 더 부풀리는 발효입니다.
+굽기 | 오븐에서 반죽을 익히는 단계. 온도와 시간이 맛과 색을 결정합니다.
+냉각 | 구운 빵을 식히는 일. 충분히 식혀야 자르거나 포장할 수 있습니다.
+스펀지법과 직접법 | 반죽 일부를 먼저 발효시키는 방법이 스펀지법, 한 번에 모두 섞는 방법이 직접법입니다.
+공립법과 별립법 | 달걀을 통째로 거품 내면 공립법, 흰자와 노른자를 따로 거품 내면 별립법입니다.
+머랭 | 달걀흰자에 설탕을 넣어 거품 낸 것. 마카롱·케이크에 씁니다.
+크림법 | 버터와 설탕을 먼저 부드럽게 섞어 공기를 넣는 과자 반죽 방법입니다.
+비중 | 같은 부피의 물에 대한 반죽 무게 비율. 케이크 반죽에 공기가 얼마나 들었는지 알려 줍니다.
+아이싱 | 설탕으로 만든 크림이나 시럽을 케이크·쿠키에 바르는 것입니다.
+템퍼링 | 초콜릿을 녹였다 식혔다 하며 온도를 맞춰 윤기 있고 단단하게 만드는 일입니다.
+파이 반죽 | 버터와 밀가루를 층층이 만들어 구우면 결이 생기는 반죽입니다.
+충전물 | 빵·과자 속에 넣는 크림·잼·팥 등입니다.
+제과 제빵 기능사 | 빵·과자 만드는 능력을 인정하는 국가 기술 자격. 실기에서 제품을 직접 만듭니다.
+에스프레소 추출 | 곱게 간 원두에 뜨거운 물을 높은 압력으로 빠르게 통과시켜 진한 커피를 뽑는 일입니다.
+크레마 | 에스프레소 위에 생기는 황금빛 거품 층입니다.
+분쇄도 | 원두를 간 굵기. 추출 방법에 따라 알맞은 굵기가 다릅니다.
+로스팅 | 생두를 볶아 커피 향과 맛을 끌어내는 일입니다.
+라테 아트 | 우유 거품으로 커피 위에 그림을 그리는 기술입니다.
+바리스타 | 커피를 전문적으로 만드는 사람입니다.
+메뉴 개발 | 새 음식을 기획하고 맛·원가·조리 과정을 정해 메뉴로 만드는 일입니다.
+레시피 표준화 | 누가 만들어도 같은 맛이 나도록 재료 양과 순서를 정리하는 일입니다.
+식재료 원가 | 음식 하나를 만드는 데 드는 재료비입니다.
+수율(식재료) | 손질 뒤 실제로 쓸 수 있는 재료의 비율입니다.
+플레이팅 | 음식을 접시에 보기 좋게 담는 기술입니다.
+담음새 | 그릇에 음식을 담은 모양새. 색·높이·여백을 생각합니다.
+상차림 | 음식과 그릇, 수저를 상 위에 차려 놓는 일입니다.
+서비스 매너 | 손님을 맞고 주문받고 음식을 내는 바른 태도와 순서입니다.
+주방 동선 | 재료 받기→보관→손질→조리→내기 흐름이 엇갈리지 않게 배치한 길입니다.
+미장플라스 | 조리를 시작하기 전에 재료와 도구를 모두 준비해 두는 일입니다.
+주방 안전 | 칼은 날을 아래로 들고, 뜨거운 것은 "뒤에 뜨거워요" 하고 알리며 옮깁니다.
+화상 응급 처치 | 흐르는 찬물에 10~20분 식히고, 물집은 터뜨리지 않습니다.
+기름 화재 | 튀김 기름에 불이 붙으면 물을 붓지 말고 뚜껑·K급 소화기로 끕니다.
+단체 급식 | 학교·회사·병원 등에서 많은 사람에게 식사를 제공하는 것입니다.
+영양사 | 식단을 짜고 급식의 영양과 위생을 관리하는 전문가입니다.
+식품 가공 | 농산물·수산물을 저장성과 맛이 좋도록 가공해 식품으로 만드는 일입니다.
+외식 산업 | 식당·카페·프랜차이즈 등 밖에서 음식을 사 먹는 것과 관련된 산업입니다.
+푸드 스타일링 | 사진·영상에서 음식을 보기 좋게 연출하는 일입니다.

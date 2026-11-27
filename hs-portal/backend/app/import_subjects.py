@@ -18,7 +18,7 @@ import os
 import sys
 import time
 from datetime import date, timedelta
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 import requests
 
@@ -74,32 +74,47 @@ def clean_subject(name: str) -> str:
 
 
 def fetch_timetable(key: str, atpt: str, code: str, ay: int, sem: int,
-                    frm: str, to: str, debug: bool = False) -> List[Dict]:
-    params = {
-        "KEY": key, "Type": "json", "pIndex": 1, "pSize": 1000,
-        "ATPT_OFCDC_SC_CODE": atpt, "SD_SCHUL_CODE": code,
-        "AY": str(ay), "SEM": str(sem),
-        "TI_FROM_YMD": frm, "TI_TO_YMD": to,
-    }
-    try:
-        res = requests.get(NEIS_TIMETABLE, params=params, timeout=25)
-        res.raise_for_status()
-        data = res.json()
-        if "hisTimetable" not in data:
+                    frm: str, to: str, debug: bool = False,
+                    timeout: float = 25, deadline: Optional[float] = None) -> List[Dict]:
+    """한 주치 시간표. 반이 많은 학교는 1000행을 넘으므로 쪽을 넘겨 가며 받는다.
+
+    deadline(time.monotonic 기준)이 지나면 그때까지 받은 것만 돌려준다.
+    """
+    rows: List[Dict] = []
+    for page in range(1, 6):
+        left = timeout if deadline is None else min(timeout, deadline - time.monotonic())
+        if left <= 0.5:
+            break
+        params = {
+            "KEY": key, "Type": "json", "pIndex": page, "pSize": 1000,
+            "ATPT_OFCDC_SC_CODE": atpt, "SD_SCHUL_CODE": code,
+            "AY": str(ay), "SEM": str(sem),
+            "TI_FROM_YMD": frm, "TI_TO_YMD": to,
+        }
+        try:
+            res = requests.get(NEIS_TIMETABLE, params=params, timeout=left)
+            res.raise_for_status()
+            data = res.json()
+            if "hisTimetable" not in data:
+                if debug and page == 1:
+                    print("   응답에 hisTimetable 없음:", str(data)[:200])
+                break
+            got = data["hisTimetable"][1].get("row", [])
+            if debug and got and page == 1:
+                print(f"   {len(got)}행, 필드: {sorted(got[0].keys())}")
+            rows.extend(got)
+            if len(got) < 1000:
+                break
+        except (requests.RequestException, ValueError, KeyError, IndexError) as exc:
             if debug:
-                print("   응답에 hisTimetable 없음:", str(data)[:200])
-            return []
-        rows = data["hisTimetable"][1].get("row", [])
-        if debug and rows:
-            print(f"   {len(rows)}행, 필드: {sorted(rows[0].keys())}")
-        return rows
-    except (requests.RequestException, ValueError, KeyError) as exc:
-        if debug:
-            print("   요청 실패:", exc)
-        return []
+                print("   요청 실패:", exc)
+            break
+    return rows
 
 
-def collect_for_school(db, key: str, school: School, debug: bool = False, opts=None) -> int:
+def collect_for_school(db, key: str, school: School, debug: bool = False, opts=None,
+                       budget: Optional[float] = None) -> int:
+    """budget(초)을 주면 그 안에서만 NEIS 를 물어본다(화면 요청 중에 부를 때)."""
     if not (school.atpt_code and school.school_code):
         return 0
 
@@ -108,12 +123,15 @@ def collect_for_school(db, key: str, school: School, debug: bool = False, opts=N
     if opts and opts.frm and opts.to:
         plans = [(opts.ay or current_school_year(), opts.sem or 1, opts.frm, opts.to)]
 
+    deadline = time.monotonic() + budget if budget else None
     rows = []
     for ay, sem, frm, to in plans:
+        if deadline is not None and deadline - time.monotonic() <= 0.5:
+            break
         if debug:
             print(f"   시도: {ay}학년도 {sem}학기 {frm}~{to}")
         rows = fetch_timetable(key, school.atpt_code, school.school_code,
-                               ay, sem, frm, to, debug)
+                               ay, sem, frm, to, debug, deadline=deadline)
         if rows:
             if debug:
                 print(f"   → {ay}학년도 {sem}학기 자료 사용")

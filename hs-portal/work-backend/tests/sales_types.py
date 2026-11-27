@@ -10,6 +10,9 @@
   (6) 달 정산 화면에도 유형별 표(by_type)가 붙고, 합계가 정산 매출과 같다
   (7) 직원은 못 본다
   (8) 협력사는 지정된 홈페이지(방문 통계와 같은 지정)의 매출만 본다. 참고·테스트 건수는 빠진다
+  (9) 2026-11-26: 학교 계약은 매출표 시트(입금일 달)에서 — DB 의 UDJ 학교 플랜·기록해 좌석은 빠진다.
+      서비스별 금액이 계약금액과 맞으면 사이트별로 나뉜다. 시트 줄은 협력사에게도 보인다.
+      배분은 협력사 70 : 우리 30. 입금일을 못 읽으면 경고(마감 막힘), 비면 알림만.
 실행:  cd work-backend && python tests/sales_types.py
 """
 import os
@@ -21,7 +24,8 @@ T = tempfile.gettempdir()
 WORK = os.path.join(T, "work_sales_types.db")
 UDJ = os.path.join(T, "work_sales_udj.db")
 DIARY = os.path.join(T, "work_sales_diary.db")
-for p in (WORK, UDJ, DIARY):
+SHEET = os.path.join(T, "work_sales_sheet.csv")
+for p in (WORK, UDJ, DIARY, SHEET):
     if os.path.exists(p):
         os.remove(p)
 url = lambda p: "sqlite:///" + p.replace("\\", "/")  # noqa: E731
@@ -29,6 +33,33 @@ os.environ["DATABASE_URL"] = url(WORK)
 os.environ["SALES_UDJ_DATABASE_URL"] = url(UDJ)
 os.environ["SALES_DIARY_DATABASE_URL"] = url(DIARY)
 os.environ["WORK_SECRET_KEY"] = "x"
+os.environ["SALES_SHEET_ID"] = "file:///" + SHEET.replace("\\", "/")
+
+# ── 가짜 매출표 시트(실제 시트와 같은 칸 배치: 3줄 제목, 4행 머리글, 5행 작은 머리글) ──
+import csv  # noqa: E402
+
+HEAD = ["번호", "학교명", "담당자명", "직책", "연락처", "서비스시행일", "입금일", "무료/유료", "무료의 경우 이유",
+        "계약한 서비스", "", "", "계약한 세부내용", "계약금액", "금액정산"]
+SUBH = [""] * 9 + ["우동직", "준비해", "기록해"] + [""] * 3
+
+
+def write_sheet(extra=()):
+    rows = [["특성화고신문&우리동네소프트 매출표"], [], [], HEAD, SUBH,
+            ["1", "무료고", "", "", "", "2027.03", "", "무료", "관계", "", "", "", "", "₩0"],
+            # 9월 8일 입금, 우동직 90만 + 기록해 90만 = 180만 → 사이트별 두 줄
+            ["2", "가상공고", "", "", "", "2026.12", "2026. 9. 8", "유료", "", "₩900,000", "0", "900000", "", "₩1,800,000"],
+            # 서비스별 금액 없음 → '학교 계약' 한 줄
+            ["3", "준비고", "", "", "", "", "2026-09-10", "유료", "", "", "", "", "", "400000"],
+            # 입금일 없음 → 빠지고 알림
+            ["4", "대기고", "", "", "", "", "", "유료", "", "", "", "", "", "300000"],
+            # 10월 입금 → 9월에 안 들어감
+            ["5", "시월고", "", "", "", "", "2026-10-02", "유료", "", "", "", "", "", "250000"],
+            *extra]
+    with open(SHEET, "w", encoding="utf-8", newline="") as f:
+        csv.writer(f).writerows(rows)
+
+
+write_sheet()
 sys.path.insert(0, ".")
 
 # ── 가짜 결제 DB. 시각은 UTC 로 적는다(한국 = +9). ──
@@ -124,14 +155,21 @@ chk("유형 다섯 개, 순서 고정", [t["key"] for t in s["types"]] == ["pers
 chk("개인 = 기록해 개인 이용권 2건(테스트 제외)", T_["personal"]["count"] == 2 and T_["personal"]["sales"] == 5900 + 35400,
     str(T_["personal"]))
 chk("개인 환불 5900", T_["personal"]["refunds"] == 5900)
-chk("학교 = 좌석 + 직접 입력", T_["school"]["count"] == 2 and T_["school"]["sales"] == 2_500_000, str(T_["school"]))
-chk("우등직 = 플랜 + 구독 + 상담", T_["udj"]["count"] == 3 and T_["udj"]["sales"] == 1_500_000 + 30000 + 100000,
+chk("학교 = 시트 3줄 + 직접 입력(DB 좌석은 빠짐)", T_["school"]["count"] == 4 and T_["school"]["sales"] == 2_700_000,
+    str(T_["school"]))
+chk("우등직 = 구독 + 상담(DB 학교 플랜은 빠짐)", T_["udj"]["count"] == 2 and T_["udj"]["sales"] == 30000 + 100000,
     str(T_["udj"]))
+sheet_lines = [x for x in s["lines"] if x.get("source") == "sheet"]
+chk("시트 줄: 사이트별로 나뉨", sorted((x["site"], x["amount"]) for x in sheet_lines)
+    == [("기록해", 900000), ("우리동네 직업계고", 900000), ("학교 계약", 400000)], str(sheet_lines))
+chk("시트 줄 입금일", sorted(x["day"] for x in sheet_lines) == ["2026-09-08", "2026-09-08", "2026-09-10"])
+chk("입금일 빈 계약은 알림", any("대기고" in n for n in s["notes"]), str(s["notes"]))
+chk("DB 학교 결제 줄 없음", not any(x.get("source_key") in ("udj_plan", "diary_seat") for x in s["lines"]))
 chk("영상 = 합격생 영상 2건(10월 1일 한국 날짜 건 제외)", T_["video"]["count"] == 2 and T_["video"]["sales"] == 200000,
     str(T_["video"]))
 chk("기타 = 날짜 없는 직접 입력(그 달 1일)", T_["other"]["sales"] == 70000, str(T_["other"]))
-chk("전체 = 유형 합", s["total"]["sales"] == sum(t["sales"] for t in s["types"]) == 4_441_300, str(s["total"]))
-chk("건수 합", s["total"]["count"] == sum(t["count"] for t in s["types"]) == 10, str(s["total"]))
+chk("전체 = 유형 합", s["total"]["sales"] == sum(t["sales"] for t in s["types"]) == 3_141_300, str(s["total"]))
+chk("건수 합", s["total"]["count"] == sum(t["count"] for t in s["types"]) == 11, str(s["total"]))
 chk("순매출", s["total"]["net"] == s["total"]["sales"] - s["total"]["refunds"])
 chk("비율 합 ≈ 100", abs(sum(t["ratio"] for t in s["types"]) - 100) < 0.5, str([t["ratio"] for t in s["types"]]))
 chk("테스트 결제 따로 1건 5,900", s["test"] == {"count": 1, "sales": 5900, "refunds": 0}, str(s["test"]))
@@ -142,12 +180,12 @@ print("=== 2. 필터 ===")
 v = c.get("/api/work/sales", params={"start": "2026-09-01", "end": "2026-09-30", "payment_type": "video"},
           headers=AH).json()
 chk("영상만 명세", len(v["lines"]) == 2 and all(x["payment_type"] == "video" for x in v["lines"]))
-chk("유형 필터를 걸어도 요약표는 전체", v["total"]["sales"] == 4_441_300)
+chk("유형 필터를 걸어도 요약표는 전체", v["total"]["sales"] == 3_141_300)
 chk("선택 유형 요약", v["selected"]["key"] == "video" and v["selected"]["sales"] == 200000)
 o = c.get("/api/work/sales", params={"start": "2026-10-01", "end": "2026-10-01"}, headers=AH).json()
 chk("10월 1일(한국) = 합격생 영상 1건", o["total"]["sales"] == 100000 and o["types"][3]["count"] == 1, str(o["total"]))
 w = c.get("/api/work/sales", params={"start": "2026-09-10", "end": "2026-09-10"}, headers=AH).json()
-chk("하루만(플랜)", w["total"]["sales"] == 1_500_000, str(w["total"]))
+chk("하루만(시트 9월 10일 입금)", w["total"]["sales"] == 400_000, str(w["total"]))
 chk("거꾸로 된 기간 400", c.get("/api/work/sales", params={"start": "2026-09-30", "end": "2026-09-01"},
                                headers=AH).status_code == 400)
 chk("모르는 유형 400", c.get("/api/work/sales", params={"payment_type": "x"}, headers=AH).status_code == 400)
@@ -160,24 +198,30 @@ m = c.get("/api/work/settlement", params={"month": "2026-09"}, headers=AH).json(
 chk("정산 매출 = 기간 매출", m["sales"] == s["total"]["sales"], f"{m['sales']} vs {s['total']['sales']}")
 chk("정산 환불 = 기간 환불", m["refunds"] == s["total"]["refunds"])
 chk("정산에 유형별 표", m["by_type"] and sum(t["sales"] for t in m["by_type"]) == m["sales"])
+chk("배분 70:30", m["rules"]["partner_pct"] == 70 and m["partner_share"] == round(m["net"] * 0.7)
+    and m["our_share"] == m["net"] - m["partner_share"], str((m["rules"], m["partner_share"], m["our_share"])))
+chk("정산 사이트에 시트 줄", "학교 계약" in m["by_site"], str(m["by_site"]))
+chk("정산 알림", any("대기고" in n for n in m["notes"]))
 
 print("=== 4. 유형 분류 바꾸기 ===")
 st = c.get("/api/work/settlement/settings", headers=AH).json()
-chk("출처 목록", {x["key"] for x in st["sources"]} >= {"udj_plan", "udj_video", "diary_sub", "diary_seat"})
-chk("기본 분류", st["ptype_map"]["udj_plan"] == "udj" and st["ptype_map"]["udj_video"] == "video")
-r = c.put("/api/work/settlement/settings", headers=AH, json={"ptype_map": {"udj_plan": "school"}})
-chk("UDJ 학교 플랜을 학교 결제로", r.status_code == 200 and r.json()["ptype_map"]["udj_plan"] == "school", r.text)
+chk("출처 목록(학교 결제 출처는 시트로 대체돼 빠짐)",
+    {x["key"] for x in st["sources"]} == {"udj_sub", "udj_app", "udj_video", "diary_sub"}, str(st["sources"]))
+chk("시트 주소", st["sheet_url"].startswith("file:"), st["sheet_url"])
+chk("기본 분류", st["ptype_map"]["udj_app"] == "udj" and st["ptype_map"]["udj_video"] == "video")
+r = c.put("/api/work/settlement/settings", headers=AH, json={"ptype_map": {"udj_app": "school"}})
+chk("UDJ 유료 신청을 학교 결제로", r.status_code == 200 and r.json()["ptype_map"]["udj_app"] == "school", r.text)
 s2 = c.get("/api/work/sales", params={"start": "2026-09-01", "end": "2026-09-30"}, headers=AH).json()
 T2 = {t["key"]: t for t in s2["types"]}
-chk("학교 결제로 옮겨짐", T2["school"]["sales"] == 4_000_000 and T2["udj"]["sales"] == 130000, str(T2["school"]))
-chk("전체는 그대로", s2["total"]["sales"] == 4_441_300)
+chk("학교 결제로 옮겨짐", T2["school"]["sales"] == 2_800_000 and T2["udj"]["sales"] == 30000, str(T2["school"]))
+chk("전체는 그대로", s2["total"]["sales"] == 3_141_300)
 chk("잘못된 분류 400", c.put("/api/work/settlement/settings", headers=AH,
                             json={"ptype_map": {"udj_plan": "zzz"}}).status_code == 400)
 chk("모르는 출처 400", c.put("/api/work/settlement/settings", headers=AH,
                             json={"ptype_map": {"nope": "udj"}}).status_code == 400)
 chk("직원은 분류 못 바꿈", c.put("/api/work/settlement/settings", headers=SH,
                                json={"ptype_map": {"udj_plan": "udj"}}).status_code == 403)
-c.put("/api/work/settlement/settings", headers=AH, json={"ptype_map": {"udj_plan": "udj"}})
+c.put("/api/work/settlement/settings", headers=AH, json={"ptype_map": {"udj_app": "udj"}})
 
 print("=== 5. 협력사: 지정된 홈페이지만 ===")
 Q = {"start": "2026-09-01", "end": "2026-09-30"}
@@ -185,16 +229,36 @@ r = c.get("/api/work/sales", params=Q, headers=PDH)
 chk("기록해 지정 협력사 200", r.status_code == 200, r.text)
 p = r.json()
 chk("사이트 표시", p["sites"] == ["기록해"])
-chk("기록해 줄만", p["lines"] and all(x["site"] == "기록해" for x in p["lines"]), str({x["site"] for x in p["lines"]}))
-chk("기록해 매출만 합계(개인 41,300 + 좌석 2,000,000)", p["total"]["sales"] == 2_041_300, str(p["total"]))
+chk("기록해 줄 + 시트 줄만", p["lines"] and all(x["site"] == "기록해" or x["label"].startswith("학교 계약")
+                                              for x in p["lines"]), str({x["site"] for x in p["lines"]}))
+chk("기록해 개인 41,300 + 시트 2,200,000", p["total"]["sales"] == 2_241_300, str(p["total"]))
 chk("유형 합 = 전체", sum(t["sales"] for t in p["types"]) == p["total"]["sales"])
 chk("참고(주문 번호·학교명) 없음", all("ref" not in x for x in p["lines"]))
 chk("테스트 건수 안 보임", p["test"]["count"] == 0)
 pa_ = c.get("/api/work/sales", params=Q, headers=PAH).json()
 chk("전체 지정 협력사는 두 사이트", set(pa_["sites"]) == {"우리동네 직업계고", "기록해"})
-chk("직접 입력(기타 사이트)은 협력사에게 안 보임", pa_["total"]["sales"] == 4_441_300 - 570_000, str(pa_["total"]))
+chk("직접 입력(기타 사이트)은 협력사에게 안 보임", pa_["total"]["sales"] == 3_141_300 - 570_000, str(pa_["total"]))
 chk("지정 사이트 없는 협력사 403", c.get("/api/work/sales", params=Q, headers=PNH).status_code == 403)
 chk("직원은 여전히 403", c.get("/api/work/sales", params=Q, headers=SH).status_code == 403)
+
+print("=== 6. 시트 입금일을 못 읽으면 마감이 막힌다 ===")
+from app import sales_sheet  # noqa: E402
+write_sheet([["6", "오류고", "", "", "", "", "9월쯤", "유료", "", "", "", "", "", "100000"]])
+sales_sheet._cache["text"] = None
+m = c.get("/api/work/settlement", params={"month": "2026-09"}, headers=AH).json()
+chk("경고: 날짜 못 읽음", any("오류고" in w for w in m["warnings"]), str(m["warnings"]))
+r = c.post("/api/work/settlement/2026-09/lock", headers=AH)
+chk("마감 400", r.status_code == 400 and "오류고" in r.text, r.text[:200])
+write_sheet()
+sales_sheet._cache["text"] = None
+os.environ["SALES_SHEET_ID"] = "file:///nope/missing.csv"
+m = c.get("/api/work/settlement", params={"month": "2026-09"}, headers=AH).json()
+chk("시트를 못 읽으면 경고", any("매출표 시트" in w for w in m["warnings"]), str(m["warnings"]))
+os.environ["SALES_SHEET_ID"] = "file:///" + SHEET.replace("\\", "/")
+sales_sheet._cache["text"] = None
+r = c.post("/api/work/settlement/2026-09/lock", headers=AH)
+chk("고치면 마감 됨", r.status_code == 200 and r.json()["locked"] and r.json()["partner_share"] == round(r.json()["net"] * 0.7),
+    r.text[:200])
 
 print(f"\n{sum(OK)}/{len(OK)} 통과")
 sys.exit(0 if all(OK) else 1)

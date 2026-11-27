@@ -3,9 +3,9 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import MyClassBar from "../components/MyClassBar";
 
-const KIND_LABEL = { lesson: "수업일지", diary: "학교생활일지" };
+const KIND_LABEL = { lesson: "수업일지", diary: "학교생활일지", activity: "외부활동/학습일지" };
 // 주소의 ?type= 값. 새로고침해도 고른 탭이 남는다.
-export const TYPE_TABS = [["all", "전체보기"], ["class", "수업일지"], ["school", "학교생활일지"]];
+export const TYPE_TABS = [["all", "전체보기"], ["class", "수업일지"], ["school", "학교생활일지"], ["activity", "외부활동/학습일지"]];
 const TYPE_KEYS = TYPE_TABS.map(([k]) => k);
 
 export default function Journals() {
@@ -16,6 +16,7 @@ export default function Journals() {
   const [search, setSearch] = useSearchParams();
   const type = TYPE_KEYS.includes(search.get("type")) ? search.get("type") : "all";
   const [subject, setSubject] = useState("all");
+  const [ncsKey, setNcsKey] = useState("");   // NCS 능력별로 좁혀 보기(2026-10-31)
 
   // 탭마다 서버에서 그 종류만 받아 온다(예전 글도 저장된 종류로 정확히 갈린다).
   useEffect(() => {
@@ -27,6 +28,7 @@ export default function Journals() {
 
   const pickType = (k) => {
     setSubject("all");
+    setNcsKey("");
     setSearch(k === "all" ? {} : { type: k }, { replace: true });
   };
 
@@ -41,21 +43,29 @@ export default function Journals() {
   // 수업일지를 볼 때만 과목별로 더 좁힐 수 있다 — 학교생활일지는 과목이 없다.
   const subjects = [...new Set(byKind.filter((i) => i.kind === "lesson" && i.subject)
     .map((i) => i.subject))];
-  const shown = (type === "class" && subject !== "all")
+  const bySubject = (type === "class" && subject !== "all")
     ? byKind.filter((i) => i.subject === subject) : byKind;
+  // 지금 보이는 일지에 붙은 NCS 능력과 편 수
+  const ncsCounts = {};
+  for (const it of bySubject) for (const t of it.ncs_tags || []) {
+    ncsCounts[t.key] = ncsCounts[t.key] || { ...t, count: 0 };
+    ncsCounts[t.key].count += 1;
+  }
+  const ncsList = Object.values(ncsCounts).sort((a, b) => b.count - a.count);
+  const shown = ncsKey ? bySubject.filter((i) => (i.ncs_tags || []).some((t) => t.key === ncsKey)) : bySubject;
 
   return (
     <div className="wrap page">
       <div className="row" style={{ marginBottom: 6 }}>
         <div>
           <span className="label">내 기록</span>
-          <h1 style={{ marginTop: 4 }}>학교생활일지 · 수업일지</h1>
+          <h1 style={{ marginTop: 4 }}>학교생활 · 수업 · 외부활동/학습 일지</h1>
         </div>
         <div className="spacer" />
         <button className="btn btn-primary" onClick={() => setPicking(true)}>새로 쓰기</button>
       </div>
       <p style={{ color: "var(--steel)", fontSize: 14, marginTop: 0 }}>
-        오늘 있었던 일, 수업에서 배운 것을 편하게 남겨보세요.
+        오늘 있었던 일, 수업에서 배운 것, 개인이 따로 했던 학습이나 학교 밖에서 했던 학습을 편하게 남겨보세요.
       </p>
 
       <MyClassBar />
@@ -88,10 +98,25 @@ export default function Journals() {
         </div>
       )}
 
+      {ncsList.length > 0 && (
+        <div className="ncs-filter" role="group" aria-label="NCS 능력별로 보기">
+          <span className="meta">NCS 능력별</span>
+          <button type="button" className={`ncs-chip${ncsKey ? "" : " on"}`} aria-pressed={!ncsKey}
+            onClick={() => setNcsKey("")}>전체</button>
+          {ncsList.map((t) => (
+            <button key={t.key} type="button" className={`ncs-chip${ncsKey === t.key ? " on" : ""}`}
+              aria-pressed={ncsKey === t.key} onClick={() => setNcsKey(ncsKey === t.key ? "" : t.key)}>
+              {t.hashtag} <b>{t.count}</b>
+            </button>
+          ))}
+        </div>
+      )}
+
       {!items ? null : shown.length === 0 ? (
         <div className="empty">
           <h3>{type === "class" ? "아직 수업일지가 없습니다"
-            : type === "school" ? "아직 학교생활일지가 없습니다" : "아직 기록이 없습니다"}</h3>
+            : type === "school" ? "아직 학교생활일지가 없습니다"
+            : type === "activity" ? "아직 외부활동/학습일지가 없습니다" : "아직 기록이 없습니다"}</h3>
           <p>오늘 있었던 일부터 한 줄 남겨보세요.</p>
           <button className="btn btn-primary" style={{ marginTop: 12 }}
             onClick={() => setPicking(true)}>
@@ -112,6 +137,11 @@ export default function Journals() {
             </div>
             <h4>{it.title || it.subject || it.entry_date}</h4>
             {it.preview && <p className="entry-preview">{it.preview}</p>}
+            {(it.ncs_tags || []).length > 0 && (
+              <div className="ncs-tags" aria-label="NCS 직업기초능력">
+                {it.ncs_tags.map((t) => <span key={t.key} className="ncs-tag">{t.hashtag}</span>)}
+              </div>
+            )}
             <div className="meta">
               {it.entry_date}
               {it.subject && it.title ? ` · ${it.subject}` : ""}
@@ -142,6 +172,7 @@ function KindPicker({ onPick, onClose }) {
   const CHOICES = [
     ["diary", "학교생활일지", "오늘 학교에서 있었던 일, 활동, 느낀 점을 남깁니다."],
     ["lesson", "수업일지", "수업에서 어려웠던 것과 그것을 어떻게 풀었는지 남깁니다."],
+    ["activity", "외부활동/학습일지", "개인이 따로 했던 학습이나 학교 밖에서 했던 학습(대회·봉사·캠프·체험 활동 등)을 남깁니다."],
   ];
 
   return (

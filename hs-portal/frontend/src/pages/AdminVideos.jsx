@@ -440,7 +440,7 @@ function Dropzone({ kind, onDone, setMsg, stt, longformId = null, compact = fals
           background: over ? "var(--color-accent-soft)" : "var(--raised)",
           transition: "background .15s ease, border-color .15s ease",
         }}>
-        <div style={{ fontSize: compact ? 20 : 30, lineHeight: 1 }}>⬆</div>
+        <div style={{ lineHeight: 1 }}><span className="msi" aria-hidden="true" style={{ fontSize: compact ? 22 : 32 }}>upload</span></div>
         <div style={{ fontWeight: 700, fontSize: compact ? 13.5 : 15, marginTop: compact ? 5 : 8 }}>
           {kind === "longform"
             ? "롱폼 영상을 여기로 끌어다 놓으세요"
@@ -965,9 +965,9 @@ function VideoChapterEditor({ video, setMsg, onChanged }) {
                 onChange={(e) => edit(i, { end: e.target.value })} />
               <span className="chapter-actions">
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => move(i, -1)}
-                  disabled={i === 0} aria-label="위로">↑</button>
+                  disabled={i === 0} aria-label="위로"><span className="msi" aria-hidden="true" style={{ fontSize: 18 }}>arrow_upward</span></button>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => move(i, 1)}
-                  disabled={i === rows.length - 1} aria-label="아래로">↓</button>
+                  disabled={i === rows.length - 1} aria-label="아래로"><span className="msi" aria-hidden="true" style={{ fontSize: 18 }}>arrow_downward</span></button>
                 <button type="button" className="btn btn-ghost btn-sm" aria-label="삭제"
                   onClick={() => { setRows((rs) => rs.filter((_, j) => j !== i)); setDirty(true); }}>
                   삭제

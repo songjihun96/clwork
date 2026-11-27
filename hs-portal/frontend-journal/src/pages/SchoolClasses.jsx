@@ -16,7 +16,7 @@ export default function SchoolClasses() {
       <span className="label">학교 관리</span>
       <h1>학급·과목 관리</h1>
       <p style={{ color: "var(--steel)", lineHeight: 1.8, marginTop: 0 }}>
-        선생님 계정을 관리하고, 학생 명단을 확인하고, 세특을 만들 수 있는 담당 과목을 정합니다.
+        선생님 계정을 관리하고, 학생 명단을 확인하고, 선생님별 담당 과목을 정합니다.
       </p>
 
       <div className="row" style={{ gap: 6, margin: "16px 0" }}>
@@ -213,7 +213,7 @@ function RosterTab() {
             <thead>
               <tr style={{ color: "var(--steel-light)", textAlign: "left" }}>
                 <th>이름</th><th>학년·반</th>
-                <th>재학생 인증<Help text="선생님이 우리동네 직업계고에서 승인하는 절차입니다. 인증돼야 학생이 일지를 선생님께 제출할 수 있습니다." /></th>
+                <th>재학생 인증<Help text="담당 선생님이 기록해 '재학생 인증' 메뉴에서 인증하는 절차입니다. 인증돼야 학생이 일지를 선생님께 제출할 수 있습니다." /></th>
                 <th>이용권</th>
               </tr>
             </thead>
@@ -244,7 +244,8 @@ function RosterTab() {
       )}
 
       <p className="meta" style={{ marginTop: 12, lineHeight: 1.7 }}>
-        재학생 인증은 <b>우리동네 직업계고</b>에서 담당 선생님이 승인합니다.
+        재학생 인증은 담당 선생님이 기록해의 <b>재학생 인증</b> 메뉴에서 합니다.
+        인증한 선생님의 학급 학생이 됩니다.
         인증되지 않은 학생도 이용권은 받을 수 있지만, 일지를 선생님께 제출하려면
         인증이 필요합니다.
       </p>
@@ -311,8 +312,8 @@ function SubjectsTab() {
         <b>선생님 {teachers.length}명</b>
         <p className="meta" style={{ marginTop: 4, lineHeight: 1.6 }}>
           담당 학급은 위 <b>선생님 계정</b> 탭에서 정합니다. 여기서는
-          과목 세특을 만들 수 있는 <b>담당 과목</b>
-          <Help text="담임 학급(1명당 1개)과 별개 개념입니다. 담당 과목으로 정해두면 담임이 아니어도 그 과목 수업일지를 보고 세특 초안을 만들 수 있습니다. 한 선생님이 여러 과목을 맡을 수 있습니다." />
+          수업일지를 볼 수 있는 <b>담당 과목</b>
+          <Help text="담임 학급(1명당 1개)과 별개 개념입니다. 담당 과목으로 정해두면 담임이 아니어도 학생이 그 과목으로 제출한 수업일지를 볼 수 있습니다. 한 선생님이 여러 과목을 맡을 수 있습니다." />
           만 정합니다.
         </p>
         {teachers.length === 0 ? (

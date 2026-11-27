@@ -109,6 +109,10 @@ PRIVACY_OFFICER_CONTACT = _env("PRIVACY_OFFICER_CONTACT")  # 보호책임자 연
 OPERATOR_ALERT_EMAIL = _env("OPERATOR_ALERT_EMAIL")      # 쉼표로 여러 개
 OPERATOR_ALERT_PHONE = _env("OPERATOR_ALERT_PHONE")      # 쉼표로 여러 개(문자 발송 연결 필요)
 LEGAL_EFFECTIVE_DATE = _env("LEGAL_EFFECTIVE_DATE", "2026-11-10")  # 약관·방침 시행일(고치면 바꾼다)
+# 강사 서비스 이용약관은 처음 운영에 올린 날부터 따로 센다(2026-11-26 — 전엔 위 날짜를 같이 써서 11-10으로 보였다)
+LEGAL_INSTRUCTOR_EFFECTIVE_DATE = _env("LEGAL_INSTRUCTOR_EFFECTIVE_DATE", "2026-11-22")
+# 마지막 개정일(이용자에게 불리하지 않은 고침: 통신판매중개자 고지, 연회비 환불 문구를 실제 처리에 맞춤)
+LEGAL_REVISED_DATE = _env("LEGAL_REVISED_DATE", "2026-11-26")
 
 CORS_ORIGINS = [o.strip() for o in _env("CORS_ORIGINS", "http://localhost:5200").split(",") if o.strip()]
 PUBLIC_BASE_URL = _env("PUBLIC_BASE_URL", "http://localhost:5200")

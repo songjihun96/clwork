@@ -4,11 +4,13 @@ import { ROLE_LABEL, api } from "./api";
 import { ORG } from "./org";
 import { useAuth } from "./auth";
 import NoticeCenter from "./components/NoticeCenter";
+import Icon from "./Icon";
 
 // 첫 화면에 필요 없는 페이지는 방문할 때 내려받는다 (초기 번들 축소)
 const Search = lazy(() => import("./pages/Search"));
 const AdminPanel = lazy(() => import("./pages/AdminPanel"));
 const SchoolAdmin = lazy(() => import("./pages/SchoolAdmin"));
+const DevInquiries = lazy(() => import("./pages/DevInquiries"));
 const Quiz = lazy(() => import("./pages/Quiz"));
 // 일지 작성 기능은 diary.ggm.kr 로 분리했다. 이 경로는 안내 후 넘겨주기만 한다.
 const JournalMoved = lazy(() => import("./pages/JournalMoved"));
@@ -30,6 +32,7 @@ const Favorites = lazy(() => import("./pages/Favorites"));
 const Account = lazy(() => import("./pages/Account"));
 const ChangePassword = lazy(() => import("./pages/ChangePassword"));
 const ChangePhone = lazy(() => import("./pages/ChangePhone"));
+const ChangeEmail = lazy(() => import("./pages/ChangeEmail"));
 const DeleteAccount = lazy(() => import("./pages/DeleteAccount"));
 const GuardianConsent = lazy(() => import("./pages/GuardianConsent"));
 const FindAccount = lazy(() => import("./pages/FindAccount"));
@@ -38,6 +41,10 @@ const Terms = lazy(() => import("./pages/Terms"));
 const Refund = lazy(() => import("./pages/Refund"));
 const Signup = lazy(() => import("./pages/Signup"));
 const SchoolAdmission = lazy(() => import("./pages/SchoolAdmission"));
+const UniversityPage = lazy(() => import("./pages/UniversityPage"));
+const UniversitiesPage = lazy(() => import("./pages/UniversitiesPage"));
+const EvaluationPage = lazy(() => import("./pages/EvaluationPage"));
+const AdminUniversities = lazy(() => import("./pages/AdminUniversities"));
 const SchoolAccountRequest = lazy(() => import("./pages/SchoolAccountRequest"));
 const Interviews = lazy(() => import("./pages/Interviews"));
 const InterviewPage = lazy(() => import("./pages/InterviewPage"));
@@ -90,6 +97,12 @@ function Header() {
   // 관리자에게는 내려 둔 메뉴도 보여 준다. 안 그러면 끄고 나서 자기도
   // 들어갈 길이 없다.
   const navOn = (key) => nav[key] !== false || user?.role === "admin";
+  // 학생 '대학 정보' 메뉴는 등록된 대학이 하나라도 있을 때만(배포 직후 빈 화면을 내보이지 않게).
+  const [hasUnivs, setHasUnivs] = useState(false);
+  useEffect(() => {
+    if (user?.role !== "student") return;
+    api.universities({ size: 1 }).then((r) => setHasUnivs(r.total > 0)).catch(() => setHasUnivs(false));
+  }, [user?.role]);
   // 숏츠는 공개 전이어도 관리자에게는 보여 준다 — 안 그러면 켜 보기 전까지
   // 관리자조차 들어갈 길이 없다. 서버도 같은 기준으로 막는다.
   const showShorts = videosPublic || user?.role === "admin";
@@ -116,7 +129,7 @@ function Header() {
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
         >
-          {open ? "✕" : "☰"}
+          <Icon name={open ? "close" : "menu"} size={22} />
         </button>
 
         <nav className={`nav ${open ? "open" : ""}`}>
@@ -135,11 +148,21 @@ function Header() {
           {navOn("quiz") && <NavLink to="/quiz" onClick={close}>진로 테스트</NavLink>}
           {navOn("notices") && <NavLink to="/notices" onClick={close}>공지사항</NavLink>}
 
+          {/* 관리자가 켜 둔 때만(관리자 → 상단 메뉴 '대학 정보'). 서버가 이 항목을 아직
+              모르는 예전 버전이면 값이 없으므로 꺼진 것으로 본다. */}
+          {user?.role === "student" && hasUnivs && nav.universities === true && (
+            // 학생 메뉴만 하나 늘린다(상단 줄이 넘치지 않게). '우리 학교 진학'은 대학 정보 화면 안에서, 관리자는 관리 화면에서 연다.
+            <NavLink to="/universities" onClick={close}>대학 정보</NavLink>
+          )}
           {user?.role === "student" && <NavLink to="/favorites" onClick={close}>내 즐겨찾기</NavLink>}
           {user?.role === "school" && (
             <NavLink to="/my-school" onClick={close}>
               {user.school_level === "middle" ? "진학 지원" : "학교 관리"}
             </NavLink>
+          )}
+          {/* 학교 계정 → 개발자에게 보내기(2026-11-21) */}
+          {user?.role === "school" && (
+            <NavLink to="/dev-inquiries" onClick={close}>개발자에게 보내기</NavLink>
           )}
           {/* 관리자 화면은 하나로 둔다. 영상·설명회·신청 관리는 그 안에서 간다 —
             * 관리 메뉴가 상단에 넷씩 늘어서면 정작 학생이 쓸 메뉴가 밀린다. */}
@@ -192,10 +215,14 @@ export default function App() {
         <Route path="/journal-share/:token" element={<JournalShare />} />
         <Route path="/schools/:id" element={<SchoolPage />} />
         <Route path="/schools/:id/admission" element={<SchoolAdmission />} />
+        <Route path="/universities" element={<UniversitiesPage />} />
+        <Route path="/universities/:id" element={<UniversityPage />} />
+        <Route path="/evaluations/:id" element={<EvaluationPage />} />
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
         <Route path="/school-account-request" element={<SchoolAccountRequest />} />
         <Route path="/change-phone" element={<ChangePhone />} />
+        <Route path="/change-email" element={<ChangeEmail />} />
         <Route path="/guardian-consent/:token" element={<GuardianConsent />} />
         <Route path="/find-account" element={<FindAccount />} />
         <Route path="/account" element={<Guard><Account /></Guard>} />
@@ -203,8 +230,10 @@ export default function App() {
         <Route path="/account/delete" element={<Guard><DeleteAccount /></Guard>} />
         <Route path="/favorites" element={<Guard role="student"><Favorites /></Guard>} />
         <Route path="/my-school" element={<Guard role="school"><SchoolAdmin /></Guard>} />
+        <Route path="/dev-inquiries" element={<Guard role="school"><DevInquiries /></Guard>} />
         <Route path="/admin" element={<Guard role="admin"><AdminPanel /></Guard>} />
         <Route path="/admin/videos" element={<Guard role="admin"><AdminVideos /></Guard>} />
+        <Route path="/admin/universities" element={<Guard role="admin"><AdminUniversities /></Guard>} />
         <Route path="/briefing" element={<Briefing />} />
         <Route path="/special" element={<Special />} />
         <Route path="/interviews" element={<Interviews />} />

@@ -45,7 +45,7 @@ export default function CompareTray({ items, onClear, onRemove }) {
                 style={{ background: "var(--signal-soft)", color: "var(--signal-deep)", borderColor: "transparent", cursor: "pointer", fontWeight: 600 }}
                 title="빼기"
               >
-                {s.name} ✕
+                {s.name} <span className="msi" aria-hidden="true" style={{ fontSize: 16, verticalAlign: "-3px" }}>close</span>
               </button>
             ))}
           </div>

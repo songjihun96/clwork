@@ -117,7 +117,7 @@ function LessonRow({ label, onClick, locked }) {
   const inner = (
     <>
       <span style={{ color: "var(--steel-light)", fontSize: 13 }}
-        title={locked ? "회원만 볼 수 있어요" : undefined}>{locked ? "🔒" : "▶"}</span>
+        title={locked ? "회원만 볼 수 있어요" : undefined}><span className="msi" aria-hidden="true" style={{ fontSize: 16, verticalAlign: "-3px" }}>{locked ? "lock" : "play_arrow"}</span></span>
       <span style={{ flex: 1, minWidth: 0 }}>{label}</span>
     </>
   );

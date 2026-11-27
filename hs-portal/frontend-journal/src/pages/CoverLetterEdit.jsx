@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { api } from "../api";
+import { api, saveBlob } from "../api";
 import Tour, { tourSeen, markTourSeen } from "../components/Tour";
 import { useAuth } from "../auth";
 
@@ -9,6 +9,11 @@ const LIMIT = 1000;
 // 일지에서 답을 바로 찾기 어려운 항목. AI 가 1~2학년 기록으로 질문을 만들어 주고,
 // 학생이 답한 말을 재료로 글을 쓴다.
 const MOTIVE_TOPICS = ["apply_motive", "future_goal"];
+// AI 가 재료를 골라 초안을 쓸 때 한 문항에 넘기는 기록 수(서버 상한은 5).
+const QUICK_MAX = 3;
+// 여러 문항을 한 번에 쓸 때 동시에 맡기는 수. AI 줄은 모든 학생이 함께 쓰므로
+// 한 학생이 13개를 한꺼번에 밀어 넣지 않게 둘씩 보낸다.
+const BATCH_PARALLEL = 2;
 
 export default function CoverLetterEdit() {
   const { id } = useParams();
@@ -32,6 +37,10 @@ export default function CoverLetterEdit() {
   const [busy, setBusy] = useState(false);
   const [locked, setLocked] = useState(false);
   const [copied, setCopied] = useState(null);
+  // 본문에 넣었을 때 화면 아래에 잠깐 띄우는 알림. 위쪽 안내(msg)는 스크롤을
+  // 내려 재료를 보고 있으면 안 보여서, 넣었는지 모르고 두 번 누르는 일이 있었다.
+  const [toast, setToast] = useState(null);      // {text, key}
+  const toastTimer = useRef(null);
   // 예전 양식에만 있던 항목. 이미 쓴 글이 있을 때만 뒤에 붙여 보여준다.
   const [legacy, setLegacy] = useState([]);
   const [pdfOk, setPdfOk] = useState(true);
@@ -44,6 +53,11 @@ export default function CoverLetterEdit() {
   // 다른 항목으로 옮겨 갔다 와도 그 항목에서 고른 것이 그대로 남는다.
   const [pickedMap, setPickedMap] = useState({});
   const [essay, setEssay] = useState(null);      // AI 초안
+  const [essayAtTop, setEssayAtTop] = useState(false);  // 패널 맨 위 단추로 만든 초안인지
+  // 여러 문항 한번에 쓰기(2026-11-19 요청). 체크한 문항 키와 문항별 진행 상태.
+  const [batchSel, setBatchSel] = useState([]);
+  const [batch, setBatch] = useState({});        // {항목키: {state: wait|run|done|skip|fail, essay, error}}
+  const [batchRunning, setBatchRunning] = useState(false);
   // 키워드가 못 잡은 일지도 학생이 직접 골라 쓸 수 있어야 한다.
   // 본인은 "이 일지가 이 항목에 맞다" 는 것을 알기 때문이다.
   const [pickerOpen, setPickerOpen] = useState(false);   // "내 일지에서 직접 고르기" 목록
@@ -160,13 +174,36 @@ export default function CoverLetterEdit() {
   const setItem = (key) => (e) =>
     setContent((c) => ({ ...c, [key]: e.target.value }));
 
+  // type "error" 는 더 오래 보여 준다. 이유를 읽을 시간이 필요하다.
+  const showToast = (text, key, type = "ok") => {
+    clearTimeout(toastTimer.current);
+    setToast({ text, key, type });
+    toastTimer.current = setTimeout(() => setToast(null), type === "error" ? 12000 : 4000);
+  };
+  useEffect(() => () => clearTimeout(toastTimer.current), []);
+
+  // 알림의 [보러 가기] — 넣은 항목의 입력 칸으로 데려가 바로 고칠 수 있게 한다.
+  const goToItem = (key) => {
+    setToast(null);
+    const box = document.querySelector(`[data-item="${key}"] textarea`);
+    if (!box) return;
+    box.scrollIntoView({ behavior: "smooth", block: "center" });
+    box.focus({ preventScroll: true });
+  };
+
+  const itemNo = (key) => {
+    const i = shownTemplates.findIndex((t) => t.key === key);
+    return i >= 0 ? `${i + 1}번 항목` : "본문";
+  };
+
   // 재료를 본문 끝에 붙인다. 지우지 않고 이어 붙여야 실수로 날리지 않는다.
-  const insert = (text) => {
-    setContent((c) => {
-      const prev = (c[active] || "").trimEnd();
-      return { ...c, [active]: prev ? `${prev}\n\n${text}` : text };
-    });
-    setMsg({ type: "ok", text: "본문에 넣었습니다. 내 말로 다듬어보세요." });
+  const appendTo = (key, text) => setContent((c) => {
+    const prev = (c[key] || "").trimEnd();
+    return { ...c, [key]: prev ? `${prev}\n\n${text}` : text };
+  });
+  const insert = (text, key = active) => {
+    appendTo(key, text);
+    showToast(`${itemNo(key)}에 넣었습니다. 내 말로 다듬어보세요.`, key);
   };
 
   // 맡긴 일이 끝날 때까지 기다린다. 몇 초째인지 보여줘야 학생이 안 답답하다.
@@ -181,6 +218,9 @@ export default function CoverLetterEdit() {
       return await api.waitAiJob(job_id, { onTick: setAiTick });
     } catch (e) {
       setMsg({ type: "error", text: e.message });
+      // 위쪽 안내는 아래에서 기록을 보며 누르면 안 보인다. 로딩만 사라지고
+      // 아무 일 없던 것처럼 보이지 않게 지금 보는 자리에도 띄운다(2026-11-19).
+      showToast(e.message, null, "error");
       return null;
     } finally {
       setAiBusy("");
@@ -220,7 +260,7 @@ export default function CoverLetterEdit() {
   }, []);
 
   const analyzeOne = async (journalId) => {
-    const r = await runAi("경험을 분석하고 있습니다",
+    const r = await runAi("기록을 요약하고 있습니다",
       () => api.analyzeJournal(journalId));
     if (r) {
       setAnalysis((a) => ({ ...a, [journalId]: r }));
@@ -232,16 +272,125 @@ export default function CoverLetterEdit() {
   const isMotive = MOTIVE_TOPICS.includes(active);
 
   const makeEssay = async () => {
+    setEssayAtTop(false);
     const r = await runAi("자기소개서를 쓰고 있습니다",
       () => api.generateEssay(activeLabel, picked, LIMIT,
         { job_category: jobCategory, topic: active }));
     if (r) setEssay(r);
   };
 
-  // 기록 하나를 펼쳐 본 뒤 "이 내용으로 자기소개서 작성하기".
+  // 패널 맨 위 [AI가 재료 골라 바로 쓰기] (2026-11-19 요청).
+  // 경험 분석을 하나씩 누르고 아래로 내려가 초안을 만드는 대신, 이 문항에 맞춰
+  // 찾아 둔 재료(내가 이 항목에 쓰겠다고 달아 둔 기록 먼저) 가운데 서로 다른
+  // 기록 3개까지를 골라 바로 초안을 만든다. 학생이 이미 고른 기록은 그대로 두고 앞에 둔다.
+  const quickIds = () => {
+    const ms = materials?.matches || [];
+    const ranked = [...ms.filter((m) => m.tagged), ...ms.filter((m) => !m.tagged)]
+      .map((m) => m.journal_id);
+    const ids = [...new Set([...picked, ...ranked])];
+    return ids.slice(0, Math.max(QUICK_MAX, picked.length));
+  };
+  const quickEssay = async () => {
+    const ids = quickIds();
+    if (!ids.length) return;
+    setPicked(ids);
+    setEssay(null);
+    setEssayAtTop(true);
+    const r = await runAi("이 문항에 맞는 기록을 골라 자기소개서를 쓰고 있습니다",
+      () => api.generateEssay(activeLabel, ids, LIMIT,
+        { job_category: jobCategory, topic: active }));
+    if (r) setEssay(r);
+  };
+  // 항목을 옮기면 위에 띄운 초안은 거둔다(다른 문항의 초안이다).
+  useEffect(() => { setEssayAtTop(false); }, [active]);
+
+  // ── 여러 문항 한번에 쓰기 ──
+  // 지원동기·입사 후 목표는 질문에 답해야 쓸 수 있고, 예전 양식 항목은 새로 쓰지 않는다.
+  const batchable = (t) => !t.legacy && !MOTIVE_TOPICS.includes(t.key);
+  const toggleBatch = (key) => setBatchSel((s) =>
+    (s.includes(key) ? s.filter((k) => k !== key) : [...s, key]));
+
+  // 문항마다: 그 문항의 재료를 찾고 → 고른 기록 + 맞는 기록 3개까지로 초안을 맡긴다.
+  // 초안은 바로 본문에 넣지 않고 문항 아래에 보여 준 뒤 학생이 넣게 한다.
+  const runBatch = async () => {
+    const keys = shownTemplates.filter((t) => batchable(t) && batchSel.includes(t.key))
+      .map((t) => t.key);
+    if (!keys.length || batchRunning) return;
+    setBatchRunning(true);
+    setMsg(null);
+    setBatch((b) => ({ ...b, ...Object.fromEntries(keys.map((k) => [k, { state: "wait" }])) }));
+    const queue = [...keys];
+    // 한 번에 여러 문항을 쓰면, 문항마다 혼자 고르게 두었을 때 기록이 적은 학생은
+    // 10개 문항이 모두 같은 경험(예: 컴활 실기)으로 채워졌다(2026-11-19 신고).
+    // 이번 일괄 쓰기에서 이미 다른 문항에 쓴 기록은 뒤로 미뤄 문항마다 다른 경험을 쓰게 한다.
+    // 학생이 그 문항에 직접 고른 기록은 그대로 맨 앞이다.
+    const used = {};
+    // 결과를 세어 마지막 알림을 맞게 띄운다. 모두 실패했는데 '다 만들었습니다'가 뜨던 문제(2026-11-19).
+    const tally = { done: 0, fail: 0, skip: 0, lastError: "" };
+    const one = async (key) => {
+      const put = (v) => {
+        if (v.state === "done") tally.done += 1;
+        else if (v.state === "fail") { tally.fail += 1; tally.lastError = v.error || tally.lastError; }
+        else if (v.state === "skip") tally.skip += 1;
+        setBatch((b) => ({ ...b, [key]: v }));
+      };
+      put({ state: "run" });
+      try {
+        const d = await api.coverLetterMaterials(key, jobCategory);
+        const ms = d.topics?.[0]?.matches || [];
+        const mine = pickedMap[key] || [];
+        const ranked = [...new Set([...ms.filter((m) => m.tagged), ...ms.filter((m) => !m.tagged)]
+          .map((m) => m.journal_id))];
+        const rank = new Map(ranked.map((id, n) => [id, n]));
+        const fresh = [...ranked].sort((x, y) =>
+          (used[x] || 0) - (used[y] || 0) || rank.get(x) - rank.get(y));
+        const ids = [...new Set([...mine, ...fresh])]
+          .slice(0, Math.min(PICK_MAX, Math.max(QUICK_MAX, mine.length)));
+        for (const id of ids) used[id] = (used[id] || 0) + 1;
+        if (!ids.length) {
+          put({ state: "skip", error: "이 문항에 맞는 기록을 찾지 못해 쓰지 않았습니다." });
+          return;
+        }
+        const label = shownTemplates.find((t) => t.key === key)?.label || "";
+        const { job_id, status, result } = await api.generateEssay(label, ids, LIMIT,
+          { job_category: jobCategory, topic: key });
+        const r = status === "done" ? result : await api.waitAiJob(job_id);
+        setPickedMap((m) => ({ ...m, [key]: ids }));
+        put({ state: "done", essay: r });
+      } catch (e) {
+        if (e.status === 402) setLocked(true);
+        put({ state: "fail", error: e.message });
+      }
+    };
+    const lane = async () => { while (queue.length) await one(queue.shift()); };
+    await Promise.all(Array.from({ length: Math.min(BATCH_PARALLEL, keys.length) }, lane));
+    setBatchRunning(false);
+    setBatchSel([]);
+    const notDone = tally.fail + tally.skip;
+    if (!tally.done) {
+      showToast(tally.fail
+        ? `초안을 만들지 못했습니다. ${tally.lastError || "잠시 뒤에 다시 시도해 주세요."}`
+        : "선택한 문항에 맞는 기록을 찾지 못해 초안을 쓰지 않았습니다.", null, "error");
+    } else if (notDone) {
+      showToast(`초안 ${tally.done}개를 만들었고, ${notDone}개는 만들지 못했습니다. 각 문항 아래에서 확인해 주세요.`, null, "error");
+    } else {
+      showToast("선택한 문항의 초안을 다 만들었습니다. 각 문항 아래에서 확인하고 본문에 넣어 주세요.", null);
+    }
+  };
+  const batchDrafts = Object.entries(batch).filter(([, v]) => v.state === "done" && v.essay);
+  const batchDone = Object.values(batch).filter((v) => !["wait", "run"].includes(v.state)).length;
+  const applyAllDrafts = () => {
+    for (const [key, v] of batchDrafts) appendTo(key, v.essay.draft);
+    setBatch((b) => Object.fromEntries(Object.entries(b).filter(([, v]) => v.state !== "done")));
+    showToast(`초안 ${batchDrafts.length}개를 각 문항 본문에 넣었습니다. 내 말로 다듬어 보세요.`, null);
+  };
+  const clearBatch = (key) => setBatch((b) => { const n = { ...b }; delete n[key]; return n; });
+
+  // 기록 하나를 펼쳐 본 뒤 "AI로 본문 가공하기"(예전 이름 '이 기록 사용하기').
   // 지금 항목·희망 직업군·그 기록(과 거기 달린 카테고리)만 AI 에 넘긴다.
   const essayFromRecord = async (journalId) => {
     setViewer(null);
+    setEssayAtTop(false);
     const r = await runAi("선택한 기록으로 자기소개서를 쓰고 있습니다",
       () => api.generateEssay(activeLabel, [journalId], LIMIT,
         { job_category: jobCategory, topic: active }));
@@ -277,6 +426,7 @@ export default function CoverLetterEdit() {
       return;
     }
     const ids = [...new Set(answered.flatMap((x) => x.q.basis.map((b) => b.record_id)))].slice(0, 5);
+    setEssayAtTop(false);
     const r = await runAi("내 답변으로 자기소개서를 쓰고 있습니다",
       () => api.generateEssay(activeLabel, ids, LIMIT, {
         job_category: jobCategory, topic: active,
@@ -346,6 +496,23 @@ export default function CoverLetterEdit() {
     }
   };
 
+  // 예상 면접 질문 화면은 저장된 글로 만든다. 고친 것을 잃지 않게 먼저 저장하고 넘어간다.
+  const openInterview = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await api.updateCoverLetter(id, {
+        title: title.trim() || "제목 없음", content, job_category: jobCategory,
+        question_answers: qa, picked_records: pickedMap,
+      });
+      navigate(`/cover-letters/${id}/interview`);
+    } catch (e) {
+      if (e.status === 402) setLocked(true);
+      else setMsg({ type: "error", text: e.message });
+      setBusy(false);
+    }
+  };
+
   const copyText = async (text, mark) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -370,10 +537,10 @@ export default function CoverLetterEdit() {
       const canvas = await html2canvas(sheetRef.current, {
         backgroundColor: "#ffffff", scale: 2, logging: false,
       });
-      const link = document.createElement("a");
-      link.download = `${(title.trim() || "자기소개서").replace(/[\\/:*?"<>|]/g, "")}.png`;
-      link.href = canvas.toDataURL("image/png");
-      link.click();
+      const name = `${(title.trim() || "자기소개서").replace(/[\\/:*?"<>|]/g, "")}.png`;
+      const blob = await new Promise((ok) => canvas.toBlob(ok, "image/png"));
+      if (!blob) throw new Error("no blob");
+      saveBlob(blob, name);   // 아이패드 사파리에서도 저장되게(api.js 참고)
       setMsg({ type: "ok", text: "이미지를 저장했습니다." });
     } catch {
       setMsg({ type: "error", text: "이미지를 만들지 못했습니다." });
@@ -438,6 +605,39 @@ export default function CoverLetterEdit() {
       <div className="cl-layout" style={{ marginTop: 14 }}>
         {/* 왼쪽 — 작성 */}
         <div className="panel">
+          {aiOk?.available && aiOk?.consented && (
+            <div className="cl-batch">
+              <div className="cl-batch-text">
+                <b>여러 문항 한번에 AI로 쓰기</b>
+                <span>
+                  {batchRunning
+                    ? `초안을 쓰고 있습니다… ${batchDone} / ${Object.keys(batch).length} (문항마다 30초쯤)`
+                    : "쓰고 싶은 문항 왼쪽 칸에 체크하세요. 문항마다 맞는 기록을 골라 초안을 씁니다."}
+                </span>
+              </div>
+              <div className="cl-batch-tools">
+                {!batchRunning && (
+                  <button className="btn btn-sm btn-ghost" onClick={() => {
+                    const all = shownTemplates.filter(batchable).map((t) => t.key);
+                    setBatchSel(batchSel.length === all.length ? [] : all);
+                  }}>
+                    {batchSel.length && batchSel.length === shownTemplates.filter(batchable).length
+                      ? "모두 해제" : "모두 선택"}
+                  </button>
+                )}
+                {batchDrafts.length > 0 && !batchRunning && (
+                  <button className="btn btn-sm" onClick={applyAllDrafts}>
+                    초안 {batchDrafts.length}개 모두 본문에 넣기
+                  </button>
+                )}
+                <button className="btn btn-sm btn-primary"
+                  disabled={batchRunning || !!aiBusy || batchSel.length === 0}
+                  onClick={runBatch}>
+                  {batchRunning ? "쓰는 중…" : `선택한 ${batchSel.length}개 문항 AI로 쓰기`}
+                </button>
+              </div>
+            </div>
+          )}
           {shownTemplates.map((t, i) => {
             const text = content[t.key] || "";
             const over = text.length > LIMIT;
@@ -447,10 +647,21 @@ export default function CoverLetterEdit() {
             const open = !narrow || active === t.key;
             return (
               <div className={`cl-item ${open ? "" : "cl-folded"}`} key={t.key}
+                data-item={t.key}
                 data-tour={i === 0 ? "item" : undefined}>
                 <div className="cl-head"
                   onClick={narrow ? () => setActive(open ? "" : t.key) : undefined}
                   style={narrow ? { cursor: "pointer" } : undefined}>
+                  {aiOk?.available && aiOk?.consented && batchable(t) && (
+                    // 접힌 줄(좁은 화면)을 누르면 펼쳐지므로, 체크 칸 누름은 거기까지 올리지 않는다.
+                    <label className="cl-check" onClick={(e) => e.stopPropagation()}
+                      title="AI로 한번에 쓸 문항">
+                      <input type="checkbox" checked={batchSel.includes(t.key)}
+                        disabled={batchRunning}
+                        aria-label={`${i + 1}번 문항 AI로 쓰기`}
+                        onChange={() => toggleBatch(t.key)} />
+                    </label>
+                  )}
                   <span className="cl-no">{i + 1}</span>
                   <span className="cl-title">
                     {t.label}
@@ -463,6 +674,12 @@ export default function CoverLetterEdit() {
                       </span>
                     )}
                   </span>
+                  {batch[t.key] && (
+                    <span className={`cl-badge cl-badge-${batch[t.key].state}`}>
+                      {{ wait: "대기", run: "AI 쓰는 중", done: "초안 도착",
+                         skip: "기록 없음", fail: "실패" }[batch[t.key].state]}
+                    </span>
+                  )}
                   <span className={`cl-count ${over ? "over" : ""}`}>
                     {/* 접힌 줄에서는 글자 수를 길게 적을 자리가 없다.
                         쓴 항목인지만 한눈에 보이면 된다. */}
@@ -509,6 +726,17 @@ export default function CoverLetterEdit() {
                   )}
                 </div>
 
+                {batch[t.key]?.state === "done" && batch[t.key].essay && (
+                  <EssayBox essay={batch[t.key].essay}
+                    onApply={() => { insert(batch[t.key].essay.draft, t.key); clearBatch(t.key); }}
+                    onClose={() => clearBatch(t.key)} />
+                )}
+                {["skip", "fail"].includes(batch[t.key]?.state) && (
+                  <p className="cl-batch-note">
+                    {batch[t.key].error}
+                    <button className="btn btn-sm btn-ghost" onClick={() => clearBatch(t.key)}>닫기</button>
+                  </p>
+                )}
                 {rv && <ReviewBox result={rv} />}
                 {polish[t.key] && (
                   <PolishBox
@@ -516,6 +744,7 @@ export default function CoverLetterEdit() {
                     onApply={() => {
                       setContent((c) => ({ ...c, [t.key]: polish[t.key].text }));
                       setPolish((p) => ({ ...p, [t.key]: null }));
+                      showToast(`${itemNo(t.key)}을 다듬은 문장으로 바꿨습니다.`, t.key);
                     }}
                     onClose={() => setPolish((p) => ({ ...p, [t.key]: null }))}
                   />
@@ -550,6 +779,30 @@ export default function CoverLetterEdit() {
                 이 항목은 회사와 앞으로의 일에 관한 글이라, 지난 일을 적은
                 일지에는 재료가 거의 없습니다. 아래는 참고할 만한 대목입니다.
               </p>
+            )}
+
+            {/* 한 번에 초안까지. 동의한 학생에게만, 지원동기·목표 항목은 질문에 답해서
+                쓰는 흐름이 따로 있어(MotivePanel) 띄우지 않는다. */}
+            {aiOk?.available && aiOk?.consented && !isMotive && !matBusy
+              && (materials?.matches?.length > 0 || picked.length > 0) && (
+              <div className="cl-quick">
+                <button className="btn btn-primary cl-quick-btn" disabled={!!aiBusy || batchRunning}
+                  onClick={quickEssay}>
+                  {aiBusy && essayAtTop ? "쓰는 중…" : "AI가 재료 골라 바로 쓰기"}
+                </button>
+                <p className="cl-quick-hint">
+                  {aiBusy && essayAtTop
+                    ? <>{aiBusy}…{aiTick > 3 && ` (${aiTick}초)`} 30초 정도 걸릴 수 있습니다.</>
+                    : picked.length > 0
+                      ? `내가 고른 기록 ${picked.length}개를 중심으로, 이 문항에 맞는 기록을 더해 초안을 씁니다.`
+                      : `아래 기록 가운데 이 문항에 가장 맞는 ${Math.min(QUICK_MAX, quickIds().length)}개로 초안을 씁니다. 없는 경험은 지어내지 않습니다.`}
+                </p>
+                {essay && essayAtTop && (
+                  <EssayBox essay={essay}
+                    onApply={() => { insert(essay.draft); setEssay(null); setEssayAtTop(false); }}
+                    onClose={() => { setEssay(null); setEssayAtTop(false); }} />
+                )}
+              </div>
             )}
 
             <div style={{ marginTop: 10 }}>
@@ -587,11 +840,9 @@ export default function CoverLetterEdit() {
                     <div className="mat-job">직업군 관련: {m.job_keywords.join(", ")}</div>
                   )}
                   <div className="mat-tools">
+                    {/* '본문에 넣기'는 기록 보기 안('본문 그대로 넣기')에만 둔다(2026-11-19 사용자 요청). */}
                     <button className="btn btn-sm" onClick={() => setViewer({ id: m.journal_id })}>
                       기록 보기
-                    </button>
-                    <button className="btn btn-sm" onClick={() => insert(m.original)}>
-                      본문에 넣기
                     </button>
                     <button className="btn btn-sm btn-ghost"
                       onClick={() => copyText(m.original, `mat-${i}`)}>
@@ -604,7 +855,7 @@ export default function CoverLetterEdit() {
                         onClick={() => (analysis[m.journal_id]
                           ? setAnalysis((a) => ({ ...a, [m.journal_id]: null }))
                           : analyzeOne(m.journal_id))}>
-                        {analysis[m.journal_id] ? "정리 접기" : "AI로 경험 분석"}
+                        {analysis[m.journal_id] ? "요약 접기" : "AI로 요약하기"}
                       </button>
                     )}
                   </div>
@@ -659,7 +910,8 @@ export default function CoverLetterEdit() {
                 busy={aiBusy}
                 tick={aiTick}
                 picked={picked}
-                essay={essay}
+                essay={essayAtTop ? null : essay}
+                busyElsewhere={essayAtTop}
                 noMaterials={!matBusy && !!materials
                   && materials.matches.length === 0}
                 onConsent={async (agree) => {
@@ -716,6 +968,12 @@ export default function CoverLetterEdit() {
           </button>
         )}
         {!isNew && (
+          <button className="btn" onClick={openInterview} disabled={busy || filled.length === 0}
+            title="저장한 뒤, 이 자기소개서로 예상 면접 질문 30개를 만드는 화면으로 갑니다">
+            면접질문생성
+          </button>
+        )}
+        {!isNew && (
           <>
             <div className="spacer" />
             <button className="btn btn-ghost" onClick={remove}>지우기</button>
@@ -727,6 +985,10 @@ export default function CoverLetterEdit() {
         <b>전체 검토</b>는 내가 쓴 글 전체를 확인해 빠진 내용, 글자 수, 고치면 좋을 부분을
         항목마다 알려 주는 피드백입니다. 문장을 대신 써 주지는 않습니다.
         <br />내용이 있는 항목만 복사·저장됩니다. 빈 항목은 빠집니다.
+        {!isNew && (
+          <><br /><b>면접질문생성</b>을 누르면 저장한 자기소개서(모두 합쳐 300자 이상)를 읽고 AI 가
+          예상 면접 질문 30개를 만들어 줍니다.</>
+        )}
       </p>
 
       {viewer && (
@@ -740,10 +1002,31 @@ export default function CoverLetterEdit() {
           onTogglePick={() => togglePick(viewer.id)}
           aiBusy={!!aiBusy}
           onClose={() => setViewer(null)}
-          onWrite={() => essayFromRecord(viewer.id)}
+          // "이 기록 사용하기" = 이 항목에 고르고 바로 이 기록으로 초안을 쓴다(2026-11-19).
+          // AI 를 못 쓰면 고르기만 한다.
+          onUse={() => {
+            const id = viewer.id;
+            if (!picked.includes(id)) togglePick(id);
+            if (aiOk?.available && aiOk?.consented) essayFromRecord(id);
+          }}
           onAnalyze={() => { const id = viewer.id; setViewer(null); analyzeOne(id); }}
           onInsert={(text) => { insert(text); setViewer(null); }}
         />
+      )}
+
+      {toast && (
+        <div className={`cl-toast${toast.type === "error" ? " cl-toast-error" : ""}`}
+          role={toast.type === "error" ? "alert" : "status"} aria-live="polite">
+          <span className="cl-toast-icon" aria-hidden="true">{toast.type === "error" ? "!" : "✓"}</span>
+          <span className="cl-toast-text">{toast.text}</span>
+          {toast.key && (
+            <button type="button" className="cl-toast-go" onClick={() => goToItem(toast.key)}>
+              보러 가기
+            </button>
+          )}
+          <button type="button" className="cl-toast-x" aria-label="알림 닫기"
+            onClick={() => setToast(null)}>×</button>
+        </div>
       )}
 
       {/* 이미지로 저장할 때만 쓰는 판. 화면 밖에 두어 보이지 않는다. */}
@@ -1005,8 +1288,10 @@ function AnalysisBox({ result, picked, onToggle, onInsert }) {
  *
  *  동의를 받기 전에는 무엇이 일어나는지 먼저 알린다.
  *  개인정보처리방침 제7조에 적은 대로다. */
-function AiPanel({ status, busy, tick, picked, essay, noMaterials,
+function AiPanel({ status, busy: busyRaw, tick, picked, essay, noMaterials, busyElsewhere,
                    onConsent, onGenerate, onApply, onClose }) {
+  // 맨 위 [AI가 재료 골라 바로 쓰기] 가 돌고 있으면 진행 표시는 거기서만 한다.
+  const busy = busyElsewhere ? "" : busyRaw;
   const pickedTotal = picked.length;
   const [open, setOpen] = useState(false);
 
@@ -1091,7 +1376,7 @@ function AiPanel({ status, busy, tick, picked, essay, noMaterials,
                     lineHeight: 1.7 }}>
           {noMaterials
             ? "이 항목에 맞는 재료를 못 찾았습니다. 내 기록에서 쓸 만한 일지를 찾아 AI로 정리해 보세요."
-            : "재료의 기록 보기에서 이 내용으로 자기소개서 작성하기를 누르거나, AI로 경험 분석으로 정리한 것을 골라 초안을 만들 수 있습니다."}
+            : "재료의 기록 보기에서 AI로 본문 가공하기를 누르거나, AI로 요약하기로 정리한 것을 골라 초안을 만들 수 있습니다."}
         </p>
       )}
 
@@ -1311,7 +1596,7 @@ function RecordPicker({ open, onToggle, tab, onTab, rows, topic, topicLabel, cat
 /** 기록 하나를 펼쳐 보는 창.
  *  학생이 무엇을 썼는지 그대로 보여 주고, 이 기록만 근거로 초안을 쓰게 한다. */
 function RecordViewer({ id, kinds, categoryLabels, topicLabel, canAi, aiBusy,
-                        picked, onTogglePick, onClose, onWrite, onAnalyze, onInsert }) {
+                        picked, onTogglePick, onUse, onClose, onAnalyze, onInsert }) {
   const [d, setD] = useState(null);
   const [err, setErr] = useState("");
   // 부모가 다시 그려질 때마다 onClose 가 새로 만들어진다. 그걸 의존성에 두면
@@ -1375,25 +1660,28 @@ function RecordViewer({ id, kinds, categoryLabels, topicLabel, canAi, aiBusy,
 
         {d && rows.length > 0 && (
           <div className="rv-actions">
-            <button type="button" className={`btn ${picked ? "btn-primary" : ""}`}
-              aria-pressed={picked} onClick={onTogglePick}>
-              {picked ? "✓ 이 항목에 사용 중 (빼기)" : "이 기록 사용하기"}
-            </button>
-            {canAi ? (
-              <button type="button" className="btn" disabled={aiBusy} onClick={onWrite}>
-                이 내용으로 자기소개서 작성하기
+            {picked ? (
+              <button type="button" className="btn btn-primary" aria-pressed="true" onClick={onTogglePick}>
+                ✓ 이 항목에 사용 중 (빼기)
               </button>
             ) : (
-              <span className="meta">AI 기능에 동의하면 이 기록으로 초안을 만들 수 있습니다.</span>
-            )}
-            {canAi && (
-              <button type="button" className="btn btn-sm btn-ghost" disabled={aiBusy} onClick={onAnalyze}>
-                AI로 경험 분석
+              <button type="button" className="btn btn-primary" aria-pressed="false"
+                disabled={canAi && aiBusy} onClick={onUse}
+                title={canAi ? "이 기록을 이 항목에 쓰고, 바로 이 기록으로 자기소개서 초안을 씁니다" : undefined}>
+                {/* AI 를 못 쓰면 고르기만 하므로 이름도 그에 맞춘다 */}
+                {canAi ? "AI로 본문 가공하기" : "이 기록 사용하기"}
               </button>
             )}
-            <button type="button" className="btn btn-sm btn-ghost" onClick={() => onInsert(whole)}>
-              원문을 본문에 넣기
+            <button type="button" className="btn" onClick={() => onInsert(whole)}>
+              본문 그대로 넣기
             </button>
+            {canAi ? (
+              <button type="button" className="btn btn-sm btn-ghost" disabled={aiBusy} onClick={onAnalyze}>
+                AI로 요약하기
+              </button>
+            ) : (
+              <span className="meta">AI 기능에 동의하면 이 기록으로 바로 초안을 쓸 수 있습니다.</span>
+            )}
           </div>
         )}
         {topicLabel && d && rows.length > 0 && (

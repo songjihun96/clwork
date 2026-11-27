@@ -1,4 +1,6 @@
-/* 정산 화면 — 매출 명세, 40:60 배분, 직원 인센티브.
+/* 정산 화면 — 매출 명세, 협력사 70 : 우리 30 배분(2026-11-26), 직원 인센티브.
+ *
+ * 학교 계약 매출은 Google 매출표 시트(입금일 기준)에서 온다 — 서버 sales_sheet.py.
  *
  * app.js 의 전역(api, esc, state, go, $)과 visits.js 의 fmtN/statTile 을 쓴다.
  * index.html 에서 그 둘 다음에 읽혀야 한다.
@@ -67,6 +69,7 @@ async function pageSettlement() {
         </div>` : ''}
       </div>
       ${d.warnings && d.warnings.length ? `<div class="notice warn-box">${d.warnings.map(esc).join('<br>')}</div>` : ''}
+      ${d.notes && d.notes.length ? `<div class="notice note-box">${d.notes.map(esc).join('<br>')}</div>` : ''}
       ${d.negative_net ? '<div class="notice warn-box">이 달은 환불이 매출보다 많아 나눌 금액이 없습니다(배분 0원).</div>' : ''}
     </div>`;
 
@@ -177,14 +180,14 @@ async function pageSettlement() {
         <td>${esc(x.day || '-')}</td>
         <td>${x.kind === 'sale' ? '<span class="tag done">매출</span>' : '<span class="tag new">환불</span>'}</td>
         <td>${esc(x.site)}</td>
-        <td>${esc(x.label)}${x.source === 'manual' ? ' <span class="tag hold">수기</span>' : ''}</td>
+        <td>${esc(x.label)}${x.source === 'manual' ? ' <span class="tag hold">수기</span>' : ''}${x.source === 'sheet' ? ' <span class="tag">시트</span>' : ''}</td>
         <td style="text-align:right;font-variant-numeric:tabular-nums"><b>${x.kind === 'sale' ? '+' : '−'} ${won(x.amount)}</b></td>
         ${admin ? `<td class="muted small">${esc(x.ref || '')}</td>
           <td>${x.source === 'manual' && !d.locked ? `<button class="mini danger" onclick="settleDel(${x.id})">삭제</button>` : ''}</td>` : ''}
       </tr>`).join('') || `<tr><td colspan="${admin ? 7 : 5}" class="empty">이 달 명세가 없습니다</td></tr>`}
     </table></div>
-    <p class="muted small" style="margin:8px 0 0">매출은 입금 확인일, 환불은 환불한 날이 속한 달에 잡힙니다.
-      유료 신청은 입금 확인 시각 기록이 없어 신청일 기준입니다.</p>
+    <p class="muted small" style="margin:8px 0 0">학교 계약은 매출표 시트의 <b>입금일</b>이 속한 달에 잡힙니다(입금일이 비면 빠짐).
+      개인 결제는 입금 확인일, 환불은 환불한 날이 속한 달입니다. 유료 신청은 입금 확인 시각 기록이 없어 신청일 기준입니다.</p>
   </div>`;
 
   // ── 설정 (관리자) ───────────────────────────────────────────────────────

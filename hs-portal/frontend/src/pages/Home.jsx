@@ -3,11 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import { useSeo } from "../seo";
-
-const CATEGORY_ICONS = {
-  특성화고: "🏫", 마이스터고: "⚙️", 과학고: "🔬", 외국어고: "🌐",
-  국제고: "🌏", 예술고: "🎨", 체육고: "🏅", 자율고: "📘", 일반고: "🎓",
-};
+import { categoryIcon } from "../categoryIcon";
 
 const PLAN_BADGE = {
   premium: { label: "프리미엄", color: "var(--plan-premium)" },
@@ -109,7 +105,7 @@ export default function Home() {
           </form>
           <div className="row" style={{ marginTop: 14, gap: 4, flexWrap: "wrap" }}>
             <button onClick={() => setShowAdvanced((v) => !v)} className="btn btn-ghost btn-sm">
-              세부 검색 {showAdvanced ? "▲" : "▼"}
+              세부 검색 <span className="msi" aria-hidden="true" style={{ fontSize: 18, verticalAlign: "-4px" }}>{showAdvanced ? "expand_less" : "expand_more"}</span>
             </button>
             <button onClick={() => navigate("/quiz")} className="btn btn-ghost btn-sm">
               어떤 학과가 맞을지 모르겠다면? 진로 테스트 →
@@ -153,7 +149,7 @@ export default function Home() {
                   ...(s.hero_image
                     ? { backgroundImage: `url(${s.hero_image})`, backgroundSize: "cover", backgroundPosition: "center" }
                     : {}) }}>
-                  {!s.hero_image && (CATEGORY_ICONS[s.category] || "🏫")}
+                  {!s.hero_image && <span className="msi" aria-hidden="true" style={{ fontSize: 88, color: "#c9bcb6" }}>{categoryIcon(s.category)}</span>}
                 </div>
                 <div style={{ position: "absolute", inset: 0,
                   background: "linear-gradient(to top, rgba(0,0,0,.7), transparent 60%)" }} />
@@ -230,14 +226,9 @@ export default function Home() {
                   style={{ display: "flex", flexDirection: "column", textAlign: "left", padding: 0,
                     background: "var(--surface)", border: "1px solid var(--line)",
                     borderRadius: "var(--radius)", overflow: "hidden", cursor: "pointer" }}>
-                  <div style={{ position: "relative", aspectRatio: "16/9", background: "var(--raised)",
-                    display: "grid", placeItems: "center", fontSize: 40,
-                    ...(s.hero_image
-                      ? { backgroundImage: `url(${s.hero_image})`, backgroundSize: "cover", backgroundPosition: "center" }
-                      : {}) }}>
-                    {!s.hero_image && (CATEGORY_ICONS[s.category] || "🏫")}
-                    <span style={{ position: "absolute", top: 10, left: 10, background: "rgba(255,255,255,.92)",
-                      padding: "3px 9px", borderRadius: 6, fontSize: 11.5, fontWeight: 600 }}>{s.category}</span>
+                  <div className="card-photo" style={s.hero_image ? { backgroundImage: `url(${s.hero_image})` } : undefined}>
+                    {!s.hero_image && <span className="msi" aria-hidden="true">{categoryIcon(s.category)}</span>}
+                    <span className="card-photo-badge">{s.category}</span>
                   </div>
                   <div style={{ padding: 16, flex: 1, display: "flex", flexDirection: "column", gap: 8 }}>
                     <div className="row" style={{ gap: 4, color: "var(--steel)", fontSize: 12.5 }}>
@@ -273,7 +264,7 @@ export default function Home() {
                   fontSize: 14.5, fontWeight: 500, color: "var(--ink)",
                 }}
               >
-                <span style={{ fontSize: 18 }}>{CATEGORY_ICONS[c.category] || "🏫"}</span>
+                <span className="msi" aria-hidden="true" style={{ fontSize: 20, color: "var(--color-accent)" }}>{categoryIcon(c.category)}</span>
                 {c.category}
                 <span style={{ color: "var(--steel-light)", fontSize: 12.5 }}>{c.count}</span>
               </button>
@@ -312,7 +303,7 @@ export default function Home() {
                                background: "var(--raised)", display: "block" }}
                     />
                   ) : (
-                    <div style={{ height: 130, background: "var(--raised)", display: "grid", placeItems: "center", fontSize: 30 }}>📰</div>
+                    <div style={{ height: 130, background: "var(--raised)", display: "grid", placeItems: "center", fontSize: 30 }}><span className="msi" aria-hidden="true" style={{ fontSize: 32, color: "#b9aca6" }}>newspaper</span></div>
                   )}
                   <div style={{ padding: "12px 14px", display: "flex", flexDirection: "column", gap: 6, flex: 1 }}>
                     <div style={{ fontWeight: 600, fontSize: 14, lineHeight: 1.4, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>

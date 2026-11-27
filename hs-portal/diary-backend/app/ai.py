@@ -198,9 +198,21 @@ DIARY_FIELDS = [
     ("apply", "실천 및 적용할 수 있는 부분"),
 ]
 
-FIELDS = {"lesson": LESSON_FIELDS, "diary": DIARY_FIELDS}
+# 외부 활동·자격증 공부 일지(2026-11-21 추가). 학교 밖 대회·봉사·캠프·현장 체험이나
+# 자격증 공부를 적는다. 칸 이름이 다른 일지와 겹치지 않게 act_ 를 붙였다.
+ACTIVITY_FIELDS = [
+    ("act_name", "활동 또는 학습 이름(자격증 등)"),
+    ("act_detail", "한 일·공부한 내용"),
+    ("act_result", "결과·성과"),
+    ("act_feeling", "느낀 점·배운 점"),
+    ("act_plan", "앞으로의 계획"),
+]
 
-KIND_LABEL = {"lesson": "수업일지", "diary": "학교생활일지"}
+FIELDS = {"lesson": LESSON_FIELDS, "diary": DIARY_FIELDS, "activity": ACTIVITY_FIELDS}
+
+KIND_LABEL = {"lesson": "수업일지", "diary": "학교생활일지", "activity": "외부활동/학습일지"}
+# 작성 화면·목록에서 쓰는 순서
+KIND_ORDER = ("diary", "lesson", "activity")
 
 # 자소서 항목. 화면·내려받기·AI 재료찾기가 모두 이 순서를 따른다.
 RESUME_TEMPLATES = {
@@ -397,6 +409,21 @@ def legacy_fields(kind: str) -> List[dict]:
 # 카테고리로 고르지 않고, 자소서 화면에서 AI 가 질문을 만들어 준다.
 RESUME_CATEGORY_KEYS = [k for k in RESUME_TEMPLATES if k not in LOOSE_TOPICS]
 
+# 표·그래프처럼 칸이 좁은 곳에 쓰는 짧은 이름(선생님 홈의 항목별 기록 분포·자소서 준비도).
+RESUME_CATEGORY_SHORT = {
+    "strength": "강점·약점 관리",
+    "problem_solving": "직무역량·문제 해결",
+    "teamwork": "팀 역할·책임",
+    "conflict": "갈등 극복",
+    "rule": "규정·원칙 지키기",
+    "sacrifice": "조직 위한 희생",
+    "challenge": "도전·목표 성취",
+    "failure": "실패와 배움",
+    "weakness": "부족한 점 보완",
+    "learning": "스스로 배움",
+    "job_motive": "직무 선택 계기",
+}
+
 
 def clean_categories(keys) -> List[str]:
     """아는 카테고리만, 정해진 순서대로, 겹치지 않게."""
@@ -496,8 +523,9 @@ def rank_topic_records(journals, topic: str, tagged_ids=(), job: str = "",
 
 # ---------------------------------------------------------------- 변환기
 def build_teacher_summary(kind: str, content: Dict[str, str]) -> List[dict]:
-    """선생님용: 생기부에 넣을 수 있는 요약 목록.
-    각 항목은 요약문과 함께 '원문'을 들고 있어, 클릭하면 원문을 펼쳐볼 수 있다."""
+    """선생님용: 항목별 요약 목록.
+    각 항목은 요약문과 함께 '원문'을 들고 있어, 클릭하면 원문을 펼쳐볼 수 있다.
+    (예전에 함께 주던 '생활기록부 초안'은 2026-10 에 없앴다.)"""
     items = []
     for key, label in field_labels(kind):
         original = (content.get(key) or "").strip()
@@ -512,56 +540,6 @@ def build_teacher_summary(kind: str, content: Dict[str, str]) -> List[dict]:
             }
         )
     return items
-
-
-def build_record_draft(kind: str, content: Dict[str, str], student_name: str = "") -> str:
-    """선생님용: 생기부 문장체(음슴체) 초안. 요약을 이어 붙여 한 문단으로."""
-    pieces = []
-    for key, _label in field_labels(kind):
-        original = (content.get(key) or "").strip()
-        if not original:
-            continue
-        s = summarize(original, max_sentences=1)
-        if s:
-            pieces.append(_to_record_style(s))
-    if not pieces:
-        return ""
-    body = " ".join(pieces)
-    return body
-
-
-_RECORD_ENDINGS = [
-    # 특수형 먼저 (ㅂ니다 계열은 어간이 바뀌므로 개별 처리)
-    (re.compile(r"합니다\.?$"), "함"),
-    (re.compile(r"입니다\.?$"), "임"),
-    (re.compile(r"됩니다\.?$"), "됨"),
-    (re.compile(r"만듭니다\.?$"), "만듦"),
-    (re.compile(r"옵니다\.?$"), "옴"),
-    (re.compile(r"봅니다\.?$"), "봄"),
-    (re.compile(r"씁니다\.?$"), "씀"),
-    (re.compile(r"줍니다\.?$"), "줌"),
-    # 일반형: '~습니다' → '~음'  (했습니다→했음, 이었습니다→이었음, 배웠습니다→배웠음)
-    (re.compile(r"습니다\.?$"), "음"),
-    # 평서체
-    (re.compile(r"있다\.?$"), "있음"),
-    (re.compile(r"없다\.?$"), "없음"),
-    (re.compile(r"이다\.?$"), "임"),
-    (re.compile(r"했다\.?$"), "했음"),
-    (re.compile(r"[가-힣]다\.?$"), None),  # 그 외 '~다'는 그대로 둔다
-]
-
-
-def _to_record_style(sentence: str) -> str:
-    """'~했습니다' 를 생기부에서 쓰는 '~함' 형태로 바꾼다."""
-    s = sentence.strip()
-    for pat, rep in _RECORD_ENDINGS:
-        if pat.search(s):
-            if rep is None:  # 변환 대상 아님(이미 평서체)
-                break
-            return pat.sub(rep + ".", s)
-    if not s.endswith("."):
-        s += "."
-    return s
 
 
 # ── 자소서 말투 다듬기 ─────────────────────────────────────
@@ -638,6 +616,86 @@ _POLITE_TAIL = [(re.compile(re.escape(a) + r"([.]?)$"), b)
                 for a, b in _POLITE_TAIL_RAW]
 
 
+def _syl(ch: str):
+    """한글 음절이면 (초성·중성 묶음 시작 코드, 종성 번호), 아니면 None."""
+    code = ord(ch) - 0xAC00
+    if 0 <= code < 11172:
+        return ch, code % 28
+    return None
+
+
+def _with_final(ch: str, final: int) -> str:
+    code = ord(ch) - 0xAC00
+    return chr(0xAC00 + code - code % 28 + final)
+
+
+_FINAL_N, _FINAL_L, _FINAL_B = 4, 8, 17
+
+
+def formal_ending(sentence: str) -> str:
+    """'~다.' 로 끝나는 문장(해라체)을 '~습니다/~ㅂ니다.' 로 바꾼다.
+
+    AI 초안이 일지 말투를 따라 '생각했다.' '싶다.' 로 끝나는 일이 있어
+    (2026-11-19 사용자 신고) 말끝만 기계적으로 고친다. 뜻은 건드리지 않는다.
+      했다→했습니다  싶다→싶습니다  중요하다→중요합니다  한다→합니다
+      먹는다→먹습니다  만든다→만듭니다  길다→깁니다
+    이미 '니다' 로 끝나거나 '다' 로 끝나지 않으면 그대로 둔다.
+    """
+    s = (sentence or "").rstrip()
+    m = re.search(r"([가-힣])다([.!]?)$", s)
+    if not m:
+        return sentence
+    head, prev, punct = s[:m.start(1)], m.group(1), m.group(2)
+    before = _syl(head[-1]) if head else None
+    if prev == "니" and before and (head.endswith("습") or before[1] == _FINAL_B):
+        return sentence       # 이미 '습니다/합니다'. '아니다' 는 아래에서 '아닙니다' 로.
+    final = _syl(prev)[1]
+    if prev == "는" and before and before[1] != 0:
+        new = head + "습니다"                                    # 먹는다→먹습니다
+    elif final == 0:
+        new = head + _with_final(prev, _FINAL_B) + "니다"      # 하다→합니다
+    elif final in (_FINAL_N, _FINAL_L):
+        new = head + _with_final(prev, _FINAL_B) + "니다"      # 한다→합니다, 길다→깁니다
+    else:
+        new = head + prev + "습니다"                             # 했다→했습니다
+    return new + punct.replace("!", ".")
+
+
+# 합쇼체 글에서 '나는'·'내가' 는 어색하다. 앞뒤가 띄어진 낱말일 때만 바꾼다
+# ('안내가'·'나는다' 같은 다른 낱말 속 글자는 건드리지 않는다).
+_HUMBLE_PRONOUN = [
+    (re.compile(r"(?<![가-힣])" + a + r"(?=[\s,.]|$)"), b)
+    for a, b in [("나는", "저는"), ("나도", "저도"), ("나를", "저를"), ("나에게", "저에게"),
+                 ("나의", "저의"), ("나만의", "저만의"), ("내가", "제가")]
+    # '내' 하나는 '학교 내 활동' 처럼 '안' 이라는 뜻도 있어 바꾸지 않는다.
+]
+
+
+# 첫 문장이 문항을 되풀이하는 예고("~경험을 말씀드리겠습니다.")면 뺀다(2026-11-19 신고).
+# 자소서는 첫 줄이 가장 잘 읽히는 자리라, 내용 없는 문장으로 쓰면 손해다.
+_LEAD_IN = re.compile(
+    r"^[^.!?\n]{0,120}(말씀드리겠습니다|말씀드리고자 합니다|소개하겠습니다|소개하고자 합니다|"
+    r"이야기하겠습니다|이야기하고자 합니다|적어 보겠습니다|서술하겠습니다)\.\s*")
+
+
+def drop_lead_in(text: str) -> str:
+    t = (text or "").lstrip()
+    m = _LEAD_IN.match(t)
+    if m and len(t) - m.end() >= 50:       # 뒤에 본문이 충분히 남을 때만
+        return t[m.end():]
+    return text
+
+
+def formalize_text(text: str) -> str:
+    """글 전체의 문장 끝을 '~습니다' 로 맞춘다. 낱말은 바꾸지 않는다."""
+    text = drop_lead_in(text or "")
+    for pat, rep in _HUMBLE_PRONOUN:
+        text = pat.sub(rep, text)
+    # 문장부호 뒤 공백·줄바꿈을 그대로 남기며 나눈다(쉼표·짧은 문장도 보존).
+    parts = re.split(r"((?<=[.!?])\s+|\n)", text)
+    return "".join(p if i % 2 else formal_ending(p) for i, p in enumerate(parts))
+
+
 def polish_sentence(sentence: str) -> str:
     """문장 하나를 자소서 말투로 다듬는다. 뜻은 건드리지 않는다."""
     s = (sentence or "").strip()
@@ -654,6 +712,8 @@ def polish_sentence(sentence: str) -> str:
         if m:
             s = s[:m.start()] + rep + (m.group(1) or "")
             break
+    else:
+        s = formal_ending(s)    # 표에 없는 '~다'(중요하다·느꼈다 등)
 
     # 느낌표·물음표는 서류에 어울리지 않는다.
     s = re.sub(r"[!?]+", ".", s)
@@ -730,6 +790,8 @@ def build_resume(kind: str, content: Dict[str, str], template: str = "school_lif
     if kind == "lesson":
         order = ["content", "problem", "solution", "result", "unsolved_lesson",
                  "solved_problem", "solved_process", "solved_lesson", "feeling"]  # 느낀 점은 마무리에
+    elif kind == "activity":
+        order = ["act_name", "act_detail", "act_result", "act_feeling", "act_plan"]
     else:
         order = ["memorable", "reason", "lesson", "apply"]
 

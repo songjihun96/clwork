@@ -53,6 +53,34 @@ _validate_secret_key()
 bearer = HTTPBearer(auto_error=False)
 
 
+# ── 결제 링크(2026-11-22, '방법 2') ─────────────────────────
+# 안내 메일의 '이용권 결제하기' 단추. 로그인 없이 그 계정의 결제 화면만 열린다
+# (일지·자기소개서·내 정보는 못 봄). 로그인 토큰과 다른 키로 서명해, 이 링크로는
+# 로그인 토큰처럼 쓸 수 없다. 보호자에게 메일을 전달하면 보호자가 바로 결제할 수 있다.
+PAY_LINK_DAYS = 7
+_PAY_LINK_KEY = SECRET_KEY + "|diary-pay-link"
+
+
+def create_pay_link_token(user: User, days: int = PAY_LINK_DAYS) -> str:
+    payload = {"sub": str(user.id), "p": "pay",
+               "exp": datetime.utcnow() + timedelta(days=days)}
+    return jwt.encode(payload, _PAY_LINK_KEY, algorithm=ALGORITHM)
+
+
+def pay_link_user_id(token: str) -> Optional[int]:
+    """결제 링크 토큰 → 사용자 id. 틀렸거나 기간이 지났으면 None."""
+    try:
+        data = jwt.decode(token, _PAY_LINK_KEY, algorithms=[ALGORITHM])
+    except JWTError:
+        return None
+    if data.get("p") != "pay":
+        return None
+    try:
+        return int(data.get("sub"))
+    except (TypeError, ValueError):
+        return None
+
+
 def create_access_token(user: User) -> str:
     payload = {
         "sub": str(user.id),
@@ -61,6 +89,28 @@ def create_access_token(user: User) -> str:
         "exp": datetime.utcnow() + timedelta(minutes=TOKEN_EXPIRE_MINUTES),
     }
     return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
+
+
+# ── UDJ 운영자 정지(2026-11-24) ─────────────────────────────
+# UDJ 운영자가 계정을 (기간) 정지하면 로그인 중인 사람도 막아야 한다. 몇 분마다 UDJ 에 묻고
+# 그 답을 사람마다 적어 둔다. UDJ 가 안 되면 이전 답을 그대로 쓰고(처음이면 막지 않는다) 몇 분 뒤 다시 묻는다.
+UDJ_STATUS_EVERY = timedelta(minutes=5)
+
+
+def udj_block_check(db: Session, person) -> str:
+    """막혀 있으면 UDJ 가 준 문구(정지 사유·끝나는 때), 아니면 ''."""
+    from . import udj
+    if not getattr(person, "udj_user_id", None) or not udj.is_ready():
+        return ""
+    now = datetime.utcnow()
+    if person.udj_checked_at and now - person.udj_checked_at < UDJ_STATUS_EVERY:
+        return person.udj_block or ""
+    prof = udj.account_status(person.udj_user_id)
+    person.udj_checked_at = now
+    if prof is not None:
+        person.udj_block = (prof.get("blocked_message") or "정지된 계정입니다.") if prof.get("blocked") else ""
+    db.commit()
+    return person.udj_block or ""
 
 
 def get_current_user_optional(
@@ -77,6 +127,10 @@ def get_current_user_optional(
     user = db.get(User, user_id)
     if user is None or not user.is_active:
         return None
+    msg = udj_block_check(db, user)
+    if msg:
+        # 정지된 사람은 로그인을 끊고 그 이유를 보여 준다(화면은 401 이면 로그인 화면으로 간다)
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=msg)
     return user
 
 

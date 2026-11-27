@@ -2,16 +2,18 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import SavedDialog from "../components/SavedDialog";
 import { api } from "../api";
+import JournalLock from "../components/JournalLock";
 import { useAuth } from "../auth";
+import { openHelp } from "../components/HelpAssistant";
 
 /** 학생 홈(로그인 후). 첫 화면 시안(기록해 첫 화면.pdf)과 같은 모양으로, 내용은
  *  **내 실제 기록**으로 채운다 — 최근 일지 카드, 그 일지가 연결된 자기소개서 문항,
  *  문항별로 모인 내 기록 수. 예전 홈의 기능(저장 완료 창, 연속 기록, 선생님 한마디,
  *  최근 기록과 종류 필터)은 그대로 둔다. */
 
-const KIND_LABEL = { lesson: "수업일지", diary: "학교생활일지" };
+const KIND_LABEL = { lesson: "수업일지", diary: "학교생활일지", activity: "외부활동/학습일지" };
 // 홈의 기록 필터. 주소(?type=)에 남겨 새로고침해도 유지한다.
-const TYPE_TABS = [["all", "전체보기"], ["class", "수업일지"], ["school", "학교생활일지"]];
+const TYPE_TABS = [["all", "전체보기"], ["class", "수업일지"], ["school", "학교생활일지"], ["activity", "외부활동/학습일지"]];
 const TYPE_KEYS = TYPE_TABS.map(([k]) => k);
 const RECENT_COUNT = 6;
 
@@ -41,13 +43,15 @@ const fmtDay = (d) => {
   const [, m, day] = String(d).split("-");
   return `${Number(m)}월 ${Number(day)}일`;
 };
-const kindTag = (k) => (k === "lesson" ? "lp-tag lesson" : "lp-tag diary");
+const kindTag = (k) => (k === "lesson" ? "lp-tag lesson" : k === "activity" ? "lp-tag activity" : "lp-tag diary");
 
 export default function Home() {
   const { user } = useAuth();
   const [journals, setJournals] = useState(null);   // 전체(연속 기록·문항별 집계용)
   const [shown, setShown] = useState(null);         // 고른 종류의 기록
   const [notif, setNotif] = useState(null);
+  const [dday, setDday] = useState(null);
+  const [access, setAccess] = useState(null);
   const [topics, setTopics] = useState([]);         // 자기소개서 문항 [{key,label}]
   const [search, setSearch] = useSearchParams();
   const type = TYPE_KEYS.includes(search.get("type")) ? search.get("type") : "all";
@@ -67,6 +71,12 @@ export default function Home() {
     api.journals().then(setJournals).catch(() => setJournals([]));
     api.notificationsSummary().then(setNotif).catch(() => setNotif(null));
     api.journalMeta().then((m) => setTopics(m.resume_categories || [])).catch(() => setTopics([]));
+    // 오른쪽 위 D-day(2026-11-22 대표님 요청): 무료 서비스 D-N / 서비스 기간 D-N
+    if (user?.role === "student") api.subscription().then((s) => {
+      setDday(s.dday || null);
+      // 일지도 이용권이 있어야 쓴다(2026-11-22). 무료 체험 중이면 active.
+      setAccess({ locked: !s.active, schoolCode: !!s.school_code, ended: s.trial?.status === "trial_ended" });
+    }).catch(() => {});
   }, []);
 
   // 종류를 고르면 서버에서 그 종류만 받아 온다.
@@ -96,15 +106,37 @@ export default function Home() {
       <section className="lp-hero home-hero" aria-labelledby="home-title">
         <div className="wrap lp-hero-inner">
           <div>
-            <span className="lp-pill">{user?.name ? `${user.name}님, 안녕하세요` : "안녕하세요"}</span>
+            <div className="home-hero-top">
+              <span className="lp-pill">{user?.name ? `${user.name}님, 안녕하세요` : "안녕하세요"}</span>
+              {dday && (
+                <span className={`home-dday ${dday.kind}`} title={`${dday.last_day}까지`}>
+                  <small>{dday.label}</small>
+                  <b>{dday.days <= 0 ? "D-DAY" : `D-${dday.days}`}</b>
+                </span>
+              )}
+            </div>
             <h1 id="home-title" className="lp-h1">
-              오늘의 수업이<br />내일의 <em>자기소개서</em>가 됩니다
+              오늘의 기록이<br />내일의 <em>데이터</em>가 됩니다
             </h1>
-            <p className="lp-lead">오늘의 기록이 자기소개서 작성과 면접에 큰 도움이 될 수 있습니다.</p>
+            <p className="lp-lead">기록은 기억을 남기고, 기억은 내 미래를 만듭니다.</p>
+            {access?.locked ? (
+              <>
+                <JournalLock access={access} style={{ marginTop: 18 }} />
+                <div className="lp-cta-row" style={{ marginTop: 12 }}>
+                  <Link className="btn lp-btn btn-ghost" to="/my-diary">내 하루 일기</Link>
+                </div>
+              </>
+            ) : (
             <div className="lp-cta-row">
               <Link className="btn btn-primary lp-btn" to="/journals/new?kind=lesson">수업일지 쓰기</Link>
               <Link className="btn lp-btn" to="/journals/new?kind=diary">학교생활일지 쓰기</Link>
+              <Link className="btn lp-btn" to="/journals/new?kind=activity">외부활동/학습일지 쓰기</Link>
+              <button type="button" className="btn lp-btn btn-ghost" onClick={() => openHelp({ mode: "reflect" })}>
+                AI와 오늘 돌아보기
+              </button>
+              <Link className="btn lp-btn btn-ghost" to="/my-diary">내 하루 일기</Link>
             </div>
+            )}
             <div className="home-stats">
               <span><b>{journals ? journals.length : "-"}</b>개의 기록</span>
               <span><b>{linkedCount}</b>/{topics.length || 11} 문항에 연결</span>
@@ -139,7 +171,8 @@ export default function Home() {
           ) : recentJournals.length === 0 ? (
             <div className="empty">
               <h3>{type === "class" ? "아직 수업일지가 없습니다"
-                : type === "school" ? "아직 학교생활일지가 없습니다" : "아직 기록이 없습니다"}</h3>
+                : type === "school" ? "아직 학교생활일지가 없습니다"
+                : type === "activity" ? "아직 외부활동/학습일지가 없습니다" : "아직 기록이 없습니다"}</h3>
               <p>오늘 있었던 일부터 한 줄 남겨보세요.</p>
               <Link to="/journals/new" className="btn btn-primary" style={{ marginTop: 12 }}>첫 기록 쓰기</Link>
             </div>

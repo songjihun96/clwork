@@ -12,7 +12,7 @@ from typing import Optional
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, Header, Request
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from ..core import config
@@ -79,6 +79,17 @@ def _social() -> list:
     return [names[k] for k, v in config.OAUTH.items() if v.get("client_id") and k in names]
 
 
+def _payments_on(db: Session) -> bool:
+    """결제 조항(이용약관 제10조·처리방침 결제 항목)을 보일지. 예전엔 운영자 토스 키가 있을 때만 켜서
+    연회비 무통장입금·강사 계좌/토스로 돈이 오가는데도 판매자 고지가 숨겨졌다(2026-11-26)."""
+    if payments.status()["toss"]["ready"] or saas.bank_settings(db):
+        return True
+    from ..models import TenantPaymentConfig
+    q = unscoped(select(TenantPaymentConfig.id).where(
+        or_(TenantPaymentConfig.bank_enabled.is_(True), TenantPaymentConfig.toss_enabled.is_(True))).limit(1))
+    return db.scalar(q) is not None
+
+
 @router.get("/legal")
 def legal_info(request: Request, db: Session = Depends(get_db), x_tenant: Optional[str] = Header(None)):
     tenant = None
@@ -95,13 +106,15 @@ def legal_info(request: Request, db: Session = Depends(get_db), x_tenant: Option
         "site": config.PORTAL_TITLE,
         "url": config.PUBLIC_BASE_URL.rstrip("/"),
         "effective_date": config.LEGAL_EFFECTIVE_DATE,
+        "instructor_effective_date": config.LEGAL_INSTRUCTOR_EFFECTIVE_DATE,
+        "revised_date": config.LEGAL_REVISED_DATE,
         "operator": _filled({"name": config.SITE_OPERATOR, "ceo": config.SITE_OPERATOR_CEO, "biz_no": config.SITE_BIZ_NO,
                              "address": config.SITE_ADDRESS, "contact": config.SITE_CONTACT}),
         "officer": _filled({"name": config.PRIVACY_OFFICER, "contact": config.PRIVACY_OFFICER_CONTACT or config.SITE_CONTACT}),
         "hosting": config.SITE_HOSTING or None,
         "retention_days": retention,
         "social_login": _social(),
-        "payments": bool(payments.status()["toss"]["ready"]),
+        "payments": _payments_on(db),
         # 강사 이용약관(/terms/instructor)에 들어가는 숫자 — 실제 계산(services/saas.py)과 같은 값
         "saas": {"grace_days": saas.GRACE_DAYS, "renew_window_days": saas.RENEW_WINDOW_DAYS, "notice_days": list(saas.NOTICE_DAYS),
                  "refund_full_days": saas.REFUND_FULL_DAYS, "refund_fee_pct": int(round(saas.REFUND_FEE_RATE * 100))},

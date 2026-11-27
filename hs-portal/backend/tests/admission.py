@@ -119,12 +119,19 @@ bad_cases = [
     ("졸업생 < 0", {**good, "total_graduates": -1}),
     ("진학자 < 0", {**good, "four_year_count": -3}),
     ("진학자 > 졸업생", {**good, "four_year_count": 200}),
-    ("취업+진학+기타 > 졸업생", {**good, "employment_count": 60}),
+    ("취업자 > 졸업생", {**good, "employment_count": 200}),
     ("동일+비동일 > 진학자", {**good, "same_field_count": 80}),
 ]
 for name, body in bad_cases:
     r = c.put(f"/api/school-admin/admission/stats/{Y - 1}", headers=HP, json=body)
     chk(f"거부: {name}", r.status_code == 422, str(r.status_code))
+# 2026-10: 취업+진학+기타 합계가 졸업생을 넘는 것은 막지 않고 경고만 한다(진로 구분이
+# 겹칠 수 있다 — 진학 후 취업 등). 저장되지만 warnings 가 붙는다.
+r = c.put(f"/api/school-admin/admission/stats/{Y - 1}", headers=HP, json={**good, "employment_count": 60})
+chk("허용+경고: 취업+진학+기타 > 졸업생", r.status_code == 200 and any("합계" in w for w in r.json().get("warnings", [])),
+    r.text[:200])
+r = c.put(f"/api/school-admin/admission/stats/{Y - 1}", headers=HP, json=good)
+chk("원래 값으로 되돌림", r.status_code == 200 and r.json()["employment_count"] == good["employment_count"])
 r = c.put("/api/school-admin/admission/stats/1990", headers=HP, json=good)
 chk("거부: 연도 형식(1990)", r.status_code == 422)
 r = c.put(f"/api/school-admin/admission/stats/{Y + 3}", headers=HP, json=good)

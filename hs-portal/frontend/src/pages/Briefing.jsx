@@ -399,11 +399,11 @@ function fmtLength(sec) {
 function MetaLine({ summary, video }) {
   const rows = [];
   if (summary?.chapters) {
-    rows.push(["🎬", `챕터 ${summary.chapters}개`
+    rows.push(["movie", `챕터 ${summary.chapters}개`
       + (summary.lessons ? ` · 강의 ${summary.lessons}개` : "")]);
   }
-  if (summary?.duration_sec) rows.push(["🕘", fmtLong(summary.duration_sec)]);
-  if (video?.locked) rows.push(["🔒", "영상이 아직 공개되지 않았습니다"]);
+  if (summary?.duration_sec) rows.push(["schedule", fmtLong(summary.duration_sec)]);
+  if (video?.locked) rows.push(["lock", "영상이 아직 공개되지 않았습니다"]);
   if (!rows.length) return null;
 
   return (
@@ -411,7 +411,7 @@ function MetaLine({ summary, video }) {
       {rows.map(([icon, text], i) => (
         <div key={i} style={{ display: "flex", gap: 10, alignItems: "center",
           fontSize: 14, color: "var(--ink)" }}>
-          <span style={{ opacity: .75 }}>{icon}</span>{text}
+          <span className="msi" aria-hidden="true" style={{ fontSize: 18, color: "var(--steel)" }}>{icon}</span>{text}
         </div>
       ))}
     </div>
@@ -424,7 +424,7 @@ function MembersOnlyCta({ here }) {
   return (
     <div style={{ display: "grid", gap: 8 }}>
       <span style={{ fontSize: 13, opacity: .9 }}>
-        🔒 설명회 영상은 회원만 볼 수 있어요. 가입은 무료예요.
+        <span className="msi" aria-hidden="true" style={{ fontSize: 16, verticalAlign: "-3px", marginRight: 4 }}>lock</span>설명회 영상은 회원만 볼 수 있어요. 가입은 무료예요.
       </span>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <Link className="btn btn-signal" to={`/signup?next=${next}`}

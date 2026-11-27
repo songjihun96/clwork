@@ -5,8 +5,9 @@ import { api } from "../api";
 /** 기록해 첫 화면(로그인 전). 디자인 기준: "기록해 첫 화면.pdf".
  *
  *  흐름을 한눈에: 매일 기록 → 자기소개서 문항에 연결 → 필요할 때 꺼내 쓴다.
- *  **실제로 있는 기능만 소개한다.** NCS 는 기능이 아니라 '질문에 답하는 습관이 어떤
- *  능력과 맞닿아 있는지'를 설명하는 데만 쓴다(NCS 분석 기능은 없다).
+ *  **실제로 있는 기능만 소개한다.** NCS 는 '질문에 답하는 습관이 어떤 능력과 맞닿아 있는지'를
+ *  설명하는 데 쓴다. 2026-10-31 부터 일지에 NCS 해시태그가 붙지만(낱말 기반 추정, app/ncs.py),
+ *  공식 평가가 아니므로 여기서 '분석'이라고 내세우지 않는다.
  *  자기소개서 영역의 일지는 예시(실제 학생 기록이 아님)라고 밝힌다.
  */
 
@@ -80,7 +81,7 @@ function useReveal() {
   return ref;
 }
 
-const kindClass = (k) => (k === "수업일지" ? "lp-tag lesson" : "lp-tag diary");
+const kindClass = (k) => (k === "수업일지" ? "lp-tag lesson" : k.startsWith("외부활동") ? "lp-tag activity" : "lp-tag diary");
 
 export default function Landing() {
   const ref = useReveal();
@@ -107,9 +108,9 @@ function HeroSection() {
     <section className="lp-hero" aria-labelledby="lp-hero-title">
       <div className="wrap lp-hero-inner">
         <div>
-          <span className="lp-pill">특성화고 학생을 위한 수업·학교생활 기록장</span>
+          <span className="lp-pill">직업계고 학생을 위한 수업·학교생활 기록장</span>
           <h1 id="lp-hero-title" className="lp-h1">
-            오늘의 수업이<br />내일의 <em>자기소개서</em>가 됩니다
+            오늘의 기록이<br />내일의 <em>데이터</em>가 됩니다
           </h1>
           <p className="lp-lead">
             매일 배운 것, 막혔던 것, 해결한 과정을 짧게 남기고 자기소개서 문항에 미리 연결해 두세요.
@@ -119,7 +120,7 @@ function HeroSection() {
             <Link className="btn btn-primary lp-btn" to="/signup">오늘 기록 시작하기</Link>
             <a className="btn lp-btn" href="#how">어떻게 쓰나요?</a>
           </div>
-          <p className="lp-note">선생님께 제출하는 기능은 무료입니다.</p>
+          <p className="lp-note">개인 가입 학생은 가입 후 1개월 무료 체험으로 모든 기능을 써 볼 수 있어요.</p>
         </div>
 
         <div className="lp-hero-visual" aria-label="기록이 자기소개서와 연결되는 예시">
@@ -182,11 +183,16 @@ function DiaryTypesSection() {
       desc: "활동·관계·사건에서 깨달은 것과 앞으로의 실천을 남깁니다.",
       items: ["가장 기억에 남는 수업·활동·사건", "기억에 남는 이유",
               "얻게 된 교훈 또는 깨달은 부분", "실천하고 적용할 수 있는 부분, 연결할 문항 체크"] },
+    // 2026-11-21 추가: 학교 밖 활동·개인 학습 (2026-11-22 '자격증 공부' 표현을 '개인이 따로 했던 학습이나 학교 밖에서 했던 학습'으로)
+    { tag: "외부활동/학습일지", cls: "activity", title: "학교 밖 활동과 스스로 한 학습",
+      desc: "개인이 따로 했던 학습이나 학교 밖에서 했던 학습(대회·봉사·캠프·체험 활동 등)을 남깁니다.",
+      items: ["활동 또는 학습 이름(자격증 등)", "한 일·공부한 내용",
+              "결과·성과(수상·합격·점수, 진행 중이어도 괜찮아요)", "느낀 점·배운 점과 앞으로의 계획, 연결할 문항 체크"] },
   ];
   return (
     <section id="diaries" className="lp-section" aria-labelledby="lp-diaries">
       <div className="wrap">
-        <span className="lp-eyebrow">두 가지 일지</span>
+        <span className="lp-eyebrow">세 가지 일지</span>
         <h2 id="lp-diaries" className="lp-h2">질문에 답하다 보면<br />경험이 이야기로 정리됩니다</h2>
         <div className="lp-types">
           {types.map((t) => (
@@ -288,7 +294,7 @@ function ResumeSection() {
 
 function FeatureSection() {
   const feats = [
-    ["선생님께 제출", "작성한 일지를 담임·교과 선생님께 바로 제출할 수 있어요. 제출 기능은 무료입니다."],
+    ["선생님께 제출", "작성한 일지를 담임·교과 선생님께 바로 제출할 수 있어요."],
     ["링크로 공유", "상담이나 진로 지도가 필요할 때 링크 하나로 기록을 보여 줄 수 있습니다."],
     ["맞춤법 살펴보기", "저장 전에 맞춤법을 확인해 자기소개서에 옮겨도 깔끔한 문장을 만듭니다."],
   ];

@@ -91,8 +91,20 @@ export default function Account() {
 
         <div style={{ marginTop: 10 }}>
           <Row label="아이디(이메일)">
-            {me.email}
-            <span className="label" style={{ color: "var(--steel-light)", marginLeft: 6 }}>변경 불가</span>
+            <span style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+              <span style={{ overflowWrap: "anywhere" }}>{me.email}</span>
+              {/* 관리자·학교 계정 주소는 다른 설정에도 쓰여 고객센터에서 바꾼다. */}
+              {(me.role === "student" || me.role === "teacher") ? (
+                <Link to="/change-email" className="btn btn-sm btn-ghost">이메일 변경</Link>
+              ) : (
+                <span className="label" style={{ color: "var(--steel-light)" }}>고객센터에서 변경</span>
+              )}
+            </span>
+            {(me.role === "student" || me.role === "teacher") && (
+              <span style={{ display: "block", fontSize: 12, color: "var(--steel-light)", marginTop: 4 }}>
+                가입할 때 잘못 적었다면 여기서 고칠 수 있습니다. 새 이메일로 받은 인증코드가 필요합니다.
+              </span>
+            )}
           </Row>
 
           <Row label="이름">

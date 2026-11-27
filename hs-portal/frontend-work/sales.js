@@ -97,6 +97,7 @@ async function pageSales() {
         </div>
       </div>
       ${d.warnings.length ? `<div class="notice warn-box">${d.warnings.map(esc).join('<br>')}</div>` : ''}
+      ${d.notes && d.notes.length ? `<div class="notice note-box">${d.notes.map(esc).join('<br>')}</div>` : ''}
     </div>`;
 
   // ── 요약 ──
@@ -150,7 +151,7 @@ async function pageSales() {
         <td>${x.kind === 'sale' ? '<span class="tag done">매출</span>' : '<span class="tag new">환불</span>'}</td>
         <td><span class="swatch" style="background:${PTYPE_COLOR[x.payment_type] || PTYPE_COLOR.other}"></span>${esc(typeLabel(x.payment_type))}</td>
         <td>${esc(x.site)}</td>
-        <td>${esc(x.label)}${x.source === 'manual' ? ' <span class="tag hold">수기</span>' : ''}</td>
+        <td>${esc(x.label)}${x.source === 'manual' ? ' <span class="tag hold">수기</span>' : ''}${x.source === 'sheet' ? ' <span class="tag">시트</span>' : ''}</td>
         <td class="num"><b>${x.kind === 'sale' ? '+' : '−'} ${won(x.amount)}</b></td>
         ${admin ? `<td class="muted small">${esc(x.ref || '')}</td>` : ''}
       </tr>`).join('') || `<tr><td colspan="${admin ? 7 : 6}" class="empty">이 기간 매출이 없습니다</td></tr>`}
@@ -168,7 +169,9 @@ async function pageSales() {
         ${settings.sources.map((s) => `<tr><td>${esc(s.site)}</td><td>${esc(s.label)}</td>
           <td><select data-src="${s.key}" class="ptype-sel">${settings.payment_types.map((t) =>
             `<option value="${t.key}" ${settings.ptype_map[s.key] === t.key ? 'selected' : ''}>${esc(t.label)}${t.key === s.default ? ' (기본)' : ''}</option>`).join('')}</select></td></tr>`).join('')}
+        <tr><td>학교 계약</td><td>매출표 시트${settings.sheet_url ? ` <a href="${esc(settings.sheet_url)}" target="_blank" rel="noopener">열기</a>` : ''}</td><td>학교 결제 (고정)</td></tr>
       </table></div>
+      <p class="muted small" style="margin:8px 0 0">UDJ 학교 플랜·기록해 학교 좌석·준비해 이용권 같은 학교 결제는 매출표 시트로만 셉니다(같은 돈을 두 번 세지 않게).</p>
       <div class="btnrow" style="justify-content:flex-end"><button class="primary" onclick="salesSaveMap()">분류 저장</button></div>
     </div>`;
   }

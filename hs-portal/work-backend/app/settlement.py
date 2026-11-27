@@ -3,8 +3,9 @@
 **계산 순서 (2026-09-15 대표와 정한 기준)**
 
     매출 − 환불 = 순매출
-    순매출 × 60% = 협력사 몫          ← 협력사 대표
-    순매출 − 협력사 몫 = 우리 몫       ← 우리동네 소프트 대표 (40%)
+    순매출 × 70% = 협력사 몫          ← 협력사 대표 (특성화고신문)
+    순매출 − 협력사 몫 = 우리 몫       ← 우리동네 소프트 대표 (30%)
+    (2026-09-15 엔 60:40. 2026-11-26 사용자 결정으로 70:30 — 마감한 달은 그때 비율 그대로)
     우리 몫 × 1% = 직원 1인 인센티브  (1인당 월 300만원까지, 직원 각자)
     우리 몫 − 인센티브 합계 = 우리동네 소프트에 남는 금액
 
@@ -20,7 +21,12 @@
 정산 규칙에서 바꿀 수 있다(ptype_map). 토스 **테스트 키로 승인된 결제**
 (is_test)는 돈이 오가지 않았으므로 매출에서 빼고 따로 센다.
 
-**매출 원본은 두 사이트의 결제 기록이다.** 이 서비스는 그 DB 를 **읽기만** 한다.
+**학교 계약은 Google 시트(매출표)가 원본이다(2026-11-26).** 특성화고신문과 같이 쓰는
+'특성화고신문, 우리동네소프트 매출표' 시트의 계약금액을 입금일 달의 매출로 넣는다(sales_sheet.py).
+같은 돈을 두 번 세지 않게 DB 의 학교 결제(UDJ 학교 플랜·기록해 학교 좌석)는 정산에서 뺀다
+(SHEET_REPLACES). 시트에 없는 개인 결제는 아래처럼 DB 에서 읽는다.
+
+**나머지 매출 원본은 사이트의 결제 기록이다.** 이 서비스는 그 DB 를 **읽기만** 한다.
 표 구조를 import 하지 않고 SQL 로 필요한 칸만 읽는 건, 이 프로세스가 두 백엔드와
 분리돼 있어서다. 대신 칸 이름이 바뀌면 여기도 고쳐야 한다(아래 SOURCES).
 """
@@ -38,6 +44,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import and_, create_engine, inspect, or_, text
 from sqlalchemy.orm import Session
 
+from . import sales_sheet
 from .database import engine as work_engine, get_db
 from .models import (WorkLedgerEntry, WorkOrg, WorkSetting, WorkSettlement,
                      WorkUser)
@@ -68,8 +75,8 @@ DEFAULT_PTYPE = {
 
 DEFAULTS = {
     "ptype_map": "",               # {출처: 결제 유형} JSON. 비면 DEFAULT_PTYPE
-    "partner_org_id": "",          # 60% 를 받는 협력사
-    "partner_pct": "60",           # 협력사 몫(%)
+    "partner_org_id": "",          # 70% 를 받는 협력사
+    "partner_pct": "70",           # 협력사 몫(%) — 2026-11-26 60→70
     "incentive_pct": "1",          # 우리 몫의 몇 % 를 직원 1인에게
     "incentive_cap": "3000000",    # 1인당 월 상한(원)
 }
@@ -164,6 +171,10 @@ SOURCES: List[Tuple[str, str, str, str, Optional[str]]] = [
 ]
 
 
+# 학교 계약 — 이제 매출표 시트가 원본이라 정산·매출 통계에서 뺀다(같은 돈을 두 번 세지 않게).
+# 준비해 이용권 신청(license_applications)도 학교 계약이라 처음부터 시트로만 센다.
+SHEET_REPLACES = {"udj_plan", "diary_seat"}
+
 # {TEST} 를 쓰는 출처가 읽는 표.
 TEST_TABLES = {"udj_sub": "subscription_orders", "diary_sub": "subscription_orders"}
 _HAS_TEST_COL: Dict[str, bool] = {}
@@ -253,17 +264,19 @@ def _detail(r, keys) -> str:
     return " ".join(parts)
 
 
-def collect_lines(db: Session, month: str) -> Tuple[List[dict], List[str]]:
-    """그 달의 명세 줄 전부. (줄들, 경고들). 테스트 결제는 빠진다."""
+def collect_lines(db: Session, month: str) -> Tuple[List[dict], List[str], List[str]]:
+    """그 달의 명세 줄 전부. (줄들, 경고들, 알림들). 테스트 결제는 빠진다."""
     a, b = month_bounds(month)
-    lines, warnings, _tests = collect_range(
+    lines, warnings, _tests, notes = collect_range(
         db, a, b, lambda q: q.filter(WorkLedgerEntry.month == month))
-    return lines, warnings
+    return lines, warnings, notes
 
 
 def collect_range(db: Session, a: datetime, b: datetime, manual_filter
-                  ) -> Tuple[List[dict], List[str], List[dict]]:
-    """UTC 구간 [a, b) 의 명세 줄. (실제 줄들, 경고들, 테스트 결제 줄들)
+                  ) -> Tuple[List[dict], List[str], List[dict], List[str]]:
+    """UTC 구간 [a, b) 의 명세 줄. (실제 줄들, 경고들, 테스트 결제 줄들, 알림들)
+
+    경고는 매출이 빠졌다는 뜻이라 마감을 막는다. 알림(입금일 빈 계약 등)은 참고만.
 
     manual_filter 는 직접 입력한 줄을 고르는 함수다 — 직접 입력은 달 단위로
     적으므로 달 화면과 기간 화면이 고르는 법이 다르다."""
@@ -274,6 +287,8 @@ def collect_range(db: Session, a: datetime, b: datetime, manual_filter
     pmap = ptype_map(db)
 
     for key, db_key, label, sale_sql, refund_sql in SOURCES:
+        if key in SHEET_REPLACES:
+            continue
         for kind, sql in (("sale", sale_sql), ("refund", refund_sql)):
             if not sql:
                 continue
@@ -296,6 +311,10 @@ def collect_range(db: Session, a: datetime, b: datetime, manual_filter
     for db_key in sorted(missing_db):
         warnings.append(f"{SITE_NAME[db_key]} 결제 기록을 읽을 DB 주소가 설정되지 않아 자동 매출에서 빠졌습니다.")
 
+    sheet_lines, sheet_warnings, notes = sales_sheet.read_lines(a, b)
+    lines.extend(sheet_lines)
+    warnings.extend(sheet_warnings)
+
     for e in manual_filter(db.query(WorkLedgerEntry)).order_by(WorkLedgerEntry.id).all():
         pt = e.payment_type if e.payment_type in PAYMENT_TYPES else "other"
         lines.append({"source": "manual", "id": e.id, "kind": e.kind, "site": e.site,
@@ -305,7 +324,7 @@ def collect_range(db: Session, a: datetime, b: datetime, manual_filter
 
     lines.sort(key=lambda x: (x["day"] or "", x["kind"], x["site"]))
     tests.sort(key=lambda x: (x["day"] or "", x["kind"]))
-    return lines, warnings, tests
+    return lines, warnings, tests, notes
 
 
 def by_payment_type(lines: List[dict]) -> List[dict]:
@@ -335,11 +354,11 @@ def by_payment_type(lines: List[dict]) -> List[dict]:
 
 def compute(db: Session, month: str) -> dict:
     s = get_settings(db)
-    partner_pct = _num(s["partner_pct"], 60.0)
+    partner_pct = _num(s["partner_pct"], 70.0)
     inc_pct = _num(s["incentive_pct"], 1.0)
     inc_cap = int(_num(s["incentive_cap"], 3_000_000))
 
-    lines, warnings = collect_lines(db, month)
+    lines, warnings, notes = collect_lines(db, month)
     sales = sum(x["amount"] for x in lines if x["kind"] == "sale")
     order_count = sum(1 for x in lines if x["kind"] == "sale")
     refunds = sum(x["amount"] for x in lines if x["kind"] == "refund")
@@ -387,6 +406,7 @@ def compute(db: Session, month: str) -> dict:
         "by_type": by_payment_type(lines),
         "lines": lines,
         "warnings": warnings,
+        "notes": notes,
         "negative_net": net < 0,
     }
 
@@ -427,7 +447,7 @@ def _for_partner(d: dict) -> dict:
     """협력사에게는 자기 몫까지만. 직원 인센티브와 우리 쪽 잔액은 내부 정보다.
     명세 줄의 참고(주문 번호·학교명)도 뺀다 — 고객 정보다."""
     keep = ("month", "sales", "refunds", "net", "partner_share", "by_site", "by_type",
-            "locked", "locked_at", "negative_net", "warnings")
+            "locked", "locked_at", "negative_net", "warnings", "notes")
     out = {k: d.get(k) for k in keep}
     out["rules"] = {"partner_pct": d["rules"]["partner_pct"],
                     "partner_org_name": d["rules"]["partner_org_name"]}
@@ -596,7 +616,8 @@ def read_settings(user: WorkUser = Depends(admin_only), db: Session = Depends(ge
     s["payment_types"] = [{"key": k, "label": v} for k, v in PAYMENT_TYPES.items()]
     s["sources"] = [{"key": k, "site": SITE_NAME[dbk], "label": label,
                      "default": DEFAULT_PTYPE.get(k, "other")}
-                    for k, dbk, label, _s, _r in SOURCES]
+                    for k, dbk, label, _s, _r in SOURCES if k not in SHEET_REPLACES]
+    s["sheet_url"] = sales_sheet.sheet_url().replace("/export?format=csv&gid=", "/edit#gid=")
     return s
 
 
@@ -685,11 +706,13 @@ def sales(start: str = "", end: str = "", payment_type: str = "",
         return q.filter(or_(and_(WorkLedgerEntry.day >= d1, WorkLedgerEntry.day <= d2),
                             and_(WorkLedgerEntry.day.is_(None), WorkLedgerEntry.month.in_(months_in))))
 
-    lines, warnings, tests = collect_range(db, a, b, manual)
+    lines, warnings, tests, notes = collect_range(db, a, b, manual)
     if sites is not None:
-        lines = [x for x in lines if x["site"] in sites]
+        # 매출표 시트는 특성화고신문과 같이 쓰는 장부라 협력사에게 그대로 보인다.
+        lines = [x for x in lines if x["site"] in sites or x.get("source") == "sheet"]
         tests = []
-        warnings = [w for w in warnings if any(w.startswith(s) for s in sites)]
+        warnings = [w for w in warnings
+                    if any(w.startswith(s) for s in sites) or w.startswith(sales_sheet.SHEET_LABEL)]
 
     types = by_payment_type(lines)
     total = {k: sum(t[k] for t in types) for k in ("count", "sales", "refunds", "net")}
@@ -712,6 +735,7 @@ def sales(start: str = "", end: str = "", payment_type: str = "",
                  "sales": sum(x["amount"] for x in tests if x["kind"] == "sale"),
                  "refunds": sum(x["amount"] for x in tests if x["kind"] == "refund")},
         "warnings": warnings,
+        "notes": notes,
     }
 
 

@@ -123,6 +123,13 @@ export const api = {
   guardianConsentSubmit: (token) =>
     request(`/api/guardian-consent/${token}`, { method: "POST" }),
   auditLogs: (params) => request("/api/admin/audit-logs", { params }),
+  // 학교 계정 → 개발자에게 보내기 (2026-11-21)
+  myDevInquiries: () => request("/api/dev-inquiries/mine"),
+  createDevInquiry: (body) => request("/api/dev-inquiries", { method: "POST", body }),
+  adminDevInquiries: (status) => request("/api/admin/dev-inquiries", { params: status ? { status } : {} }),
+  replyDevInquiry: (id, reply) => request(`/api/admin/dev-inquiries/${id}/reply`, { method: "POST", body: { reply } }),
+  setDevInquiryStatus: (id, status) => request(`/api/admin/dev-inquiries/${id}`, { method: "PATCH", body: { status } }),
+  saveDevInquirySettings: (emails) => request("/api/admin/dev-inquiry-settings", { method: "PUT", body: { emails } }),
   me: () => request("/api/auth/me"),
 
   findId: (body) => request("/api/auth/find-id", { method: "POST", body }),
@@ -151,6 +158,16 @@ export const api = {
     request(`/api/favorites/${school_id}`, { method: "PATCH", body: { school_id, memo } }),
   removeFavorite: (school_id) => request(`/api/favorites/${school_id}`, { method: "DELETE" }),
   favoriteCalendar: () => request("/api/favorites/calendar"),
+
+  // 학교 안내 자료 받기(동의한 학생에게 학교가 이메일로 자료를 보낸다)
+  materialSubscription: (school_id) => request(`/api/schools/${school_id}/materials/subscription`),
+  subscribeMaterials: (school_id) =>
+    request(`/api/schools/${school_id}/materials/subscription`, { method: "POST", body: { consent: true } }),
+  unsubscribeMaterials: (school_id) =>
+    request(`/api/schools/${school_id}/materials/subscription`, { method: "DELETE" }),
+  schoolMaterials: () => request("/api/school-admin/materials"),
+  testSchoolMaterial: (body) => request("/api/school-admin/materials/test", { method: "POST", body }),
+  sendSchoolMaterial: (body) => request("/api/school-admin/materials/send", { method: "POST", body }),
 
 
   inquiryPrivacy: () => request("/api/privacy/inquiry"),
@@ -204,6 +221,9 @@ export const api = {
   adminUsers: (params) => request("/api/admin/users", { params }),
   toggleUser: (id, active) =>
     request(`/api/admin/users/${id}/active`, { method: "PATCH", params: { active } }),
+  // 기간 정지(2026-11-24): { days } | { until: "YYYY-MM-DD" } | { indefinite: true }, reason
+  suspendUser: (id, body) => request(`/api/admin/users/${id}/suspend`, { method: "POST", body }),
+  unsuspendUser: (id) => request(`/api/admin/users/${id}/suspend`, { method: "DELETE" }),
   createSchoolAccount: (body) =>
     request("/api/admin/school-accounts", { method: "POST", body }),
   updateSchool: (id, body) => request(`/api/admin/schools/${id}`, { method: "PATCH", body }),
@@ -512,6 +532,106 @@ export const api = {
     URL.revokeObjectURL(url);
   },
 
+  // ── 대학 정보·순위(출처 확인분만 공개) · 진학 대학 카드 ───────────────
+  universities: (params) => request("/api/universities", { params }),
+  studentAdmissionLink: () => request("/api/student/admission-link"),
+  university: (id, schoolId) =>
+    request(`/api/universities/${id}`, { params: { school_id: schoolId } }),
+  schoolAdmissionUniversities: (schoolId, year) =>
+    request(`/api/schools/${schoolId}/admission/universities`, { params: { year } }),
+  // 학교 계정
+  searchUniversitiesForSchool: (params) => request("/api/school-admin/universities", { params }),
+  requestUniversity: (body) =>
+    request("/api/school-admin/university-requests", { method: "POST", body }),
+  myUniversityRequests: () => request("/api/school-admin/university-requests"),
+  // 관리자
+  adminUniversities: (params) => request("/api/admin/universities", { params }),
+  adminUniversity: (id) => request(`/api/admin/universities/${id}`),
+  adminSimilarUniversities: (name, external_id) =>
+    request("/api/admin/universities/similar", { params: { name, external_id } }),
+  adminCreateUniversity: (body) => request("/api/admin/universities", { method: "POST", body }),
+  adminUpdateUniversity: (id, body) =>
+    request(`/api/admin/universities/${id}`, { method: "PUT", body }),
+  adminUploadUniversityLogo: (id, file, meta) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    Object.entries(meta || {}).forEach(([k, v]) => fd.append(k, v ?? ""));
+    return request(`/api/admin/universities/${id}/logo`, { method: "POST", formData: fd });
+  },
+  adminRemoveUniversityLogo: (id) =>
+    request(`/api/admin/universities/${id}/logo`, { method: "DELETE" }),
+  adminImportFile: (path, file, params) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    return request(path, { method: "POST", formData: fd, params });
+  },
+  adminVerifyMetric: (id, verify_status) =>
+    request(`/api/admin/university-metrics/${id}`, { method: "PUT", body: { verify_status } }),
+  adminDeleteMetric: (id) => request(`/api/admin/university-metrics/${id}`, { method: "DELETE" }),
+  adminRankingSources: () => request("/api/admin/ranking-sources"),
+  adminSaveRankingSource: (id, body) => id
+    ? request(`/api/admin/ranking-sources/${id}`, { method: "PUT", body })
+    : request("/api/admin/ranking-sources", { method: "POST", body }),
+  adminDeleteRankingSource: (id) => request(`/api/admin/ranking-sources/${id}`, { method: "DELETE" }),
+  adminRankings: (params) => request("/api/admin/rankings", { params }),
+  adminSaveRanking: (id, body) => id
+    ? request(`/api/admin/rankings/${id}`, { method: "PUT", body })
+    : request("/api/admin/rankings", { method: "POST", body }),
+  adminPublishRanking: (id, body) =>
+    request(`/api/admin/rankings/${id}/publish`, { method: "POST", body }),
+  adminDeleteRanking: (id) => request(`/api/admin/rankings/${id}`, { method: "DELETE" }),
+  adminUniversityRequests: (status) =>
+    request("/api/admin/university-requests", { params: { status } }),
+  adminDecideUniversityRequest: (id, body) =>
+    request(`/api/admin/university-requests/${id}`, { method: "POST", body }),
+  adminUniversitySync: () => request("/api/admin/university-sync"),
+  adminRunUniversitySync: () => request("/api/admin/university-sync/run", { method: "POST" }),
+  adminAdmissionReview: (q) => request("/api/admin/admission-review", { params: { q } }),
+  adminAdmissionReviewDetail: (schoolId) => request(`/api/admin/admission-review/${schoolId}`),
+  // UDJ 자체 대학 비교 평가(공식 순위 아님)
+  evaluations: () => request("/api/evaluations"),
+  evaluation: (id) => request(`/api/evaluations/${id}`),
+  evaluationRankings: (id, params) => request(`/api/evaluations/${id}/rankings`, { params }),
+  adminEvalModels: () => request("/api/admin/eval-models"),
+  adminEvalModel: (id) => request(`/api/admin/eval-models/${id}`),
+  adminCreateEvalModel: (body) => request("/api/admin/eval-models", { method: "POST", body }),
+  adminSaveEvalModel: (id, body) => request(`/api/admin/eval-models/${id}`, { method: "PUT", body }),
+  adminPublishEvalModel: (id) => request(`/api/admin/eval-models/${id}/publish`, { method: "POST" }),
+  adminNewEvalVersion: (id) => request(`/api/admin/eval-models/${id}/new-version`, { method: "POST" }),
+  adminArchiveEvalModel: (id) => request(`/api/admin/eval-models/${id}/archive`, { method: "POST" }),
+  adminDeleteEvalModel: (id) => request(`/api/admin/eval-models/${id}`, { method: "DELETE" }),
+  adminComputeEval: (id) => request(`/api/admin/eval-models/${id}/runs`, { method: "POST" }),
+  adminEvalRun: (runId, params) => request(`/api/admin/eval-runs/${runId}`, { params }),
+  adminPublishEvalRun: (runId, body) => request(`/api/admin/eval-runs/${runId}/publish`, { method: "POST", body }),
+  adminHideEvalRun: (runId) => request(`/api/admin/eval-runs/${runId}/hide`, { method: "POST" }),
+  adminEvalMetricCandidates: () => request("/api/admin/eval-metric-candidates"),
+  adminExternalIds: (id) => request(`/api/admin/universities/${id}/external-ids`),
+  adminAddExternalId: (id, body) => request(`/api/admin/universities/${id}/external-ids`, { method: "POST", body }),
+  adminDeleteExternalId: (rowId) => request(`/api/admin/university-external-ids/${rowId}`, { method: "DELETE" }),
+  // 대학알리미 공시 지표 API 연결
+  adminMetricSources: () => request("/api/admin/metric-sources"),
+  adminProbeMetricSource: (body) => request("/api/admin/metric-sources/probe", { method: "POST", body }),
+  adminCreateMetricSource: (body) => request("/api/admin/metric-sources", { method: "POST", body }),
+  adminUpdateMetricSource: (id, body) => request(`/api/admin/metric-sources/${id}`, { method: "PUT", body }),
+  adminDeleteMetricSource: (id) => request(`/api/admin/metric-sources/${id}`, { method: "DELETE" }),
+  adminSyncMetricSource: (id) => request(`/api/admin/metric-sources/${id}/sync`, { method: "POST" }),
+  adminSetMetricYear: (svy_year) => request("/api/admin/metric-sources/set-year", { method: "POST", body: { svy_year } }),
+  adminSyncAllMetricSources: (auto = false) => request(`/api/admin/metric-sources/sync-all${auto ? "?auto=true" : ""}`, { method: "POST" }),
+  adminMetricGroups: () => request("/api/admin/metric-groups"),
+  adminVerifyMetricGroup: (body) => request("/api/admin/metric-groups/verify", { method: "POST", body }),
+  // 전국·권역 비교
+  adminRegions: () => request("/api/admin/regions"),
+  adminSaveRegions: (body) => request("/api/admin/regions", { method: "PUT", body }),
+  adminRankingEditions: () => request("/api/admin/ranking-editions"),
+  adminRankingPreview: (source_id, field_name, base_year) =>
+    request("/api/admin/ranking-editions/preview", { params: { source_id, field_name, base_year } }),
+  adminMetricRankSettings: () => request("/api/admin/metric-rank-settings"),
+  adminSaveMetricRankSettings: (items) =>
+    request("/api/admin/metric-rank-settings", { method: "PUT", body: { items } }),
+  adminMetricRegionPreview: (params) => request("/api/admin/metric-region-preview", { params }),
+  adminAdmissionHold: (schoolId, hold, reason) =>
+    request(`/api/admin/admission-review/${schoolId}/hold`, { method: "POST", body: { hold, reason } }),
+
   uploadHeroImage: async (file) => {
     const fd = new FormData();
     fd.append("file", file);
@@ -529,6 +649,10 @@ export const api = {
       method: "POST",
       body: { current_password, new_phone, phone_verification_token },
     }),
+  sendEmailChangeCode: (current_password, new_email) =>
+    request("/api/me/email-change/send", { method: "POST", body: { current_password, new_email } }),
+  confirmEmailChange: (code) =>
+    request("/api/me/email-change/confirm", { method: "POST", body: { code } }),
   deleteMyAccount: (password) =>
     request("/api/auth/me", { method: "DELETE", body: { password }, keepTokenOn401: true }),
 };

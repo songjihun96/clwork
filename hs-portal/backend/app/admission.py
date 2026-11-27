@@ -184,6 +184,9 @@ def check_view(db: Session, school: School, setting: AdmissionSetting,
     # 학교 계정·선생님은 공개 범위와 상관없이 우리 학교 화면을 미리 볼 수 있다.
     if user is not None and user.school_id == school.id and user.role in (Role.school, Role.teacher):
         return
+    # 관리자 보류(검토에서 반려) 중이면 공개 범위와 상관없이 밖에 내지 않는다.
+    if getattr(setting, "admin_hold", False):
+        raise HTTPException(status_code=404, detail="이 학교는 진학정보를 제공하지 않습니다.")
     vis = setting.visibility
     if vis == "PUBLIC":
         return
@@ -410,9 +413,10 @@ def stat_errors(p: StatIn) -> List[str]:
     adm = p.four_year_count + p.junior_college_count + p.other_higher_count
     if adm > p.total_graduates:
         errs.append(f"진학자 수({adm}) > 졸업생 수({p.total_graduates})")
-    total = adm + p.employment_count + p.other_count
-    if total > p.total_graduates:
-        errs.append(f"취업자 + 진학자 + 기타({total}) > 졸업생 수({p.total_graduates})")
+    if p.employment_count > p.total_graduates:
+        errs.append(f"취업자 수({p.employment_count}) > 졸업생 수({p.total_graduates})")
+    # 취업+진학+기타 합계가 졸업생 수를 넘는 것은 막지 않는다(2026-10). 진학 후 취업처럼
+    # 집계 기준이 겹칠 수 있어서다 — 저장 응답의 warnings 로 알린다(universities.stat_warnings).
     same = (p.same_field_count or 0) + (p.diff_field_count or 0)
     if same > adm:
         errs.append(f"동일·비동일계열 진학 합계({same}) > 진학자 수({adm})")
@@ -867,6 +871,7 @@ def record_out(r: AdmissionRecord) -> dict:
                                                          r.department_category),
         "admission_type": r.admission_type or "",
         "student_count": r.student_count, "is_published": bool(r.is_published),
+        "university_id": r.university_id,
         "updated_at": r.updated_at.isoformat() if r.updated_at else None,
     }
 
@@ -876,6 +881,9 @@ def settings_out(school: School, s: AdmissionSetting) -> dict:
             "school_type": s.school_type or "",
             "effective_school_type": school_type_of(school, s),
             "small_count_threshold": s.small_count_threshold or 0,
+            # 관리자 검토 보류. 학교 화면에 사유를 그대로 보여 준다.
+            "admin_hold": bool(getattr(s, "admin_hold", False)),
+            "admin_hold_reason": getattr(s, "admin_hold_reason", "") or "",
             "updated_at": s.updated_at.isoformat() if s.updated_at else None}
 
 
@@ -971,29 +979,38 @@ def admission_save_stat(year: int, payload: StatIn, db: Session = Depends(get_db
         errs.append(f"이미 입력한 취업 분야 합계({emp_sum}명) > 취업자 수({payload.employment_count})")
     if errs:
         raise HTTPException(status_code=422, detail=" / ".join(errs))
+    from .universities import log_change, stat_warnings
     row = db.query(AdmissionStat).filter(AdmissionStat.school_id == school.id,
                                          AdmissionStat.year == year).first()
+    before = stat_out(row) if row else None
     if row is None:
         row = AdmissionStat(school_id=school.id, year=year)
         db.add(row)
     for k, v in payload.model_dump().items():
         setattr(row, k, v)
     row.updated_at = datetime.utcnow()
+    db.flush()
+    log_change(db, user, "admission_stat", row.id, "update" if before else "create",
+               before, stat_out(row), school_id=school.id)
     db.commit()
     db.refresh(row)
-    return stat_out(row)
+    out = stat_out(row)
+    return {**out, "warnings": stat_warnings(out)}
 
 
 @router.delete("/school-admin/admission/stats/{year}")
 def admission_delete_stat(year: int, db: Session = Depends(get_db),
                           user: User = Depends(require_school)):
     """기본 통계만 지운다. 대학별 행·취업 분야는 남는다(따로 지운다)."""
+    from .universities import log_change
     school = manage_school(db, user)
-    n = db.query(AdmissionStat).filter(AdmissionStat.school_id == school.id,
-                                       AdmissionStat.year == year).delete()
-    db.commit()
-    if not n:
+    row = db.query(AdmissionStat).filter(AdmissionStat.school_id == school.id,
+                                         AdmissionStat.year == year).first()
+    if row is None:
         raise HTTPException(status_code=404, detail="해당 연도 통계가 없습니다.")
+    log_change(db, user, "admission_stat", row.id, "delete", stat_out(row), None, school_id=school.id)
+    db.delete(row)
+    db.commit()
     return {"ok": True}
 
 
@@ -1028,13 +1045,17 @@ def _check_year_totals(db: Session, school_id: int, adds: Dict[int, int],
 def admission_add_records(payload: RecordBatchIn, db: Session = Depends(get_db),
                           user: User = Depends(require_school)):
     """여러 줄을 한 번에 넣는다. 한 줄이라도 틀리면 아무것도 넣지 않는다."""
+    from .universities import link_record_university, log_change
     school = manage_school(db, user)
     clean, errors, adds = [], [], {}
     for i, raw in enumerate(payload.rows, start=1):
-        row, errs = clean_record(raw if isinstance(raw, dict) else {})
+        raw = raw if isinstance(raw, dict) else {}
+        row, errs = clean_record(raw)
         if errs:
             errors.append({"row": i, "messages": errs})
         else:
+            # 대학 마스터에서 고른 대학이면 그 대학으로 잇는다(이름·유형·지역을 맞춘다).
+            row = link_record_university(db, row, raw)
             clean.append(row)
             adds[row["year"]] = adds.get(row["year"], 0) + row["student_count"]
     general = _check_year_totals(db, school.id, adds) if not errors else []
@@ -1043,6 +1064,9 @@ def admission_add_records(payload: RecordBatchIn, db: Session = Depends(get_db),
         raise HTTPException(status_code=422, detail=msg)
     made = [AdmissionRecord(school_id=school.id, **r) for r in clean]
     db.add_all(made)
+    db.flush()
+    for r in made:
+        log_change(db, user, "admission_record", r.id, "create", None, record_out(r), school_id=school.id)
     db.commit()
     return [record_out(r) for r in made]
 
@@ -1058,12 +1082,19 @@ def _own_record(db: Session, school: School, record_id: int) -> AdmissionRecord:
 @router.put("/school-admin/admission/records/{record_id}")
 def admission_update_record(record_id: int, payload: dict, db: Session = Depends(get_db),
                             user: User = Depends(require_school)):
+    from .universities import link_record_university, log_change
     school = manage_school(db, user)
     r = _own_record(db, school, record_id)
-    merged = {**record_out(r), **(payload or {})}
+    before = record_out(r)
+    payload = payload or {}
+    merged = {**before, **payload}
+    # 이름을 직접 고쳤는데 대학을 다시 고르지 않았으면 예전 연결을 풀고 이름으로 다시 찾는다.
+    if "university_name" in payload and "university_id" not in payload:
+        merged["university_id"] = None
     row, errs = clean_record(merged)
     if errs:
         raise HTTPException(status_code=422, detail=", ".join(errs))
+    row = link_record_university(db, row, merged)
     g = _graduates(db, school.id, row["year"])
     if g is not None:
         total = _records_sum(db, school.id, row["year"], exclude_id=r.id) + row["student_count"]
@@ -1073,6 +1104,7 @@ def admission_update_record(record_id: int, payload: dict, db: Session = Depends
     for k, v in row.items():
         setattr(r, k, v)
     r.updated_at = datetime.utcnow()
+    log_change(db, user, "admission_record", r.id, "update", before, record_out(r), school_id=school.id)
     db.commit()
     return record_out(r)
 
@@ -1080,8 +1112,11 @@ def admission_update_record(record_id: int, payload: dict, db: Session = Depends
 @router.delete("/school-admin/admission/records/{record_id}")
 def admission_delete_record(record_id: int, db: Session = Depends(get_db),
                             user: User = Depends(require_school)):
+    from .universities import log_change
     school = manage_school(db, user)
-    db.delete(_own_record(db, school, record_id))
+    r = _own_record(db, school, record_id)
+    log_change(db, user, "admission_record", r.id, "delete", record_out(r), None, school_id=school.id)
+    db.delete(r)
     db.commit()
     return {"ok": True}
 
@@ -1458,12 +1493,23 @@ async def admission_import(
                             detail=f"오류가 있는 행이 {len(errors)}개 있습니다. 고치거나 '오류 행 제외'로 올려 주세요.")
     if not valid:
         raise HTTPException(status_code=422, detail="올릴 수 있는 행이 없습니다.")
+    from .universities import link_record_university, log_change
     if replace:
+        old = db.query(AdmissionRecord).filter(
+            AdmissionRecord.school_id == school.id,
+            AdmissionRecord.year.in_(list(adds.keys()))).all()
+        # 덮어쓰기 전 값을 변경 이력에 남긴다(되돌릴 근거).
+        log_change(db, user, "admission_record", "", "import_replace",
+                   [record_out(r) for r in old], None, f"엑셀 업로드 {file.filename or ''}", school.id)
         report["replaced"] = db.query(AdmissionRecord).filter(
             AdmissionRecord.school_id == school.id,
             AdmissionRecord.year.in_(list(adds.keys())),
         ).delete(synchronize_session=False)
-    db.add_all([AdmissionRecord(school_id=school.id, **r) for r in valid])
+    # 엑셀 행은 대학을 고르지 않으므로 이름이 정확히 같은 대학이 있을 때만 잇는다.
+    made = [AdmissionRecord(school_id=school.id, **link_record_university(db, r, {})) for r in valid]
+    db.add_all(made)
+    log_change(db, user, "admission_record", "", "import", None,
+               {"inserted": len(made), "years": sorted(adds)}, f"엑셀 업로드 {file.filename or ''}", school.id)
     db.commit()
     report.update(committed=True, inserted=len(valid))
     return report

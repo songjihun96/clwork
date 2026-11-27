@@ -1,3 +1,4 @@
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "../auth";
 
 const ROLE_LABEL = {
@@ -11,6 +12,7 @@ const ROLE_LABEL = {
 // 학교·관리자 계정으로 들어오면 왜 쓸 수 없는지 분명히 알려준다.
 export default function NotForRole() {
   const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const label = ROLE_LABEL[user?.role] || "이";
 
   return (
@@ -52,7 +54,7 @@ export default function NotForRole() {
 
       <p style={{ fontSize: 13, color: "var(--steel-light)", marginTop: 18, lineHeight: 1.8 }}>
         학생 또는 선생님 계정이 따로 있으시면{" "}
-        <a href="#logout" onClick={(e) => { e.preventDefault(); logout(); }}>
+        <a href="#logout" onClick={(e) => { e.preventDefault(); logout(); navigate("/", { replace: true }); }}>
           로그아웃 후 다시 로그인
         </a>
         해주세요.

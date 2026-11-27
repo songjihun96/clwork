@@ -84,6 +84,29 @@ chk("옛 동의는 인정 안 함", r.json()["consented"] is False, r.text)
 chk("바뀐 것을 화면이 안다", r.json()["consent_outdated"] is True, r.text)
 chk("현재 방침 날짜를 준다", r.json()["policy_date"] == AI_POLICY_DATE, r.text)
 
+print("=== 6. 2026-12-28 개정부터: 기록 없으면 동의 아님, 그 전 동의도 다시 받음 ===")
+import app.main as M  # noqa: E402
+from datetime import date as _d  # noqa: E402
+chk("12-27 까지는 09-07 방침", M.ai_policy_date(_d(2026, 12, 27)) == "2026-09-07")
+chk("12-28 부터 12-28 방침", M.ai_policy_date(_d(2026, 12, 28)) == "2026-12-28")
+_orig = M.ai_policy_date
+M.ai_policy_date = lambda today=None: "2026-12-28"
+try:
+    db = SessionLocal()
+    fresh = User(udj_user_id=901, email="fresh@t.kr", name="새학생", role=Role.student)
+    db.add(fresh); db.commit(); db.refresh(fresh)
+    FH = {"Authorization": f"Bearer {create_access_token(fresh)}"}
+    row = db.query(AiConsent).filter(AiConsent.user_id == SID).first()
+    row.agreed, row.policy_date = True, "2026-09-07"
+    db.commit(); db.close()
+    chk("기록 없는 학생은 동의 아님", c.get("/api/ai/status", headers=FH).json()["consented"] is False)
+    chk("09-07 동의는 다시 받아야 함", c.get("/api/ai/status", headers=SH).json()["consented"] is False)
+    c.post("/api/ai/consent", headers=FH, json={"agreed": True})
+    st = c.get("/api/ai/status", headers=FH).json()
+    chk("동의하면 12-28 방침으로 기록·열림", st["consented"] is True and st["policy_date"] == "2026-12-28", st)
+finally:
+    M.ai_policy_date = _orig
+
 print()
 print(f"===== {sum(OK)}/{len(OK)} 통과 =====")
 sys.exit(0 if all(OK) else 1)

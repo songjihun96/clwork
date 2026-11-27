@@ -93,6 +93,14 @@
   display: inline-block;
 }
 
+/* 선 아이콘(SVG, Icon.jsx) — 글자 기호(☰ ✕ 🔔 ★ ✓) 대신 쓴다. 크기는 width/height 로 정한다. */
+.icon { display: inline-block; flex-shrink: 0; vertical-align: middle; }
+.icon-before { margin-right: 4px; }
+.notice-bell .icon { color: var(--ink); }
+/* 사진 없는 학교 카드의 계열 아이콘(이모지 대신 선 아이콘) */
+.card-photo .msi { font-size: 44px; color: #b9aca6; }
+.members-lock-icon .msi { font-size: 34px; }
+
 body {
   margin: 0;
   font-family: var(--font-body);
@@ -382,8 +390,12 @@ a.btn {
 .school-card:hover { border-color: var(--steel-light); transform: translateY(-3px); box-shadow: var(--shadow-lift); }
 .school-card.plan-platinum { border-color: var(--color-accent); }
 
+/* 사진 영역 — 폭을 명시한다. 사진만 있고 글자가 없는 카드에서 일부 크롬이 버튼(flex 세로) 안의
+   aspect-ratio 상자 폭을 0 으로 접어, 배지가 세로로 늘어서고 학교 이름을 가리던 문제(2026-10-24). */
 .card-photo {
   position: relative;
+  width: 100%;
+  min-width: 0;
   aspect-ratio: 16 / 9;
   background: var(--raised);
   background-size: cover;
@@ -393,8 +405,11 @@ a.btn {
   font-size: 40px;
   flex-shrink: 0;
 }
+@supports not (aspect-ratio: 16 / 9) {
+  .card-photo { min-height: 130px; }
+}
 .card-photo-badge {
-  position: absolute; top: 10px; left: 10px;
+  position: absolute; top: 10px; left: 10px; white-space: nowrap;
   background: rgba(255,255,255,.92); padding: 3px 10px; border-radius: 6px;
   font-size: 11.5px; font-weight: 700; color: var(--ink);
 }
@@ -628,6 +643,13 @@ a.btn {
   background: rgba(255,255,255,0.2); color: #fff; backdrop-filter: blur(6px);
 }
 .hero-chip.on-accent { background: var(--color-accent); }
+/* 히어로(어두운 배경·사진) 위 버튼 줄 */
+.hero-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+.btn.hero-action {
+  display: inline-flex; align-items: center; gap: 4px;
+  background: rgba(255,255,255,0.12); border-color: rgba(255,255,255,0.4); color: #fff;
+}
+.btn.hero-action:hover { background: rgba(255,255,255,0.24); border-color: rgba(255,255,255,0.6); color: #fff; }
 .hero-fav-btn {
   flex-shrink: 0;
   width: 44px; height: 44px; border-radius: 50%;
@@ -790,7 +812,8 @@ a.btn {
 .table tbody tr:hover { background: var(--raised); }
 
 /* ---------- 탭 ---------- */
-.tabs { display: flex; gap: 2px; margin-bottom: 22px; border-bottom: 1px solid var(--line); }
+/* 탭이 많으면 글자를 쪼개지 말고 탭째로 다음 줄로 넘긴다(관리자 대시보드 탭 13개, 2026-10). */
+.tabs { display: flex; flex-wrap: wrap; gap: 2px; margin-bottom: 22px; border-bottom: 1px solid var(--line); }
 
 .tab {
   border: none;
@@ -801,6 +824,8 @@ a.btn {
   color: var(--steel);
   border-radius: 0;
   font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
   transition: color .15s ease, border-color .15s ease;
 }
 
@@ -1849,3 +1874,104 @@ p, li, td, th, dd, .card-slogan, .notice-item-body { overflow-wrap: anywhere; }
   font-variant-numeric: tabular-nums;
 }
 .start-chip-empty { border-color: var(--line); color: var(--steel); background: var(--raised); font-weight: 500; cursor: default; }
+
+/* ── 대학 카드 · 로고 · 순위 배지 (UniversityCard.jsx, UniversityPage.jsx) ── */
+.badge-muted { background: var(--raised); color: var(--steel-light); border-style: dashed; border-color: var(--line); }
+.univ-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); margin-top: 12px; }
+.univ-card {
+  display: flex; flex-direction: column; gap: 12px;
+  border: 1px solid var(--line); border-radius: var(--radius-lg, 14px); padding: 16px; background: var(--surface);
+}
+.univ-card-link { color: inherit; text-decoration: none; border-radius: 8px; }
+.univ-card-link:hover .univ-card-name { text-decoration: underline; }
+.univ-card-link:focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; }
+.univ-card-head { display: flex; gap: 12px; align-items: center; min-width: 0; }
+.univ-card-name { font-size: 16px; margin: 0; line-height: 1.35; word-break: keep-all; }
+.univ-card-meta { font-size: 12.5px; color: var(--steel); margin-top: 2px; }
+.univ-card-block { border-top: 1px solid var(--line); padding-top: 10px; }
+.univ-card-label { font-size: 12px; font-weight: 700; color: var(--steel); margin-bottom: 6px; }
+/* 우리 학교 진학은 학교가 입력한 집계 — 순위와 다른 색으로 구분한다 */
+.univ-card-school { background: var(--color-success-bg); border-top: 0; border-radius: 10px; padding: 10px 12px; }
+.univ-card-school .univ-card-label { color: var(--color-success); }
+.univ-card-count { font-size: 20px; font-weight: 800; }
+.univ-card-depts { list-style: none; margin: 4px 0 0; padding: 0; font-size: 13px; }
+.univ-card-depts li { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
+.univ-card-more { color: var(--steel); }
+.univ-card-foot { display: flex; gap: 6px; flex-wrap: wrap; margin-top: auto; }
+.univ-logo { border-radius: 12px; object-fit: contain; background: #fff; border: 1px solid var(--line); }
+.univ-logo-fallback {
+  display: inline-grid; place-items: center; font-weight: 800; color: var(--color-accent);
+  background: var(--color-accent-soft); border-color: transparent;
+}
+.univ-ranks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.univ-rank { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+.univ-rank-world { border-left: 3px solid #4b5bb5; }
+.univ-rank-domestic { border-left: 3px solid var(--signal); }
+.univ-rank-main { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.univ-rank-main b { font-size: 16px; }
+.univ-rank-scope { font-size: 12px; color: var(--steel); }
+.univ-rank-tag { font-size: 11px; padding: 1px 6px; border-radius: 999px; background: var(--raised); }
+.univ-rank-pct { font-size: 12.5px; font-weight: 700; color: var(--color-accent); }
+.univ-rank-src { font-size: 11.5px; color: var(--steel); margin-top: 2px; }
+.univ-rank-none { font-size: 13px; color: var(--steel); margin: 0; }
+.univ-hero { display: flex; gap: 16px; align-items: center; margin: 16px 0 12px; }
+.univ-hero h1 { margin: 2px 0 6px; font-size: 26px; }
+.univ-page .panel { margin-bottom: 14px; }
+.univ-year-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.univ-year-table th, .univ-year-table td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.univ-year-table th { color: var(--steel); font-weight: 600; font-size: 12.5px; }
+/* 학교 계정 대학 고르기 */
+.univ-picker { position: relative; min-width: 180px; }
+.univ-picker-ok { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); color: var(--color-success); font-weight: 800; }
+.univ-picker-list {
+  position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 4px); max-height: 260px; overflow: auto;
+  list-style: none; margin: 0; padding: 4px; background: var(--surface); border: 1px solid var(--line);
+  border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.12); min-width: 280px;
+}
+.univ-picker-list li { padding: 7px 9px; border-radius: 7px; cursor: pointer; display: grid; gap: 1px; }
+.univ-picker-list li:hover, .univ-picker-list li[aria-selected="true"] { background: var(--raised); }
+.univ-picker-list li span { font-size: 12px; color: var(--steel); }
+.univ-picker-empty { color: var(--steel); font-size: 12.5px; cursor: default !important; }
+@media (max-width: 600px) {
+  .univ-grid { grid-template-columns: 1fr; }
+  .univ-hero h1 { font-size: 21px; }
+}
+/* 전국·권역 비교 — 공식(실선) / UDJ 계산(점선·다른 색) */
+.univ-cmp-block { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-top: 10px; }
+.univ-cmp-block.udj { border-style: dashed; background: var(--raised); }
+.univ-cmp-head { font-weight: 700; font-size: 14px; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+.univ-cmp-tag { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; }
+.univ-cmp-tag.official { background: var(--color-accent-soft); color: var(--color-accent); }
+.univ-cmp-tag.udj { background: #e8e6f7; color: #4b3f9e; }
+.univ-rank-udj { border-left: 3px dashed #6c5fc7; background: var(--surface); }
+.univ-cmp-how { margin-top: 8px; font-size: 12.5px; color: var(--steel); }
+.univ-cmp-how summary { cursor: pointer; font-weight: 600; }
+.univ-cmp-how p { margin: 6px 0; line-height: 1.6; }
+/* UDJ 자체 비교 평가 */
+.univ-eval { border-style: dashed; }
+.univ-eval-head { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin-top: 8px; }
+.univ-area-bars { display: grid; gap: 8px; }
+.univ-area-row { display: grid; grid-template-columns: 150px minmax(0, 1fr) 80px; gap: 10px; align-items: center; font-size: 13.5px; }
+.univ-area-track { height: 12px; background: var(--raised); border-radius: 6px; overflow: hidden; }
+.univ-area-bar { height: 12px; background: #6c5fc7; border-radius: 6px; }
+.univ-eval-mini { font-size: 13px; }
+.univ-eval-line { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.univ-eval-line b { font-size: 16px; color: #4b3f9e; }
+.univ-eval-line span { color: var(--steel); font-size: 12.5px; }
+@media (max-width: 600px) { .univ-area-row { grid-template-columns: 96px minmax(0, 1fr) 64px; } }
+
+/* 개발자에게 보내기(2026-11-21, 기록해와 같은 화면) — 이 화면에서만 쓰는 작은 도구 */
+.dv .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.dv .spacer { flex: 1; }
+.dv .meta { font-size: 13px; color: var(--steel); }
+.dv .panel { margin-bottom: 16px; }
+.dv .badge-new { background: #fff4e0; color: #9a5b00; }
+.dv .field { margin-bottom: 12px; }
+.inquiry-item { border: 1px solid var(--line); border-radius: 10px; background: var(--surface, #fff); }
+.inquiry-head {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 12px; flex-wrap: wrap;
+  background: none; border: 0; text-align: left; cursor: pointer; font: inherit; color: inherit;
+}
+.inquiry-title { flex: 1 1 200px; min-width: 0; }
+.inquiry-body { padding: 0 12px 12px; line-height: 1.75; }
+.inquiry-reply { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--raised); border-left: 3px solid var(--signal-deep, #c2410c); }

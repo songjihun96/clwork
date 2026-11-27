@@ -2,6 +2,15 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "frontend-journal-clwork",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "cd /d C:\\Users\\user\\clwork\\hs-portal\\frontend-journal && npm run dev"
+      ],
+      "port": 5174
+    },
+    {
       "name": "frontend-journal",
       "runtimeExecutable": "cmd",
       "runtimeArgs": [
@@ -9,6 +18,15 @@
         "cd /d C:\\Users\\USER\\Desktop\\클로드작업\\hs-portal\\frontend-journal && npm run dev"
       ],
       "port": 5174
+    },
+    {
+      "name": "udj-frontend-clwork",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "cd /d C:\\Users\\user\\clwork\\hs-portal\\frontend && npm run dev"
+      ],
+      "port": 5173
     },
     {
       "name": "udj-frontend",
@@ -84,7 +102,9 @@
     {
       "name": "udj-demo-backend",
       "runtimeExecutable": "hs-portal/video/school-demo/.venv/Scripts/python.exe",
-      "runtimeArgs": ["hs-portal/video/school-demo/run_backend.py"],
+      "runtimeArgs": [
+        "hs-portal/video/school-demo/run_backend.py"
+      ],
       "port": 8800
     },
     {
@@ -95,6 +115,48 @@
         "cd /d hs-portal\\frontend && npx vite --config ..\\video\\school-demo\\vite.demo.config.mjs"
       ],
       "port": 5190
+    },
+    {
+      "name": "rh-demo-udj",
+      "runtimeExecutable": "hs-portal/video/school-demo/.venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "hs-portal/video/recordhae/demo/run_udj.py"
+      ],
+      "port": 8801
+    },
+    {
+      "name": "rh-demo-diary",
+      "runtimeExecutable": "hs-portal/video/school-demo/.venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "hs-portal/video/recordhae/demo/run_diary.py"
+      ],
+      "port": 8101
+    },
+    {
+      "name": "rh-demo-frontend",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "cd /d hs-portal\\frontend-journal && npx vite --config ..\\video\\recordhae\\demo\\vite.demo.config.mjs"
+      ],
+      "port": 5191
+    },
+    {
+      "name": "diary-help-preview",
+      "runtimeExecutable": "hs-portal/video/school-demo/.venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "C:/Users/user/AppData/Local/Temp/claude/32f02719f5c8034c/b94e9684-2703-4413-a401-d5a5709e126c/scratchpad/run_diary_preview.py"
+      ],
+      "port": 8100
+    },
+    {
+      "name": "diary-help-frontend",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "cd /d hs-portal\\frontend-journal && npx vite --port 5174"
+      ],
+      "port": 5174
     },
     {
       "name": "audiobook-api",
@@ -113,6 +175,215 @@
         "cd /d C:\\Users\\user\\Desktop\\woori_sw\\ai-audiobook\\apps\\studio && npm run dev"
       ],
       "port": 5180
+    },
+    {
+      "name": "lms-backend",
+      "runtimeExecutable": "lms/backend/.venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "-m",
+        "uvicorn",
+        "app.main:app",
+        "--port",
+        "8300",
+        "--app-dir",
+        "lms/backend"
+      ],
+      "port": 8300
+    },
+    {
+      "name": "lms-worker",
+      "runtimeExecutable": "lms/backend/.venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "-c",
+        "import sys; sys.path.insert(0, 'lms/backend'); from app.worker import main; main()"
+      ],
+      "port": 8399
+    },
+    {
+      "name": "lms-frontend",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "lms/frontend",
+        "run",
+        "dev"
+      ],
+      "port": 5200
+    },
+    {
+      "name": "readyhae-udj",
+      "runtimeExecutable": "hs-portal/video/school-demo/.venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "hs-portal/readyhae-backend/dev/run_udj.py"
+      ],
+      "port": 8010
+    },
+    {
+      "name": "readyhae-api",
+      "runtimeExecutable": "hs-portal/video/school-demo/.venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "hs-portal/readyhae-backend/dev/run_api.py"
+      ],
+      "port": 8400
+    },
+    {
+      "name": "readyhae-frontend",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "hs-portal/frontend-readyhae",
+        "run",
+        "dev"
+      ],
+      "port": 5177
+    },
+    {
+      "name": "readyhae-progress",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8765",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "C:/Users/user/shots/progress"
+      ],
+      "port": 8765
+    },
+    {
+      "name": "aiclass-backend",
+      "runtimeExecutable": "ai-classroom/backend/.venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "-m",
+        "uvicorn",
+        "app.main:app",
+        "--port",
+        "8510",
+        "--app-dir",
+        "ai-classroom/backend",
+        "--env-file",
+        "ai-classroom/backend/.env.dev"
+      ],
+      "port": 8510
+    },
+    {
+      "name": "aiclass-frontend",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "ai-classroom/frontend",
+        "run",
+        "dev"
+      ],
+      "port": 5210
+    },
+    {
+      "name": "aiclass-preview",
+      "runtimeExecutable": "ai-classroom/backend/.venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "-m",
+        "uvicorn",
+        "app.preview_server:app",
+        "--port",
+        "8590",
+        "--app-dir",
+        "ai-classroom/backend",
+        "--env-file",
+        "ai-classroom/backend/.env.dev"
+      ],
+      "port": 8590
+    },
+    {
+      "name": "diary-app-udj",
+      "runtimeExecutable": "hs-portal/video/school-demo/.venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "hs-portal/diary-app/dev/run_udj.py"
+      ],
+      "port": 8811
+    },
+    {
+      "name": "diary-app-api",
+      "runtimeExecutable": "hs-portal/video/school-demo/.venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "hs-portal/diary-app/dev/run_diary.py"
+      ],
+      "port": 8111
+    },
+    {
+      "name": "diary-web-dev8111",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "cd /d hs-portal\\frontend-journal && npx vite --config C:/Users/user/AppData/Local/Temp/claude/32f02719f5c8034c/6466f1cf-af04-44a8-87b6-20ef7b8810ca/scratchpad/vite.dev8111.mjs"
+      ],
+      "port": 5175
+    },
+    {
+      "name": "diary-board-api",
+      "runtimeExecutable": "hs-portal/video/school-demo/.venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "C:/Users/user/AppData/Local/Temp/claude/32f02719f5c8034c/f4fc58a7-6a09-4b05-85bb-e3f569bf063f/scratchpad/diary_board_check.py"
+      ],
+      "port": 8412
+    },
+    {
+      "name": "diary-board-web",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "--prefix",
+        "hs-portal/frontend-journal",
+        "vite",
+        "hs-portal/frontend-journal",
+        "--config",
+        "C:/Users/user/AppData/Local/Temp/claude/32f02719f5c8034c/f4fc58a7-6a09-4b05-85bb-e3f569bf063f/scratchpad/vite.board.mjs"
+      ],
+      "port": 5192
+    },
+    {
+      "name": "rh-board-api",
+      "runtimeExecutable": "hs-portal/video/school-demo/.venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "C:/Users/user/AppData/Local/Temp/claude/32f02719f5c8034c/f4fc58a7-6a09-4b05-85bb-e3f569bf063f/scratchpad/readyhae_board_check.py"
+      ],
+      "port": 8413
+    },
+    {
+      "name": "rh-board-web",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "--prefix",
+        "hs-portal/frontend-readyhae",
+        "vite",
+        "hs-portal/frontend-readyhae",
+        "--config",
+        "C:/Users/user/AppData/Local/Temp/claude/32f02719f5c8034c/f4fc58a7-6a09-4b05-85bb-e3f569bf063f/scratchpad/vite.rh.mjs"
+      ],
+      "port": 5194
+    },
+    {
+      "name": "issue-udj",
+      "runtimeExecutable": "hs-portal/video/school-demo/.venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "C:/Users/user/AppData/Local/Temp/claude/cd00d6aae89bb101/c7984569-007a-4836-9ee4-695a9d7439dd/scratchpad/issue/run_udj.py"
+      ],
+      "port": 8032
+    },
+    {
+      "name": "issue-rh",
+      "runtimeExecutable": "hs-portal/video/school-demo/.venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "C:/Users/user/AppData/Local/Temp/claude/cd00d6aae89bb101/c7984569-007a-4836-9ee4-695a9d7439dd/scratchpad/issue/run_rh.py"
+      ],
+      "port": 8432
+    },
+    {
+      "name": "issue-work",
+      "runtimeExecutable": "hs-portal/video/school-demo/.venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "C:/Users/user/AppData/Local/Temp/claude/cd00d6aae89bb101/c7984569-007a-4836-9ee4-695a9d7439dd/scratchpad/issue/run_work.py"
+      ],
+      "port": 8332
     }
   ]
 }

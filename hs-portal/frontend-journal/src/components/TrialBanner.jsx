@@ -42,8 +42,8 @@ export default function TrialBanner() {
         <span className="trial-banner-text">
           {ended ? (
             <>
-              <b>무료 이용 기간이 종료되었습니다.</b> 계속 자기소개서를 쓰려면 유료 서비스를 이용해 주세요.
-              <span className="trial-banner-sub">일지 작성과 선생님께 제출은 계속 무료입니다.</span>
+              <b>무료 체험 기간이 끝났습니다.</b> 계속 일지와 자기소개서를 쓰려면 유료로 전환해 주세요(1·2·3년 이용권).
+              <span className="trial-banner-sub">쓴 기록은 지워지지 않고, 보고 내려받을 수 있어요.</span>
             </>
           ) : t.days_left <= 0 ? (
             <><b>오늘이 무료 이용 마지막 날입니다.</b></>
@@ -55,7 +55,7 @@ export default function TrialBanner() {
           )}
         </span>
         <span className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
-          <Link className="btn btn-sm btn-primary" to="/subscribe">{ended ? "이용권 보기" : "미리 이용권 보기"}</Link>
+          <Link className="btn btn-sm btn-primary" to="/subscribe">{ended ? "유료 신청" : "미리 유료 신청"}</Link>
           <button type="button" className="btn btn-sm btn-ghost" onClick={close} aria-label="오늘 그만 보기">닫기</button>
         </span>
       </div>

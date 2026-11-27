@@ -18,3 +18,8 @@ Thumbs.db
 # 재생성 가능한 영상·음원 (hs-portal/video)
 hs-portal/video/**/*.mp4
 hs-portal/video/**/*.wav
+
+# 준비해 Flutter 앱은 별도 GitHub 저장소(readyhae-app)에서 관리한다(2026-11-17)
+hs-portal/readyhae-app/
+# 기록해 Flutter 앱도 따로 관리한다(2026-11-20, 앱 폴더 안 자체 git)
+hs-portal/diary-app/

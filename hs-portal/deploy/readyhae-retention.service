@@ -1,0 +1,13 @@
+# /etc/systemd/system/readyhae-retention.service
+# 준비해 보관 기간 지난 개인정보 파기(2026-11-18). 규칙은 readyhae-backend/app/retention.py 맨 위 설명.
+# 손으로 미리 보기:  cd /root/hs-portal/readyhae-backend && .venv/bin/python -m app.retention
+[Unit]
+Description=준비해 개인정보 파기
+After=network.target postgresql.service udt-backend.service
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=/root/hs-portal/readyhae-backend
+EnvironmentFile=/root/hs-portal/readyhae-backend/.env
+ExecStart=/root/hs-portal/readyhae-backend/.venv/bin/python -m app.retention --apply

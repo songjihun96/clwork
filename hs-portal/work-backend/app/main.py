@@ -18,6 +18,7 @@ from . import work
 from . import visits
 from . import settlement
 from . import payroll
+from . import school_issue
 
 app = FastAPI(title="우리업무 API", version="1.0.0", docs_url=None, redoc_url=None)
 
@@ -82,6 +83,7 @@ app.include_router(work.router)
 app.include_router(visits.router)
 app.include_router(settlement.router)
 app.include_router(payroll.router)
+app.include_router(school_issue.router)   # 학교 계정 발급(2026-11-26)
 
 
 @app.on_event("startup")

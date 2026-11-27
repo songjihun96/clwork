@@ -4,16 +4,16 @@ import { api } from "../api";
 import { useAuth } from "../auth";
 import Help from "../components/Help";
 
-/** 학생을 카드로 골라 수업일지·학교생활일지·내 관찰 기록을 다루는 화면.
+/** 학생을 카드로 골라 수업일지·학교생활일지를 보고 한마디를 남기는 화면.
  *  /students 는 목록, /students/:id 는 그 학생의 상세다 — 주소로 바로
  *  들어올 수 있어야 다른 곳에서도 카드를 눌러 바로 이 상세로 이어줄 수 있다.
- *  담당 과목이 없으면 수업일지가, 담임이 아니면 학교생활일지·관찰 기록이
+ *  담당 과목이 없으면 수업일지가, 담임이 아니면 학교생활일지가
  *  제한된다 — 실제 차단은 서버가 한다(여긴 안내일 뿐이다).
  *
  *  예전에는 여기서 AI가 세특·행동특성 초안을 만들어 확정하는 기능이
  *  있었는데, 서비스 방향이 학생 포트폴리오 쪽으로 바뀌면서 그 화면은
- *  뺐다(기존에 만든 초안 데이터는 지우지 않았다). 대신 선생님이 학생을
- *  보며 남기는 개인 관찰 기록(본인만 보임)을 여기서 다룬다.
+ *  뺐다(기존에 만든 초안 데이터는 지우지 않았다). 선생님 개인 관찰 기록
+ *  기능도 2026-10 에 없앴다(쌓인 기록 데이터는 지우지 않았다).
  *
  *  예전에는 이 화면과 거의 같은 화면이 '학생 기록'이라는 이름으로 하나 더
  *  있었다(제출 현황 확인용). 메뉴 두 개가 결국 같은 학생 상세로 이어지다
@@ -104,7 +104,7 @@ export default function StudentRecords() {
       <span className="label">학생 기록</span>
       <h1>학생 기록</h1>
       <p style={{ color: "var(--steel)", lineHeight: 1.8, marginTop: 0 }}>
-        학생을 골라 제출한 수업일지·학교생활일지를 확인하고, 개인 관찰 기록을 남길 수 있습니다.
+        학생을 골라 제출한 수업일지·학교생활일지를 확인하고, 학생에게 한마디를 남길 수 있습니다.
       </p>
 
       {!isTeacher && !isAdmin && (
@@ -119,7 +119,7 @@ export default function StudentRecords() {
       {isTeacher && (
         <div className="panel" style={{ marginBottom: 16, lineHeight: 1.7, fontSize: 13.5 }}>
           <b>내 담당 과목</b>
-          <Help text="담당 학급(담임)과 별개로, 학교 계정이 배정한 과목입니다. 담임이 아니어도 여기 있는 과목의 수업일지는 보고 세특 초안을 만들 수 있습니다." />
+          <Help text="담당 학급(담임)과 별개로, 학교 계정이 배정한 과목입니다. 담임이 아니어도 학생이 여기 있는 과목으로 제출한 수업일지는 볼 수 있습니다." />
           {" "}
           {mySubjects.length === 0
             ? <span className="meta">아직 담당 과목이 없습니다. 학교 계정에 문의해주세요.</span>
@@ -187,6 +187,13 @@ export default function StudentRecords() {
       ) : shown.length === 0 ? (
         <div className="empty">
           <h3>{students.length === 0 ? "아직 담당 학생이 없습니다" : "조건에 맞는 학생이 없습니다"}</h3>
+          {/* 재학생 인증된 학생만 목록에 나온다. 어디서 인증하는지 바로 이어 준다. */}
+          {students.length === 0 && isTeacher && (
+            <p>
+              재학생 인증을 받은 학생만 나옵니다.{" "}
+              <Link to="/verify">재학생 인증</Link>에서 우리 반 학생을 인증하세요.
+            </p>
+          )}
         </div>
       ) : (
         <div style={{
@@ -214,6 +221,7 @@ export function StudentCard({ s, onOpen }) {
       <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: "wrap" }}>
         <span className="badge">수업일지 {s.lesson_count}건</span>
         <span className="badge">학교생활 {s.diary_count}건</span>
+        {s.activity_count > 0 && <span className="badge">외부활동/학습일지 {s.activity_count}건</span>}
       </div>
       {s.awaiting_feedback > 0 && (
         <span className="meta" style={{ marginTop: 2 }}>답변 {s.awaiting_feedback}건 대기</span>
@@ -237,15 +245,10 @@ function StudentDetail({ student, mySubjects, isTeacher, onBack }) {
           <p className="meta" style={{ marginTop: -6 }}>{student.department || "학과 없음"}</p>
         </div>
         <div className="spacer" />
-        {/* 관찰 기록은 별개 화면이다 — 교사 본인만 쓰고 볼 수 있는 개인
-            기록이라, 학생 기록 탭 사이에 섞어 두지 않고 따로 뺐다. */}
-        {isTeacher && (
-          <Link to={`/observations/${student.id}`} className="btn btn-sm">관찰 기록 보기</Link>
-        )}
       </div>
 
       <div className="row" style={{ gap: 6, margin: "16px 0" }}>
-        {[["lesson", "수업일지"], ["diary", "학교생활일지"]].map(([k, label]) => (
+        {[["lesson", "수업일지"], ["diary", "학교생활일지"], ["activity", "외부활동/학습일지"]].map(([k, label]) => (
           <button key={k} className={`btn btn-sm ${tab === k ? "" : "btn-ghost"}`}
             onClick={() => setTab(k)}>{label}</button>
         ))}
@@ -255,6 +258,7 @@ function StudentDetail({ student, mySubjects, isTeacher, onBack }) {
         <LessonTab student={student} mySubjects={mySubjects} isTeacher={isTeacher} />
       )}
       {tab === "diary" && <DiaryTab student={student} />}
+      {tab === "activity" && <DiaryTab student={student} kind="activity" />}
     </div>
   );
 }
@@ -302,22 +306,24 @@ function LessonTab({ student, mySubjects, isTeacher }) {
   );
 }
 
-/** 담임 학급 학교생활일지. */
-function DiaryTab({ student }) {
+/** 담임 학급 학교생활일지·외부활동/학습일지(kind 로 고른다). */
+const KIND_EMPTY = { diary: "제출된 학교생활일지가 없습니다.", activity: "제출된 외부활동/학습일지가 없습니다." };
+function DiaryTab({ student, kind = "diary" }) {
   const [items, setItems] = useState(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    api.teacherJournals({ student_id: student.id, kind: "diary", limit: 200 })
+    setItems(null);
+    api.teacherJournals({ student_id: student.id, kind, limit: 200 })
       .then((d) => setItems(Array.isArray(d) ? d : []))
       .catch((e) => setError(e.message));
-  }, [student.id]);
+  }, [student.id, kind]);
 
   return (
     <>
       {error && <div className="notice notice-error">{error}</div>}
       {!error && !items && <p className="meta">불러오는 중…</p>}
-      {!error && items && items.length === 0 && <p className="meta">제출된 학교생활일지가 없습니다.</p>}
+      {!error && items && items.length === 0 && <p className="meta">{KIND_EMPTY[kind]}</p>}
       {items && items.map((it) => (
         <JournalEntryCard key={it.id} item={it} studentId={student.id} isTeacher />
       ))}
@@ -369,39 +375,17 @@ function JournalEntryCard({ item, badge, studentId, isTeacher }) {
                 <div key={i} style={{ marginBottom: 12 }}>
                   <div className="label">{sec.label || sec.title}</div>
                   <div style={{ fontSize: 14, whiteSpace: "pre-wrap", lineHeight: 1.75 }}>
-                    {sec.text || sec.value || "—"}
+                    {/* 서버는 항목마다 원문(original)과 요약(summary)을 준다.
+                        선생님은 학생이 쓴 글 그대로를 봐야 하므로 원문을 먼저 쓴다. */}
+                    {sec.original || sec.summary || sec.text || sec.value || "—"}
                   </div>
                 </div>
               ))}
-              {detail.record_draft && (
-                <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px dashed var(--line)" }}>
-                  <div className="label">생활기록부 초안 (참고용)</div>
-                  <div style={{ fontSize: 14, whiteSpace: "pre-wrap", lineHeight: 1.75 }}>
-                    {detail.record_draft}
-                  </div>
-                  <button className="btn btn-sm" style={{ marginTop: 10 }}
-                    onClick={() => navigator.clipboard?.writeText(detail.record_draft)}>
-                    초안 복사
-                  </button>
-                </div>
-              )}
               <FeedbackBox journalId={item.id} detail={detail}
                 onSaved={(r) => setDetail((d) => ({
                   ...d, feedback: r.feedback, feedback_by_name: r.feedback_by_name || "",
                   feedback_at: r.feedback_at || null, feedback_read_at: null,
                 }))} />
-              {isTeacher && studentId && (
-                <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px dashed var(--line)" }}>
-                  <Link className="btn btn-sm btn-ghost"
-                    to={`/observations/${studentId}?journal=${item.id}` +
-                        `&subject=${item.subject_id || ""}&date=${item.entry_date || ""}`}>
-                    관찰 기록 남기기
-                  </Link>
-                  <p className="meta" style={{ marginTop: 6 }}>
-                    이 일지를 근거로 개인 관찰 기록을 남깁니다 — 학생에게는 보이지 않습니다.
-                  </p>
-                </div>
-              )}
             </>
           )}
         </div>

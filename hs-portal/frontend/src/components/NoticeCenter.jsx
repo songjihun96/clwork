@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api, getToken } from "../api";
+import Icon from "../Icon";
 
 /** 헤더의 알림 벨 + 전체 공지 팝업.
  *  로그인 사용자는 읽음이 서버에 기록되고, 비로그인은 브라우저에만 기록한다. */
@@ -97,7 +98,7 @@ export default function NoticeCenter() {
           aria-label="알림"
           title="알림"
         >
-          🔔
+          <Icon name="bell" size={20} />
           {data.unread > 0 && <span className="notice-badge">{data.unread}</span>}
         </button>
 
@@ -132,7 +133,7 @@ export default function NoticeCenter() {
                         <b style={{ fontSize: 13.5 }}>{n.title}</b>
                       </div>
                       {n.image_url && (
-                        <span className="label" style={{ color: "var(--signal-deep)" }}>🖼 이미지</span>
+                        <span className="label" style={{ color: "var(--signal-deep)" }}><span className="msi" aria-hidden="true" style={{ fontSize: 15, verticalAlign: "-3px", marginRight: 3 }}>image</span>이미지</span>
                       )}
                       {n.body && (
                         <p className="notice-item-body">{n.body}</p>

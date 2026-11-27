@@ -32,8 +32,19 @@ export const ORG = {
   // 아직 신고 전이면 빈 문자열로 두면 표시되지 않는다.
   mailOrderNumber: "",
 
+  // 2026-12-28 시행 방침의 보호책임자(2026-11-26 대표님 확인: 세 서비스 모두 책임자 강승구 대표,
+  // 실무 담당 송지훈 — 개인 번호 대신 업무용 메일). Privacy.jsx 가 시행일부터 이 값을 쓴다.
+  privacyOfficer2: {
+    name: "강승구(특성화고신문 대표)",
+    email: "news@sinmoon.net",
+    phone: "070-7867-7970",
+    staffName: "송지훈(우리동네소프트)",
+    staffEmail: "contact@udjschool.ggm.kr",
+  },
+
   // 개인정보처리방침 시행일 (오픈일)
-  privacyEffectiveDate: "2026-09-07",
+  // 2026-11-23 기록해 게시판·앱 알림(Firebase) 항목 추가로 개정(이전 2026-09-07)
+  privacyEffectiveDate: "2026-11-24",
 };
 
 // 아직 안 채운 값이 있는지 확인용 (오픈 전 점검에 사용 가능)

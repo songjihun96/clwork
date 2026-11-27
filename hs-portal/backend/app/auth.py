@@ -65,6 +65,28 @@ def create_access_token(user: User) -> str:
     return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
 
 
+KST = timedelta(hours=9)
+
+
+def suspended_now(user: User, now: Optional[datetime] = None) -> bool:
+    """운영자가 정한 기간 정지 중인지(2026-11-24). 기간이 지나면 저절로 풀린다."""
+    return bool(user.suspended_until and user.suspended_until > (now or datetime.utcnow()))
+
+
+def blocked_message(user: User) -> str:
+    """로그인을 막아야 하면 그 이유(UDJ·기록해·준비해 공통 문구), 아니면 ''."""
+    if suspended_now(user):
+        until = (user.suspended_until + KST).strftime("%Y-%m-%d %H:%M")
+        why = f" 사유: {user.suspend_reason}." if (user.suspend_reason or "").strip() else ""
+        return f"운영자가 이용을 정지한 계정입니다. {until}까지 이용할 수 없습니다.{why} 문의는 관리자에게 해 주세요."
+    if not user.is_active:
+        if user.guardian_email and not user.guardian_consent_at:
+            return ""      # 보호자 동의 대기는 부르는 쪽이 따로 안내한다
+        why = f" 사유: {user.suspend_reason}." if (user.suspend_reason or "").strip() else ""
+        return f"정지된 계정입니다.{why} 관리자에게 문의하세요."
+    return ""
+
+
 def get_current_user_optional(
     creds: Optional[HTTPAuthorizationCredentials] = Depends(bearer),
     db: Session = Depends(get_db),
@@ -78,7 +100,7 @@ def get_current_user_optional(
     except (JWTError, TypeError, ValueError):
         return None
     user = db.get(User, user_id)
-    if user is None or not user.is_active:
+    if user is None or not user.is_active or suspended_now(user):
         return None
     return user
 

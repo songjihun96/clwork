@@ -407,3 +407,26 @@ def test_operator_alert_on_bank_request(client, monkeypatch):
         api.post(f"/api/saas/orders/{o['id']}/cancel")
     finally:
         client.put("/api/platform/saas-bank", json={"enabled": False}, headers=h)
+
+
+def test_refund_current_year_keeps_prepaid_next_year(client):
+    """이번 해를 환불해도 미리 낸 다음 해 기간과 부가 기능은 남는다(강사 약관 '그 결제로 생긴' 것만, 2026-11-26)."""
+    slug, api, _ = _start(client, "pay")
+    o = _pay(api, kind="plan")
+    a = _pay(api, kind="addon", addon_key="site-builder")
+    with db_session(None) as s:
+        po = s.get(PlatformOrder, o["id"])
+        t = s.get(Tenant, po.tenant_id)
+        now = po.paid_at + timedelta(days=100)
+        # 다음 해를 미리 낸 상태로 만든다: 계약 끝이 이번 해 끝 + 365일
+        end1 = po.period_end
+        t.contract_end = end1 + timedelta(days=365)
+        s.flush()
+        saas.apply_refund(s, po, 100000, "이번 해만 환불", now=now)
+        s.flush()
+        left = t.contract_end - now
+        assert timedelta(days=364) <= left <= timedelta(days=366), left
+        addon = s.query(TenantAddon).filter(TenantAddon.order_id == a["id"]).one_or_none() \
+            if hasattr(TenantAddon, "order_id") else None
+        if addon is not None:
+            assert addon.canceled_at is None and addon.ends_at > now

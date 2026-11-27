@@ -294,3 +294,26 @@ class WorkPayslip(Base):
     finalized_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class WorkSchoolIssue(Base):
+    """학교 계정 발급 기록(2026-11-26).
+
+    협력사(특성화고신문) 담당자가 우리업무에서 학교 계정을 만들거나 비밀번호를 다시 정할 때마다
+    한 줄씩 남는다. **비밀번호는 남기지 않는다** — 발급한 화면에서 한 번만 보여 준다.
+    """
+
+    __tablename__ = "work_school_issues"
+
+    id = Column(Integer, primary_key=True)
+    udj_school_id = Column(Integer, nullable=False, index=True)
+    school_name = Column(String(120), default="")
+    account_email = Column(String(120), default="")
+    # create(새로 만듦) / reset(비밀번호 다시 정함) / keep(계정은 그대로, 준비해만 연결)
+    action = Column(String(10), nullable=False, default="create")
+    readyhae_registered = Column(Boolean, nullable=False, default=False)  # 이번에 준비해에 학교를 새로 등록했는지
+    readyhae_code = Column(String(20), default="")
+    note = Column(String(300), default="")         # 준비해 실패 등 남길 말
+    issued_by = Column(Integer, ForeignKey("work_users.id"), nullable=True, index=True)
+    issued_by_name = Column(String(60), default="")
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)

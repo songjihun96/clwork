@@ -10,6 +10,8 @@ os.environ.pop("ANTHROPIC_API_KEY", None)      # 키 없는 평소 상태
 for k in ("TOSS_SECRET_KEY","TOSS_CLIENT_KEY"): os.environ.pop(k,None)
 sys.path.insert(0,".")
 from fastapi.testclient import TestClient
+import tests._pass as _pass  # noqa: E402  일지도 이용권 필요(2026-11-22) — 시험 학생에게 체험을 준다
+_pass.enable()
 from app.main import app
 from app.database import SessionLocal
 from app.models import *

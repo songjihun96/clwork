@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import Icon from "../Icon";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { api } from "../api";
@@ -154,7 +155,7 @@ function InquiryForm({ schoolId, schoolName, canQuick }) {
       </p>
       {canQuick ? (
         <div className="notice notice-ok" style={{ marginBottom: 12 }}>
-          ⚡ 이 학교는 <b>빠른 문의 가능</b> 학교입니다. 학교가 답변을 등록하면 입력하신 이메일로 발송됩니다.
+          <span className="msi" aria-hidden="true" style={{ fontSize: 16, verticalAlign: "-3px", marginRight: 4 }}>bolt</span>이 학교는 <b>빠른 문의 가능</b> 학교입니다. 학교가 답변을 등록하면 입력하신 이메일로 발송됩니다.
         </div>
       ) : (
         <div className="notice notice-info" style={{ marginBottom: 12 }}>
@@ -223,6 +224,79 @@ function InquiryForm({ schoolId, schoolName, canQuick }) {
   );
 }
 
+/** 이 학교 안내 자료를 이메일로 받기(동의한 학생 회원에게 학교가 자료를 보낸다).
+ *  학교에는 받는 사람 수만 보이고, 메일은 포털이 대신 보낸다. 학교 계정이 없는 학교에는 안 보인다. */
+function MaterialSubscribe({ schoolId, schoolName }) {
+  const { user } = useAuth();
+  const [st, setSt] = useState(null);
+  const [consent, setConsent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+
+  useEffect(() => {
+    setSt(null); setConsent(false); setMsg(null);
+    api.materialSubscription(schoolId).then(setSt).catch(() => setSt(null));
+  }, [schoolId, user?.id]);
+
+  if (!st || !st.available) return null;
+  if (user && user.role !== "student") return null;
+
+  const run = async (fn, ok) => {
+    setBusy(true); setMsg(null);
+    try { setSt(await fn()); setMsg({ type: "ok", text: ok }); }
+    catch (e) { setMsg(errMsg(e.message)); }
+    finally { setBusy(false); }
+  };
+  const next = encodeURIComponent(`${window.location.pathname}#school-materials`);
+
+  return (
+    <div className="panel" id="school-materials">
+      <h3>학교 안내 자료 받기</h3>
+      {!user ? (
+        <>
+          <p style={{ fontSize: 13.5, color: "var(--steel)", margin: "0 0 10px", lineHeight: 1.7 }}>
+            {schoolName}이(가) 보내는 입학 설명회·학과 소개·모집 안내 자료를 이메일로 받아 보세요.
+            이메일 주소는 학교에 공개되지 않습니다.
+          </p>
+          <Link className="btn btn-signal btn-sm" to={`/login?next=${next}`}>로그인하고 받기</Link>
+        </>
+      ) : st.subscribed ? (
+        <>
+          <p style={{ fontSize: 13.5, margin: "0 0 10px", lineHeight: 1.7 }}>
+            <span className="msi" aria-hidden="true" style={{ fontSize: 17, verticalAlign: "-4px", marginRight: 4 }}>mail</span><b>안내 자료를 받고 있습니다.</b> 학교가 자료를 보내면 <b>{user.email}</b> 로 전해 드립니다.
+            {st.consent_at && <span style={{ color: "var(--steel)" }}> (동의 {new Date(st.consent_at + "Z").toLocaleDateString("ko-KR")})</span>}
+          </p>
+          <button className="btn btn-ghost btn-sm" disabled={busy}
+            onClick={() => run(() => api.unsubscribeMaterials(schoolId), "그만 받기를 마쳤습니다. 동의 기록도 지웠습니다.")}>
+            그만 받기
+          </button>
+        </>
+      ) : (
+        <>
+          <p style={{ fontSize: 13.5, color: "var(--steel)", margin: "0 0 10px", lineHeight: 1.7 }}>
+            {schoolName}이(가) 보내는 입학 설명회·학과 소개·모집 안내 자료를 이메일로 받아 보세요.
+          </p>
+          <div style={{ border: "1px solid var(--line)", borderRadius: 6, padding: 12, marginBottom: 10 }}>
+            <label style={{ display: "flex", alignItems: "flex-start", gap: 8, fontSize: 13, cursor: "pointer" }}>
+              <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)}
+                style={{ marginTop: 2 }} />
+              <span><strong>[선택]</strong> 이 학교의 안내 자료를 이메일로 받는 데 동의합니다.</span>
+            </label>
+            <p style={{ fontSize: 12.5, color: "var(--steel)", margin: "8px 0 0", lineHeight: 1.7 }}>
+              {st.consent_text}
+            </p>
+          </div>
+          <button className="btn btn-signal btn-sm" disabled={busy || !consent}
+            onClick={() => run(() => api.subscribeMaterials(schoolId), "신청했습니다. 학교가 자료를 보내면 이메일로 전해 드립니다.")}>
+            안내 자료 받기
+          </button>
+        </>
+      )}
+      {msg && <div className={`notice notice-${msg.type}`} style={{ marginTop: 10 }}>{msg.text}</div>}
+    </div>
+  );
+}
+
 export default function SchoolDetailView({ schoolId, embedded, onLoaded }) {
   const { user } = useAuth();
   const [school, setSchool] = useState(null);
@@ -285,20 +359,29 @@ export default function SchoolDetailView({ schoolId, embedded, onLoaded }) {
     load();
   };
 
-  const heroActions = (
-    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+  // 히어로 아래쪽 버튼 줄(즐겨찾기 · 학교 홈페이지 · 새 탭에서 열기).
+  // 예전엔 홈페이지 버튼만 히어로 밖 본문 위에 따로 떠 있어서 들여쓰기·간격이 어긋나 보였다.
+  // 버튼이 하나도 없으면 줄을 그리지 않는다(빈 여백이 생기지 않게).
+  const heroActions = (isStudent || school.website || embedded) ? (
+    <div className="hero-actions">
+      {isStudent && (
+        <button className={school.is_favorite ? "btn btn-sm hero-action" : "btn btn-signal btn-sm"} onClick={toggleFav}>
+          <Icon name="star" size={16} filled={!!school.is_favorite} className="icon-before" />
+          {school.is_favorite ? "즐겨찾기 해제" : "즐겨찾기"}
+        </button>
+      )}
       {school.website && (
-        <a className="btn btn-ghost btn-sm" href={school.website} target="_blank" rel="noreferrer">
-          학교 홈페이지
+        <a className="btn btn-sm hero-action" href={school.website} target="_blank" rel="noreferrer">
+          학교 홈페이지 <span className="msi" style={{ fontSize: 15 }}>open_in_new</span>
         </a>
       )}
       {embedded && (
-        <a className="btn btn-ghost btn-sm" href={`/schools/${school.id}`} target="_blank" rel="noreferrer">
+        <a className="btn btn-sm hero-action" href={`/schools/${school.id}`} target="_blank" rel="noreferrer">
           새 탭에서 열기
         </a>
       )}
     </div>
-  );
+  ) : null;
 
   // 학과별 사진은 없는 데이터라, 통계 카드는 실제로 있는 값만 보여준다
   // (없는 지표를 지어내지 않는다).
@@ -320,13 +403,7 @@ export default function SchoolDetailView({ schoolId, embedded, onLoaded }) {
               </div>
               <h2>{school.name}</h2>
               <p>{school.slogan || school.address}</p>
-              <div style={{ marginTop: 16 }}>
-                {isStudent && (
-                  <button className={school.is_favorite ? "btn btn-ghost btn-sm" : "btn btn-signal btn-sm"} onClick={toggleFav}>
-                    {school.is_favorite ? "★ 즐겨찾기 해제" : "☆ 즐겨찾기"}
-                  </button>
-                )}
-              </div>
+              {heroActions}
             </div>
             {isStudent ? (
               <button className="hero-fav-btn" onClick={toggleFav} aria-label="즐겨찾기">
@@ -344,19 +421,11 @@ export default function SchoolDetailView({ schoolId, embedded, onLoaded }) {
           </div>
           <h2>{school.name}</h2>
           <p>{school.slogan || school.address}</p>
-          <div style={{ marginTop: 16 }}>
-            {isStudent && (
-              <button className={school.is_favorite ? "btn btn-ghost btn-sm" : "btn btn-signal btn-sm"} onClick={toggleFav}>
-                {school.is_favorite ? "★ 즐겨찾기 해제" : "☆ 즐겨찾기"}
-              </button>
-            )}
-          </div>
+          {heroActions}
         </div>
       )}
 
       <div className="detail-body" style={embedded ? undefined : { padding: "0 28px 28px" }}>
-        {!embedded && <div style={{ margin: "20px 0" }}>{heroActions}</div>}
-
         <div className={embedded ? undefined : "detail-grid"}>
           <div className={embedded ? undefined : "detail-main"}>
         {stats.length > 0 && (
@@ -524,7 +593,7 @@ export default function SchoolDetailView({ schoolId, embedded, onLoaded }) {
               {interviews.map((it) => {
                 const inner = (
                   <>
-                    <span aria-hidden="true">🎤</span>
+                    <span className="msi" aria-hidden="true" style={{ fontSize: 20, color: "var(--steel)" }}>mic</span>
                     <span style={{ flex: 1, minWidth: 0 }}>
                       <b style={{ display: "block", fontSize: 14 }}>{it.title}</b>
                       {it.speakers && <small style={{ color: "var(--steel)" }}>{it.speakers}</small>}
@@ -571,7 +640,7 @@ export default function SchoolDetailView({ schoolId, embedded, onLoaded }) {
                   {a.thumbnail ? (
                     <div style={{ width: 92, height: 68, borderRadius: 8, flexShrink: 0, background: `#f0e6de url(${a.thumbnail}) center/cover no-repeat` }} />
                   ) : (
-                    <div style={{ width: 92, height: 68, borderRadius: 8, flexShrink: 0, background: "var(--signal-soft)", display: "grid", placeItems: "center", fontSize: 24 }}>📰</div>
+                    <div style={{ width: 92, height: 68, borderRadius: 8, flexShrink: 0, background: "var(--signal-soft)", display: "grid", placeItems: "center", color: "var(--signal-deep)" }}><span className="msi" aria-hidden="true" style={{ fontSize: 28 }}>newspaper</span></div>
                   )}
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontWeight: 600, fontSize: 14, lineHeight: 1.4, marginBottom: 3 }}>{a.title}</div>
@@ -590,6 +659,8 @@ export default function SchoolDetailView({ schoolId, embedded, onLoaded }) {
             </div>
           </div>
         )}
+
+        <MaterialSubscribe schoolId={school.id} schoolName={school.name} />
 
         <InquiryForm schoolId={school.id} schoolName={school.name} canQuick={school.can_quick_inquiry} />
 

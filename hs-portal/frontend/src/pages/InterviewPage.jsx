@@ -60,7 +60,7 @@ export default function InterviewPage() {
         <div className="iv-locked">
           <InterviewThumb item={item} big />
           <div className="iv-locked-over">
-            <div className="members-lock-icon" aria-hidden="true">🔒</div>
+            <div className="members-lock-icon" aria-hidden="true"><span className="msi">lock</span></div>
             <p>학교 인터뷰는 회원만 볼 수 있어요. 가입은 무료예요.</p>
             <div className="members-lock-actions">
               <Link className="btn btn-signal" to={`/signup?next=${next}`}>무료 회원가입하고 보기</Link>

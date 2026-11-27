@@ -56,7 +56,7 @@ export default function SchoolHome() {
   if (d.unverified > 0) {
     todos.push({
       text: `재학생 인증을 받지 않은 학생이 ${d.unverified}명 있습니다.`,
-      hint: "인증이 되어야 일지를 선생님께 제출할 수 있습니다. 우리동네 직업계고에서 승인합니다.",
+      hint: "인증이 되어야 일지를 선생님께 제출할 수 있습니다. 담당 선생님이 기록해 '재학생 인증' 메뉴에서 인증합니다.",
     });
   }
   if (d.awaiting_feedback > 0) {
@@ -125,7 +125,7 @@ export default function SchoolHome() {
       {d.never_wrote > 0 && (
         <p className="meta" style={{ marginTop: 6, lineHeight: 1.7 }}>
           아직 일지를 한 번도 쓰지 않은 학생이 <b>{d.never_wrote}명</b> 있습니다.
-          일지는 이용권과 상관없이 무료라, 미리 쌓아둘수록 3학년 때 쓸 재료가 많아집니다.
+          미리 쌓아둘수록 3학년 때 쓸 재료가 많아집니다(일지도 이용권이 있어야 쓸 수 있어요).
         </p>
       )}
     </div>

@@ -17,6 +17,7 @@ const EMPTY_STAT = {
   is_published: true,
 };
 const EMPTY_ROW = {
+  university_id: null,
   university_name: "", university_type: "4_YEAR", region: "SEOUL", department_name: "",
   department_category: "ENGINEERING", admission_type: "", student_count: "",
 };
@@ -64,6 +65,13 @@ export default function AdmissionManager({ onUpgrade }) {
     <div style={{ display: "grid", gap: 16 }}>
       <Dashboard dash={dash} year={year} setYear={setYear} yearOptions={yearOptions}
         yearRow={yearRow} vocational={vocational} />
+
+      {dash.settings.admin_hold && (
+        <div className="notice notice-error" role="status">
+          <b>관리자 검토 보류 중</b> — 공개 범위와 상관없이 학생·방문자에게 보이지 않습니다.
+          사유: {dash.settings.admin_hold_reason || "—"} · 고친 뒤 운영진(news@sinmoon.net)에 알려 주세요.
+        </div>
+      )}
 
       <div className="adm-subtabs" role="tablist">
         {sections.map(([k, label]) => (
@@ -192,11 +200,11 @@ export function EmployersEditor({ initial, onSave, setMsg }) {
                 </td>
                 <td style={{ whiteSpace: "nowrap" }}>
                   <button type="button" className="btn btn-ghost btn-sm" aria-label="위로"
-                    disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
+                    disabled={i === 0} onClick={() => move(i, -1)}><span className="msi" aria-hidden="true" style={{ fontSize: 18 }}>arrow_upward</span></button>
                   <button type="button" className="btn btn-ghost btn-sm" aria-label="아래로"
-                    disabled={i === rows.length - 1} onClick={() => move(i, 1)}>↓</button>
+                    disabled={i === rows.length - 1} onClick={() => move(i, 1)}><span className="msi" aria-hidden="true" style={{ fontSize: 18 }}>arrow_downward</span></button>
                   <button type="button" className="btn btn-ghost btn-sm" aria-label="행 삭제"
-                    onClick={() => remove(i)}>×</button>
+                    onClick={() => remove(i)}><span className="msi" aria-hidden="true" style={{ fontSize: 18 }}>close</span></button>
                 </td>
               </tr>
             ))}
@@ -228,7 +236,7 @@ function SalesPanel({ access, onUpgrade }) {
       <p className="adm-sales-lead">우리 학교의 취업/진학 정보를<br />학생과 학부모에게 제공하세요.</p>
       <span className="badge" style={{ background: "var(--plan-platinum)", color: "#fff" }}>PLATINUM</span>
       <ul className="adm-sales-list">
-        {items.map((t) => <li key={t}>✓ {t}</li>)}
+        {items.map((t) => <li key={t}><span className="msi" aria-hidden="true" style={{ fontSize: 18, verticalAlign: "-4px", marginRight: 4, color: "var(--color-success)" }}>check</span>{t}</li>)}
       </ul>
       {access.plan_paused && (
         <p className="adm-note">현재 플랜이 일시정지 상태라 이용할 수 없습니다. 관리자에게 문의해 주세요.</p>
@@ -314,6 +322,8 @@ function StatForm({ year, stat, vocational, onSaved, setMsg }) {
   const sum = adm + num("employment_count") + num("other_count");
   const g = num("total_graduates");
   const rate = (x) => (g ? `${((x / g) * 100).toFixed(1)}%` : "—");
+  // 한 진로가 졸업생보다 많은 것은 입력 실수라 서버가 받지 않는다. 미리 알려 준다.
+  const over = adm > g ? "대학 진학자가 졸업생 수보다 많아" : num("employment_count") > g ? "취업자가 졸업생 수보다 많아" : "";
 
   const save = async () => {
     setBusy(true);
@@ -325,8 +335,11 @@ function StatForm({ year, stat, vocational, onSaved, setMsg }) {
         const opt = k === "same_field_count" || k === "diff_field_count";
         body[k] = f[k] === "" || f[k] === null ? (opt ? null : 0) : Number(f[k]);
       }
-      await api.saveAdmissionStat(year, body);
-      setMsg(okMsg(`${year}년 기본 통계를 저장했습니다.`));
+      const saved = await api.saveAdmissionStat(year, body);
+      const warns = saved?.warnings || [];
+      setMsg(warns.length
+        ? { type: "info", text: `${year}년 기본 통계를 저장했습니다. 확인해 주세요: ${warns.join(" ")}` }
+        : okMsg(`${year}년 기본 통계를 저장했습니다.`));
       onSaved();
     } catch (e) {
       setMsg(errMsg(e.message));
@@ -367,9 +380,10 @@ function StatForm({ year, stat, vocational, onSaved, setMsg }) {
         {vocational && field("same_field_count", "동일계열 진학 (선택)")}
         {vocational && field("diff_field_count", "비동일계열 진학 (선택)")}
       </div>
-      <p className={`adm-note ${sum > g ? "adm-bad" : ""}`}>
+      <p className={`adm-note ${over ? "adm-bad" : ""}`}>
         대학 진학 {adm.toLocaleString()}명 ({rate(adm)}) · 합계 {sum.toLocaleString()}명 / 졸업생 {g.toLocaleString()}명
-        {sum > g && " — 합계가 졸업생 수보다 많습니다."}
+        {over && ` — ${over} 저장할 수 없습니다.`}
+        {!over && sum > g && " — 합계가 졸업생 수보다 많습니다. 한 학생을 두 진로(예: 진학 후 취업)에 센 것이 아닌지, 집계 기준이 같은지 확인해 주세요. 저장은 됩니다."}
         {sum < g && g > 0 && ` · 미입력 ${(g - sum).toLocaleString()}명은 '미입력'으로 표시됩니다.`}
       </p>
       <label style={{ display: "flex", gap: 8, alignItems: "center", margin: "8px 0" }}>
@@ -378,7 +392,7 @@ function StatForm({ year, stat, vocational, onSaved, setMsg }) {
         이 연도를 공개 화면에 표시
       </label>
       <div style={{ display: "flex", gap: 8 }}>
-        <button className="btn btn-signal" disabled={busy || f.total_graduates === ""} onClick={save}>
+        <button className="btn btn-signal" disabled={busy || f.total_graduates === "" || !!over} onClick={save}>
           {busy ? "저장 중…" : "저장"}
         </button>
         {stat && <button className="btn btn-ghost" onClick={remove}>이 연도 통계 삭제</button>}
@@ -414,7 +428,9 @@ function RecordsSection({ year, L, reload, setMsg }) {
     setMsg(null);
     try {
       await api.addAdmissionRecords(filled.map((r) => ({ ...r, year, student_count: Number(r.student_count || 0) })));
-      setMsg(okMsg(`${filled.length}행을 등록했습니다.`));
+      const unlinked = filled.filter((r) => !r.university_id).length;
+      setMsg(okMsg(`${filled.length}행을 등록했습니다.` + (unlinked
+        ? ` 목록에서 고르지 않은 ${unlinked}행은 이름이 정확히 같은 대학이 있을 때만 대학 정보와 연결됩니다.` : "")));
       setRows([{ ...EMPTY_ROW }, { ...EMPTY_ROW }, { ...EMPTY_ROW }]);
       load();
       reload();
@@ -469,8 +485,8 @@ function RecordsSection({ year, L, reload, setMsg }) {
             <tbody>
               {rows.map((r, i) => (
                 <tr key={i}>
-                  <td><input className="input" aria-label="대학명" value={r.university_name} maxLength={80}
-                    onChange={(e) => setRow(i, "university_name", e.target.value)} placeholder="○○대학교" /></td>
+                  <td><UniversityPicker row={r} L={L}
+                    onChange={(patch) => setRows(rows.map((x, j) => (j === i ? { ...x, ...patch } : x)))} /></td>
                   <td><RowSelect label="대학 유형" value={r.university_type} options={L.university_types}
                     onChange={(v) => setRow(i, "university_type", v)} /></td>
                   <td><RowSelect label="지역" value={r.region} options={L.regions}
@@ -503,6 +519,8 @@ function RecordsSection({ year, L, reload, setMsg }) {
         </div>
       </div>
 
+      <UniversityRequestPanel L={L} setMsg={setMsg} />
+
       <div className="panel">
         <h3>{year}년 등록된 데이터 <small className="label">({records.length}행 · {total.toLocaleString()}명)</small></h3>
         {records.length === 0 ? (
@@ -516,8 +534,8 @@ function RecordsSection({ year, L, reload, setMsg }) {
               <tbody>
                 {records.map((r) => editing?.id === r.id ? (
                   <tr key={r.id}>
-                    <td><input className="input" value={editing.university_name}
-                      onChange={(e) => setEditing({ ...editing, university_name: e.target.value })} /></td>
+                    <td><UniversityPicker row={editing} L={L}
+                      onChange={(patch) => setEditing({ ...editing, ...patch })} /></td>
                     <td><RowSelect label="대학 유형" value={editing.university_type} options={L.university_types}
                       onChange={(v) => setEditing({ ...editing, university_type: v })} /></td>
                     <td><RowSelect label="지역" value={editing.region} options={L.regions}
@@ -536,7 +554,12 @@ function RecordsSection({ year, L, reload, setMsg }) {
                   </tr>
                 ) : (
                   <tr key={r.id}>
-                    <td>{r.university_name}</td>
+                    <td>
+                      {r.university_name}{" "}
+                      {r.university_id
+                        ? <span className="badge" title="대학 정보와 연결됨 — 학생 화면에 대학 카드로 보입니다">연결</span>
+                        : <span className="badge badge-muted" title="대학 목록과 연결되지 않음 — 수정에서 대학을 고르거나 등록 요청하세요">미연결</span>}
+                    </td>
                     <td>{r.university_type_label}</td>
                     <td>{r.region_label}</td>
                     <td>{r.department_name}</td>
@@ -558,6 +581,113 @@ function RecordsSection({ year, L, reload, setMsg }) {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+/** 대학명 칸 — 대학 목록에서 찾아 고르면 대학 정보(로고·순위)와 이어진다.
+ *  직접 적으면 연결이 풀리고, 이름이 정확히 같은 대학이 있을 때만 서버가 잇는다. */
+function UniversityPicker({ row, L, onChange }) {
+  const [q, setQ] = useState(row.university_name || "");
+  const [items, setItems] = useState([]);
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const timer = useRef(null);
+  useEffect(() => { setQ(row.university_name || ""); }, [row.university_name]);
+
+  const search = (text) => {
+    clearTimeout(timer.current);
+    if (text.trim().length < 1) { setItems([]); return; }
+    timer.current = setTimeout(() => {
+      setLoading(true);
+      api.searchUniversitiesForSchool({ q: text.trim() })
+        .then((r) => { setItems(r); setOpen(true); })
+        .catch(() => setItems([]))
+        .finally(() => setLoading(false));
+    }, 250);
+  };
+  const pick = (u) => {
+    onChange({ university_id: u.id, university_name: u.name, university_type: u.university_type, region: u.region });
+    setQ(u.name);
+    setOpen(false);
+  };
+  return (
+    <div className="univ-picker">
+      <input className="input" aria-label="대학명" value={q} maxLength={80} placeholder="대학명 검색"
+        role="combobox" aria-expanded={open} aria-autocomplete="list"
+        onChange={(e) => {
+          setQ(e.target.value);
+          onChange({ university_id: null, university_name: e.target.value });
+          search(e.target.value);
+        }}
+        onFocus={() => items.length && setOpen(true)}
+        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }} />
+      {row.university_id ? <span className="univ-picker-ok" title="대학 목록과 연결됨" role="img" aria-label="대학 목록과 연결됨"><span className="msi" aria-hidden="true" style={{ fontSize: 18 }}>check</span></span> : null}
+      {open && (
+        <ul className="univ-picker-list" role="listbox">
+          {loading && <li className="univ-picker-empty">찾는 중…</li>}
+          {!loading && items.length === 0 && (
+            <li className="univ-picker-empty">목록에 없습니다. 이대로 적거나 아래에서 등록을 요청하세요.</li>
+          )}
+          {items.map((u) => (
+            <li key={u.id} role="option" aria-selected={row.university_id === u.id}
+              onMouseDown={(e) => { e.preventDefault(); pick(u); }}>
+              <b>{u.name}</b>
+              <span>{[u.university_type_label, u.region_label, u.address].filter(Boolean).join(" · ")}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** 목록에 없는 대학 등록 요청 — 운영진이 확인해 대학을 만들면, 같은 이름으로 적어 둔 행이 이어진다. */
+function UniversityRequestPanel({ L, setMsg }) {
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ name: "", university_type: "4_YEAR", region: "SEOUL", homepage: "", note: "" });
+  const [mine, setMine] = useState([]);
+  const load = () => api.myUniversityRequests().then(setMine).catch(() => {});
+  useEffect(() => { if (open) load(); }, [open]);
+  const send = async () => {
+    try {
+      await api.requestUniversity(f);
+      setMsg(okMsg("대학 등록을 요청했습니다. 운영진이 확인하면 같은 이름으로 적은 행이 대학 정보와 이어집니다."));
+      setF({ ...f, name: "", homepage: "", note: "" });
+      load();
+    } catch (e) { setMsg(errMsg(e.message)); }
+  };
+  return (
+    <div className="panel">
+      <button className="btn btn-ghost btn-sm" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+        {open ? "▾" : "▸"} 찾는 대학이 목록에 없나요? 등록 요청
+      </button>
+      {open && (
+        <div style={{ marginTop: 10 }}>
+          <div className="adm-form-grid">
+            <div className="field"><label className="label">대학명</label>
+              <input className="input" value={f.name} maxLength={80} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
+            <div className="field"><label className="label">대학 유형</label>
+              <RowSelect label="대학 유형" value={f.university_type} options={L.university_types}
+                onChange={(v) => setF({ ...f, university_type: v })} /></div>
+            <div className="field"><label className="label">지역</label>
+              <RowSelect label="지역" value={f.region} options={L.regions} onChange={(v) => setF({ ...f, region: v })} /></div>
+            <div className="field"><label className="label">홈페이지 (선택)</label>
+              <input className="input" value={f.homepage} placeholder="https://" onChange={(e) => setF({ ...f, homepage: e.target.value })} /></div>
+          </div>
+          <div className="field"><label className="label">메모 (선택)</label>
+            <input className="input" value={f.note} maxLength={300} onChange={(e) => setF({ ...f, note: e.target.value })} /></div>
+          <button className="btn btn-signal btn-sm" style={{ marginTop: 8 }} disabled={f.name.trim().length < 2} onClick={send}>요청 보내기</button>
+          {mine.length > 0 && (
+            <ul className="adm-note" style={{ marginTop: 10, paddingLeft: 18 }}>
+              {mine.slice(0, 5).map((r) => (
+                <li key={r.id}>{r.name} — {r.status_label}{r.handled_note ? ` (${r.handled_note})` : ""}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
     </div>
   );
 }

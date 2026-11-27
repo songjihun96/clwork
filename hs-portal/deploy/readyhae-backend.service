@@ -1,0 +1,21 @@
+# /etc/systemd/system/readyhae-backend.service
+# 준비해(readyhae.ggm.kr) 백엔드. UDJ·기록해와 별도 프로세스·별도 DB 로 돈다.
+[Unit]
+Description=준비해 backend (FastAPI)
+After=network.target
+
+[Service]
+User=root
+WorkingDirectory=/root/hs-portal/readyhae-backend
+EnvironmentFile=/root/hs-portal/readyhae-backend/.env
+ExecStart=/root/hs-portal/readyhae-backend/.venv/bin/gunicorn app.main:app \
+    --workers 2 \
+    --worker-class uvicorn.workers.UvicornWorker \
+    --bind 127.0.0.1:8400 \
+    --timeout 600
+LimitNOFILE=65535
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

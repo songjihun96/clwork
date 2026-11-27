@@ -186,18 +186,17 @@ chk("embed 주소가 nocookie",
     bool(vids) and vids[0]["embed_url"] == "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ")
 r = c.put("/api/school-admin/profile", headers=CH1, json={"youtube_urls": "https://vimeo.com/12345"})
 chk("유튜브가 아니면 422", r.status_code == 422, r.text)
-r = c.put("/api/school-admin/profile", headers=CH1, json={
-    "youtube_urls": chr(10).join([
-        "https://youtu.be/dQw4w9WgXcQ", "https://youtu.be/aBcDeFgHiJk",
-        "https://youtu.be/9bZkp7q19f0", "https://youtu.be/kJQP7kiw5Fk"])})
-chk("4개까지는 통과", r.status_code == 200, r.text)
+# 학교 소개 영상은 최대 10개(2027 특성화고신문 안내와 맞춤, 2026-11-19).
+TEN = [f"https://youtu.be/{'abcdefghij'[i]}BcDeFgHiJk" for i in range(10)]
+r = c.put("/api/school-admin/profile", headers=CH1, json={"youtube_urls": chr(10).join(TEN)})
+chk("10개까지는 통과", r.status_code == 200, r.text)
 r = c.get(f"/api/schools/{SID1}")
-chk("상세에 영상 4개", len(r.json().get("youtube_videos", [])) == 4)
+chk("상세에 영상 10개", len(r.json().get("youtube_videos", [])) == 10)
 r = c.put("/api/school-admin/profile", headers=CH1, json={
-    "youtube_urls": chr(10).join(["https://youtu.be/dQw4w9WgXcQ"] * 5)})
-chk("5개는 422", r.status_code == 422, r.text)
+    "youtube_urls": chr(10).join(["https://youtu.be/dQw4w9WgXcQ"] * 11)})
+chk("11개는 422", r.status_code == 422, r.text)
 r = c.get(f"/api/schools/{SID1}")
-chk("거절된 뒤에도 앞서 넣은 영상 4개 그대로", len(r.json().get("youtube_videos", [])) == 4)
+chk("거절된 뒤에도 앞서 넣은 영상 10개 그대로", len(r.json().get("youtube_videos", [])) == 10)
 
 print(f"\n===== {sum(OK)}/{len(OK)} 통과 =====")
 if sum(OK) != len(OK):

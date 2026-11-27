@@ -60,7 +60,7 @@ export function Terms() {
     <Shell title="이용약관">
       {(d) => (
         <>
-          <p className="muted">시행일: {d.effective_date}</p>
+          <p className="muted">시행일: {d.effective_date}{d.revised_date ? ` · 개정 ${d.revised_date}` : ""}</p>
           <section><h2>제1조 (목적)</h2>
             <p>이 약관은 {opName(d)}(이하 &quot;운영자&quot;)가 제공하는 온라인 교육 서비스 {svc(d)}(이하 &quot;서비스&quot;)의 이용 조건과 절차, 운영자·기관·회원의 권리와 의무를 정합니다.</p></section>
           <section><h2>제2조 (용어)</h2>
@@ -116,7 +116,7 @@ export function Terms() {
                 <li>유료 강의·이용권의 가격과 이용 기간은 구매 화면에 표시합니다.</li>
                 <li>청약철회와 환불은 「전자상거래 등에서의 소비자보호에 관한 법률」 등 관련 법령과 구매 화면의 환불 기준에 따릅니다. 이미 수강한 분량은 환불 금액에서 빠질 수 있습니다.</li>
                 <li>환불은 서비스의 결제 내역에서 요청할 수 있습니다.</li>
-                <li>강사가 직접 운영하는 강사 플랫폼에서 파는 강의는 그 강사가 판매자입니다. 대금은 운영자를 거치지 않고 강사에게 바로 가며, 청약철회·환불은 구매 화면에 표시된 강사(판매자)에게 요청합니다. 운영자는 그 판매의 당사자가 아닙니다. 강사와 운영자 사이의 조건은 <Link to="/terms/instructor">강사 서비스 이용약관</Link>에 따릅니다.</li>
+                <li>강사가 직접 운영하는 강사 플랫폼에서 파는 강의는 그 강사가 판매자입니다. 대금은 운영자를 거치지 않고 강사에게 바로 가며, 청약철회·환불은 구매 화면에 표시된 강사(판매자)에게 요청합니다. 운영자는 강사 플랫폼 강의 판매의 통신판매중개자이며 그 판매의 당사자가 아닙니다. 판매자(강사) 정보는 그 강사 사이트의 구매 화면과 화면 아래쪽에 표시합니다. 강사와 운영자 사이의 조건은 <Link to="/terms/instructor">강사 서비스 이용약관</Link>에 따릅니다.</li>
               </ol></section>
           )}
           <section><h2>제{d.payments ? 11 : 10}조 (탈퇴와 이용 제한)</h2>
@@ -134,7 +134,7 @@ export function Terms() {
           <section><h2>제{d.payments ? 13 : 12}조 (분쟁 해결)</h2>
             <p>서비스 이용과 관련한 분쟁은 서로 협의해 해결하고, 협의가 되지 않으면 「민사소송법」에 따른 관할 법원에서 해결합니다. 이 약관은 대한민국 법에 따릅니다.</p></section>
           <Extra title={`${d.tenant?.name || "기관"} 추가 안내`} text={d.tenant?.terms_extra} />
-          <section><h2>부칙</h2><p>이 약관은 {d.effective_date}부터 시행합니다.</p><OperatorBox d={d} /></section>
+          <section><h2>부칙</h2><p>이 약관은 {d.effective_date}부터 시행합니다.{d.revised_date && d.payments ? ` ${d.revised_date} 개정: 제10조에 운영자가 강사 플랫폼 강의 판매의 통신판매중개자라는 고지와 판매자 정보를 보는 곳을 더했습니다.` : ""}</p><OperatorBox d={d} /></section>
         </>
       )}
     </Shell>
@@ -152,7 +152,7 @@ export function InstructorTerms() {
         const H = (text) => <h2>제{++n}조 ({text})</h2>;
         return (
           <>
-            <p className="muted">시행일: {d.effective_date}</p>
+            <p className="muted">시행일: {d.instructor_effective_date || d.effective_date}{d.revised_date ? ` · 개정 ${d.revised_date}` : ""}</p>
             <p>이 약관은 <Link to="/terms">이용약관</Link>에 더해, 연회비를 내고 자기 강의 플랫폼을 운영하는 강사에게 적용됩니다. 두 약관이 다르면 강사에게는 이 약관이 먼저입니다.</p>
             <section>{H("목적")}
               <p>이 약관은 {opName(d)}(이하 &quot;운영자&quot;)가 {svc(d)}에서 제공하는 강사 플랫폼 서비스(이하 &quot;서비스&quot;)의 이용 조건, 연회비와 환불, 강의 판매에 관한 운영자와 강사의 권리·의무를 정합니다.</p></section>
@@ -192,7 +192,7 @@ export function InstructorTerms() {
                 <li>그 뒤에 요청하면 남은 기간에 해당하는 금액(날짜로 나누어 계산)에서 그 금액의 {s.refund_fee_pct}%를 위약금으로 빼고 돌려드립니다.</li>
                 <li>부가 기능도 같은 기준으로 환불합니다. 무료 체험은 결제가 없으므로 환불할 금액이 없습니다.</li>
                 <li>운영자의 잘못(오랜 장애 등)으로 서비스를 쓰지 못했거나 운영자가 서비스를 끝내는 경우에는 위약금 없이 남은 기간 금액을 돌려드립니다.</li>
-                <li>환불하면 그 결제로 생긴 이용 기간과 부가 기능이 환불한 날 끝나고, 그 뒤는 &apos;기간 만료와 잠금&apos; 조항에 따릅니다.</li>
+                <li>환불하면 그 결제로 생긴 이용 기간 가운데 남은 부분이 환불한 날 끝납니다. 미리 결제한 다음 기간은 그대로 남습니다. 남은 이용 기간이 없게 되면 부가 기능도 그날 함께 끝나고, 그 뒤는 &apos;기간 만료와 잠금&apos; 조항에 따릅니다.</li>
                 <li>환불은 아래 운영자 연락처로 요청합니다. 카드 결제 취소는 카드사 사정에 따라 며칠 걸릴 수 있습니다.</li>
               </ol></section>
             <section>{H("강의 판매")}
@@ -232,7 +232,7 @@ export function InstructorTerms() {
               </ol></section>
             <section>{H("분쟁 해결")}
               <p>이 약관과 관련한 분쟁은 서로 협의해 해결하고, 협의가 되지 않으면 「민사소송법」에 따른 관할 법원에서 해결합니다. 이 약관은 대한민국 법에 따릅니다.</p></section>
-            <section><h2>부칙</h2><p>이 약관은 {d.effective_date}부터 시행합니다.</p><OperatorBox d={d} /></section>
+            <section><h2>부칙</h2><p>이 약관은 {d.instructor_effective_date || d.effective_date}부터 시행합니다.{d.revised_date ? ` ${d.revised_date} 개정: '연회비 환불'에서 환불하면 그 결제의 남은 기간만 끝나고 미리 낸 다음 기간은 남는다는 것을 실제 처리대로 밝혔습니다.` : ""}</p><OperatorBox d={d} /></section>
           </>
         );
       }}

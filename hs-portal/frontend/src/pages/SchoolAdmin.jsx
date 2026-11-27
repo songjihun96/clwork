@@ -14,6 +14,9 @@ import { errMsg, okMsg } from "../toast";
 
 const STATUS_LABEL = { pending: "승인 대기", approved: "승인됨", rejected: "반려됨" };
 
+// 학교 소개 영상 최대 개수. 서버 backend/app/schemas.py MAX_SCHOOL_VIDEOS 와 같아야 한다.
+const MAX_VIDEOS = 10;
+
 const DELIVERY_LABEL = {
   pending: "미발송",
   sent: "메일 발송 완료",
@@ -59,7 +62,7 @@ function AttachmentPicker({ id, attachments, setAttachments }) {
   return (
     <div>
       <label className="btn btn-ghost btn-sm" style={{ cursor: "pointer", display: "inline-block" }}>
-        📎 파일 첨부
+        <span className="msi" aria-hidden="true" style={{ fontSize: 16, verticalAlign: "-3px", marginRight: 4 }}>attach_file</span>파일 첨부
         <input type="file" multiple onChange={onPick} style={{ display: "none" }} />
       </label>
       {files.length > 0 && (
@@ -246,10 +249,11 @@ function ProfileTab({ profile, reload }) {
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   // 서버에는 줄바꿈으로 이어 붙인 한 칸으로 저장되지만, 화면에서는
-  // 칸 3개로 나눠 받는다. 어느 자리를 지우고 넣는지 눈에 보여야 해서다.
+  // 한 줄에 영상 하나씩 나눠 받는다. 어느 자리를 지우고 넣는지 눈에 보여야 해서다.
+  // 처음엔 등록된 영상 + 빈칸 하나만 보이고, '영상 칸 추가'로 최대 10칸까지 늘린다.
   const [videos, setVideos] = useState(() => {
-    const lines = (profile.youtube_urls || "").split("\n").map((x) => x.trim());
-    return [0, 1, 2, 3].map((i) => lines[i] || "");
+    const lines = (profile.youtube_urls || "").split("\n").map((x) => x.trim()).filter(Boolean);
+    return lines.length < MAX_VIDEOS ? [...lines, ""] : lines.slice(0, MAX_VIDEOS);
   });
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
@@ -397,16 +401,32 @@ function ProfileTab({ profile, reload }) {
             <textarea className="textarea" value={form.admission_info || ""} onChange={set("admission_info")} />
           </div>
           <div className="field">
-            <label className="label">학교 소개 영상 (유튜브, 최대 4개)</label>
+            <label className="label">학교 소개 영상 (유튜브, 최대 {MAX_VIDEOS}개)</label>
             <p style={{ fontSize: 12, color: "var(--steel)", margin: "0 0 8px" }}>
-              상세 페이지의 학교 설명회 아래에 붙습니다. 학생이 재생을 누르면 그 자리에서 바로 재생됩니다.
+              학교 홍보 영상과 학과 소개 영상을 올려 주세요. 상세 페이지의 학교 설명회 아래에 붙고,
+              학생이 재생을 누르면 그 자리에서 바로 재생됩니다.
             </p>
             <div style={{ display: "grid", gap: 8 }}>
               {videos.map((v, i) => (
-                <input key={i} className="input" type="url" value={v} onChange={setVideo(i)}
-                  placeholder={i === 0 ? "https://www.youtube.com/watch?v=..." : "비워두어도 됩니다"} />
+                <div key={i} style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                  <span className="label" style={{ minWidth: 22, textAlign: "right" }}>{i + 1}</span>
+                  <input className="input" type="url" value={v} onChange={setVideo(i)}
+                    aria-label={`학교 소개 영상 ${i + 1}`}
+                    placeholder={i === 0 ? "https://www.youtube.com/watch?v=..." : "비워두어도 됩니다"} />
+                  {videos.length > 1 && (
+                    <button type="button" className="btn btn-ghost" style={{ padding: "6px 10px" }}
+                      aria-label={`영상 ${i + 1} 칸 지우기`}
+                      onClick={() => setVideos(videos.filter((_, idx) => idx !== i))}><span className="msi" aria-hidden="true" style={{ fontSize: 18 }}>close</span></button>
+                  )}
+                </div>
               ))}
             </div>
+            {videos.length < MAX_VIDEOS && (
+              <button type="button" className="btn btn-ghost" style={{ marginTop: 8 }}
+                onClick={() => setVideos([...videos, ""])}>
+                + 영상 칸 추가 ({videos.length}/{MAX_VIDEOS})
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -918,6 +938,132 @@ function PlanTab({ profile, plans, orders, reload, initialPlan }) {
   );
 }
 
+/** 관심 학생에게 자료 발송. 학교 상세에서 '안내 자료 받기'에 동의한 학생에게
+ *  포털이 대신 이메일을 보낸다. 학교에는 받는 사람 수만 보인다(이메일·이름은 안 보임). */
+function MaterialsTab() {
+  const empty = { title: "", body: "", link: "" };
+  const [info, setInfo] = useState(null);
+  const [form, setForm] = useState(empty);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const load = () => api.schoolMaterials().then(setInfo).catch((e) => setMsg(errMsg(e.message)));
+  useEffect(() => { load(); }, []);
+  // 보내는 중인 내역이 있으면 3초 뒤 결과를 다시 불러온다.
+  const sending = !!info?.sends?.some((r) => r.status === "sending");
+  useEffect(() => {
+    if (!sending) return undefined;
+    const t = setTimeout(load, 3000);
+    return () => clearTimeout(t);
+  }, [sending, info]);
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+
+  if (!info) return <div className="empty" style={{ marginTop: 16 }}><p>불러오는 중…</p></div>;
+
+  const waitUntil = info.next_available ? new Date(info.next_available + "Z") : null;
+  const blocked = !!waitUntil && waitUntil > new Date();
+  const canSend = info.subscribers > 0 && !blocked && info.mail_ready && form.title.trim();
+
+  const test = async () => {
+    if (!form.title.trim()) return setMsg(errMsg("제목을 적어 주세요."));
+    setBusy(true); setMsg(null);
+    try {
+      const r = await api.testSchoolMaterial(form);
+      setMsg(okMsg(`미리 보기 메일을 ${r.to} 로 보냈습니다. 받은 편지함에서 확인해 보세요.`));
+    } catch (e) { setMsg(errMsg(e.message)); }
+    finally { setBusy(false); }
+  };
+  const send = async () => {
+    if (!confirm(`안내 자료 받기에 동의한 ${info.subscribers}명에게 보낼까요? 보낸 뒤에는 되돌릴 수 없습니다.`)) return;
+    setBusy(true); setMsg(null);
+    try {
+      await api.sendSchoolMaterial(form);
+      setForm(empty);
+      setMsg(okMsg(`${info.subscribers}명에게 보내기 시작했습니다. 결과는 아래 보낸 내역에서 확인할 수 있습니다.`));
+      load();
+    } catch (e) { setMsg(errMsg(e.message)); }
+    finally { setBusy(false); }
+  };
+
+  return (
+    <div style={{ display: "grid", gap: 16, marginTop: 16 }}>
+      <div className="stat" style={{ borderLeft: "4px solid var(--signal)" }}>
+        <span className="label">안내 자료 받기에 동의한 학생</span>
+        <div className="stat-value">{info.subscribers}<small> 명</small></div>
+        <p style={{ fontSize: 12.5, color: "var(--steel)", margin: "6px 0 0", lineHeight: 1.7 }}>
+          학교 상세 페이지의 <b>학교 안내 자료 받기</b>에 동의한 중학생·학부모입니다. 받는 분의 이메일·이름은
+          학교에 공개되지 않고, 우리동네 직업계고가 대신 보냅니다. 메일마다 &lsquo;그만 받기&rsquo; 링크가 붙습니다.
+        </p>
+      </div>
+
+      <div className="panel">
+        <h3>자료 보내기</h3>
+        <p style={{ fontSize: 12.5, color: "var(--steel)", margin: "0 0 12px", lineHeight: 1.7 }}>
+          하루 {info.limits.per_day}번, 30일에 {info.limits.per_30_days}번까지 보낼 수 있습니다.
+          홍보 책자·모집 요강 같은 파일은 학교 홈페이지나 드라이브에 올린 뒤 링크로 넣어 주세요.
+        </p>
+        <div style={{ display: "grid", gap: 12 }}>
+          <div className="field">
+            <label className="label" htmlFor="mat-title">제목 (필수)</label>
+            <input id="mat-title" className="input" maxLength={100} value={form.title} onChange={set("title")}
+              placeholder="예: 2027학년도 신입생 모집 안내" />
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="mat-body">내용</label>
+            <textarea id="mat-body" className="textarea" maxLength={3000} value={form.body} onChange={set("body")}
+              placeholder="예: 12월 5일(토) 오전 10시 본관 강당에서 입학 설명회를 엽니다." />
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="mat-link">자료 링크 (선택)</label>
+            <input id="mat-link" className="input" type="url" maxLength={300} value={form.link} onChange={set("link")}
+              placeholder="https://..." />
+          </div>
+        </div>
+        {!info.mail_ready && (
+          <div className="notice notice-error" style={{ marginTop: 12 }}>메일 발송 설정이 아직 되어 있지 않습니다. 운영자에게 문의해 주세요.</div>
+        )}
+        {blocked && (
+          <div className="notice notice-info" style={{ marginTop: 12 }}>
+            {waitUntil.toLocaleString("ko-KR", { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" })} 이후에 다시 보낼 수 있습니다.
+          </div>
+        )}
+        {info.subscribers === 0 && (
+          <div className="notice notice-info" style={{ marginTop: 12 }}>아직 안내 자료 받기에 동의한 학생이 없습니다.</div>
+        )}
+        {msg && <div className={`notice notice-${msg.type}`} style={{ marginTop: 12 }}>{msg.text}</div>}
+        <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+          <button className="btn btn-ghost" disabled={busy || !info.mail_ready} onClick={test}>
+            나에게 미리 보내기
+          </button>
+          <button className="btn btn-signal" disabled={busy || !canSend} onClick={send}>
+            {info.subscribers}명에게 보내기
+          </button>
+        </div>
+      </div>
+
+      <div className="panel">
+        <h3>보낸 내역</h3>
+        {info.sends.length === 0 ? (
+          <p style={{ fontSize: 13.5, color: "var(--steel)", margin: 0 }}>아직 보낸 자료가 없습니다.</p>
+        ) : (
+          <table className="table">
+            <thead><tr><th>보낸 날</th><th>제목</th><th>받는 사람</th><th>결과</th></tr></thead>
+            <tbody>
+              {info.sends.map((r) => (
+                <tr key={r.id}>
+                  <td>{r.created_at ? new Date(r.created_at + "Z").toLocaleDateString("ko-KR") : ""}</td>
+                  <td>{r.title}</td>
+                  <td>{r.recipients}명</td>
+                  <td>{r.status === "sending" ? "보내는 중" : `성공 ${r.sent} · 실패 ${r.failed}`}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /** 학교 계정 화면. 중학교는 '직업계고 진학 지원' 화면으로 나뉜다(서버도 고등학교
  *  전용 기능을 막는다). 고등학교는 예전 학교 관리 그대로 + 공지 알림 설정. */
 export default function SchoolAdmin() {
@@ -966,6 +1112,7 @@ function HighSchoolAdmin() {
         <button className={`tab ${tab === "inquiries" ? "active" : ""}`} onClick={() => setTab("inquiries")}>
           문의 관리{unanswered > 0 ? ` (${unanswered})` : ""}
         </button>
+        <button className={`tab ${tab === "materials" ? "active" : ""}`} onClick={() => setTab("materials")}>자료 발송</button>
         <button className={`tab ${tab === "events" ? "active" : ""}`} onClick={() => setTab("events")}>학교일정등록</button>
         <button className={`tab ${tab === "admission" ? "active" : ""}`} onClick={() => setTab("admission")}>취업/진학 정보</button>
         <button className={`tab ${tab === "plan" ? "active" : ""}`} onClick={() => { setPlanPick(null); setTab("plan"); }}>노출 플랜</button>
@@ -977,6 +1124,7 @@ function HighSchoolAdmin() {
       {tab === "stats" && <StatsTab stats={stats} />}
       {tab === "profile" && <ProfileTab profile={profile} reload={load} />}
       {tab === "inquiries" && <InquiriesTab inquiries={inquiries} profile={profile} reload={load} />}
+      {tab === "materials" && <MaterialsTab />}
       {tab === "events" && <EventsTab plan={profile.plan} events={events} reload={load} />}
       {tab === "admission" && (
         <AdmissionManager onUpgrade={() => { setPlanPick("platinum"); setTab("plan"); }} />

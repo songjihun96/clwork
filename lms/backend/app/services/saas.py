@@ -274,11 +274,19 @@ def apply_refund(db, o: PlatformOrder, amount: int, reason: str, now: Optional[d
             if t.contract_end and t.contract_end > o.period_start:
                 t.contract_end = o.period_start
         elif t.contract_end and t.contract_end > now:
-            t.contract_end = now
-            # 이 기간에 같이 이어진 부가 기능도 함께 끝낸다
-            for a in db.scalars(select(TenantAddon).where(TenantAddon.tenant_id == t.id, TenantAddon.canceled_at.is_(None),
-                                                          TenantAddon.ends_at > now)):
-                a.ends_at = max(now, a.starts_at)
+            # 이 주문 기간 가운데 안 쓴 부분만 뺀다(강사 약관: '그 결제로 생긴' 기간·기능만 끝남).
+            # 예전엔 계약 끝을 지금으로 당겨 미리 낸 다음 해까지 끝냈다(2026-11-26).
+            if o.period_end:
+                unused = max(o.period_end - now, timedelta(0))
+                t.contract_end = max(now, t.contract_end - unused)
+            else:
+                t.contract_end = now
+            if t.contract_end <= now:
+                # 계약이 지금 끝나면 이 기간에 딸린 부가 기능도 함께 끝낸다(연회비 없이 부가 기능만 쓸 수는 없다).
+                # 미리 낸 다음 해가 남아 있으면 부가 기능은 그대로 둔다.
+                for a in db.scalars(select(TenantAddon).where(TenantAddon.tenant_id == t.id, TenantAddon.canceled_at.is_(None),
+                                                              TenantAddon.ends_at > now)):
+                    a.ends_at = max(now, a.starts_at)
         c = db.scalar(select(TenantContract).where(TenantContract.tenant_id == o.tenant_id,
                                                    TenantContract.note == f"온라인 결제 {o.order_no}"))
         if c is not None:

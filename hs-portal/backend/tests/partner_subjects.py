@@ -45,6 +45,36 @@ r = c.get(f"/api/partner/schools/{SID2}/subjects", headers=PH)
 chk("과목 없어도 학과는 나옴", r.json()["departments"] == ["디자인과"], str(r.json()))
 chk("과목은 빈 배열", r.json()["subjects"] == [])
 
+print("=== 3-1. 과목이 비어 있으면 NEIS 시간표에서 바로 채운다 ===")
+import app.import_subjects as imp
+calls = []
+def fake_fetch(key, atpt, code, ay, sem, frm, to, debug=False, timeout=25, deadline=None):
+    calls.append(code)
+    return [{"ITRT_CNTNT": "전기회로(1)", "DDDEP_NM": "전기과", "GRADE": "1"},
+            {"ITRT_CNTNT": "자율활동", "DDDEP_NM": "전기과", "GRADE": "1"},
+            {"ITRT_CNTNT": "국어", "DDDEP_NM": "전기과", "GRADE": "1"}]
+imp.fetch_timetable = fake_fetch
+sc3 = School(name="새로온고", category="특성화고", region="경기", address="수원시",
+            coed=Coed.coed, departments="전기과", atpt_code="J10", school_code="7530000")
+db = SessionLocal(); db.add(sc3); db.commit(); db.refresh(sc3); SID3 = sc3.id; db.close()
+r = c.get(f"/api/partner/schools/{SID3}/subjects", headers=PH)
+names = sorted(s["name"] for s in r.json()["subjects"])
+chk("시간표에서 과목 2개(창체 제외·괄호 정리)", names == ["국어", "전기회로"], str(names))
+r = c.get(f"/api/partner/schools/{SID3}/subjects", headers=PH)
+chk("두 번째부터는 저장된 것을 씀", len(calls) == 1 and len(r.json()["subjects"]) == 2, str(calls))
+
+def empty_fetch(*a, **k):
+    calls.append("empty"); return []
+imp.fetch_timetable = empty_fetch
+sc4 = School(name="시간표없는고", category="특성화고", region="경기", address="화성시",
+            coed=Coed.coed, departments="", atpt_code="J10", school_code="7530001")
+db = SessionLocal(); db.add(sc4); db.commit(); db.refresh(sc4); SID4 = sc4.id; db.close()
+n0 = len(calls)
+c.get(f"/api/partner/schools/{SID4}/subjects", headers=PH)
+n1 = len(calls)
+c.get(f"/api/partner/schools/{SID4}/subjects", headers=PH)
+chk("못 찾으면 바로 다시 묻지 않음", n1 > n0 and len(calls) == n1, f"{n0}->{n1}->{len(calls)}")
+
 print("=== 4. 없는 학교 ===")
 chk("404", c.get("/api/partner/schools/999999/subjects", headers=PH).status_code == 404)
 

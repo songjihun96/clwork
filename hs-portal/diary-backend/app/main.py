@@ -16,6 +16,7 @@ import random
 import re
 import secrets
 import statistics
+from collections import Counter
 from datetime import date, datetime, timedelta
 from typing import Dict, List, Optional
 
@@ -25,23 +26,24 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import and_, func, inspect as sa_inspect, or_, text
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
+from . import ncs  # noqa: E402  NCS 해시태그(2026-10-31)
 from . import (ai, ai_jobs, ai_portfolio, ai_service, dept_fields, doc_store, image_store,
-               llm, mailer, portfolio, resume_export, spellcheck,
+               interview_export, llm, mailer, portfolio, resume_export, spellcheck,
                statement, toss, udj, writing)
 from .auth import (
     create_access_token, get_current_user, get_current_user_optional,
-    require_admin, require_journal_viewer, require_roles, require_student,
+    require_admin, require_journal_viewer, require_roles, require_student, require_teacher,
 )
 from .database import Base, SessionLocal, engine, get_db
 from .models import (
     ORDER_STATUS_LABEL, AuditLog, CoverLetter, JournalEntry, OrderStatus, Role,
-    AiConsent, AiJob, JournalAnalysis, JournalResumeTag,
+    InterviewQuestionSet, AiConsent, AiJob, JournalAnalysis, JournalResumeTag,
     SchoolSeat, SchoolSubject, SeatCode, SeatHolder, SeatOrder, Setting, Subscription,
     SubscriptionOrder, UnmatchedDeposit, User,
-    TeacherSubjectAssignment, StudentEnrollment, StudentRecordAiDraft,
-    TeacherObservation, TeacherObservationTemplate, Portfolio, PortfolioPage, PortfolioBlock, PortfolioImage,
+    TeacherSubjectAssignment, StudentEnrollment,
+    Portfolio, PortfolioPage, PortfolioBlock, PortfolioImage,
     PortfolioSource, Experience, ExperienceSource, PortfolioThemeRecommendation,
 )
 
@@ -83,7 +85,16 @@ def _ensure_columns() -> None:
             "free_trial_start_at": "TIMESTAMP",
             "free_trial_end_at": "TIMESTAMP",
             "login_count": "INTEGER DEFAULT 0",
+            # 전국·지역 게시판 댓글 알림(2026-11-23). 기존 학생은 켬.
+            "community_notify": "BOOLEAN DEFAULT TRUE",
+            # UDJ 운영자 정지 확인(2026-11-24)
+            "udj_checked_at": "TIMESTAMP",
+            "udj_block": "VARCHAR(300) DEFAULT ''",
         },
+        # 게시판 스크랩·대댓글·댓글 공감(2026-11-23 에브리타임식 개편)
+        "community_posts": {"scrap_count": "INTEGER DEFAULT 0", "view_count": "INTEGER DEFAULT 0",
+                            "tag": "VARCHAR(10) DEFAULT ''"},
+        "community_comments": {"parent_id": "INTEGER", "like_count": "INTEGER DEFAULT 0"},
         "seat_orders": {
             "discount_percent": "INTEGER DEFAULT 0",
             "product": "VARCHAR(20) DEFAULT 'essay'",
@@ -119,6 +130,8 @@ def _ensure_columns() -> None:
             "refund_denied_reason": "VARCHAR(300) DEFAULT ''",
             "refund_account_issue": "VARCHAR(200) DEFAULT ''",
             "refund_reason": "VARCHAR(200) DEFAULT ''",
+            "applicant_name": "VARCHAR(40) DEFAULT ''",
+            "applicant_phone": "VARCHAR(20) DEFAULT ''",
         },
         "research_literature": {
             # 학생이 직접 올린 첨부파일(논문 PDF 등). M5 이후 배포에 추가됐다.
@@ -363,7 +376,7 @@ class DeleteIn(BaseModel):
 
 
 class JournalIn(BaseModel):
-    kind: str = Field(default="diary", pattern="^(diary|lesson)$")
+    kind: str = Field(default="diary", pattern="^(diary|lesson|activity)$")
     entry_date: date
     title: str = Field(default="", max_length=120)
     subject: str = Field(default="", max_length=80)
@@ -456,27 +469,6 @@ class ProofreadIn(BaseModel):
     action: str = Field(pattern="^(TEXT_EDIT|TEXT_SHORTEN|TEXT_EXPAND|TEXT_PROOFREAD|TITLE_SUGGEST)$")
 
 
-class TeacherObservationIn(BaseModel):
-    student_id: int
-    observed_at: Optional[date] = None   # 안 주면 오늘 날짜
-    title: str = Field(default="", max_length=120)
-    journal_id: Optional[int] = None
-    subject_id: Optional[int] = None
-    content: str = Field(min_length=1, max_length=2000)
-
-
-class TeacherObservationPatchIn(BaseModel):
-    observed_at: Optional[date] = None
-    title: Optional[str] = Field(default=None, max_length=120)
-    journal_id: Optional[int] = None
-    subject_id: Optional[int] = None
-    content: str = Field(min_length=1, max_length=2000)
-
-
-class ObservationTemplateIn(BaseModel):
-    title: str = Field(min_length=1, max_length=60)
-    content: str = Field(min_length=1, max_length=500)
-
 
 # ══════════════════════════════════════════════════════════
 # 공통
@@ -503,8 +495,18 @@ def upsert_user(db: Session, profile: dict) -> User:
     return user
 
 
+def has_school_code(user: User) -> bool:
+    """학교가 보낸 코드(좌석)로 이용권을 받은 학생인가. 이런 학생에게는 개인 유료 신청을 보이지 않는다
+    (2026-11-21 대표님 요청 — 학교에서 받은 학생이 따로 돈을 내는 일이 없게)."""
+    if user.role != Role.student:
+        return False
+    db = object_session(user)
+    return bool(db and db.query(SeatHolder.id).filter(SeatHolder.user_id == user.id).first())
+
+
 def user_out(user: User) -> dict:
     return {
+        "school_code": has_school_code(user),
         "id": user.id,
         "email": user.email,
         "name": user.name,
@@ -780,6 +782,35 @@ def change_password(payload: PasswordIn, user: User = Depends(get_current_user))
     return {"ok": True}
 
 
+class EmailChangeSendIn(BaseModel):
+    current_password: str = Field(..., max_length=200)
+    new_email: str = Field(..., max_length=160)
+
+
+class EmailChangeConfirmIn(BaseModel):
+    code: str = Field(..., min_length=6, max_length=6)
+
+
+@app.post("/api/me/email-change/send")
+def email_change_send(payload: EmailChangeSendIn, user: User = Depends(get_current_user)):
+    """가입 이메일 변경 1단계(2026-11-12). 계정 원본이 우리동네 직업계고라 그쪽이 확인하고
+    새 주소로 코드를 보낸다. 규칙(비밀번호 확인·중복·횟수 제한)도 그쪽과 같다."""
+    return udj.email_change_send(user.udj_user_id, payload.current_password, payload.new_email)
+
+
+@app.post("/api/me/email-change/confirm")
+def email_change_confirm(payload: EmailChangeConfirmIn, request: Request,
+                         db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """2단계: 코드가 맞으면 계정 서버에서 바뀌고, 여기 사본도 바로 새 주소로 맞춘다."""
+    res = udj.email_change_confirm(user.udj_user_id, payload.code)
+    if res.get("profile"):
+        user.apply_profile(res["profile"])
+        db.commit()
+        db.refresh(user)
+    write_audit(db, request, user, action="me.email_change", target_type="user", target_id=user.id)
+    return {"ok": True, "message": res.get("message") or "이메일이 변경되었습니다.", "user": user_out(user)}
+
+
 @app.delete("/api/me")
 def delete_me(payload: DeleteIn, request: Request,
               db: Session = Depends(get_db), user: User = Depends(get_current_user)):
@@ -803,12 +834,27 @@ def delete_me(payload: DeleteIn, request: Request,
             JournalEntry.id.in_(journal_ids)
         ).delete(synchronize_session=False)
 
-    # 사용자 소유 데이터
+    # 사용자 소유 데이터. 면접 질문은 자소서를 참조하므로 먼저 지운다.
+    db.query(InterviewQuestionSet).filter(
+        InterviewQuestionSet.user_id == user.id).delete(synchronize_session=False)
     db.query(CoverLetter).filter(CoverLetter.user_id == user.id).delete(synchronize_session=False)
     db.query(Subscription).filter(Subscription.user_id == user.id).delete(synchronize_session=False)
     db.query(AiConsent).filter(AiConsent.user_id == user.id).delete(synchronize_session=False)
     db.query(AiJob).filter(AiJob.user_id == user.id).delete(synchronize_session=False)
     db.query(SeatHolder).filter(SeatHolder.user_id == user.id).delete(synchronize_session=False)
+    # AI 도우미 하루 횟수·하루 일기(2026-10). users 를 참조하므로 계정보다 먼저 지운다.
+    from .models import DailyDiary, HelpUsage, JournalUseConsent
+    db.query(HelpUsage).filter(HelpUsage.user_id == user.id).delete(synchronize_session=False)
+    db.query(DailyDiary).filter(DailyDiary.user_id == user.id).delete(synchronize_session=False)
+    # 탈퇴하면 일지가 지워지므로 일지 활용 동의 기록도 함께 지운다.
+    db.query(JournalUseConsent).filter(JournalUseConsent.user_id == user.id).delete(synchronize_session=False)
+    # 앱 푸시 토큰·체험 알림 기록(2026-11-22)
+    from .models import PushDevice, TrialReminder
+    db.query(PushDevice).filter(PushDevice.user_id == user.id).delete(synchronize_session=False)
+    db.query(TrialReminder).filter(TrialReminder.user_id == user.id).delete(synchronize_session=False)
+    # 전국·지역 게시판 글·댓글·공감·신고·차단·알림(2026-11-23)
+    from .community import purge_user as _purge_community
+    _purge_community(db, user.id)
 
     # 이 사용자가 다른 사람의 일지에 남긴 피드백/감사 로그/주문은 보존하고
     # 사용자 FK만 끊는다.
@@ -839,7 +885,7 @@ def journal_meta():
              # 예전 양식에만 있던 칸. 그 칸에 글이 있는 일지를 열 때만 보여 준다.
              "legacy_fields": ai.legacy_fields(k),
              "sections": ai.LESSON_SECTIONS if k == "lesson" else []}
-            for k in ("diary", "lesson")
+            for k in ai.KIND_ORDER
         ],
         # 일지에 다는 "자기소개서 항목 카테고리". 여러 개 고를 수 있다.
         "resume_categories": [{"key": k, "label": ai.RESUME_TEMPLATES[k]}
@@ -946,7 +992,7 @@ def journal_subjects(db: Session = Depends(get_db),
 
 # 화면 주소(?type=)에 쓰는 이름과 저장된 종류(kind)를 잇는다.
 JOURNAL_TYPE_ALIAS = {"all": None, "": None, "class": "lesson", "lesson": "lesson",
-                      "school": "diary", "diary": "diary"}
+                      "school": "diary", "diary": "diary", "activity": "activity"}
 
 
 @app.get("/api/journals")
@@ -988,6 +1034,8 @@ def list_journals(kind: str = Query("", description="all | class(lesson) | schoo
         # 목록에서 답글이 달린 것을 바로 알아보게 한다. 본문은 상세에서 읽는다.
         "has_feedback": bool(e.feedback),
         "feedback_unread": bool(e.feedback and not e.feedback_read_at),
+        # NCS 직업기초능력 해시태그(글 속 낱말로 추정, AI 아님 — app/ncs.py). 2026-10-31 추가 칸.
+        "ncs_tags": ncs.short(ncs.tag(e.kind, e.title or "", journal_content(e))),
     } for e in rows]
 
 
@@ -1030,7 +1078,39 @@ def get_journal(journal_id: int, db: Session = Depends(get_db),
         "feedback": e.feedback or "",
         "feedback_by_name": e.feedback_by_name or "",
         "feedback_at": e.feedback_at,
+        "ncs_tags": ncs.tag(e.kind, e.title or "", journal_content(e)),
     }
+
+
+# ── NCS 직업기초능력 해시태그 (2026-10-31) ─────────────────────
+# 저장하지 않고 일지 글에서 그때그때 계산한다(app/ncs.py). AI 를 부르지 않는다.
+class NcsPreviewIn(BaseModel):
+    kind: str = Field(default="diary", pattern="^(diary|lesson|activity)$")
+    title: str = Field(default="", max_length=120)
+    content: dict = Field(default_factory=dict)
+
+
+@app.get("/api/ncs/competencies")
+def ncs_competencies():
+    return ncs.competencies()
+
+
+@app.post("/api/ncs/preview")
+def ncs_preview(payload: NcsPreviewIn, user: User = Depends(require_student)):
+    """작성 중인 일지의 해시태그 미리보기(저장 전). 글은 서버 안에서만 본다."""
+    return ncs.tag(payload.kind, payload.title, payload.content)
+
+
+@app.get("/api/ncs/summary")
+def ncs_summary(db: Session = Depends(get_db), user: User = Depends(require_student)):
+    """내 일지 전체에서 능력별로 몇 편에 붙었는지."""
+    counts = {c["key"]: 0 for c in ncs.competencies()}
+    rows = db.query(JournalEntry).filter(JournalEntry.user_id == user.id).all()
+    for e in rows:
+        for t in ncs.tag(e.kind, e.title or "", journal_content(e)):
+            counts[t["key"]] += 1
+    return {"journals": len(rows),
+            "items": [{**c, "count": counts[c["key"]]} for c in ncs.competencies()]}
 
 
 def _resolve_subject_id(db: Session, user: User, subject_name: str) -> Optional[int]:
@@ -1057,9 +1137,49 @@ def _resolve_subject_id(db: Session, user: User, subject_name: str) -> Optional[
     return rows[0].id
 
 
+JOURNAL_LOCKED = ("일지를 쓰려면 이용권이 있어야 합니다. 이미 쓴 일지는 지워지지 않고, "
+                  "보기와 내려받기(내 정보 → 내 기록 내려받기)는 그대로 할 수 있어요.")
+
+
+def require_journal_writer(db: Session = Depends(get_db),
+                           user: User = Depends(require_student)) -> User:
+    """일지 쓰기·고치기·제출·하루 일기 만들기는 이용권이 있어야 한다(2026-11-22 사용자 결정).
+
+    무료 체험 중이면 이용권이 있는 것으로 본다(subscription_active 가 trial 을 포함).
+    이용권이 없어도 쓴 일지 보기·내려받기·지우기·공유 링크는 된다. 바로 적용(유예 없음).
+    """
+    if not subscription_active(db, user, "essay"):
+        # 개인 학생에게는 이용 방법 안내 메일(하루에 한 번, 앱 밖 — 2026-11-22). 실패해도 막힘 안내는 그대로.
+        try:
+            from . import trial_mail
+            trial_mail.maybe_send_locked(db, user)
+        except Exception as exc:  # noqa: BLE001
+            print(f"[이용 안내 메일] {exc!r}", flush=True)
+        raise HTTPException(status_code=402, detail=JOURNAL_LOCKED)
+    return user
+
+
+@app.post("/api/journals/lock-notice")
+def journal_lock_notice(db: Session = Depends(get_db), user: User = Depends(require_student)):
+    """홈 '일지 작성 시작하기'(2026-11-22 사용자 요청): 쓸 수 있으면 locked=False.
+    이용권이 없으면 locked=True 와 함께 개인 학생에게 이용 방법 안내 메일(하루에 한 번, 앱 밖)을 보낸다.
+    앱 화면에는 결제·메일 이야기를 쓰지 않는다(스토어 결제 규정) — 메일은 조용히 간다."""
+    if subscription_active(db, user, "essay"):
+        return {"locked": False, "emailed": False}
+    emailed = False
+    from . import trial_mail
+    try:
+        # 지금 보냈거나 오늘 이미 보냈으면 emailed=True — 앱이 '메일함을 확인해 주세요'를 띄운다(2026-11-22)
+        emailed = trial_mail.maybe_send_locked(db, user) or trial_mail.mailed_today(db, user)
+    except Exception as exc:  # noqa: BLE001
+        print(f"[이용 안내 메일] {exc!r}", flush=True)
+    return {"locked": True, "emailed": emailed, "school_code": has_school_code(user),
+            "email": trial_mail.mask_email(user.email or "") if emailed else ""}
+
+
 @app.post("/api/journals")
 def create_journal(payload: JournalIn, db: Session = Depends(get_db),
-                   user: User = Depends(require_student)):
+                   user: User = Depends(require_journal_writer)):
     title = payload.title.strip()
     if not title:
         raise HTTPException(status_code=400, detail="제목을 적어주세요.")
@@ -1081,7 +1201,7 @@ def create_journal(payload: JournalIn, db: Session = Depends(get_db),
 
 @app.put("/api/journals/{journal_id}")
 def update_journal(journal_id: int, payload: JournalIn, db: Session = Depends(get_db),
-                   user: User = Depends(require_student)):
+                   user: User = Depends(require_journal_writer)):
     e = db.get(JournalEntry, journal_id)
     if not e or e.user_id != user.id:
         raise HTTPException(status_code=404, detail="기록을 찾을 수 없습니다.")
@@ -1117,14 +1237,14 @@ def delete_journal(journal_id: int, db: Session = Depends(get_db),
 
 @app.post("/api/journals/{journal_id}/submit")
 def submit_journal(journal_id: int, db: Session = Depends(get_db),
-                   user: User = Depends(require_student)):
+                   user: User = Depends(require_journal_writer)):
     e = db.get(JournalEntry, journal_id)
     if not e or e.user_id != user.id:
         raise HTTPException(status_code=404, detail="기록을 찾을 수 없습니다.")
     if not user.verified:
         raise HTTPException(
             status_code=400,
-            detail="재학생 인증을 받아야 선생님께 제출할 수 있습니다.",
+            detail="재학생 인증을 받아야 선생님께 제출할 수 있습니다. 담임 선생님께 인증을 요청해주세요.",
         )
     e.sent_at = datetime.utcnow()
     if not e.share_token:
@@ -1262,29 +1382,12 @@ def assert_is_homeroom(db: Session, teacher: User, student: User) -> None:
         raise HTTPException(status_code=403, detail="담당 학급 학생이 아닙니다.")
 
 
-def _require_valid_observation_subject(db: Session, teacher: User, subject_id: Optional[int]) -> None:
-    """관찰 기록(누가기록)에 붙일 과목을 확인한다.
-
-    담당 과목이 하나라도 배정된 교사는 반드시 그중 하나를 골라야 한다 —
-    그래야 나중에 '이 과목 기록만 모아 AI 결과물 도출'이 정확히 그
-    과목 것만 쓴다. 아직 담당 과목이 하나도 없는 교사(순수 담임 역할이거나
-    배정 전)는 예전처럼 과목 없이도 쓸 수 있게 둔다.
-    """
-    allowed = teacher_subject_ids(db, teacher)
-    if not allowed:
-        return
-    if subject_id is None:
-        raise HTTPException(status_code=400, detail="과목을 선택해주세요.")
-    if subject_id not in allowed:
-        raise HTTPException(status_code=403, detail="담당 과목이 아닙니다.")
-
-
 @app.get("/api/teacher/journals")
 def teacher_journals(
     scope: str = Query("mine", pattern="^(mine|all)$"),
     school_id: Optional[int] = Query(None, description="관리자 전용"),
     student_id: Optional[int] = Query(None, description="이 학생 것만 본다"),
-    kind: Optional[str] = Query(None, pattern="^(diary|lesson)$"),
+    kind: Optional[str] = Query(None, pattern="^(diary|lesson|activity)$"),
     subject_id: Optional[int] = Query(None),
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
@@ -1335,6 +1438,7 @@ def teacher_journals(
         User.id.in_([e.user_id for e in rows] or [0])).all())
     return [{
         "id": e.id,
+        "student_id": e.user_id,
         "student_name": names.get(e.user_id, ""),
         "kind": e.kind,
         "kind_label": ai.KIND_LABEL.get(e.kind, e.kind),
@@ -1373,7 +1477,6 @@ def teacher_journal_detail(
         "entry_date": e.entry_date,
         "title": e.title or "",
         "subject": e.subject or "", "subject_id": e.subject_id,
-        "record_draft": ai.build_record_draft(e.kind, content),
         "items": ai.build_teacher_summary(e.kind, content),
         "feedback": e.feedback or "",
         "feedback_by_name": e.feedback_by_name or "",
@@ -1438,6 +1541,12 @@ def teacher_students(
                 JournalEntry.sent_at.isnot(None))
         .group_by(JournalEntry.user_id).all()
     )
+    activity_counts = dict(
+        db.query(JournalEntry.user_id, func.count(JournalEntry.id))
+        .filter(JournalEntry.user_id.in_(ids), JournalEntry.kind == "activity",
+                JournalEntry.sent_at.isnot(None))
+        .group_by(JournalEntry.user_id).all()
+    )
     # 올해 소속(학번)이 있으면 함께 보여준다. 없어도 카드는 정상 표시된다.
     year = datetime.utcnow().year
     enrollments = dict(
@@ -1461,10 +1570,162 @@ def teacher_students(
             "submitted": counts.get(u.id, 0),
             "diary_count": diary_counts.get(u.id, 0),
             "lesson_count": lesson_counts.get(u.id, 0),
+            "activity_count": activity_counts.get(u.id, 0),
             "awaiting_feedback": no_reply.get(u.id, 0),
             "last_submitted_at": lasts.get(u.id),
+            # 담임(재학생 인증한) 학생인지. 담당 과목으로만 이어진 학생과 가른다(선생님 홈의 '내 학급').
+            "is_homeroom": bool(user.role == Role.teacher and u.teacher_udj_id
+                                and u.teacher_udj_id == user.udj_user_id),
         })
     return out
+
+
+def _semester_start(d: date) -> date:
+    """학기 시작일. 1학기 3월 1일, 2학기 9월 1일(1·2월은 지난해 2학기)."""
+    if d.month >= 9:
+        return date(d.year, 9, 1)
+    if d.month >= 3:
+        return date(d.year, 3, 1)
+    return date(d.year - 1, 9, 1)
+
+
+def _dashboard_period(period: str, today: date):
+    """(이번 기간 시작, 끝, 비교할 앞 기간 시작, 끝, 이름) — 날짜는 한국 시간 기준, 끝은 포함하지 않는다."""
+    monday = today - timedelta(days=today.weekday())
+    if period == "last_week":
+        s, e = monday - timedelta(days=7), monday
+        return s, e, s - timedelta(days=7), s, "지난주"
+    if period == "semester":
+        s = _semester_start(today)
+        prev = _semester_start(s - timedelta(days=1))
+        return s, today + timedelta(days=1), prev, s, "이번 학기"
+    s = monday
+    return s, today + timedelta(days=1), s - timedelta(days=7), s, "이번 주"
+
+
+def _journal_preview(e: JournalEntry, size: int = 70) -> str:
+    """일지 첫 글 몇 자. 코멘트를 기다리는 일지를 목록에서 알아보게 한다."""
+    for v in journal_content(e).values():
+        if isinstance(v, str) and v.strip():
+            t = " ".join(v.split())
+            return t if len(t) <= size else t[:size].rstrip() + "…"
+    return ""
+
+
+@app.get("/api/teacher/dashboard")
+def teacher_dashboard(
+    period: str = Query("week", pattern="^(week|last_week|semester)$"),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_teacher),
+):
+    """선생님 홈 대시보드. 숫자는 모두 '학생이 제출한 일지'로만 센다.
+
+    선생님은 학생이 제출하지 않은 일지를 볼 수 없다. 그래서 '쓰지 않은 학생'이 아니라
+    '제출하지 않은 학생'으로 센다 — 써 두고 아직 안 낸 일지는 여기 잡히지 않는다.
+    학급 숫자(제출률·미제출·준비도)는 담임 학급 학생만, 한마디 대기는 이 선생님이 볼 수
+    있는 일지(담임 학급 전부 + 담당 과목 수업일지) 전체로 센다.
+    """
+    today = (datetime.utcnow() + timedelta(hours=9)).date()
+    start, end, pstart, pend, label = _dashboard_period(period, today)
+    utc = lambda d: datetime(d.year, d.month, d.day) - timedelta(hours=9)  # noqa: E731
+
+    homeroom = []
+    if user.school_id:
+        homeroom = (db.query(User).filter(
+            User.school_id == user.school_id, User.role == Role.student,
+            User.verified.is_(True), User.teacher_udj_id == user.udj_user_id)
+            .order_by(User.name).all())
+    hids = [u.id for u in homeroom]
+    sent = JournalEntry.sent_at.isnot(None)
+
+    def submitters(a: date, b: date) -> set:
+        if not hids:
+            return set()
+        return {r[0] for r in db.query(JournalEntry.user_id).filter(
+            JournalEntry.user_id.in_(hids), JournalEntry.sent_at >= utc(a),
+            JournalEntry.sent_at < utc(b)).distinct().all()}
+
+    now_set, prev_set = submitters(start, end), submitters(pstart, pend)
+    lasts = dict(db.query(JournalEntry.user_id, func.max(JournalEntry.sent_at))
+                 .filter(JournalEntry.user_id.in_(hids or [-1]), sent)
+                 .group_by(JournalEntry.user_id).all())
+    missing = []
+    for u in homeroom:
+        if u.id in now_set:
+            continue
+        last = lasts.get(u.id)
+        missing.append({"id": u.id, "name": u.name,
+                        "last_submitted_at": last,
+                        "days_since": (today - (last + timedelta(hours=9)).date()).days if last else None,
+                        "missed_prev": u.id not in prev_set})
+    # 한 번도 안 낸 학생 → 오래 안 낸 학생 순으로.
+    missing.sort(key=lambda m: (m["days_since"] is not None, -(m["days_since"] or 0), m["name"]))
+
+    n = len(homeroom)
+    rate = round(len(now_set) * 100 / n) if n else 0
+    prev_rate = round(len(prev_set) * 100 / n) if n else 0
+
+    # 이번 학기에 학급이 낸 일지(학생당 평균).
+    sem = _semester_start(today)
+    sem_total = (db.query(func.count(JournalEntry.id)).filter(
+        JournalEntry.user_id.in_(hids or [-1]), JournalEntry.sent_at >= utc(sem)).scalar() or 0)
+
+    # 한마디를 기다리는 일지 — 학생 기록 화면과 같은 범위(담임 학급 + 담당 과목 수업일지).
+    subj_ids = teacher_subject_ids(db, user)
+    visible = or_(JournalEntry.user_id.in_(hids or [-1]),
+                  and_(JournalEntry.kind == "lesson", JournalEntry.subject_id.in_(subj_ids or [-1])))
+    viewable = set(viewable_students(db, user, None, "mine")) if user.school_id else set()
+    wq = db.query(JournalEntry).filter(
+        JournalEntry.user_id.in_(viewable or [-1]), sent, visible,
+        or_(JournalEntry.feedback.is_(None), JournalEntry.feedback == ""))
+    waiting_total = wq.with_entities(func.count(JournalEntry.id)).scalar() or 0
+    wrows = wq.order_by(JournalEntry.sent_at.desc()).limit(6).all()
+    names = dict(db.query(User.id, User.name).filter(
+        User.id.in_([e.user_id for e in wrows] or [-1])).all())
+    waiting = [{"id": e.id, "student_id": e.user_id, "student_name": names.get(e.user_id, ""),
+                "kind": e.kind, "kind_label": ai.KIND_LABEL.get(e.kind, e.kind),
+                "title": e.title or "", "subject": e.subject or "",
+                "entry_date": e.entry_date, "submitted_at": e.sent_at,
+                "preview": _journal_preview(e)} for e in wrows]
+
+    # 자기소개서 항목별로 모인 재료 — 학생이 일지에 단 카테고리, 제출한 일지만.
+    tag_rows = (db.query(JournalResumeTag.user_id, JournalResumeTag.category, func.count(JournalResumeTag.id))
+                .join(JournalEntry, JournalEntry.id == JournalResumeTag.journal_id)
+                .filter(JournalResumeTag.user_id.in_(hids or [-1]), sent)
+                .group_by(JournalResumeTag.user_id, JournalResumeTag.category).all())
+    per_student: Dict[int, Dict[str, int]] = {}
+    totals = {k: 0 for k in ai.RESUME_CATEGORY_KEYS}
+    for uid, cat, cnt in tag_rows:
+        if cat in totals:
+            per_student.setdefault(uid, {})[cat] = cnt
+            totals[cat] += cnt
+    categories = [{"key": k, "label": ai.RESUME_CATEGORY_SHORT.get(k, k),
+                   "full": ai.RESUME_TEMPLATES[k], "count": totals[k]} for k in ai.RESUME_CATEGORY_KEYS]
+    readiness = []
+    for u in homeroom:
+        c = per_student.get(u.id, {})
+        readiness.append({"id": u.id, "name": u.name,
+                          "counts": [c.get(k, 0) for k in ai.RESUME_CATEGORY_KEYS],
+                          "covered": sum(1 for k in ai.RESUME_CATEGORY_KEYS if c.get(k))})
+    readiness.sort(key=lambda r: (r["covered"], r["name"]))
+
+    return {
+        "period": period, "period_label": label,
+        "range": {"start": start, "end": end - timedelta(days=1)},
+        "class_name": user.class_name or "",
+        # 학급 학생들이 가장 많이 적은 학과(학과를 따로 두지 않는 학교가 많아 비어 있을 수 있다).
+        "department": Counter(u.department for u in homeroom if u.department).most_common(1)[0][0]
+        if any(u.department for u in homeroom) else "",
+        "homeroom_count": n,
+        "submitted_count": len(now_set), "submit_rate": rate,
+        "prev_rate": prev_rate if period != "semester" else None,
+        "missing": missing,
+        "missing_both": sum(1 for m in missing if m["missed_prev"]),
+        "waiting_total": waiting_total, "waiting": waiting,
+        "semester_start": sem, "semester_total": sem_total,
+        "per_student": round(sem_total / n, 1) if n else 0,
+        "categories": categories, "readiness": readiness,
+    }
 
 
 @app.post("/api/teacher/journals/{journal_id}/feedback")
@@ -1793,6 +2054,40 @@ def make_deposit_code(db: Session) -> str:
     return "SUB-" + secrets.token_hex(3).upper()
 
 
+def service_dday(db: Session, user: User) -> Optional[dict]:
+    """홈 화면 오른쪽 위 D-day(2026-11-22 대표님 요청).
+
+    무료 체험 중이면 '무료 서비스 D-N', 이용권(개인·학교)이 있으면 '서비스 기간 D-N'.
+    N = 마지막으로 쓸 수 있는 날(한국 날짜)까지 남은 날. 마지막 날은 D-DAY(N=0).
+    학생만, 없으면 None(선생님·이용권 없는 학생·끝난 학생).
+    """
+    if user.role != Role.student:
+        return None
+    now = datetime.utcnow()
+    today = kst_date(now)
+    st = trial_state(db, user, now)
+
+    def out(kind, label, end):
+        last = kst_date(end - timedelta(microseconds=1))   # end 는 '이 시각부터 못 씀'
+        return {"kind": kind, "label": label, "last_day": last.isoformat(),
+                "days": max(0, (last - today).days)}
+
+    if st == "trial" and user.free_trial_end_at:
+        return out("trial", "무료 서비스", user.free_trial_end_at)
+    ends = []
+    if personal_active(db, user):
+        sub = db.query(Subscription).filter(Subscription.user_id == user.id).first()
+        if sub and sub.expires_at and sub.expires_at > now:
+            ends.append(sub.expires_at)
+    if st == "school" or (user.school_id and subscription_active(db, user)):
+        seat = school_seat(db, user.school_id, "essay") if user.school_id else None
+        if seat and seat.expires_at and seat.expires_at > now:
+            ends.append(seat.expires_at)
+    if not ends:
+        return None
+    return out("paid", "서비스 기간", max(ends))
+
+
 @app.get("/api/subscription/me")
 def my_subscription(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     sub = db.query(Subscription).filter(Subscription.user_id == user.id).first()
@@ -1812,14 +2107,21 @@ def my_subscription(db: Session = Depends(get_db), user: User = Depends(get_curr
             "active": personal_active(db, user),
             "expires_at": sub.expires_at if sub else None,
             "plans": personal_plans(db),
+            # 학년에 맞는 이용권을 미리 골라 둔다(1학년 3년 이용권 · 2학년 2년 이용권 · 3학년 1년 이용권)
+            "recommended_months": personal_recommended_months(user),
             "pay_methods": {"card": use_toss(db), "bank": bank_ready(db)},
             "client_key": toss.client_key() if use_toss(db) else "",
         },
         "grade_auto": bool(user.grade_base_year),
         "school_managed": school_managed(db, user),
+        "school_code": has_school_code(user),
         # 첫 달 무료 상태. 결제 화면·배너가 남은 기간과 종료 안내를 그린다.
         "trial": trial_status(db, user),
+        # 홈 오른쪽 위 D-day(무료 서비스 / 서비스 기간)
+        "dday": service_dday(db, user),
         "price_per_month": subscription_price(db),
+        # 개인 이용권 가장 싼 값(자기소개서 잠금 화면의 'N원부터' 안내)
+        "price_from": min(p["amount"] for p in personal_plans(db)),
         # 결제 화면이 카드용인지 무통장용인지 미리 알아야 입력칸을 맞게 보여준다.
         "pay_with": "toss" if use_toss(db) else "bank",
         # 이용권은 이제 학교가 산다. 학생 화면이 그렇게 안내할 수 있게 알려준다.
@@ -2041,6 +2343,137 @@ def revoke_teacher_account(teacher_id: int, request: Request, db: Session = Depe
     result = udj.revoke_teacher(user.school_id, teacher_id)
     write_audit(db, request, user, action="teacher_account.revoke",
                target_type="udj_user", target_id=teacher_id, detail="")
+    return result
+
+
+# ══════════════════════════════════════════════════════════
+# 재학생 인증 — 검색·등록·신청 승인/거절·해제 (선생님)
+# 예전에는 UDJ 의 선생님 화면에서 했는데, UDJ 에서 선생님 화면을 없애며
+# (2026-10) 여기로 옮겼다. 인증 기록의 원본은 UDJ 라 매 요청을 partner
+# API 로 전달하고, 처리한 뒤에는 그 학생의 기록해 사본(verified·담임)을
+# 바로 새로 받아 둔다 — 학생이 다시 로그인할 때까지 기다리지 않게.
+def _verify_teacher(user: User) -> tuple:
+    _require_udj()
+    if not user.school_id or not user.udj_user_id:
+        raise HTTPException(status_code=400, detail="소속 학교가 연결되지 않은 계정입니다.")
+    return user.school_id, user.udj_user_id
+
+
+def _refresh_local_student(db: Session, udj_user_id) -> None:
+    """UDJ 에서 바뀐 인증 상태를 기록해 사본에 옮긴다. 아직 기록해를 안 쓴 학생은 건너뛴다."""
+    if not udj_user_id:
+        return
+    local = db.query(User).filter(User.udj_user_id == udj_user_id).first()
+    if not local:
+        return
+    profile = udj.fetch_profile(udj_user_id)
+    if profile:
+        local.apply_profile(profile)
+        db.commit()
+
+
+def _mask_phone(phone: str) -> str:
+    """010-1234-5678 → 010-****-5678. 같은 이름의 학생을 가려낼 만큼만 보여 준다."""
+    digits = "".join(ch for ch in (phone or "") if ch.isdigit())
+    if len(digits) < 8:
+        return ""
+    return f"{digits[:3]}-****-{digits[-4:]}"
+
+
+def _mark_in_diary(db: Session, rows: list, key: str) -> list:
+    """기록해에 한 번이라도 로그인한 학생인지 표시한다. 일지를 쓰려면 기록해에 와야 한다.
+
+    휴대폰번호는 가린다 — 선생님 화면에서 학생을 가려내는 데는 끝 4자리면 충분하다.
+    """
+    ids = [r.get(key) for r in rows if r.get(key)]
+    have = {u for (u,) in db.query(User.udj_user_id).filter(User.udj_user_id.in_(ids)).all()} if ids else set()
+    for r in rows:
+        r["in_diary"] = r.get(key) in have
+        r["phone"] = _mask_phone(r.get("phone") or "")
+    return rows
+
+
+@app.get("/api/teacher/verify/students")
+def verify_list_students(scope: str = "mine", db: Session = Depends(get_db),
+                         user: User = Depends(require_teacher)):
+    """인증된 학생. scope=mine 이면 내가 맡은(인증한) 학생, all 이면 우리 학교 전체."""
+    school_id, me = _verify_teacher(user)
+    rows = udj.list_verifications(school_id, me, "approved")
+    if scope == "mine":
+        rows = [r for r in rows if r.get("teacher_id") == me]
+    for r in rows:
+        r["is_mine"] = r.get("teacher_id") == me
+    return _mark_in_diary(db, rows, "user_id")
+
+
+@app.get("/api/teacher/verify/requests")
+def verify_list_requests(db: Session = Depends(get_db), user: User = Depends(require_teacher)):
+    """학생이 낸 인증 신청 중 아직 처리하지 않은 것."""
+    school_id, me = _verify_teacher(user)
+    return _mark_in_diary(db, udj.list_verifications(school_id, me, "pending"), "user_id")
+
+
+@app.get("/api/teacher/verify/search")
+def verify_search(q: str, db: Session = Depends(get_db), user: User = Depends(require_teacher)):
+    school_id, me = _verify_teacher(user)
+    rows = udj.search_students(school_id, me, q)
+    for r in rows:
+        r["is_mine"] = bool(r.get("registered")) and r.get("teacher_id") == me
+    return _mark_in_diary(db, rows, "id")
+
+
+@app.post("/api/teacher/verify/students")
+def verify_register(payload: dict, request: Request, db: Session = Depends(get_db),
+                    user: User = Depends(require_teacher)):
+    school_id, me = _verify_teacher(user)
+    try:
+        target = int(payload.get("user_id") or 0)
+    except (TypeError, ValueError):
+        target = 0
+    if not target:
+        raise HTTPException(status_code=400, detail="학생을 골라주세요.")
+    class_name = str(payload.get("class_name") or user.class_name or "").strip()[:40]
+    result = udj.register_student(school_id, me, target, class_name)
+    _mark_in_diary(db, [result.get("student") or {}], "user_id")
+    _refresh_local_student(db, target)
+    write_audit(db, request, user, action="verify.register", target_type="udj_user",
+               target_id=target, detail=class_name)
+    return result
+
+
+@app.post("/api/teacher/verify/requests/{verification_id}/approve")
+def verify_approve(verification_id: int, payload: dict, request: Request,
+                   db: Session = Depends(get_db), user: User = Depends(require_teacher)):
+    school_id, me = _verify_teacher(user)
+    class_name = str(payload.get("class_name") or user.class_name or "").strip()[:40]
+    result = udj.approve_verification(school_id, me, verification_id, class_name)
+    target = (result.get("student") or {}).get("user_id")
+    _mark_in_diary(db, [result.get("student") or {}], "user_id")
+    _refresh_local_student(db, target)
+    write_audit(db, request, user, action="verify.approve", target_type="udj_user",
+               target_id=target, detail=class_name)
+    return result
+
+
+@app.post("/api/teacher/verify/requests/{verification_id}/reject")
+def verify_reject(verification_id: int, request: Request, db: Session = Depends(get_db),
+                  user: User = Depends(require_teacher)):
+    school_id, me = _verify_teacher(user)
+    result = udj.reject_verification(school_id, me, verification_id)
+    _refresh_local_student(db, result.get("user_id"))
+    write_audit(db, request, user, action="verify.reject", target_type="udj_user",
+               target_id=result.get("user_id"), detail="")
+    return result
+
+
+@app.delete("/api/teacher/verify/students/{udj_user_id}")
+def verify_unregister(udj_user_id: int, request: Request, db: Session = Depends(get_db),
+                      user: User = Depends(require_teacher)):
+    school_id, me = _verify_teacher(user)
+    result = udj.unregister_student(school_id, me, udj_user_id)
+    _refresh_local_student(db, udj_user_id)
+    write_audit(db, request, user, action="verify.unregister", target_type="udj_user",
+               target_id=udj_user_id, detail="")
     return result
 
 
@@ -2305,6 +2738,24 @@ def make_seat_code(db: Session) -> str:
     raise HTTPException(status_code=500, detail="코드를 만들지 못했습니다. 다시 시도해주세요.")
 
 
+_CLASS_FULL = re.compile(r"\s*([1-3])\s*학년\s*(\d{1,2})\s*반\s*")
+
+
+def split_class_name(grade, class_no: str):
+    """'2학년 3반'(선생님 담당 반 표기)을 학년 2 + '3반'으로 나눈다(2026-11-22).
+    예전 화면이 이 값을 반 칸에 보이지 않게 채워 '학년·반 없이 만든 코드'에 2학년 3반이 붙었다."""
+    m = _CLASS_FULL.fullmatch(class_no or "")
+    if m:
+        grade = grade or int(m.group(1))
+        class_no = f"{int(m.group(2))}반"
+    return grade, class_no
+
+
+def _seat_code_where(grade, class_no, department) -> str:
+    parts = [f"{grade}학년" if grade else "", class_no or "", department or ""]
+    return " ".join(p for p in parts if p) or "학교 전체(학생이 고름)"
+
+
 def code_out(x: SeatCode) -> dict:
     return {
         "id": x.id, "code": x.code, "label": x.label or "",
@@ -2362,10 +2813,13 @@ def create_seat_code(payload: dict, request: Request, db: Session = Depends(get_
     # 선생님이 만들면 그 선생님 것을 기본으로 쓴다. 코드를 만든 사람이
     # 곧 그 반의 담당이기 때문이다. 학교 계정이 만들 때는 직접 적는다.
     def pick(key, fallback=""):
-        v = payload.get(key)
-        if v is None or str(v).strip() == "":
+        # 2026-11-22: 화면이 칸을 보냈는데 비어 있으면 '비워 둠'(학생이 등록할 때 고름).
+        # 예전에는 비워도 선생님 담당 학년·반이 들어가 '학년·반 없이 만든 코드'에 2학년 3반이 붙었다.
+        # 칸 자체를 안 보낸 예전 호출만 선생님 것을 쓴다.
+        if key not in payload:
             return fallback
-        return str(v).strip()
+        v = payload.get(key)
+        return "" if v is None else str(v).strip()
 
     is_teacher = user.role == Role.teacher
     grade_raw = pick("grade", user.grade if is_teacher else "")
@@ -2375,13 +2829,14 @@ def create_seat_code(payload: dict, request: Request, db: Session = Depends(get_
         grade = None
     class_no = pick("class_no", user.class_name if is_teacher else "")[:20]
     department = pick("department", user.department if is_teacher else "")[:60]
+    grade, class_no = split_class_name(grade, class_no)
 
     # 이름표를 비우면 학년·반으로 만든다. 어디서 나눠준 코드인지
     # 나중에 알아보기 위해서다.
     label = pick("label")
     if not label:
         parts = [f"{grade}학년" if grade else "", class_no, department]
-        label = " ".join(x for x in parts if x)
+        label = " ".join(x for x in parts if x) or "학교 전체(학생이 고름)"
 
     x = SeatCode(
         school_id=user.school_id, code=make_seat_code(db),
@@ -2396,6 +2851,90 @@ def create_seat_code(payload: dict, request: Request, db: Session = Depends(get_
     write_audit(db, request, user, action="seat.code_create", target_type="school",
                 target_id=user.school_id, detail=f"{x.code} {uses}명 {x.label}({product})")
     return code_out(x)
+
+
+def _my_seat_code(db: Session, user: User, code_id: int) -> SeatCode:
+    x = db.get(SeatCode, code_id)
+    if not x or x.school_id != user.school_id:
+        raise HTTPException(status_code=404, detail="코드를 찾을 수 없습니다.")
+    return x
+
+
+@app.patch("/api/school/seat-codes/{code_id}")
+def update_seat_code(code_id: int, payload: dict, request: Request, db: Session = Depends(get_db),
+                     user: User = Depends(require_seat_manager)):
+    """코드 정보 고치기(2026-11-22 사용자 요청) — 인원수·학년·반·학과·이름표.
+    바꾼 학년·반·학과는 앞으로 이 코드를 넣는 학생에게만 적용된다(이미 등록한 학생은 그대로)."""
+    x = _my_seat_code(db, user, code_id)
+
+    if "max_uses" in payload:
+        try:
+            uses = int(payload.get("max_uses") or 0)
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=400, detail="인원수를 숫자로 적어주세요.")
+        if uses < max(1, x.used_count):
+            raise HTTPException(status_code=400, detail=(
+                f"이미 {x.used_count}명이 등록해 {x.used_count}명보다 적게 줄일 수 없습니다."
+                if x.used_count else "1명 이상으로 적어주세요."))
+        extra = uses - x.max_uses
+        if extra > 0 and x.is_active:
+            info = seat_summary(db, user.school_id, x.product)
+            reserved = db.query(func.coalesce(
+                func.sum(SeatCode.max_uses - SeatCode.used_count), 0)).filter(
+                SeatCode.school_id == user.school_id, SeatCode.product == x.product,
+                SeatCode.is_active.is_(True)).scalar() or 0
+            room = max(0, info["left"] - reserved)
+            if extra > room:
+                raise HTTPException(status_code=400, detail=(
+                    f"남은 좌석이 부족합니다. 이 코드는 {x.max_uses + room}명까지 늘릴 수 있습니다."))
+        x.max_uses = uses
+
+    grade, class_no, dept = x.grade, x.class_no or "", x.department or ""
+    if "grade" in payload:
+        raw = str(payload.get("grade") or "").strip()
+        try:
+            grade = int(raw) if raw else None
+        except (TypeError, ValueError):
+            grade = 0
+        if grade is not None and grade not in SEAT_GRADES:
+            raise HTTPException(status_code=400, detail="학년은 목록에서 골라 주세요.")
+    if "class_no" in payload:
+        class_no = str(payload.get("class_no") or "").strip()[:20]
+    if "department" in payload:
+        dept = str(payload.get("department") or "").strip()[:60]
+    grade, class_no = split_class_name(grade, class_no)
+    if class_no and class_no not in SEAT_CLASSES:
+        raise HTTPException(status_code=400, detail="반은 목록에서 골라 주세요.")
+    old_where = _seat_code_where(x.grade, x.class_no, x.department)
+    x.grade, x.class_no, x.department = grade, class_no, dept
+    if "label" in payload:
+        label = str(payload.get("label") or "").strip()[:60]
+        x.label = label or _seat_code_where(grade, class_no, dept)
+    elif (x.label or "") == old_where:   # 자동 이름표였으면 새 값으로 다시 만든다
+        x.label = _seat_code_where(grade, class_no, dept)
+    db.commit()
+    db.refresh(x)
+    write_audit(db, request, user, action="seat.code_update", target_type="school",
+                target_id=user.school_id, detail=f"{x.code} {x.max_uses}명 {x.label}({x.product})")
+    return code_out(x)
+
+
+@app.delete("/api/school/seat-codes/{code_id}")
+def delete_seat_code(code_id: int, request: Request, db: Session = Depends(get_db),
+                     user: User = Depends(require_seat_manager)):
+    """코드 지우기(2026-11-22 사용자 요청). 아직 아무도 등록하지 않은 코드만 —
+    등록한 학생이 있으면 어느 코드로 들어왔는지 기록이 남아야 하므로 '중지'를 쓴다."""
+    x = _my_seat_code(db, user, code_id)
+    if x.used_count:
+        raise HTTPException(status_code=400, detail=(
+            f"이미 {x.used_count}명이 이 코드로 등록해 지울 수 없습니다. "
+            "더 못 쓰게 하려면 '중지'를 눌러 주세요."))
+    detail = f"{x.code} {x.max_uses}명 {x.label}({x.product})"
+    db.delete(x)
+    db.commit()
+    write_audit(db, request, user, action="seat.code_delete", target_type="school",
+                target_id=user.school_id, detail=detail)
+    return {"ok": True}
 
 
 @app.post("/api/school/seat-codes/{code_id}/toggle")
@@ -2421,13 +2960,11 @@ def _school_name_of(db: Session, code: SeatCode) -> str:
     return row[0] if row else ""
 
 
-@app.post("/api/seat-codes/redeem")
-def redeem_seat_code(payload: dict, request: Request, db: Session = Depends(get_db),
-                     user: User = Depends(get_current_user)):
-    """학생이 코드를 입력해 좌석을 받는다."""
-    if user.role != Role.student:
-        raise HTTPException(status_code=403, detail="학생만 등록할 수 있습니다.")
+SEAT_GRADES = (1, 2, 3)
+SEAT_CLASSES = tuple(f"{i}반" for i in range(1, 31))   # 코드 만들기 화면의 반 목록과 같다
 
+
+def _usable_seat_code(db: Session, payload: dict) -> SeatCode:
     raw = str(payload.get("code") or "").strip().upper().replace(" ", "")
     if raw and "-" not in raw and len(raw) == 8:
         raw = f"{raw[:4]}-{raw[4:]}"
@@ -2440,6 +2977,48 @@ def redeem_seat_code(payload: dict, request: Request, db: Session = Depends(get_
         raise HTTPException(status_code=400, detail="쓸 수 없는 코드입니다. 다시 확인해주세요.")
     if x.expires_at and x.expires_at <= datetime.utcnow():
         raise HTTPException(status_code=400, detail="기간이 지난 코드입니다.")
+    return x
+
+
+def _school_departments(db: Session, school_id: Optional[int]) -> list:
+    """학교의 학과 이름 목록(UDJ 최신 + 로컬 과목표). 못 받으면 로컬만."""
+    if not school_id:
+        return []
+    live = _sync_school_subjects_from_udj(db, school_id)
+    rows = (db.query(SchoolSubject.department)
+            .filter(SchoolSubject.school_id == school_id, SchoolSubject.department != "")
+            .distinct().all())
+    return sorted(set(live or []) | {r[0] for r in rows if r[0]})
+
+
+@app.post("/api/seat-codes/check")
+def check_seat_code(payload: dict, db: Session = Depends(get_db),
+                    user: User = Depends(get_current_user)):
+    """코드를 넣기 전에 학년·반·학과를 골라야 하는지 알려 준다(2026-11-22 대표님 요청).
+
+    학교가 학과·반별 코드 대신 학교 전체 코드 하나를 보내면(코드에 비어 있는 칸이 있으면)
+    학생이 등록할 때 그 칸을 직접 고른다. 학과는 그 학교 학과 목록에서 고른다.
+    코드에 담긴 칸은 예전처럼 그대로 정해진다(고를 필요 없음)."""
+    if user.role != Role.student:
+        raise HTTPException(status_code=403, detail="학생만 등록할 수 있습니다.")
+    x = _usable_seat_code(db, payload)
+    depts = [] if x.department else _school_departments(db, x.school_id)
+    return {"needs_department": bool(depts), "departments": depts,
+            "needs_grade": not x.grade, "grades": list(SEAT_GRADES),
+            "needs_class": not x.class_no, "classes": list(SEAT_CLASSES),
+            "department": x.department or "", "grade": x.grade, "class_no": x.class_no or "",
+            "current": user.department or "", "current_grade": user.grade,
+            "current_class": user.class_name or ""}
+
+
+@app.post("/api/seat-codes/redeem")
+def redeem_seat_code(payload: dict, request: Request, db: Session = Depends(get_db),
+                     user: User = Depends(get_current_user)):
+    """학생이 코드를 입력해 좌석을 받는다."""
+    if user.role != Role.student:
+        raise HTTPException(status_code=403, detail="학생만 등록할 수 있습니다.")
+
+    x = _usable_seat_code(db, payload)
     if x.school_id != user.school_id:
         # 재학생 인증까지 끝난 학생이 다른 학교 코드를 넣으면 막는다(코드가 새어
         # 다른 학교 학생이 좌석을 쓰는 것을 막기 위해서다).
@@ -2470,9 +3049,24 @@ def redeem_seat_code(payload: dict, request: Request, db: Session = Depends(get_
     # 학생 번호(선택). 학년·반이 코드에 담겨 있어야 몇 반 몇 번인지가 정해진다.
     # 좌석을 내주기 전에 먼저 확인한다 — 번호가 겹쳐 막힌다면 유료 좌석을
     # 미리 써버리는 일이 없어야 한다.
+    # 학교 전체 코드면 비어 있는 학년·반을 학생이 고른다(2026-11-22). 목록 안의 값만 받는다.
+    # 안 보내면(예전 앱) 예전처럼 비워 둔다.
+    grade, class_no = x.grade, x.class_no or ""
+    if not grade and payload.get("grade") not in (None, ""):
+        try:
+            grade = int(payload.get("grade"))
+        except (TypeError, ValueError):
+            grade = 0
+        if grade not in SEAT_GRADES:
+            raise HTTPException(status_code=400, detail="학년은 목록에서 골라 주세요.")
+    if not class_no and payload.get("class_no") not in (None, ""):
+        class_no = str(payload.get("class_no")).strip()
+        if class_no not in SEAT_CLASSES:
+            raise HTTPException(status_code=400, detail="반은 목록에서 골라 주세요.")
+
     academic_year = datetime.utcnow().year
     student_no = None
-    if x.grade and x.class_no:
+    if grade and class_no:
         raw_no = payload.get("student_no")
         if raw_no not in (None, ""):
             try:
@@ -2484,14 +3078,24 @@ def redeem_seat_code(payload: dict, request: Request, db: Session = Depends(get_
             dup = (db.query(StudentEnrollment)
                    .filter(StudentEnrollment.school_id == user.school_id,
                            StudentEnrollment.academic_year == academic_year,
-                           StudentEnrollment.grade == x.grade,
-                           StudentEnrollment.class_no == x.class_no,
+                           StudentEnrollment.grade == grade,
+                           StudentEnrollment.class_no == class_no,
                            StudentEnrollment.student_no == student_no).first())
             if dup:
                 raise HTTPException(
                     status_code=409,
-                    detail=(f"{x.grade}학년 {x.class_no} {student_no}번은 이미 등록되어 "
+                    detail=(f"{grade}학년 {class_no} {student_no}번은 이미 등록되어 "
                             "있습니다. 번호를 다시 확인하거나 선생님께 문의해주세요."))
+
+    # 학교 전체 코드(학과 없음)면 학생이 고른 학과(2026-11-22). 학교 학과 목록에 있는 이름만 받는다.
+    # 고르지 않고 보내면(예전 앱) 예전처럼 학과는 비워 둔다.
+    chosen_dept = ""
+    if not x.department:
+        chosen_dept = str(payload.get("department") or "").strip()[:60]
+        if chosen_dept:
+            depts = _school_departments(db, x.school_id)
+            if depts and chosen_dept not in depts:
+                raise HTTPException(status_code=400, detail="학과는 목록에서 골라 주세요.")
 
     db.add(SeatHolder(school_id=user.school_id, user_id=user.id, granted_by=x.created_by,
                       product=x.product))
@@ -2502,23 +3106,26 @@ def redeem_seat_code(payload: dict, request: Request, db: Session = Depends(get_
     # 이어지지 않는다. 코드를 만든 사람이 곧 그 반의 담당이므로,
     # 코드에 딸려 오게 하는 편이 정확하다.
     moved = []
-    if x.grade:
-        user.grade = x.grade
+    if grade:
+        user.grade = grade
         # 이제 학교(선생님)가 학년을 정한다. 개인 학생의 자동 계산은 멈춘다.
         user.grade_base = None
         user.grade_base_year = None
-        moved.append(f"{x.grade}학년")
-    if x.class_no:
-        user.class_name = x.class_no
-        moved.append(x.class_no)
+        moved.append(f"{grade}학년")
+    if class_no:
+        user.class_name = class_no
+        moved.append(class_no)
     if x.department:
         user.department = x.department
         moved.append(x.department)
+    elif chosen_dept:
+        user.department = chosen_dept
+        moved.append(chosen_dept)
 
     if student_no is not None:
         db.add(StudentEnrollment(
             user_id=user.id, school_id=user.school_id, academic_year=academic_year,
-            grade=x.grade, class_no=x.class_no, student_no=student_no,
+            grade=grade, class_no=class_no, student_no=student_no,
             department=x.department or user.department or "",
         ))
         moved.append(f"{student_no}번")
@@ -2772,53 +3379,63 @@ DAYS_PER_MONTH = 30           # 구독 1개월을 30일로 셈한다
 
 # 환불 규정 원문.
 #
-# 위의 두 상수가 뜻하는 기준을 그대로 옮겨 적은 것이다. 분쟁이 생기면
-# 화면에 적힌 문구가 기준이 되므로, 계산 규칙을 고칠 때는 이 글도 함께
-# 고쳐야 한다. 한쪽만 바꾸면 규정과 다르게 돈이 오간다.
-REFUND_POLICY = {
+# 위의 두 상수(청약철회 7일, 1개월 30일)와 personal_days()가 뜻하는 기준을
+# 그대로 옮겨 적은 것이다. 분쟁이 생기면 화면에 적힌 문구가 기준이 되므로,
+# 계산 규칙을 고칠 때는 이 글도 함께 고쳐야 한다. 한쪽만 바꾸면 규정과 다르게
+# 돈이 오간다. 관리자 환불 화면의 자동 계산(personal_refund_quote)도 이 글을 따른다.
+#
+# 규정을 바꿀 때는 시행 7일 전에 공지해야 한다(제15조). 그래서 새 규정은
+# effective_date 가 되기 전까지 '바뀌는 규정'으로만 보여 주고, 그동안은
+# REFUND_POLICY_PREV 가 현행 규정으로 나간다. 날짜가 되면 저절로 바뀐다.
+REFUND_POLICY_1018 = {
     "service_name": "기록해",
-    "effective_date": "2026-08-21",
+    "effective_date": "2026-10-18",
     "summary": [
-        "자기소개서 이용권은 학교가 인원수만큼 신청합니다. 개인은 결제하지 않습니다.",
-        "승인 전에 취소하시면 전액 환불됩니다.",
-        "이용이 시작된 뒤에는 남은 기간만큼 일할 계산하여 환불합니다.",
+        "자기소개서 이용권은 학교가 인원수만큼 신청하거나, 학생이 개인으로 구매할 수 있습니다.",
+        "학교 이용권은 승인 전에 취소하시면 전액 환불되고, 이용이 시작된 뒤에는 남은 기간만큼 "
+        "일할 계산하여 환불합니다.",
+        "개인 이용권은 결제일로부터 7일 이내에 자기소개서를 한 번도 작성하지 않았다면 전액 "
+        "환불되고, 그 밖에는 남은 기간만큼 일할 계산하여 환불합니다.",
         "일지 작성과 선생님께 제출은 무료이며 환불 대상이 아닙니다.",
     ],
     "articles": [
         {
             "title": "제1조 (목적)",
-            "body": "이 규정은 기록해(이하 '서비스')가 학교에 제공하는 자기소개서 이용권의 "
-                    "청약철회, 계약 해지, 대금 환급의 조건과 절차를 정함을 목적으로 합니다. "
-                    "학교가 신청하는 노출 플랜은 이 규정이 아니라 우리동네 직업계고의 "
+            "body": "이 규정은 기록해(이하 '서비스')가 학교와 학생에게 제공하는 자기소개서 "
+                    "이용권의 청약철회, 계약 해지, 대금 환급의 조건과 절차를 정함을 목적으로 "
+                    "합니다. 학교가 신청하는 노출 플랜은 이 규정이 아니라 우리동네 직업계고의 "
                     "환불 규정을 따릅니다.",
         },
         {
             "title": "제2조 (이용권의 성격)",
             "body": "① 일지·일기 작성, 선생님께 제출하는 기능, 맞춤법 살펴보기는 무료로 "
                     "제공되며 결제 대상이 아닙니다.\n"
-                    "② 유료 결제가 필요한 기능은 자기소개서 작성과 AI 첨삭에 한합니다.\n"
-                    "③ 이용권은 학교가 이용 인원수를 정해 신청하며, 요금은 "
+                    "② 유료 결제가 필요한 기능은 자기소개서 작성과 AI 기능에 한합니다.\n"
+                    "③ 학교 이용권은 학교가 이용 인원수를 정해 신청하며, 요금은 "
                     "'1명당 단가 × 인원수'로 산정합니다. 단가는 서비스 화면에 표시된 금액을 "
                     "따릅니다. 인원수에 따라 단체 할인이 적용될 수 있으며, 적용 여부와 "
                     "할인율은 신청 화면에 표시됩니다.\n"
                     "④ 학교는 확보한 인원수 범위에서 소속 학생에게 이용 권한을 배정하며, "
-                    "배정과 회수는 학교가 정합니다.",
+                    "배정과 회수는 학교가 정합니다.\n"
+                    "⑤ 개인 이용권은 학생이 직접 1개월, 6개월, 12개월 중에서 골라 구매하며, "
+                    "요금은 '월 단가 × 개월 수'로 산정합니다. 월 단가와 결제 금액은 구매 화면에 "
+                    "표시됩니다. 학교 이용권과 개인 이용권은 함께 보유할 수 있습니다.",
         },
         {
-            "title": "제3조 (인원 확인과 계약의 성립)",
+            "title": "제3조 (학교 이용권의 인원 확인과 계약의 성립)",
             "body": "학교가 신청한 인원은 운영자가 확인한 뒤 확정됩니다. 확인 과정에서 "
                     "실제 이용 인원과 차이가 있는 경우 인원과 금액이 조정될 수 있으며, "
                     "조정 사유는 학교에 안내합니다. 계약은 입금이 확인되고 운영자가 승인한 "
                     "시점에 성립하며, 그때부터 이용 기간이 시작됩니다.",
         },
         {
-            "title": "제4조 (이용 시작 전 취소)",
+            "title": "제4조 (학교 이용권의 이용 시작 전 취소)",
             "body": "입금 전 신청은 서비스 화면에서 별도 절차 없이 취소하실 수 있으며, "
-                    "입금 기한이 지나면 자동으로 만료됩니다. 입금 후 승인 전에 취소를 "
-                    "요청하시면 결제하신 금액 전액을 환불합니다.",
+                    "입금 기한이 지나도록 입금되지 않은 신청은 서비스가 취소할 수 있습니다. "
+                    "입금 후 승인 전에 취소를 요청하시면 결제하신 금액 전액을 환불합니다.",
         },
         {
-            "title": "제5조 (이용 시작 후 중도 해지)",
+            "title": "제5조 (학교 이용권의 이용 시작 후 중도 해지)",
             "body": "이용이 시작된 뒤 해지를 요청하시면, 이미 제공된 기간을 제외하고 남은 "
                     "일수에 대해 일할 계산하여 환불합니다. 환불액은 '결제금액 × "
                     "(남은 일수 ÷ 전체 이용일수)'로 계산하며, 원 단위 미만은 버림 "
@@ -2826,7 +3443,7 @@ REFUND_POLICY = {
                     "기간은 환불 대상이 아닙니다.",
         },
         {
-            "title": "제6조 (인원 변경)",
+            "title": "제6조 (학교 이용권의 인원 변경)",
             "body": "이용 기간 중 인원을 늘리시려면 추가로 신청하시면 되며, 좌석이 더해지고 "
                     "이용 기간이 조정됩니다. 인원을 줄이는 경우에는 제5조에 따라 줄어든 "
                     "인원분의 남은 기간을 일할 계산하여 환불합니다. 학생 개인의 "
@@ -2834,7 +3451,7 @@ REFUND_POLICY = {
                     "되지 않습니다.",
         },
         {
-            "title": "제7조 (환불 절차)",
+            "title": "제7조 (학교 이용권의 환불 절차)",
             "body": "환불은 학교 담당자가 news@sinmoon.net 또는 070-7867-7970 으로 "
                     "요청하시면 접수됩니다. 접수 후 영업일 기준 7일 이내에 결제하신 계좌 "
                     "또는 학교가 지정한 계좌로 입금해 드립니다. 세금계산서가 이미 발행된 "
@@ -2842,40 +3459,74 @@ REFUND_POLICY = {
         },
         {
             "title": "제8조 (환불 후 이용)",
-            "body": "환불이 처리되면 해당 인원의 이용권이 종료됩니다. 학생이 이미 작성한 "
-                    "자기소개서는 삭제되지 않으며 계속 열람할 수 있으나, 새로 작성하거나 "
-                    "수정할 수 없습니다. 일지 작성과 선생님께 제출하는 기능은 환불과 "
-                    "관계없이 계속 이용하실 수 있습니다.",
+            "body": "환불이 처리되거나 이용 기간이 끝나면 자기소개서 기능을 이용할 수 없습니다. "
+                    "이미 작성한 자기소개서는 삭제되지 않으며, 다시 이용권을 받거나 구매하면 "
+                    "이어서 열람·수정할 수 있습니다. 이용권이 없는 동안에는 자기소개서를 "
+                    "열람하거나 파일로 받을 수 없으니, 필요하면 이용 기간 안에 파일로 받아 "
+                    "두시기 바랍니다. 일지 작성과 선생님께 제출하는 기능은 환불과 관계없이 "
+                    "계속 이용하실 수 있습니다.",
         },
         {
             "title": "제9조 (환불이 제한되는 경우)",
-            "body": "학교 또는 소속 이용자가 약관을 위반하거나 서비스를 부정하게 이용하여 "
-                    "이용이 정지된 경우, 이미 제공된 기간에 대한 환불은 제한될 수 있습니다. "
-                    "이 경우 사유를 사전에 서면(이메일)으로 안내합니다.",
+            "body": "학교, 소속 이용자 또는 개인 이용권을 구매한 이용자가 약관을 위반하거나 "
+                    "서비스를 부정하게 이용하여 이용이 정지된 경우, 이미 제공된 기간에 대한 "
+                    "환불은 제한될 수 있습니다. 이 경우 사유를 사전에 서면(이메일)으로 "
+                    "안내합니다.",
         },
         {
             "title": "제10조 (서비스 장애에 따른 보상)",
-            "body": "운영자의 귀책사유로 서비스가 연속 24시간 이상 중단된 경우, 중단된 "
-                    "기간의 2배에 해당하는 기간을 무상 연장하거나 그에 상응하는 금액을 "
-                    "환불합니다. 다만 천재지변이나 사전에 공지한 정기 점검으로 인한 중단은 "
-                    "제외합니다.",
+            "body": "운영자의 귀책사유로 서비스가 연속 24시간 이상 중단된 경우, 학교 이용권과 "
+                    "개인 이용권 모두 중단된 기간의 2배에 해당하는 기간을 무상 연장하거나 "
+                    "그에 상응하는 금액을 환불합니다. 다만 천재지변이나 사전에 공지한 정기 "
+                    "점검으로 인한 중단은 제외합니다.",
         },
         {
-            "title": "제11조 (AI 첨삭 결과에 관하여)",
-            "body": "자기소개서 첨삭은 AI가 제안하는 참고 자료이며, 진학이나 취업의 결과를 "
-                    "보장하지 않습니다. 첨삭 결과에 대한 주관적인 불만족은 환불 사유에 "
+            "title": "제11조 (AI 기능의 결과에 관하여)",
+            "body": "자기소개서 첨삭·초안 등 AI 기능의 결과는 참고 자료이며, 진학이나 취업의 "
+                    "결과를 보장하지 않습니다. AI 결과에 대한 주관적인 불만족은 환불 사유에 "
                     "해당하지 않으나, 기능이 정상적으로 동작하지 않은 경우에는 제10조에 "
                     "따라 보상해 드립니다.",
         },
         {
-            "title": "제12조 (개인이 결제한 기존 이용권)",
-            "body": "2026년 8월 21일 이전에 학생 개인이 결제한 이용권은 남은 기간 동안 "
-                    "그대로 이용하실 수 있으며, 결제 당시의 규정에 따라 환불합니다. "
-                    "해당 이용권의 환불은 서비스 화면의 신청 내역에서 직접 신청하실 수 "
-                    "있습니다.",
+            "title": "제12조 (개인 이용권의 결제와 이용 기간)",
+            "body": "① 개인 이용권은 카드 결제 또는 계좌 입금으로 구매할 수 있으며, 제공되는 "
+                    "결제 방법은 구매 화면에 표시됩니다.\n"
+                    "② 카드 결제는 결제가 승인된 때, 계좌 입금은 서비스가 입금을 확인한 때 "
+                    "계약이 성립하고 이용이 시작됩니다.\n"
+                    "③ 계좌 입금은 신청 후 3일 이내에 안내된 계좌로 입금해 주셔야 합니다. "
+                    "기한이 지나도록 입금되지 않은 신청은 서비스가 취소할 수 있습니다.\n"
+                    "④ 이용 기간은 1개월 30일, 6개월 180일, 12개월 365일로 계산합니다. "
+                    "이용 기간이 남아 있는 상태에서 추가로 구매하면 남은 기간 뒤에 이어서 "
+                    "늘어납니다.\n"
+                    "⑤ 만 19세 미만인 학생은 법정대리인(보호자)의 동의를 받아 구매해야 하며, "
+                    "구매 화면에서 보호자 동의와 보호자 연락처를 받습니다.",
         },
         {
-            "title": "제13조 (규정의 변경)",
+            "title": "제13조 (개인 이용권의 취소와 환불)",
+            "body": "① 결제 또는 입금 전의 신청은 서비스 화면에서 별도 절차 없이 취소하실 수 "
+                    "있습니다.\n"
+                    "② 결제일로부터 7일 이내이고 그 기간 동안 자기소개서를 한 번도 작성하지 "
+                    "않은 경우, 청약을 철회하고 결제하신 금액 전액을 환불받으실 수 있습니다.\n"
+                    "③ 제2항에 해당하지 않는 경우, 이미 이용한 기간을 제외하고 남은 일수에 "
+                    "대해 일할 계산하여 환불합니다. 환불액은 '결제금액 × (남은 일수 ÷ 전체 "
+                    "이용일수)'로 계산하며, 원 단위 미만은 버립니다. 별도의 위약금이나 "
+                    "수수료는 받지 않습니다.\n"
+                    "④ 법정대리인의 동의 없이 미성년자가 결제한 경우, 미성년자 본인 또는 "
+                    "법정대리인은 계약을 취소할 수 있으며, 이 경우 결제하신 금액 전액을 "
+                    "환불합니다.\n"
+                    "⑤ 환불은 news@sinmoon.net 또는 070-7867-7970 으로 요청하시면 "
+                    "접수됩니다. 카드 결제는 카드 결제 취소(부분 취소 포함)로, 계좌 입금은 "
+                    "요청하신 계좌로 송금하여 접수 후 영업일 기준 7일 이내에 환불합니다.\n"
+                    "⑥ 환불이 처리되면 환불한 주문의 이용 기간만큼 이용권이 줄어듭니다. 다른 "
+                    "주문으로 구매한 기간이나 학교에서 받은 이용권은 그대로 남습니다.",
+        },
+        {
+            "title": "제14조 (2026년 8월 21일 이전에 개인이 결제한 이용권)",
+            "body": "2026년 8월 21일 이전에 학생 개인이 결제한 이용권은 남은 기간 동안 "
+                    "그대로 이용하실 수 있으며, 결제 당시의 규정에 따라 환불합니다.",
+        },
+        {
+            "title": "제15조 (규정의 변경)",
             "body": "이 규정은 시행일부터 적용되며, 변경되는 경우 시행 7일 전에 서비스 "
                     "화면에 공지합니다. 이미 결제하신 건에 대해서는 결제 당시의 규정을 "
                     "적용합니다. 문의는 news@sinmoon.net 또는 070-7867-7970 으로 "
@@ -2884,11 +3535,159 @@ REFUND_POLICY = {
     ],
 }
 
+# 2026-11-28 시행 규정 — 개인 이용권을 1·6·12개월(월 단가 × 개월)에서 학년에 맞춘
+# 1·2·3년 이용권으로 바꿨다(2026-11-21 결정). 제15조대로 7일 전에 '바뀌는 규정'으로 먼저 알린다.
+# 환불 계산(제13조)은 그대로다. 바뀐 것은 제2조 ⑤와 제12조 ④뿐이다.
+_POLICY_1128_CHANGES = {
+    "제2조 (이용권의 성격)": (
+        "⑤ 개인 이용권은 학생이 직접 1개월, 6개월, 12개월 중에서 골라 구매하며, "
+        "요금은 '월 단가 × 개월 수'로 산정합니다. 월 단가와 결제 금액은 구매 화면에 "
+        "표시됩니다.",
+        "⑤ 개인 이용권은 학년에 맞춘 '졸업까지 이용권'으로, 학생이 직접 1년 이용권, 2년 이용권, "
+        "3년 이용권 중에서 골라 구매합니다. 이용권별 결제 금액은 구매 화면과 서비스 금액 "
+        "화면에 표시됩니다.",
+    ),
+    "제12조 (개인 이용권의 결제와 이용 기간)": (
+        "④ 이용 기간은 1개월 30일, 6개월 180일, 12개월 365일로 계산합니다.",
+        "④ 이용 기간은 1년 이용권 365일, 2년 이용권 730일, 3년 이용권 1,095일로 계산합니다.",
+    ),
+}
+
+
+def _policy_1128() -> dict:
+    arts = []
+    for a in REFUND_POLICY_1018["articles"]:
+        body = a["body"]
+        if a["title"] in _POLICY_1128_CHANGES:
+            old, new = _POLICY_1128_CHANGES[a["title"]]
+            assert old in body, a["title"]
+            body = body.replace(old, new)
+        arts.append({**a, "body": body})
+    return {**REFUND_POLICY_1018, "effective_date": "2026-11-28", "articles": arts}
+
+
+REFUND_POLICY_1128 = {
+    **_policy_1128(),
+    # '바뀌는 규정' 안내 상자에 나가는 한 줄(화면에 하드코딩하지 않는다)
+    "change_note": "개인 이용권이 1·6·12개월에서 학년에 맞춘 1·2·3년 이용권으로 바뀝니다. 환불 계산 방법은 그대로입니다.",
+}
+
+# 2026-12-28 시행 규정 — 2026-11-22부터 일지도 이용권이 있어야 쓰게 바뀐 것을 반영하고(이용자에게
+# 불리한 변경이라 30일 전 공지), 쓴 기록은 이용권 없이도 보고 내려받을 수 있게 된 것, 청약철회
+# 3영업일 환급, 탈퇴 전 환불 요청, 11-21~27 판매분 부칙을 넣었다(2026-11-26 대표님 확인).
+# 환불 계산(제13조 ②③)은 그대로다. 위약금(수수료)은 대표님 보류(2026-11-26) — 넣지 않았다.
+_POLICY_1228_SUMMARY = {
+    "자기소개서 이용권은 학교가 인원수만큼 신청하거나, 학생이 개인으로 구매할 수 있습니다.":
+        "기록해 이용권은 학교가 인원수만큼 신청하거나, 학생이 개인으로 구매할 수 있습니다. 일지·하루 일기 쓰기, "
+        "선생님께 제출, 자기소개서·면접 질문, AI 기능은 이용권(무료 체험 포함)이 있어야 쓸 수 있습니다.",
+    "일지 작성과 선생님께 제출은 무료이며 환불 대상이 아닙니다.":
+        "이용권이 끝나거나 환불돼도 쓴 기록은 지우지 않으며, 보고 PDF·Word로 내려받을 수 있습니다.",
+}
+_POLICY_1228_CHANGES = {
+    "제1조 (목적)": [(
+        "학생에게 제공하는 자기소개서 이용권의",
+        "학생에게 제공하는 기록해 이용권의",
+    )],
+    "제2조 (이용권의 성격)": [(
+        "① 일지·일기 작성, 선생님께 제출하는 기능, 맞춤법 살펴보기는 무료로 "
+        "제공되며 결제 대상이 아닙니다.\n"
+        "② 유료 결제가 필요한 기능은 자기소개서 작성과 AI 기능에 한합니다.",
+        "① 일지(수업일지·학교생활일지·외부활동/학습일지)와 하루 일기 쓰기·고치기, 선생님께 제출, "
+        "자기소개서·면접 질문 쓰기, AI 기능은 이용권이 있어야 쓸 수 있습니다. 이용권에는 학교 이용권, "
+        "개인 이용권, 무료 체험이 있습니다.\n"
+        "② 이용권이 없어도 로그인, 이미 쓴 기록 보기·내려받기·지우기, 공유 링크, 소통게시판은 쓸 수 있습니다.",
+    ), (
+        "학교 이용권과 개인 이용권은 함께 보유할 수 있습니다.",
+        "학교 이용권과 개인 이용권은 함께 보유할 수 있습니다.\n"
+        "⑥ 서비스는 가입한 학생에게 무료 체험 기간을 줄 수 있으며, 남은 기간은 홈 화면에 표시합니다. "
+        "무료 체험이 끝나도 자동으로 결제되지 않습니다.",
+    )],
+    "제8조 (환불 후 이용)": [(
+        None,  # 전문 교체
+        "환불이 처리되거나 이용 기간이 끝나면 제2조 ①의 기능을 쓸 수 없습니다. 이미 쓴 일지·하루 일기·"
+        "자기소개서·면접 질문은 지우지 않으며, 이용권이 없는 동안에도 보고 PDF·Word 파일로 내려받을 수 "
+        "있습니다. 다시 이용권을 받거나 구매하면 이어서 쓸 수 있습니다. 탈퇴하면 모든 기록이 지워지므로 "
+        "탈퇴 전에 내려받아 두시기 바랍니다.",
+    )],
+    "제11조 (AI 기능의 결과에 관하여)": [(
+        "자기소개서 첨삭·초안 등 AI 기능의 결과는",
+        "자기소개서 첨삭·초안, 면접 질문, 하루 일기 돌아보기 등 AI 기능의 결과는",
+    )],
+    "제13조 (개인 이용권의 취소와 환불)": [(
+        "접수됩니다. 카드 결제는 카드 결제 취소(부분 취소 포함)로, 계좌 입금은 "
+        "요청하신 계좌로 송금하여 접수 후 영업일 기준 7일 이내에 환불합니다.",
+        "접수됩니다. 제2항에 따른 청약철회는 요청을 받은 날부터 3영업일 이내에, 그 밖의 환불은 접수 후 "
+        "영업일 기준 7일 이내에 환불합니다. 카드 결제는 카드 결제 취소(부분 취소 포함)로, 계좌 입금은 "
+        "요청하신 계좌로 송금합니다.",
+    ), (
+        "학교에서 받은 이용권은 그대로 남습니다.",
+        "학교에서 받은 이용권은 그대로 남습니다.\n"
+        "⑦ 남은 이용 기간이 있는 상태에서 탈퇴하시려면 탈퇴하기 전에 환불을 요청해 주십시오. 환불을 "
+        "요청하지 않고 탈퇴하면 남은 기간도 함께 없어집니다.",
+    )],
+    "제15조 (규정의 변경)": [(
+        None,
+        "이 규정을 바꿀 때는 시행 7일 전(이용자에게 불리한 변경은 30일 전)부터 서비스 화면에 알리고, "
+        "불리한 변경은 가입한 이메일로도 알립니다. 이미 결제하신 건에는 결제 당시의 규정을 적용합니다. "
+        "문의는 news@sinmoon.net 또는 070-7867-7970 으로 연락해 주시기 바랍니다.",
+    )],
+}
+_POLICY_1228_ADDENDUM = {
+    "title": "부칙",
+    "body": "① 이 규정은 2026년 12월 28일부터 시행합니다.\n"
+            "② 2026년 11월 21일부터 11월 27일까지 구매한 1년·2년·3년 이용권의 이용 기간과 환불은 "
+            "제12조 ④와 제13조를 따릅니다.",
+}
+
+
+def _policy_1228() -> dict:
+    base = REFUND_POLICY_1128
+    arts = []
+    for a in base["articles"]:
+        body = a["body"]
+        for old, new in _POLICY_1228_CHANGES.get(a["title"], []):
+            if old is None:
+                body = new
+            else:
+                assert body.count(old) == 1, (a["title"], old[:30])
+                body = body.replace(old, new)
+        arts.append({**a, "body": body})
+    arts.append(dict(_POLICY_1228_ADDENDUM))
+    summary = []
+    for s in base["summary"]:
+        summary.append(_POLICY_1228_SUMMARY.get(s, s))
+    assert summary != base["summary"]
+    return {**base, "effective_date": "2026-12-28", "summary": summary, "articles": arts,
+            "change_note": "2026년 11월 22일부터 일지·하루 일기 쓰기와 선생님께 제출도 이용권(무료 체험 포함)이 "
+                           "있어야 쓸 수 있게 바뀐 것을 반영합니다. 이용권이 없어도 쓴 기록은 보고 내려받을 수 있고, "
+                           "7일 안 청약철회는 3영업일 안에 환불합니다. 남은 기간이 있으면 탈퇴 전에 환불을 요청해 주세요."}
+
+
+REFUND_POLICY_1228 = _policy_1228()
+
+# 시행일 순서. 오늘 적용되는 것 = 시행일이 지난 것 가운데 마지막, 바로 다음 것은 '바뀌는 규정'으로 함께 나간다.
+REFUND_POLICIES = (REFUND_POLICY_1018, REFUND_POLICY_1128, REFUND_POLICY_1228)
+REFUND_POLICY = REFUND_POLICIES[-1]
+# 새 규정 시행일(REFUND_POLICY["effective_date"]) 전까지 현행 규정으로 나간다.
+REFUND_POLICY_PREV = REFUND_POLICIES[-2]
+
+
+def refund_policy_now(today: date | None = None) -> dict:
+    """오늘 적용되는 환불 규정. 새 규정이 아직 시행 전이면 현행 규정에 '바뀌는 규정'(바로 다음 것)을 붙인다."""
+    today = today or (datetime.utcnow() + timedelta(hours=9)).date()
+    cur = 0
+    for i, p in enumerate(REFUND_POLICIES):
+        if today >= date.fromisoformat(p["effective_date"]):
+            cur = i
+    later = list(REFUND_POLICIES[cur + 1:])
+    # upcoming = 바로 다음 것(예전 화면·앱 호환), upcomings = 시행 전인 것 모두(공지 기간이 겹칠 때, 2026-11-26)
+    return {**REFUND_POLICIES[cur], "upcoming": later[0] if later else None, "upcomings": later}
+
 
 @app.get("/api/refund-policy")
 def get_refund_policy():
     """환불 규정. 결제 화면과 환불 규정 페이지에서 함께 보여준다."""
-    return REFUND_POLICY
+    return refund_policy_now()
 
 
 @app.post("/api/cover-letters/review")
@@ -3006,7 +3805,8 @@ def create_cover_letter(payload: CoverLetterIn, db: Session = Depends(get_db),
 @app.get("/api/cover-letters/{letter_id}/download")
 def download_cover_letter(letter_id: int, fmt: str = Query("pdf"),
                           db: Session = Depends(get_db),
-                          user: User = Depends(require_subscription)):
+                          user: User = Depends(require_student)):
+    # 이용권이 끝나도 이미 쓴 글은 본인이 받을 수 있다(2026-11-22 결정 — 기록은 지우지 않는다).
     """자기소개서를 양식이 갖춰진 파일로 내려준다.
 
     화면에서 항목을 하나씩 복사해 붙이면 빠뜨리거나 순서가 뒤바뀐다.
@@ -3084,6 +3884,9 @@ def delete_cover_letter(letter_id: int, db: Session = Depends(get_db),
     r = db.get(CoverLetter, letter_id)
     if not r or r.user_id != user.id:
         raise HTTPException(status_code=404, detail="자기소개서를 찾을 수 없습니다.")
+    # 이 자소서로 만든 면접 질문도 함께 지운다(자소서를 참조한다).
+    db.query(InterviewQuestionSet).filter(
+        InterviewQuestionSet.cover_letter_id == r.id).delete(synchronize_session=False)
     db.delete(r)
     db.commit()
     return {"ok": True}
@@ -3762,217 +4565,9 @@ def request_proofread(payload: ProofreadIn, db: Session = Depends(get_db),
     return {"job_id": job.id}
 
 
-# ══════════════════════════════════════════════════════════
-# 교사 관찰 기록(TeacherObservation)
-#
-# NEIS 누가기록이나 학교생활기록부를 대신하는 기능이 아니다 — 수업·학교
-# 생활에서 교사가 실제로 관찰한 내용을 날짜별로 개인적으로 쌓아 두는,
-# 이 서비스만의 독립된 기록이다. JournalEntry.feedback("선생님 한마디")와는
-# 완전히 다르다 — feedback은 학생에게 보이라고 남기는 것이고, 이것은
-# 정반대로 작성한 교사 본인만 볼 수 있는 기록이다. 다른 교사·학교·관리자·
-# 학생 전부 여기 접근할 수 없다. UI에서 숨기는 게 아니라 아래 각 API가
-# teacher_id를 직접 대조한다. 학생 포트폴리오 AI 생성에도 이 데이터는
-# 절대 재료로 쓰지 않는다(포트폴리오 쪽 코드는 JournalEntry만 조회한다).
-# ══════════════════════════════════════════════════════════
-
-def observation_out(n: TeacherObservation) -> dict:
-    return {"id": n.id, "student_id": n.student_id, "journal_id": n.journal_id,
-           "subject_id": n.subject_id, "subject_name": n.subject.name if n.subject else "",
-           "title": n.title or "", "observed_at": n.observed_at, "content": n.content,
-           "created_at": n.created_at, "updated_at": n.updated_at}
-
-
-def _own_observation_or_403(db: Session, user: User, observation_id: int) -> TeacherObservation:
-    n = db.get(TeacherObservation, observation_id)
-    if not n:
-        raise HTTPException(status_code=404, detail="기록을 찾을 수 없습니다.")
-    if n.teacher_id != user.id:
-        raise HTTPException(status_code=403, detail="본인이 작성한 기록만 다룰 수 있습니다.")
-    return n
-
-
-@app.get("/api/teacher/observations/summary")
-def teacher_observations_summary(scope: str = Query("mine", pattern="^(mine|all)$"),
-                                 db: Session = Depends(get_db),
-                                 user: User = Depends(require_journal_viewer)):
-    """'학급 전체 보기'용 — 학생별 기록 수·최근 날짜.
-
-    반드시 이 교사 본인이 쓴 기록만 센다. 다른 교사가 그 학생에게 몇 건을
-    썼는지는 여기 절대 안 섞는다. /api/teacher/observations/{id} 보다 앞에
-    등록해야 한다 — 안 그러면 'summary'가 id 자리로 잘못 물린다(경로
-    등록 순서로 맞춰 매칭하는 FastAPI 특성 때문에 실제로 겪은 문제다).
-    """
-    if user.role != Role.teacher:
-        raise HTTPException(status_code=403, detail="교사 계정만 볼 수 있습니다.")
-    ids = viewable_students(db, user, None, scope)
-    if not ids:
-        return []
-    rows = (db.query(TeacherObservation.student_id, func.count(TeacherObservation.id),
-                     func.max(TeacherObservation.observed_at))
-           .filter(TeacherObservation.teacher_id == user.id,
-                   TeacherObservation.student_id.in_(ids))
-           .group_by(TeacherObservation.student_id).all())
-    counts = {sid: (cnt, last) for sid, cnt, last in rows}
-    students = db.query(User).filter(User.id.in_(ids)).order_by(User.name).all()
-    return [{
-        "student_id": s.id, "name": s.name, "class_name": s.class_name or "",
-        "count": counts.get(s.id, (0, None))[0],
-        "last_observed_at": counts.get(s.id, (0, None))[1],
-    } for s in students]
-
-
-@app.get("/api/teacher/observations")
-def list_teacher_observations(
-    student_id: int = Query(...), order: str = Query("desc", pattern="^(asc|desc)$"),
-    subject_id: Optional[int] = Query(None, description="이 과목 기록만"),
-    q: str = Query("", description="날짜·과목·내용 키워드로 좁히기"),
-    db: Session = Depends(get_db), user: User = Depends(require_journal_viewer),
-):
-    """작성한 교사 본인의 기록만, 그 학생에 대한 것만 준다."""
-    if user.role != Role.teacher:
-        raise HTTPException(status_code=403, detail="교사 계정만 볼 수 있습니다.")
-    student = db.get(User, student_id)
-    if not student or student.id not in viewable_students(db, user, None, "mine"):
-        raise HTTPException(status_code=403, detail="볼 수 없는 학생입니다.")
-    rows_q = db.query(TeacherObservation).filter(
-        TeacherObservation.teacher_id == user.id,
-        TeacherObservation.student_id == student_id)
-    if subject_id is not None:
-        rows_q = rows_q.filter(TeacherObservation.subject_id == subject_id)
-    col = TeacherObservation.observed_at
-    rows_q = rows_q.order_by(col.asc() if order == "asc" else col.desc())
-    rows = rows_q.all()
-    if q.strip():
-        term = q.strip().lower()
-        rows = [n for n in rows if term in (n.content or "").lower()
-               or term in (n.title or "").lower()
-               or term in str(n.observed_at)
-               or (n.subject and term in n.subject.name.lower())]
-    return [observation_out(n) for n in rows]
-
-
-@app.get("/api/teacher/observations/{observation_id}")
-def get_teacher_observation(observation_id: int, db: Session = Depends(get_db),
-                            user: User = Depends(require_journal_viewer)):
-    n = _own_observation_or_403(db, user, observation_id)
-    return observation_out(n)
-
-
-@app.post("/api/teacher/observations")
-def create_teacher_observation(payload: TeacherObservationIn, request: Request,
-                               db: Session = Depends(get_db),
-                               user: User = Depends(require_journal_viewer)):
-    if user.role != Role.teacher:
-        raise HTTPException(status_code=403, detail="교사 계정만 쓸 수 있습니다.")
-    student = db.get(User, payload.student_id)
-    if not student or student.id not in viewable_students(db, user, None, "mine"):
-        write_audit(db, request, user, action="teacher_observation.denied",
-                   target_type="student", target_id=payload.student_id)
-        raise HTTPException(status_code=403, detail="볼 수 없는 학생입니다.")
-    _require_valid_observation_subject(db, user, payload.subject_id)
-    if payload.journal_id is not None:
-        je = db.get(JournalEntry, payload.journal_id)
-        if not je or je.user_id != payload.student_id:
-            raise HTTPException(status_code=400, detail="일지를 찾을 수 없습니다.")
-    n = TeacherObservation(teacher_id=user.id, student_id=payload.student_id,
-                           observed_at=payload.observed_at or date.today(),
-                           title=payload.title, journal_id=payload.journal_id,
-                           subject_id=payload.subject_id, content=payload.content)
-    db.add(n)
-    db.commit()
-    write_audit(db, request, user, action="teacher_observation.create",
-               target_type="student", target_id=payload.student_id)
-    return observation_out(n)
-
-
-@app.put("/api/teacher/observations/{observation_id}")
-def update_teacher_observation(observation_id: int, payload: TeacherObservationPatchIn,
-                               request: Request, db: Session = Depends(get_db),
-                               user: User = Depends(require_journal_viewer)):
-    n = _own_observation_or_403(db, user, observation_id)
-    if payload.journal_id is not None:
-        je = db.get(JournalEntry, payload.journal_id)
-        if not je or je.user_id != n.student_id:
-            raise HTTPException(status_code=400, detail="일지를 찾을 수 없습니다.")
-    if payload.observed_at is not None:
-        n.observed_at = payload.observed_at
-    if payload.title is not None:
-        n.title = payload.title
-    if payload.journal_id is not None:
-        n.journal_id = payload.journal_id
-    if payload.subject_id is not None:
-        _require_valid_observation_subject(db, user, payload.subject_id)
-        n.subject_id = payload.subject_id
-    n.content = payload.content
-    db.commit()
-    write_audit(db, request, user, action="teacher_observation.update",
-               target_type="teacher_observation", target_id=n.id)
-    return observation_out(n)
-
-
-@app.delete("/api/teacher/observations/{observation_id}")
-def delete_teacher_observation(observation_id: int, request: Request, db: Session = Depends(get_db),
-                               user: User = Depends(require_journal_viewer)):
-    n = _own_observation_or_403(db, user, observation_id)
-    student_id = n.student_id
-    db.delete(n)
-    db.commit()
-    write_audit(db, request, user, action="teacher_observation.delete",
-               target_type="student", target_id=student_id)
-    return {"ok": True}
-
-
-@app.get("/api/teacher/students/{student_id}/observations")
-def list_student_observations_alias(student_id: int, order: str = Query("desc", pattern="^(asc|desc)$"),
-                                    subject_id: Optional[int] = Query(None),
-                                    q: str = Query(""), db: Session = Depends(get_db),
-                                    user: User = Depends(require_journal_viewer)):
-    """/api/teacher/observations?student_id= 와 완전히 같다 — 학생 하나를 축으로
-    부르고 싶을 때 쓰기 편하도록 경로만 다르게 열어 둔 별칭이다."""
-    return list_teacher_observations(student_id=student_id, order=order, subject_id=subject_id,
-                                     q=q, db=db, user=user)
-
-
-# ── 교사 개인 문구 템플릿 ────────────────────────────────────
-# "자주 쓰는 표현"을 눌러 바로 넣는 초안일 뿐이다. AI가 학생 행동을 지어
-# 내는 것이 아니라, 교사가 미리 등록해 둔 정해진 문구를 다시 꺼내 쓰는
-# 것뿐이라 AI 동의·이용권과 무관하게 아무 때나 쓸 수 있다.
-
-def template_out(t: TeacherObservationTemplate) -> dict:
-    return {"id": t.id, "title": t.title, "content": t.content}
-
-
-@app.get("/api/teacher/observation-templates")
-def list_observation_templates(db: Session = Depends(get_db),
-                               user: User = Depends(require_journal_viewer)):
-    if user.role != Role.teacher:
-        raise HTTPException(status_code=403, detail="교사 계정만 쓸 수 있습니다.")
-    rows = (db.query(TeacherObservationTemplate)
-           .filter(TeacherObservationTemplate.teacher_id == user.id)
-           .order_by(TeacherObservationTemplate.created_at).all())
-    return [template_out(t) for t in rows]
-
-
-@app.post("/api/teacher/observation-templates")
-def create_observation_template(payload: ObservationTemplateIn, db: Session = Depends(get_db),
-                                user: User = Depends(require_journal_viewer)):
-    if user.role != Role.teacher:
-        raise HTTPException(status_code=403, detail="교사 계정만 쓸 수 있습니다.")
-    t = TeacherObservationTemplate(teacher_id=user.id, title=payload.title, content=payload.content)
-    db.add(t)
-    db.commit()
-    return template_out(t)
-
-
-@app.delete("/api/teacher/observation-templates/{template_id}")
-def delete_observation_template(template_id: int, db: Session = Depends(get_db),
-                                user: User = Depends(require_journal_viewer)):
-    t = db.get(TeacherObservationTemplate, template_id)
-    if not t or t.teacher_id != user.id:
-        raise HTTPException(status_code=404, detail="문구를 찾을 수 없습니다.")
-    db.delete(t)
-    db.commit()
-    return {"ok": True}
+# 교사 관찰 기록(TeacherObservation) 기능은 없앴다(2026-10). 화면·API 를 지우고,
+# 이미 쌓인 관찰 기록·자주 쓰는 문구(teacher_observations,
+# teacher_observation_templates 표)는 지우지 않고 그대로 둔다.
 
 
 # ── AI 기능 ────────────────────────────────────────────────
@@ -3987,6 +4582,15 @@ def delete_observation_template(template_id: int, db: Session = Depends(get_db),
 # 동의를 받을 때 보여준 방침의 시행일. 방침이 바뀌면 이 값을 올린다.
 # 그러면 학생에게 다시 동의를 받게 된다.
 AI_POLICY_DATE = "2026-09-07"
+# 2026-12-28 개정 방침(AI 범위에 면접 질문·하루 일기 돌아보기·AI 도우미를 적음, 2026-11-26 대표님 확인)부터는
+# 동의 기록이 없으면 동의하지 않은 것으로 보고, 처음 AI 를 쓸 때 한 번 묻는다. 그 전 동의(09-07)도 다시 받는다.
+AI_POLICY_DATE_NEXT = "2026-12-28"
+
+
+def ai_policy_date(today: date | None = None) -> str:
+    """오늘 적용되는 AI 동의 방침의 시행일."""
+    today = today or (datetime.utcnow() + timedelta(hours=9)).date()
+    return AI_POLICY_DATE_NEXT if today >= date.fromisoformat(AI_POLICY_DATE_NEXT) else AI_POLICY_DATE
 
 
 def ai_consent_of(db: Session, user: User) -> Optional[AiConsent]:
@@ -4008,9 +4612,11 @@ def has_ai_consent(db: Session, user: User) -> bool:
     달라졌기 때문이다.
     """
     c = ai_consent_of(db, user)
+    policy = ai_policy_date()
     if c is None:
-        return True
-    return bool(c.agreed and c.policy_date == AI_POLICY_DATE)
+        # 기록 없음 = 동의는 2026-12-27 까지만(그 뒤엔 처음 쓸 때 묻는다)
+        return policy == AI_POLICY_DATE
+    return bool(c.agreed and c.policy_date == policy)
 
 
 def require_ai(db: Session, user: User) -> None:
@@ -4025,248 +4631,10 @@ def require_ai(db: Session, user: User) -> None:
         )
 
 
-def require_ai_for_student(db: Session, student: User) -> None:
-    """세특·행동특성은 교사가 부르지만, 개인정보 주체는 학생이다.
-
-    호출한 교사가 아니라 대상 학생 본인이 AI 이용에 동의했는지를 본다.
-    """
-    if not llm.available():
-        raise HTTPException(status_code=503, detail="AI 기능이 아직 준비되지 않았습니다.")
-    if not has_ai_consent(db, student):
-        raise HTTPException(
-            status_code=403,
-            detail="학생이 아직 AI 이용에 동의하지 않았습니다. 학생에게 동의를 요청해주세요.",
-        )
-
-
-# ══════════════════════════════════════════════════════════
-# AI 생기부 초안 — 세부능력 및 특기사항(세특) · 행동특성 및 종합의견
-# ══════════════════════════════════════════════════════════
-def _lesson_journal_ids(db: Session, student_id: int, subject_id: int) -> List[int]:
-    return [r[0] for r in db.query(JournalEntry.id).filter(
-        JournalEntry.user_id == student_id, JournalEntry.kind == "lesson",
-        JournalEntry.subject_id == subject_id,
-        JournalEntry.sent_at.isnot(None)).all()]
-
-
-def _diary_journal_ids(db: Session, student_id: int) -> List[int]:
-    return [r[0] for r in db.query(JournalEntry.id).filter(
-        JournalEntry.user_id == student_id, JournalEntry.kind == "diary",
-        JournalEntry.sent_at.isnot(None)).all()]
-
-
-def _observation_ids(db: Session, teacher_id: int, student_id: int, subject_id: int) -> List[int]:
-    """이 교사가 이 학생·이 과목에 남긴 관찰 기록(누가기록) id 모음.
-
-    반드시 teacher_id 로 좁힌다 — 다른 교사가 같은 과목·학생에 남긴
-    기록이 섞여 들어가면 안 된다(관찰 기록은 작성자 개인 것이다)."""
-    return [r[0] for r in db.query(TeacherObservation.id).filter(
-        TeacherObservation.teacher_id == teacher_id,
-        TeacherObservation.student_id == student_id,
-        TeacherObservation.subject_id == subject_id).all()]
-
-
-def _observation_records(db: Session, ids: List[int], teacher_id: int, student_id: int,
-                         subject_id: int) -> List[dict]:
-    """id 로 다시 하나씩 조회하며 조건을 다시 확인한다(비동기 작업이라
-    요청 시점과 실행 시점 사이에 상태가 바뀔 수 있어 재검증한다)."""
-    out = []
-    for oid in ids:
-        n = db.get(TeacherObservation, oid)
-        if (not n or n.teacher_id != teacher_id or n.student_id != student_id
-                or n.subject_id != subject_id):
-            continue
-        text = n.content or ""
-        if n.title:
-            text = f"{n.title}\n{text}"
-        out.append({
-            "observation_id": n.id,
-            "entry_date": n.observed_at.isoformat() if n.observed_at else "",
-            "content": text,
-        })
-    return out
-
-
-def _journal_records(db: Session, ids: List[int], student_id: int, kind: str,
-                     subject_id: Optional[int] = None) -> List[dict]:
-    """id 로 다시 하나씩 조회하며 조건을 다시 확인한다.
-
-    비동기 작업은 API 요청의 권한 검사와 떨어져 실행되므로, 여기서
-    한 번 더 user_id·kind·subject_id·제출 여부를 확인해야 다른 학생이나
-    다른 과목의 글이 섞여 들어오지 않는다.
-    """
-    out = []
-    for jid in ids:
-        e = db.get(JournalEntry, jid)
-        if not e or e.user_id != student_id or e.kind != kind or not e.sent_at:
-            continue
-        if kind == "lesson" and e.subject_id != subject_id:
-            continue
-        content = journal_content(e)
-        out.append({
-            "journal_id": e.id,
-            "entry_date": e.entry_date.isoformat() if e.entry_date else "",
-            "content": ai_service.journal_text(e, content),
-        })
-    return out
-
-
-def ai_draft_out(d: StudentRecordAiDraft) -> dict:
-    return {
-        "id": d.id,
-        "type": d.type,
-        "subject_id": d.subject_id,
-        "subject_name": d.subject.name if d.subject else "",
-        "content": d.content,
-        "ai_original": d.ai_original,
-        "status": d.status,
-        "source_kind": d.source_kind or "journal",
-        "source_journal_ids": json.loads(d.source_journal_ids or "[]"),
-        "created_at": d.created_at,
-        "updated_at": d.updated_at,
-        "confirmed_at": d.confirmed_at,
-    }
-
-
-@app.get("/api/students/{student_id}/ai-records")
-def list_ai_records(student_id: int, type: Optional[str] = Query(None),
-                    db: Session = Depends(get_db),
-                    user: User = Depends(require_journal_viewer)):
-    student = db.get(User, student_id)
-    if not student or student.role != Role.student:
-        raise HTTPException(status_code=404, detail="학생을 찾을 수 없습니다.")
-    scope = "mine" if user.role == Role.teacher else "all"
-    if student.id not in viewable_students(db, user, None, scope):
-        raise HTTPException(status_code=403, detail="볼 수 없는 학생입니다.")
-
-    q = db.query(StudentRecordAiDraft).filter(
-        StudentRecordAiDraft.student_id == student_id)
-    if type:
-        q = q.filter(StudentRecordAiDraft.type == type)
-    if user.role == Role.teacher:
-        # 담임이라도 담당하지 않는 과목의 세특은 못 본다 — 과목 기록이
-        # 섞이면 안 되기 때문이다. 행동특성은 담임 확인을 이미 거쳤다.
-        allowed = teacher_subject_ids(db, user)
-        q = q.filter(or_(
-            StudentRecordAiDraft.type != "subject_special_note",
-            StudentRecordAiDraft.subject_id.in_(list(allowed) or [-1]),
-        ))
-    rows = q.order_by(StudentRecordAiDraft.created_at.desc()).all()
-    return [ai_draft_out(d) for d in rows]
-
-
-@app.post("/api/students/{student_id}/subjects/{subject_id}/ai-special-note")
-def request_subject_note(student_id: int, subject_id: int, request: Request,
-                         db: Session = Depends(get_db),
-                         user: User = Depends(require_roles(Role.teacher, Role.admin))):
-    """과목 세특 초안을 만들어 달라고 맡긴다.
-
-    이 과목을 담당하지 않으면 403 이다. 넘길 일지도 여기서 이 과목·이
-    학생·제출된 것만 서버가 직접 골라 정한다 — 프론트가 무엇을 보내든
-    믿지 않는다.
-    """
-    student = db.get(User, student_id)
-    if not student or student.role != Role.student:
-        raise HTTPException(status_code=404, detail="학생을 찾을 수 없습니다.")
-    assert_can_view_lesson(db, user, student, subject_id)
-    require_ai_for_student(db, student)
-
-    ids = _lesson_journal_ids(db, student_id, subject_id)
-    if not ids:
-        raise HTTPException(status_code=400, detail="이 과목으로 제출된 수업일지가 없습니다.")
-
-    job = ai_jobs.enqueue(db, user.id, "subject_note", {
-        "student_id": student_id, "subject_id": subject_id, "journal_ids": ids,
-    })
-    write_audit(db, request, user, action="ai.subject_note.request",
-               target_type="user", target_id=student_id,
-               detail=f"subject={subject_id} journals={len(ids)}")
-    return {"status": "queued", "job_id": job.id}
-
-
-@app.post("/api/students/{student_id}/subjects/{subject_id}/ai-observation-note")
-def request_observation_note(student_id: int, subject_id: int, request: Request,
-                             db: Session = Depends(get_db),
-                             user: User = Depends(require_roles(Role.teacher, Role.admin))):
-    """이 교사가 이 학생·이 과목에 남긴 관찰 기록(누가기록)만 모아 세특
-    초안을 만들어 달라고 맡긴다. 학생이 쓴 수업일지가 아니라 교사 본인이
-    쓴 관찰 기록이 재료라는 점만 /ai-special-note 와 다르고, 권한 검사와
-    저장 방식은 동일하다(같은 담당 과목 확인, 같은 StudentRecordAiDraft)."""
-    student = db.get(User, student_id)
-    if not student or student.role != Role.student:
-        raise HTTPException(status_code=404, detail="학생을 찾을 수 없습니다.")
-    assert_can_view_lesson(db, user, student, subject_id)
-    require_ai_for_student(db, student)
-
-    ids = _observation_ids(db, user.id, student_id, subject_id)
-    if not ids:
-        raise HTTPException(status_code=400, detail="이 과목으로 남긴 관찰 기록이 없습니다.")
-
-    job = ai_jobs.enqueue(db, user.id, "observation_subject_note", {
-        "student_id": student_id, "subject_id": subject_id, "observation_ids": ids,
-    })
-    write_audit(db, request, user, action="ai.observation_note.request",
-               target_type="user", target_id=student_id,
-               detail=f"subject={subject_id} observations={len(ids)}")
-    return {"status": "queued", "job_id": job.id}
-
-
-@app.post("/api/students/{student_id}/ai-behavioral-characteristics")
-def request_behavior_note(student_id: int, request: Request,
-                          db: Session = Depends(get_db),
-                          user: User = Depends(require_roles(Role.teacher, Role.admin))):
-    """행동특성 초안을 만들어 달라고 맡긴다. 담임이 아니면 403 이다."""
-    student = db.get(User, student_id)
-    if not student or student.role != Role.student:
-        raise HTTPException(status_code=404, detail="학생을 찾을 수 없습니다.")
-    assert_is_homeroom(db, user, student)
-    require_ai_for_student(db, student)
-
-    ids = _diary_journal_ids(db, student_id)
-    if not ids:
-        raise HTTPException(status_code=400, detail="제출된 학교생활일지가 없습니다.")
-
-    job = ai_jobs.enqueue(db, user.id, "behavior_note", {
-        "student_id": student_id, "journal_ids": ids,
-    })
-    write_audit(db, request, user, action="ai.behavior_note.request",
-               target_type="user", target_id=student_id, detail=f"journals={len(ids)}")
-    return {"status": "queued", "job_id": job.id}
-
-
-@app.put("/api/ai-records/{draft_id}")
-def update_ai_record(draft_id: int, payload: dict, request: Request,
-                     db: Session = Depends(get_db),
-                     user: User = Depends(require_roles(Role.teacher, Role.admin))):
-    """교사가 초안을 직접 고친다. 확정 전까지는 몇 번이든 고칠 수 있다."""
-    d = db.get(StudentRecordAiDraft, draft_id)
-    if not d or (user.role != Role.admin and d.teacher_id != user.id):
-        raise HTTPException(status_code=404, detail="초안을 찾을 수 없습니다.")
-    content = str(payload.get("content") or "").strip()
-    if not content:
-        raise HTTPException(status_code=400, detail="내용을 입력해주세요.")
-    d.content = content
-    if d.status == "draft":
-        d.status = "reviewed"
-    db.commit()
-    write_audit(db, request, user, action="ai_record.edit",
-               target_type="ai_record", target_id=d.id)
-    return ai_draft_out(d)
-
-
-@app.post("/api/ai-records/{draft_id}/confirm")
-def confirm_ai_record(draft_id: int, request: Request, db: Session = Depends(get_db),
-                      user: User = Depends(require_roles(Role.teacher, Role.admin))):
-    """초안을 확정한다. 확정본은 다시 생성해도 지워지지 않는다."""
-    d = db.get(StudentRecordAiDraft, draft_id)
-    if not d or (user.role != Role.admin and d.teacher_id != user.id):
-        raise HTTPException(status_code=404, detail="초안을 찾을 수 없습니다.")
-    d.status = "confirmed"
-    d.confirmed_at = datetime.utcnow()
-    db.commit()
-    write_audit(db, request, user, action="ai_record.confirm",
-               target_type="ai_record", target_id=d.id)
-    return ai_draft_out(d)
+# AI 생기부(세특·행동특성) 초안 기능은 없앴다(2026-10). 서비스 방향이 학생
+# 포트폴리오로 바뀌어 화면을 먼저 뺐고, 관찰 기록 화면에 남아 있던 'AI로 만들기'
+# 와 생성·조회·수정·확정 API 도 지웠다. 예전에 만든 초안(student_record_ai_drafts
+# 표)은 지우지 않고 그대로 둔다.
 
 
 @app.get("/api/ai/status")
@@ -4277,8 +4645,8 @@ def ai_status(db: Session = Depends(get_db), user: User = Depends(get_current_us
         **llm.status(),
         "consented": has_ai_consent(db, user),
         # 방침이 바뀌어 다시 받아야 하는 경우를 화면이 구분할 수 있게 한다.
-        "consent_outdated": bool(c and c.agreed and c.policy_date != AI_POLICY_DATE),
-        "policy_date": AI_POLICY_DATE,
+        "consent_outdated": bool(c and c.agreed and c.policy_date != ai_policy_date()),
+        "policy_date": ai_policy_date(),
     }
 
 
@@ -4300,7 +4668,7 @@ def set_ai_consent(payload: dict, request: Request, db: Session = Depends(get_db
 
     c.agreed = agree
     if agree:
-        c.policy_date = AI_POLICY_DATE
+        c.policy_date = ai_policy_date()
         c.agreed_at = now
         c.revoked_at = None
     else:
@@ -4309,7 +4677,7 @@ def set_ai_consent(payload: dict, request: Request, db: Session = Depends(get_db
 
     write_audit(db, request, user,
                 action="ai.consent" if agree else "ai.consent_revoke",
-                target_type="user", target_id=user.id, detail=AI_POLICY_DATE)
+                target_type="user", target_id=user.id, detail=ai_policy_date())
     return {
         "ok": True,
         "consented": agree,
@@ -4851,6 +5219,127 @@ def request_verify(payload: dict, db: Session = Depends(get_db),
     return {"status": "queued", "job_id": job.id}
 
 
+# ── 예상 면접 질문(2026-11) ─────────────────────────────────
+# 완성한 자소서(항목을 모두 합쳐 300자 이상)로 면접 질문 30개를 만든다.
+# 자소서 이용권 + AI 동의가 있어야 하고, 만들 때마다 한 묶음씩 모두 남긴다.
+
+
+def _own_letter(db: Session, user: User, letter_id: int) -> CoverLetter:
+    r = db.get(CoverLetter, letter_id)
+    if not r or r.user_id != user.id:
+        raise HTTPException(status_code=404, detail="자기소개서를 찾을 수 없습니다.")
+    return r
+
+
+def _letter_content(r: CoverLetter) -> dict:
+    try:
+        content = json.loads(r.content or "{}")
+    except (ValueError, TypeError):
+        content = {}
+    return content if isinstance(content, dict) else {}
+
+
+def interview_set_out(s: InterviewQuestionSet, current_hash: str = "") -> dict:
+    try:
+        qs = json.loads(s.questions_json or "[]")
+    except (ValueError, TypeError):
+        qs = []
+    qs = qs if isinstance(qs, list) else []
+    return {"id": s.id, "cover_letter_id": s.cover_letter_id,
+            "letter_title": s.letter_title or "", "created_at": s.created_at,
+            "count": len(qs), "questions": qs,
+            # 만든 뒤로 자소서 글이 바뀌었는지.
+            "letter_changed": bool(current_hash) and current_hash != (s.letter_hash or "")}
+
+
+@app.post("/api/cover-letters/{letter_id}/interview-questions")
+def request_interview_questions(letter_id: int, db: Session = Depends(get_db),
+                                user: User = Depends(require_subscription)):
+    """저장된 자소서로 예상 면접 질문 30개를 만들어 달라고 맡긴다."""
+    r = _own_letter(db, user, letter_id)
+    chars = ai_service.interview_letter_chars(_letter_content(r))
+    if chars < ai_service.INTERVIEW_MIN_CHARS:
+        raise HTTPException(
+            status_code=400,
+            detail=(f"자기소개서를 조금 더 써 주세요. 항목을 모두 합쳐 "
+                    f"{ai_service.INTERVIEW_MIN_CHARS}자 이상이어야 면접 질문을 만들 수 "
+                    f"있습니다(지금 {chars}자). 쓴 글은 먼저 저장해 주세요."))
+    require_ai(db, user)
+    # 버튼을 두 번 눌러도 같은 자소서로 두 번 돌지 않게 한다.
+    job = ai_jobs.enqueue(db, user.id, "interview_questions", {"letter_id": r.id},
+                          dedup_key=f"letter:{r.id}")
+    return {"status": "queued", "job_id": job.id}
+
+
+@app.get("/api/cover-letters/{letter_id}/interview-questions")
+def list_interview_questions(letter_id: int, db: Session = Depends(get_db),
+                             user: User = Depends(require_subscription)):
+    """이 자소서로 만든 면접 질문 묶음. 최근 것부터."""
+    r = _own_letter(db, user, letter_id)
+    content = _letter_content(r)
+    now_hash = ai_service.interview_letter_hash(content)
+    rows = (db.query(InterviewQuestionSet)
+            .filter(InterviewQuestionSet.cover_letter_id == r.id,
+                    InterviewQuestionSet.user_id == user.id)
+            .order_by(InterviewQuestionSet.created_at.desc(),
+                      InterviewQuestionSet.id.desc()).all())
+    return {"letter_chars": ai_service.interview_letter_chars(content),
+            "min_chars": ai_service.INTERVIEW_MIN_CHARS,
+            "total": ai_service.INTERVIEW_TOTAL,
+            "categories": [{"key": k, "label": v[0], "count": v[1]}
+                           for k, v in ai_service.INTERVIEW_CATEGORIES.items()],
+            "sets": [interview_set_out(s, now_hash) for s in rows]}
+
+
+def _own_interview_set(db: Session, user: User, set_id: int) -> InterviewQuestionSet:
+    s = db.get(InterviewQuestionSet, set_id)
+    if not s or s.user_id != user.id:
+        raise HTTPException(status_code=404, detail="면접 질문을 찾을 수 없습니다.")
+    return s
+
+
+@app.get("/api/interview-questions/{set_id}/download")
+def download_interview_questions(set_id: int, fmt: str = Query("pdf"),
+                                 db: Session = Depends(get_db),
+                                 user: User = Depends(require_student)):
+    # 이용권이 끝나도 본인이 받을 수 있다(2026-11-22, 자기소개서 내려받기와 같은 결정).
+    """면접 질문 묶음을 PDF·워드로 내려준다."""
+    if fmt not in interview_export.FORMATS:
+        raise HTTPException(status_code=400, detail="지원하지 않는 형식입니다.")
+    s = _own_interview_set(db, user, set_id)
+    out = interview_set_out(s)
+    media, ext = interview_export.FORMATS[fmt]
+    cats = {k: v[0] for k, v in ai_service.INTERVIEW_CATEGORIES.items()}
+    try:
+        data = interview_export.BUILDERS[fmt](user.name or "", out["letter_title"],
+                                              s.created_at, out["questions"], cats)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except Exception as exc:
+        print(f"[면접 질문 내보내기] {fmt} 실패: {exc!r}", flush=True)
+        raise HTTPException(status_code=500, detail="파일을 만들지 못했습니다.")
+
+    stem = resume_export.safe_filename(
+        f"면접질문_{out['letter_title']}_{user.name}" if user.name
+        else f"면접질문_{out['letter_title']}")
+    from urllib.parse import quote
+    disp = (f"attachment; filename=\"interview.{ext}\"; "
+            f"filename*=UTF-8''{quote(stem)}.{ext}")
+    write_audit(db, request=None, actor=user, action="interview_questions.download",
+                target_type="interview_question_set", target_id=s.id, detail=fmt)
+    return Response(content=data, media_type=media,
+                    headers={"Content-Disposition": disp})
+
+
+@app.delete("/api/interview-questions/{set_id}")
+def delete_interview_questions(set_id: int, db: Session = Depends(get_db),
+                               user: User = Depends(require_subscription)):
+    s = _own_interview_set(db, user, set_id)
+    db.delete(s)
+    db.commit()
+    return {"ok": True}
+
+
 # ── 뒤에서 실제로 일하는 함수들 ────────────────────────────
 # ai_jobs 가 이 함수를 부른다. 여기서 ai_jobs 를 부르면 서로 물고 물려
 # import 가 꼬이므로, 등록하는 방식으로 이어 둔다.
@@ -4972,6 +5461,32 @@ def _job_motive_questions(db: Session, user_id: int, payload: dict) -> dict:
         topic, records, user, job=ai.JOB_LABEL.get(job_key, ""))
 
 
+def _job_interview_questions(db: Session, user_id: int, payload: dict) -> dict:
+    user = db.get(User, user_id)
+    r = db.get(CoverLetter, int(payload.get("letter_id") or 0))
+    if not user or not r or r.user_id != user_id:
+        return {"ok": False, "error": "자기소개서를 찾을 수 없습니다."}
+    # 맡긴 뒤 고친 글이 있으면 지금 저장된 글로 만든다.
+    content = _letter_content(r)
+    if ai_service.interview_letter_chars(content) < ai_service.INTERVIEW_MIN_CHARS:
+        return {"ok": False, "error": "자기소개서 내용이 너무 짧습니다."}
+    result = ai_service.generate_interview_questions(
+        ai_service.interview_letter_items(content), user,
+        job=ai.JOB_LABEL.get(r.job_category or "", ""))
+    if not result.get("ok"):
+        return result
+    s = InterviewQuestionSet(
+        user_id=user_id, cover_letter_id=r.id, letter_title=(r.title or "")[:120],
+        letter_hash=ai_service.interview_letter_hash(content),
+        questions_json=json.dumps(result["questions"], ensure_ascii=False),
+        model_name=str(result.get("model") or "")[:80])
+    db.add(s)
+    db.commit()
+    db.refresh(s)
+    result["set_id"] = s.id
+    return result
+
+
 def _job_verify(db: Session, user_id: int, payload: dict) -> dict:
     user = db.get(User, user_id)
     if not user:
@@ -4980,122 +5495,6 @@ def _job_verify(db: Session, user_id: int, payload: dict) -> dict:
     if not exps:
         return {"ok": False, "error": "근거가 될 경험을 찾을 수 없습니다."}
     return ai_service.verify_essay(str(payload.get("draft") or ""), exps, user)
-
-
-def _job_subject_note(db: Session, user_id: int, payload: dict) -> dict:
-    """user_id 는 이 작업을 맡긴 교사다(글의 주인인 학생이 아니다).
-
-    작업이 실제로 도는 시점에 권한을 한 번 더 확인한다 — 요청을 받은
-    순간과 큐에서 처리되는 순간 사이에 담당이 바뀌었을 수도 있다.
-    """
-    teacher = db.get(User, user_id)
-    student_id = int(payload.get("student_id") or 0)
-    subject_id = int(payload.get("subject_id") or 0)
-    student = db.get(User, student_id)
-    if not teacher or not student:
-        return {"ok": False, "error": "계정을 찾을 수 없습니다."}
-    try:
-        assert_can_view_lesson(db, teacher, student, subject_id)
-    except HTTPException as exc:
-        return {"ok": False, "error": exc.detail}
-
-    records = _journal_records(db, payload.get("journal_ids") or [],
-                               student_id, "lesson", subject_id)
-    if not records:
-        return {"ok": False, "error": "이 과목의 수업일지가 없습니다."}
-
-    subj = db.get(SchoolSubject, subject_id)
-    result = ai_service.build_subject_note(records, subj.name if subj else "", student)
-    if not result.get("ok"):
-        return result
-
-    draft = StudentRecordAiDraft(
-        school_id=student.school_id, student_id=student_id, teacher_id=teacher.id,
-        type="subject_special_note", subject_id=subject_id,
-        content=result["draft"], ai_original=result["draft"],
-        source_journal_ids=json.dumps([r["journal_id"] for r in records]),
-        source_kind="journal",
-        status="draft", model_name=result.get("model", ""),
-    )
-    db.add(draft)
-    db.commit()
-    db.refresh(draft)
-    result["draft_id"] = draft.id
-    return result
-
-
-def _job_observation_subject_note(db: Session, user_id: int, payload: dict) -> dict:
-    """user_id 는 관찰 기록을 쓴 그 교사 본인이다 — 관찰 기록은 애초에
-    작성자만의 것이라, /ai-special-note 처럼 '이 교사가 이 과목을
-    담당하는가'만 확인하면 되고 다른 교사 것이 섞일 걱정은 구조적으로 없다.
-    """
-    teacher = db.get(User, user_id)
-    student_id = int(payload.get("student_id") or 0)
-    subject_id = int(payload.get("subject_id") or 0)
-    student = db.get(User, student_id)
-    if not teacher or not student:
-        return {"ok": False, "error": "계정을 찾을 수 없습니다."}
-    try:
-        assert_can_view_lesson(db, teacher, student, subject_id)
-    except HTTPException as exc:
-        return {"ok": False, "error": exc.detail}
-
-    records = _observation_records(db, payload.get("observation_ids") or [],
-                                   teacher.id, student_id, subject_id)
-    if not records:
-        return {"ok": False, "error": "이 과목의 관찰 기록이 없습니다."}
-
-    subj = db.get(SchoolSubject, subject_id)
-    result = ai_service.build_subject_note(records, subj.name if subj else "", student)
-    if not result.get("ok"):
-        return result
-
-    draft = StudentRecordAiDraft(
-        school_id=student.school_id, student_id=student_id, teacher_id=teacher.id,
-        type="subject_special_note", subject_id=subject_id,
-        content=result["draft"], ai_original=result["draft"],
-        source_journal_ids=json.dumps([r["observation_id"] for r in records]),
-        source_kind="observation",
-        status="draft", model_name=result.get("model", ""),
-    )
-    db.add(draft)
-    db.commit()
-    db.refresh(draft)
-    result["draft_id"] = draft.id
-    return result
-
-
-def _job_behavior_note(db: Session, user_id: int, payload: dict) -> dict:
-    teacher = db.get(User, user_id)
-    student_id = int(payload.get("student_id") or 0)
-    student = db.get(User, student_id)
-    if not teacher or not student:
-        return {"ok": False, "error": "계정을 찾을 수 없습니다."}
-    try:
-        assert_is_homeroom(db, teacher, student)
-    except HTTPException as exc:
-        return {"ok": False, "error": exc.detail}
-
-    records = _journal_records(db, payload.get("journal_ids") or [], student_id, "diary")
-    if not records:
-        return {"ok": False, "error": "학교생활일지가 없습니다."}
-
-    result = ai_service.build_behavior_note(records, student)
-    if not result.get("ok"):
-        return result
-
-    draft = StudentRecordAiDraft(
-        school_id=student.school_id, student_id=student_id, teacher_id=teacher.id,
-        type="behavioral_characteristics", subject_id=None,
-        content=result["draft"], ai_original=result["draft"],
-        source_journal_ids=json.dumps([r["journal_id"] for r in records]),
-        status="draft", model_name=result.get("model", ""),
-    )
-    db.add(draft)
-    db.commit()
-    db.refresh(draft)
-    result["draft_id"] = draft.id
-    return result
 
 
 def _all_journal_texts(db: Session, student_id: int) -> List[dict]:
@@ -5281,9 +5680,7 @@ ai_jobs.register("analyze", _job_analyze)
 ai_jobs.register("generate", _job_generate)
 ai_jobs.register("motive_questions", _job_motive_questions)
 ai_jobs.register("verify", _job_verify)
-ai_jobs.register("subject_note", _job_subject_note)
-ai_jobs.register("observation_subject_note", _job_observation_subject_note)
-ai_jobs.register("behavior_note", _job_behavior_note)
+ai_jobs.register("interview_questions", _job_interview_questions)
 ai_jobs.register("theme_recommend", _job_theme_recommend)
 ai_jobs.register("portfolio_generate", _job_portfolio_generate)
 ai_jobs.register("experience_extract", _job_experience_extract)
@@ -5469,12 +5866,31 @@ def admin_trial_users(status: str = "", q: str = "", start: str = "", end: str =
             "last_day": t["last_day"], "days_left": t["days_left"],
             "status": st, "status_label": TRIAL_STATE_LABEL[st],
             "converted_at": t["converted_at"],
+            # 이용권 마지막 날(2026-11-22) — 무료 체험 기간만 보이면 이용권이 줄어든 것처럼 보여서 같이 보여 준다
+            **_admin_pass_days(db, u, now),
             "journals": db.query(func.count(JournalEntry.id)).filter(JournalEntry.user_id == u.id).scalar() or 0,
             "cover_letters": db.query(func.count(CoverLetter.id)).filter(CoverLetter.user_id == u.id).scalar() or 0,
         })
         if len(out) >= 200:
             break
     return out
+
+
+def _admin_pass_days(db: Session, u: User, now: datetime) -> dict:
+    """관리자 무료 체험 목록용 이용권 마지막 날(한국 날짜). 없거나 끝났으면 ''."""
+    def last(end):
+        return kst_date(end - timedelta(microseconds=1)).isoformat()
+
+    sub = db.query(Subscription).filter(Subscription.user_id == u.id).first()
+    personal = last(sub.expires_at) if sub and sub.expires_at and sub.expires_at > now else ""
+    school = ""
+    if u.school_id:
+        seat = school_seat(db, u.school_id, "essay")
+        if seat and seat.expires_at and seat.expires_at > now and db.query(SeatHolder.id).filter(
+                SeatHolder.school_id == u.school_id, SeatHolder.user_id == u.id,
+                SeatHolder.product == "essay").first():
+            school = last(seat.expires_at)
+    return {"personal_last_day": personal, "school_last_day": school}
 
 
 class TrialEditIn(BaseModel):
@@ -5947,6 +6363,8 @@ def resolve_unmatched(item_id: int, payload: ResolveIn, request: Request,
 def admin_get_settings(db: Session = Depends(get_db), user: User = Depends(require_admin)):
     return {
         "subscription_price": subscription_price(db),
+        # 개인 이용권(1·2·3년 이용권) 가격
+        **{f"personal_price_{m}": personal_price(db, m) for m in PERSONAL_PLAN_MONTHS},
         # 학교 이용권 단가. 지금은 이쪽이 본 요금이다.
         "seat_price": seat_price(db),
         "seat_discount_enabled": "on" if discount_on(db) else "off",
@@ -5973,7 +6391,16 @@ def admin_set_settings(payload: dict, request: Request, db: Session = Depends(ge
     allowed = {"subscription_price", "bank_name", "bank_account", "bank_holder",
                "payment_note", "payment_method", "bank_accounts", "deposit_auto_approve",
                "seat_price", "seat_discount_enabled", "seat_discount_tiers",
-               "free_trial_enabled", "free_trial_months"}
+               "free_trial_enabled", "free_trial_months",
+               *(f"personal_price_{m}" for m in PERSONAL_PLAN_MONTHS)}
+    for m in PERSONAL_PLAN_MONTHS:
+        k = f"personal_price_{m}"
+        if k in payload:
+            v = str(payload[k]).strip()
+            if not v.isdigit() or not 1000 <= int(v) <= 10_000_000:
+                raise HTTPException(status_code=400,
+                                    detail=f"{personal_plan_label(m)} 가격은 1,000원 이상 숫자로 적어 주세요.")
+            payload[k] = str(int(v))
     if "free_trial_enabled" in payload and payload["free_trial_enabled"] not in ("on", "off"):
         raise HTTPException(status_code=400, detail="첫 달 무료는 on/off 로만 정할 수 있습니다.")
     if "free_trial_months" in payload:
@@ -6144,16 +6571,56 @@ def health(db: Session = Depends(get_db)):
 #   카드: 토스 승인 API 가 성공해야 붙는다(금액은 서버가 정한 값과 대조).
 #   무통장: 관리자가 입금을 확인하고 승인해야 붙는다.
 
-PERSONAL_PLAN_MONTHS = (1, 6, 12)
+# 학년에 맞춘 '졸업까지 이용권'(2026-11-21 대표님 결정). 예전 1·6·12개월(월 단가 × 개월)을 대신한다.
+# (개월, 기본 가격(부가세 포함), 이름, 대상 학년). 가격은 관리자 설정 personal_price_<개월> 로 바꿀 수 있다.
+# 예전 주문(1·6개월)은 표에 없어도 personal_days 로 기간·환불을 그대로 계산한다.
+PERSONAL_PLANS = (
+    (12, 39000, "1년 이용권", 3),
+    (24, 69000, "2년 이용권", 2),
+    (36, 89000, "3년 이용권", 1),
+)
+PERSONAL_PLAN_MONTHS = tuple(p[0] for p in PERSONAL_PLANS)
+
+
+def personal_price(db: Session, months: int) -> int:
+    default = next((p[1] for p in PERSONAL_PLANS if p[0] == months), 0)
+    row = db.query(Setting).filter(Setting.key == f"personal_price_{months}").first()
+    if row and str(row.value).isdigit() and int(row.value) > 0:
+        return int(row.value)
+    return default
+
+
+def personal_plan_label(months: int) -> str:
+    return f"{months // 12}년 이용권" if months >= 12 and months % 12 == 0 else f"{months}개월"
 
 
 def personal_plans(db: Session) -> List[dict]:
-    price = subscription_price(db)
-    return [{"months": m, "amount": price * m, "label": f"{m}개월"} for m in PERSONAL_PLAN_MONTHS]
+    out = []
+    for months, _default, label, grade in PERSONAL_PLANS:
+        amount = personal_price(db, months)
+        years = months // 12
+        out.append({"months": months, "years": years, "amount": amount, "label": label,
+                    "grade": grade, "target": f"{grade}학년",
+                    "per_year": amount // years})
+    return out
+
+
+def personal_recommended_months(user: User) -> Optional[int]:
+    """학년에 맞는 이용권(1학년 3년 이용권, 2학년 2년 이용권, 3학년 1년 이용권). 학년을 모르면 None."""
+    g = user.grade
+    return next((p[0] for p in PERSONAL_PLANS if p[3] == g), None)
 
 
 def personal_days(months: int) -> int:
-    return SEAT_DAYS_PER_YEAR if months >= 12 else 30 * max(1, months)
+    # 1년 = 365일. 2년 이용권 730일, 3년 이용권 1095일. 예전 1·6개월 주문은 30일 × 개월.
+    return SEAT_DAYS_PER_YEAR * (months // 12) if months >= 12 else 30 * max(1, months)
+
+
+@app.get("/api/personal/plans")
+def public_personal_plans(db: Session = Depends(get_db)):
+    """서비스 금액 화면(로그인 없이 열림)이 쓰는 개인 이용권 가격표."""
+    return {"plans": personal_plans(db), "trial_enabled": trial_enabled(db),
+            "trial_months": trial_months(db)}
 
 
 def personal_active(db: Session, user: User) -> bool:
@@ -6279,6 +6746,20 @@ def trial_state(db: Session, user: User, now: Optional[datetime] = None) -> str:
     return "none"
 
 
+TRIAL_NOTICE_STAGES = (7, 3, 1)   # 무료 끝나기 일주일·3일·하루 전
+
+
+def notice_stage(state: str, days_left: Optional[int]):
+    if state == "trial_ended":
+        return "ended"
+    if state != "trial" or days_left is None:
+        return None
+    for stage in sorted(TRIAL_NOTICE_STAGES):
+        if days_left <= stage:
+            return stage
+    return None
+
+
 TRIAL_STATE_LABEL = {"trial": "무료 이용 중", "trial_ended": "무료 이용 종료",
                      "paid": "유료(개인 이용권)", "school": "학교 이용권", "none": "무료 대상 아님"}
 
@@ -6303,6 +6784,9 @@ def trial_status(db: Session, user: User) -> dict:
         "last_day": (kst_date(end) - timedelta(days=1)).isoformat() if end else None,
         "days_left": days_left,
         "notice": bool(days_left is not None and days_left <= TRIAL_NOTICE_DAYS and st == "trial"),
+        # 유료 전환 창·푸시를 띄울 단계(2026-11-22 대표님 요청 — 일주일·3일·하루 전, 끝난 뒤).
+        # 7 = 남은 날 4~7일, 3 = 2~3일, 1 = 마지막 날, "ended" = 끝남. 화면은 단계마다 한 번 띄운다.
+        "notice_stage": notice_stage(st, days_left),
         "converted": paid_at is not None,
         "converted_at": paid_at,
         "enabled": trial_enabled(db),
@@ -6388,11 +6872,23 @@ def personal_order_out(db: Session, o: SubscriptionOrder) -> dict:
         "bank": (find_bank(db, o.bank_key) or bank_info(db)) if o.pay_method == "bank" else None,
         "payment_note": bank_info(db).get("payment_note", "") if o.pay_method == "bank" else "",
         "receipt_url": o.receipt_url or "",
+        "label": personal_plan_label(o.months),
+        "applicant_name": o.applicant_name or "", "applicant_phone": o.applicant_phone or "",
+        "contact_phone": SERVICE_CONTACT_PHONE,
         "created_at": o.created_at, "due_at": o.due_at, "paid_at": o.paid_at,
         "refunded_at": o.refunded_at, "refund_amount": o.refund_amount or 0,
         "note": o.note or "",
         "can_cancel": o.status == OrderStatus.pending,
     }
+
+
+def _mail_receipt(db: Session, o: SubscriptionOrder) -> None:
+    """이용권이 붙은 개인 주문의 결제 영수증 메일(2026-11-22). 실패해도 결제는 그대로."""
+    try:
+        from . import receipt_mail
+        receipt_mail.send_receipt(db, o)
+    except Exception as exc:  # noqa: BLE001
+        print(f"[결제 영수증 메일] {exc!r}", flush=True)
 
 
 def grant_personal(db: Session, o: SubscriptionOrder) -> Subscription:
@@ -6416,6 +6912,20 @@ def grant_personal(db: Session, o: SubscriptionOrder) -> Subscription:
     return sub
 
 
+# 입금 안내 창에 같이 보여 주는 회사 전화번호(입금·이용권 문의)
+SERVICE_CONTACT_PHONE = os.getenv("DIARY_CONTACT_PHONE", "070-7867-7970")
+
+
+def clean_applicant_phone(raw: str) -> str:
+    """전화번호를 010-1234-5678 꼴로. 숫자가 9~11자리가 아니면 빈 값."""
+    d = re.sub(r"\D", "", raw or "")
+    if not (9 <= len(d) <= 11) or not d.startswith("0"):
+        return ""
+    if d.startswith("02"):
+        return f"02-{d[2:-4]}-{d[-4:]}"
+    return f"{d[:3]}-{d[3:-4]}-{d[-4:]}"
+
+
 class PersonalOrderIn(BaseModel):
     months: int
     method: str = Field(pattern="^(card|bank)$")
@@ -6423,6 +6933,9 @@ class PersonalOrderIn(BaseModel):
     # 미성년자 결제 보호(민법 제5조): 보호자 동의와 연락처
     minor_consent: bool = False
     guardian_contact: str = Field(default="", max_length=120)
+    # 유료 신청서: 신청자 이름·전화번호(입금 확인 연락용, 2026-11-21)
+    applicant_name: str = Field(default="", max_length=40)
+    applicant_phone: str = Field(default="", max_length=20)
 
 
 @app.post("/api/personal/orders")
@@ -6434,6 +6947,16 @@ def create_personal_order(payload: PersonalOrderIn, request: Request,
     if not payload.minor_consent or not payload.guardian_contact.strip():
         raise HTTPException(status_code=400,
                             detail="보호자(법정대리인) 동의와 보호자 연락처가 필요합니다.")
+    # 보호자 연락처는 전화번호만 받는다(이메일 X, 2026-11-21 대표님 요청)
+    guardian_phone = clean_applicant_phone(payload.guardian_contact)
+    if not guardian_phone:
+        raise HTTPException(status_code=400, detail="보호자 연락처는 전화번호로 적어주세요. (예: 010-0000-0000)")
+    applicant_name = payload.applicant_name.strip()[:40]
+    applicant_phone = clean_applicant_phone(payload.applicant_phone)
+    if not applicant_name:
+        raise HTTPException(status_code=400, detail="신청자 이름을 적어주세요.")
+    if not applicant_phone:
+        raise HTTPException(status_code=400, detail="전화번호를 010-0000-0000 처럼 적어주세요.")
     if payload.method == "card" and not use_toss(db):
         raise HTTPException(status_code=400, detail="지금은 카드 결제를 받지 않습니다. 계좌 입금을 골라주세요.")
     if payload.method == "bank" and not bank_ready(db):
@@ -6453,10 +6976,11 @@ def create_personal_order(payload: PersonalOrderIn, request: Request,
 
     o = SubscriptionOrder(
         user_id=user.id, user_email=user.email or "", months=payload.months,
-        amount=subscription_price(db) * payload.months, status=OrderStatus.pending,
+        amount=personal_price(db, payload.months), status=OrderStatus.pending,
         pay_method=payload.method,
         order_uid=f"DIARY-{secrets.token_hex(8)}",
-        minor_consent=True, guardian_contact=payload.guardian_contact.strip()[:120],
+        minor_consent=True, guardian_contact=guardian_phone,
+        applicant_name=applicant_name, applicant_phone=applicant_phone,
         created_at=now,
     )
     if payload.method == "bank":
@@ -6468,11 +6992,11 @@ def create_personal_order(payload: PersonalOrderIn, request: Request,
     db.commit()
     db.refresh(o)
     write_audit(db, request, user, action="personal.order_create", target_type="subscription_order",
-                target_id=o.id, detail=f"{o.months}개월 {o.amount}원 {o.pay_method}")
+                target_id=o.id, detail=f"{personal_plan_label(o.months)} {o.amount}원 {o.pay_method}")
     out = personal_order_out(db, o)
     if payload.method == "card":
         out["toss"] = {"client_key": toss.client_key(), "order_id": o.order_uid,
-                       "amount": o.amount, "order_name": f"기록해 자기소개서 이용권 {o.months}개월",
+                       "amount": o.amount, "order_name": f"기록해 {personal_plan_label(o.months)}",
                        "customer_name": user.name or "", "customer_email": user.email or ""}
     return out
 
@@ -6523,6 +7047,7 @@ def confirm_personal_card(payload: CardConfirmIn, request: Request,
     db.commit()
     write_audit(db, request, user, action="personal.card_paid", target_type="subscription_order",
                 target_id=o.id, detail=f"{o.months}개월 {o.amount}원")
+    _mail_receipt(db, o)
     return {"ok": True, "already": False, "order": personal_order_out(db, o),
             "subscription": my_subscription(db, user)}
 
@@ -6569,6 +7094,71 @@ def cancel_personal_order(order_id: int, request: Request, db: Session = Depends
 # ── 관리자: 개인 주문 ──────────────────────────────────────
 
 
+# ── 결제 링크(로그인 없이 그 계정의 결제 화면만, 2026-11-22 '방법 2') ─────────
+# 안내 메일의 '이용권 결제하기' 단추가 /pay/<토큰> 으로 연다. 로그인 대신 토큰으로
+# 학생을 찾고, 결제에 필요한 것(이용권 상태·주문 만들기·카드 승인·입금 신청 취소)만 연다.
+
+
+def _pay_link_user(db: Session, token: str) -> User:
+    from .auth import pay_link_user_id
+
+    uid = pay_link_user_id(token)
+    u = db.get(User, uid) if uid else None
+    # 401 이 아니라 410 — 웹이 로그인 풀림으로 착각하지 않게
+    if not u or u.role != Role.student or not u.is_active:
+        raise HTTPException(status_code=410, detail=(
+            "결제 링크가 만료되었거나 올바르지 않습니다. 기록해에 로그인해 '유료 신청'에서 결제해 주세요."))
+    return u
+
+
+def _mask_name(name: str) -> str:
+    n = (name or "").strip()
+    if len(n) <= 1:
+        return n
+    if len(n) == 2:
+        return n[0] + "*"
+    return n[0] + "*" * (len(n) - 2) + n[-1]
+
+
+@app.get("/api/pay-link/{token}")
+def pay_link_info(token: str, db: Session = Depends(get_db)):
+    u = _pay_link_user(db, token)
+    from . import trial_mail
+
+    out = my_subscription(db, u)
+    out["who"] = {"name": _mask_name(u.name or ""), "email": trial_mail.mask_email(u.email or "")}
+    return out
+
+
+@app.get("/api/pay-link/{token}/orders")
+def pay_link_orders(token: str, db: Session = Depends(get_db)):
+    return my_personal_orders(db, _pay_link_user(db, token))
+
+
+@app.post("/api/pay-link/{token}/orders")
+def pay_link_create_order(token: str, payload: PersonalOrderIn, request: Request,
+                          db: Session = Depends(get_db)):
+    u = _pay_link_user(db, token)
+    if has_school_code(u):
+        raise HTTPException(status_code=400, detail="학교 코드로 이용권을 받은 계정은 학교에 문의해 주세요.")
+    return create_personal_order(payload, request, db, u)
+
+
+@app.post("/api/pay-link/{token}/orders/confirm")
+def pay_link_confirm(token: str, payload: CardConfirmIn, request: Request, db: Session = Depends(get_db)):
+    return confirm_personal_card(payload, request, db, _pay_link_user(db, token))
+
+
+@app.post("/api/pay-link/{token}/orders/{order_id}/fail")
+def pay_link_fail(token: str, order_id: str, db: Session = Depends(get_db)):
+    return fail_personal_card(order_id, db, _pay_link_user(db, token))
+
+
+@app.post("/api/pay-link/{token}/orders/{order_id}/cancel")
+def pay_link_cancel(token: str, order_id: int, request: Request, db: Session = Depends(get_db)):
+    return cancel_personal_order(order_id, request, db, _pay_link_user(db, token))
+
+
 @app.get("/api/admin/personal-orders")
 def admin_personal_orders(status: str = "", db: Session = Depends(get_db),
                           user: User = Depends(require_admin)):
@@ -6602,6 +7192,7 @@ def admin_approve_personal(order_id: int, request: Request, db: Session = Depend
     write_audit(db, request, user, action="personal.order_approve",
                 target_type="subscription_order", target_id=o.id,
                 detail=f"{o.user_email} {o.months}개월 {o.amount}원")
+    _mail_receipt(db, o)
     return {"ok": True, "expires_at": sub.expires_at, "message": "입금을 확인하고 이용권을 붙였습니다."}
 
 
@@ -6620,6 +7211,76 @@ def admin_reject_personal(order_id: int, payload: dict, request: Request,
     write_audit(db, request, user, action="personal.order_reject",
                 target_type="subscription_order", target_id=o.id, detail=o.note)
     return {"ok": True, "message": "주문을 반려했습니다."}
+
+
+def personal_order_periods(db: Session, user_id: int) -> dict:
+    """결제가 끝난 개인 주문마다 실제로 쓰는 기간(시작·끝). grant_personal 처럼 앞 주문이
+    남아 있으면 그 뒤에 이어 붙인다. 환불된 주문은 기간에서 빠진다."""
+    rows = (db.query(SubscriptionOrder)
+            .filter(SubscriptionOrder.user_id == user_id,
+                    SubscriptionOrder.order_uid.like("DIARY-%"),
+                    SubscriptionOrder.paid_at.isnot(None))
+            .order_by(SubscriptionOrder.paid_at, SubscriptionOrder.id).all())
+    out, end = {}, None
+    for o in rows:
+        if o.status != OrderStatus.approved and not o.refunded_at:
+            continue
+        start = max(o.paid_at, end) if end else o.paid_at
+        stop = start + timedelta(days=personal_days(o.months))
+        out[o.id] = (start, stop)
+        if not o.refunded_at:
+            end = stop
+    return out
+
+
+def personal_refund_quote(db: Session, o: SubscriptionOrder, now: datetime | None = None) -> dict:
+    """환불 규정 제13조에 따른 환불 금액 계산.
+    ② 결제 7일 이내 + 그 뒤로 자기소개서를 한 번도 쓰지 않음 → 전액
+    ③ 그 밖 → 결제금액 × (남은 일수 ÷ 전체 이용일수), 원 단위 미만 버림
+    ④ 보호자 동의 없는 미성년자 결제 취소(전액)는 사람이 판단한다 — 여기서는 계산하지 않는다."""
+    now = now or datetime.utcnow()
+    total = personal_days(o.months)
+    start, stop = personal_order_periods(db, o.user_id).get(
+        o.id, (o.paid_at, o.paid_at + timedelta(days=total)))
+    written = db.query(CoverLetter.id).filter(
+        CoverLetter.user_id == o.user_id,
+        or_(CoverLetter.created_at >= o.paid_at, CoverLetter.updated_at >= o.paid_at)).first() is not None
+    within = now - o.paid_at <= timedelta(days=REFUND_WITHDRAW_DAYS)
+    if now <= start:
+        used = 0
+    else:
+        # 이용한 날은 시작한 날을 하루로 센다(하루라도 썼으면 그 날은 이용분).
+        used = min(total, (now - start).days + 1)
+    remaining = total - used
+    if within and not written:
+        return {"amount": o.amount, "rule": "withdraw", "total_days": total, "used_days": used,
+                "remaining_days": remaining, "written": False, "within_withdraw": True,
+                "period_start": start, "period_end": stop,
+                "basis": f"결제 {REFUND_WITHDRAW_DAYS}일 이내이고 그 뒤로 자기소개서를 쓰지 않아 "
+                         "전액 환불(제13조 ②)"}
+    amount = o.amount * remaining // total
+    why = []
+    if not within:
+        why.append(f"결제 {REFUND_WITHDRAW_DAYS}일이 지남")
+    if written:
+        why.append("결제 뒤 자기소개서를 씀")
+    return {"amount": amount, "rule": "prorate", "total_days": total, "used_days": used,
+            "remaining_days": remaining, "written": written, "within_withdraw": within,
+            "period_start": start, "period_end": stop,
+            "basis": f"{', '.join(why)} → {o.amount:,}원 × 남은 {remaining}일 ÷ {total}일 "
+                     f"= {amount:,}원(제13조 ③)"}
+
+
+@app.get("/api/admin/personal-orders/{order_id}/refund-quote")
+def admin_refund_quote(order_id: int, db: Session = Depends(get_db),
+                       user: User = Depends(require_admin)):
+    """환불 금액 제안. 실제 환불은 담당자가 금액을 확인하고 /refund 로 한다."""
+    o = db.get(SubscriptionOrder, order_id)
+    if not o or not (o.order_uid or "").startswith("DIARY-"):
+        raise HTTPException(status_code=404, detail="주문을 찾을 수 없습니다.")
+    if o.status != OrderStatus.approved or o.refunded_at or not o.paid_at:
+        raise HTTPException(status_code=400, detail="결제가 끝난 주문만 환불할 수 있습니다.")
+    return personal_refund_quote(db, o)
 
 
 @app.post("/api/admin/personal-orders/{order_id}/refund")
@@ -6644,6 +7305,8 @@ def admin_refund_personal(order_id: int, payload: dict, request: Request,
         if not ok:
             raise HTTPException(status_code=502, detail=f"카드 취소에 실패했습니다. {err}")
     now = datetime.utcnow()
+    # 이 주문이 차지한 실제 기간(앞 주문 뒤에 이어 붙었으면 그 자리). 환불 표시 전에 구해야 한다.
+    period = personal_order_periods(db, o.user_id).get(o.id)
     o.refunded_at = now
     o.refund_amount = amount
     o.refund_reason = reason
@@ -6651,7 +7314,14 @@ def admin_refund_personal(order_id: int, payload: dict, request: Request,
     o.handled_at = now
     sub = db.query(Subscription).filter(Subscription.user_id == o.user_id).first()
     if sub:
-        sub.expires_at = max(now, sub.expires_at - timedelta(days=personal_days(o.months)))
+        # 이 주문 기간 가운데 아직 쓰지 않은 부분만 뺀다. 예전엔 주문 전체 일수를 빼서
+        # 이미 쓴 날만큼 뒤에 이어 붙은 다른 주문 기간까지 사라졌다(환불 규정 제13조 ⑥, 2026-11-26).
+        if period:
+            start, stop = period
+            cut = max(timedelta(0), stop - max(now, start))
+        else:
+            cut = timedelta(days=personal_days(o.months))
+        sub.expires_at = max(now, sub.expires_at - cut)
     db.commit()
     write_audit(db, request, user, action="personal.order_refund",
                 target_type="subscription_order", target_id=o.id, detail=f"{amount}원 {reason}")
@@ -6660,3 +7330,33 @@ def admin_refund_personal(order_id: int, payload: dict, request: Request,
 # 기록해 공지사항 · 학교 계정 공지 알림 메일 (UDJ 공지와 별개)
 from . import notices as _notices  # noqa: E402
 app.include_router(_notices.router)
+
+# 선생님·학교 → 개발사 건의·문의 (2026-11-21)
+from . import inquiries as _inquiries  # noqa: E402
+app.include_router(_inquiries.router)
+
+# AI 사용 도우미 · 일지 칸 작성 안내/도움 (2026-10-24)
+from . import help_assistant as _help_assistant  # noqa: E402
+app.include_router(_help_assistant.router)
+# AI 회고 도우미 — 오늘 돌아보기·일지로 정리·이번 주 돌아보기 (2026-10-27)
+from . import help_reflect as _help_reflect  # noqa: E402
+app.include_router(_help_reflect.router)
+# 하루 일기 — 그날 일지를 일기처럼 · 지난 일기 · 핵심 사건 타임라인 (2026-10-31)
+from . import daily_diary as _daily_diary  # noqa: E402
+app.include_router(_daily_diary.router)
+# 기록해 영상 — 무료(누구나)·유료(이용권 구매자) (2026-10-31)
+from . import diary_videos as _diary_videos  # noqa: E402
+app.include_router(_diary_videos.router)
+# 일지 활용 동의 — 동의서를 낸 학생의 일지만 가려서 내려받기 (2026-11-12)
+from . import journal_consent as _journal_consent  # noqa: E402
+app.include_router(_journal_consent.router)
+# 내 기록 내려받기 — 학생 본인 일지·하루 일기 한 파일로, 이용권 없이도 자소서 목록 (2026-11-22)
+from . import my_records as _my_records  # noqa: E402
+app.include_router(_my_records.router)
+# 앱 푸시 토큰(무료 체험 종료 알림, 2026-11-22)
+from . import push_routes as _push_routes  # noqa: E402
+app.include_router(_push_routes.router)
+# 전국·지역 익명 게시판(학생) · 운영자 관리 (2026-11-23)
+from . import community as _community  # noqa: E402
+app.include_router(_community.router)
+app.include_router(_community.admin_router)

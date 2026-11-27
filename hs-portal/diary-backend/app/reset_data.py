@@ -14,7 +14,7 @@ import sys
 
 from .database import Base, SessionLocal, engine
 from .models import (
-    AuditLog, CoverLetter, JournalEntry, SchoolSeat, SchoolSubject, SeatCode,
+    AuditLog, CoverLetter, InterviewQuestionSet, JournalEntry, SchoolSeat, SchoolSubject, SeatCode,
     SeatHolder, SeatOrder, Setting, Subscription, SubscriptionOrder,
     UnmatchedDeposit, User,
 )
@@ -71,6 +71,7 @@ def main() -> int:
 
         elif args.scope == "diary_all":
             wipe(db, JournalEntry, "일지·일기")
+            wipe(db, InterviewQuestionSet, "면접 질문")
             wipe(db, CoverLetter, "자기소개서")
             wipe_seats(db)
             wipe(db, SchoolSubject, "과목 목록")

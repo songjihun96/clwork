@@ -56,6 +56,10 @@ def channel() -> str:
     ch = (os.getenv("VERIFY_CHANNEL", "") or "").strip().lower()
     if ch in ("sms", "email"):
         return ch
+    # 문자 업체를 정해 둔 서버(SMS_PROVIDER=sens 등)는 설정 값이 빠져도 메일로 내려가지 않는다(2026-11-18).
+    # 내려가면 남의 번호로도 '메일 인증'만으로 가입할 수 있게 된다. 빠지면 발송이 실패하고 로그에 남는다.
+    if provider() != "none":
+        return "sms"
     return "sms" if is_ready() else "email"
 
 

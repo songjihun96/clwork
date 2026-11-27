@@ -7,6 +7,8 @@ import secrets
 from datetime import date, datetime, timedelta
 from typing import List, Optional
 
+from pydantic import BaseModel
+
 from fastapi import (BackgroundTasks, Depends, FastAPI, File, Form, HTTPException,
                      Query, Request, UploadFile)
 from fastapi.middleware.cors import CORSMiddleware
@@ -17,6 +19,8 @@ from sqlalchemy.orm import Session, selectinload
 
 from . import schemas
 from .auth import (
+    blocked_message,
+    suspended_now,
     create_access_token,
     get_current_user,
     get_current_user_optional,
@@ -30,6 +34,7 @@ from . import quiz as quiz_logic
 from . import geo
 from . import mailer
 from . import sms
+from . import ratelimit
 from . import toss
 from . import spellcheck
 from . import dept_fields as dept_fields_mod
@@ -59,6 +64,7 @@ from .models import (
     ORDER_STATUS_LABEL,
     OrderStatus,
     PasswordReset,
+    EmailChange,
     Plan,
     PlanGrant,
     PlanOrder,
@@ -189,6 +195,9 @@ def _ensure_columns() -> None:
             "guardian_consent_at": ts_type,
             "class_name": "VARCHAR(40) DEFAULT ''",
             "must_change_password": bool_default,
+            # 운영자 기간 정지(2026-11-24)
+            "suspended_until": ts_type,
+            "suspend_reason": "VARCHAR(200) DEFAULT ''",
         },
         "admission_events": {
             "kind": "VARCHAR(20) DEFAULT 'admission'",
@@ -228,6 +237,23 @@ def _ensure_columns() -> None:
         "service_applications": {
             "user_id": "INTEGER",
         },
+        # 2026-10 대학 정보·진학 통계(universities.py). 예전 진학 행은 대학 마스터와
+        # 연결되지 않은 채(NULL) 그대로 집계된다. 관리자 보류는 기본 '보류 아님'.
+        "admission_records": {
+            "university_id": "INTEGER REFERENCES universities(id)",
+        },
+        # 2026-10-17 공시 지표 API 연결 — 학교별 호출·진행 표시(이미 만들어진 표에 칸을 보탠다)
+        "metric_sources": {
+            "per_school": "BOOLEAN NOT NULL DEFAULT TRUE" if is_pg else "BOOLEAN NOT NULL DEFAULT 1",
+            "started_at": ts_type,
+            "progress_done": "INTEGER NOT NULL DEFAULT 0",
+            "progress_total": "INTEGER NOT NULL DEFAULT 0",
+        },
+        "admission_settings": {
+            "admin_hold": "BOOLEAN NOT NULL DEFAULT FALSE" if is_pg else "BOOLEAN NOT NULL DEFAULT 0",
+            "admin_hold_reason": "VARCHAR(300) DEFAULT ''",
+            "admin_reviewed_at": ts_type,
+        },
         # 브라우저로 전화를 받는 기능을 넣으며 늘어난 컬럼.
         "cs_counselor_profiles": {
             "sip_uri": "VARCHAR(200) DEFAULT ''",
@@ -249,6 +275,18 @@ def _ensure_columns() -> None:
 
 
 _ensure_columns()
+
+
+def _ensure_indexes() -> None:
+    """이미 있던 표에 새로 단 칸의 색인(create_all 은 기존 표 색인을 만들지 않는다)."""
+    try:
+        from .migrate_2026_10_universities import ensure_indexes
+        ensure_indexes()
+    except Exception as exc:  # 색인이 없어도 서비스는 동작한다
+        print(f"[warn] 색인 보강 실패: {exc}")
+
+
+_ensure_indexes()
 
 
 # ── 관리자 활동 기록 ───────────────────────────────────────────
@@ -377,12 +415,16 @@ BANK_DEFAULTS = {
 # **메뉴만 감춘다.** 주소를 직접 치면 열린다 — 유료 서비스 신청처럼 그 안에
 # 이미 걸어 둔 길이 있을 수 있어서, 여기서 통째로 막으면 그 링크까지 죽는다.
 # 서버가 실제로 막아야 하는 것(숏츠 영상)은 그쪽에 따로 잠금이 있다.
-NAV_KEYS = ("search", "events", "special", "interviews", "quiz", "notices")
+NAV_KEYS = ("search", "events", "special", "interviews", "quiz", "notices", "universities")
 NAV_LABEL = {
     "search": "학교 검색", "events": "학교 일정",
     "special": "온라인 직업계고 설명회", "interviews": "학교 인터뷰",
     "quiz": "진로 테스트", "notices": "공지사항",
+    "universities": "대학 정보(학생)",
 }
+# 새로 넣는 메뉴 중 처음엔 내려 둘 것. 관리자가 켜기 전까지 감춘다
+# (대학 정보는 순위·자료 검토가 끝날 때까지 학생에게 열지 않기로 했다, 2026-11-12).
+NAV_DEFAULT_OFF = {"universities"}
 
 
 def get_nav(db: Session) -> dict:
@@ -391,7 +433,8 @@ def get_nav(db: Session) -> dict:
     saved = {r.key.replace("nav_", "", 1): r.value for r in rows}
     # 설정한 적이 없으면 켜진 것으로 본다 — 지금까지 보이던 메뉴가 이 기능을
     # 넣었다는 이유만으로 사라지면 안 된다.
-    return {k: saved.get(k, "true") != "false" for k in NAV_KEYS}
+    return {k: saved.get(k, "false" if k in NAV_DEFAULT_OFF else "true") != "false"
+            for k in NAV_KEYS}
 
 
 def set_nav(db: Session, data: dict) -> None:
@@ -655,6 +698,10 @@ app.include_router(_career_chat.router)
 from . import paidvideo as _paidvideo
 app.include_router(_paidvideo.router)
 
+# 관심 학생에게 학교 안내 자료 이메일 발송(동의한 학생에게만, 포털이 대신 보냄).
+from . import school_materials as _school_materials
+app.include_router(_school_materials.router)
+
 # 형제 서비스(기록해) 전용 서버 간 API. 브라우저가 아니라 기록해 서버만 부른다.
 from . import partner as _partner
 app.include_router(_partner.router)
@@ -681,9 +728,26 @@ app.include_router(_school_requests.router)
 from . import notices as _notices  # noqa: E402
 app.include_router(_notices.router)
 
+# 학교 계정 → 개발자 '개발자에게 보내기' (2026-11-21)
+from . import dev_inquiries as _dev_inquiries  # noqa: E402
+app.include_router(_dev_inquiries.router)
+
 # 진학정보(플래티넘). 학교가 입력한 졸업생 진로 통계와 공개 페이지.
 from . import admission as _admission
 app.include_router(_admission.router)
+
+# 대학 정보·공시 지표·순위(출처·이용 권한 확인분만 공개)와 학교 진학 실적 검토(2026-10).
+from . import universities as _universities  # noqa: E402
+app.include_router(_universities.router)
+# 전국·권역별 비교(권역 설정은 관리자 화면에서, UDJ 계산 순위는 공식 순위와 따로 표시)
+from . import university_regions as _university_regions  # noqa: E402
+app.include_router(_university_regions.router)
+# UDJ 자체 대학 비교 평가(공식 순위 아님 — 모델·가중치·산출 회차를 관리자가 관리)
+from . import university_eval as _university_eval  # noqa: E402
+app.include_router(_university_eval.router)
+# 대학알리미 공시 지표 API 연결(응답 미리보기로 항목을 고른 뒤 동기화)
+from . import university_metric_sync as _university_metric_sync  # noqa: E402
+app.include_router(_university_metric_sync.router)
 
 # 회원만 보는 영상(설명회·학교 인터뷰)의 잠긴 재생 길.
 from . import membervideo as _membervideo
@@ -766,6 +830,7 @@ BASE_FEATURES = [
     ("profile_detail", "학과·시설 상세 등록"),
     ("hero_image", "대표 이미지 노출"),
     ("inquiry_mail", "문의 답변 메일 발송"),
+    ("material_mail", "관심 학생에게 자료 발송"),
     ("quick_inquiry", "빠른 문의 배지"),
     # 통계 탭(누적 조회수·즐겨찾기 수·노출 순서·최근 14일 조회수)은 모든 플랜에 열려 있다.
     # 예전에는 '조회수 통계·일자별 상세 통계·즐겨찾기 전환 분석'을 유료 혜택으로 적었지만
@@ -1286,58 +1351,52 @@ def user_out(user: User) -> dict:
 
 
 # ---------- 로그인 시도 제한 (무차별 대입 방어) ----------
-# 외부 라이브러리 없이 메모리로 IP+이메일별 실패 횟수를 추적한다.
-# 단일 서버 기준. 여러 서버로 확장하면 Redis 등으로 옮겨야 한다.
-_LOGIN_FAILS: dict[str, list[float]] = {}
-LOGIN_MAX_FAILS = 5          # 이 횟수 이상 실패하면
-LOGIN_WINDOW_SEC = 300       # 최근 5분 내
-LOGIN_BLOCK_SEC = 300        # 5분 차단
+# 2026-11-18: 메모리로 세던 것을 DB(rate_events)로 옮겼다. gunicorn 워커가 3개라 메모리로는
+# 워커마다 따로 세져 5회가 사실상 15회였고, nginx 뒤라 IP 가 늘 127.0.0.1 이었다.
+LOGIN_MAX_FAILS = 5          # IP+이메일: 최근 5분 내 5회 실패하면 잠시 막는다
+LOGIN_WINDOW_SEC = 300
+LOGIN_EMAIL_MAX_FAILS = 20   # 이메일만: 최근 1시간 20회(IP 를 바꿔 가며 시도하는 경우)
+LOGIN_EMAIL_WINDOW_SEC = 3600
+LOGIN_BLOCK_MSG = "로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요."
 
 
-def _login_key(request: Request, email: str) -> str:
-    ip = request.client.host if request.client else "unknown"
-    return f"{ip}:{email.lower().strip()}"
+def _login_key(request: Optional[Request], email: str) -> str:
+    return f"{ratelimit.client_ip(request)}:{(email or '').lower().strip()}"
 
 
-def _check_login_allowed(key: str) -> None:
-    import time as _t
-    now = _t.time()
-    fails = [t for t in _LOGIN_FAILS.get(key, []) if now - t < LOGIN_WINDOW_SEC]
-    _LOGIN_FAILS[key] = fails
-    if len(fails) >= LOGIN_MAX_FAILS:
-        raise HTTPException(
-            status_code=429,
-            detail="로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.",
-        )
+def check_login_allowed(db: Session, request: Optional[Request], email: str) -> None:
+    """형제 서비스 로그인(partner.py)도 같이 쓴다."""
+    ratelimit.check(db, "login_fail", _login_key(request, email), LOGIN_MAX_FAILS, LOGIN_WINDOW_SEC, LOGIN_BLOCK_MSG)
+    ratelimit.check(db, "login_fail_email", email, LOGIN_EMAIL_MAX_FAILS, LOGIN_EMAIL_WINDOW_SEC, LOGIN_BLOCK_MSG)
 
 
-def _record_login_fail(key: str) -> None:
-    import time as _t
-    _LOGIN_FAILS.setdefault(key, []).append(_t.time())
+def record_login_fail(db: Session, request: Optional[Request], email: str) -> None:
+    ratelimit.add(db, "login_fail", _login_key(request, email))
+    ratelimit.add(db, "login_fail_email", email)
 
 
-def _clear_login_fails(key: str) -> None:
-    _LOGIN_FAILS.pop(key, None)
+def clear_login_fails(db: Session, request: Optional[Request], email: str) -> None:
+    ratelimit.clear(db, "login_fail", _login_key(request, email))
 
 
 @app.post("/api/auth/login", response_model=schemas.TokenOut)
 def login(payload: schemas.LoginIn, request: Request, db: Session = Depends(get_db)):
-    key = _login_key(request, payload.email)
-    _check_login_allowed(key)
+    check_login_allowed(db, request, payload.email)
     user = db.query(User).filter(User.email == payload.email).first()
     if not user or not verify_password(payload.password, user.password_hash):
-        _record_login_fail(key)
+        record_login_fail(db, request, payload.email)
         raise HTTPException(status_code=401, detail="이메일 또는 비밀번호가 맞지 않습니다.")
-    if not user.is_active:
+    if not user.is_active or suspended_now(user):
         # 보호자 동의를 기다리는 아동 계정이면 정지가 아니라 대기 상태임을 알려준다.
-        if user.guardian_email and not user.guardian_consent_at:
+        if not user.is_active and user.guardian_email and not user.guardian_consent_at:
             raise HTTPException(
                 status_code=403,
                 detail=(f"보호자 동의가 아직 완료되지 않았습니다. "
                         f"{user.guardian_email} 로 보낸 메일의 링크를 확인해주세요."),
             )
-        raise HTTPException(status_code=403, detail="정지된 계정입니다. 관리자에게 문의하세요.")
-    _clear_login_fails(key)  # 성공하면 실패 기록 초기화
+        # 운영자 정지(무기한 또는 기간, 2026-11-24): 끝나는 날과 사유를 알려 준다
+        raise HTTPException(status_code=403, detail=blocked_message(user))
+    clear_login_fails(db, request, payload.email)  # 성공하면 실패 기록 초기화
     return {"access_token": create_access_token(user), "user": user_out(user)}
 
 
@@ -1371,6 +1430,10 @@ def delete_my_account(
     try:
         # (1) 본인이 남긴 개인정보 — 삭제
         db.query(Favorite).filter(Favorite.user_id == user.id).delete(synchronize_session=False)
+        from .models import SchoolMaterialSubscription
+        db.query(SchoolMaterialSubscription).filter(
+            SchoolMaterialSubscription.user_id == user.id
+        ).delete(synchronize_session=False)
         db.query(PasswordReset).filter(PasswordReset.user_id == user.id).delete(synchronize_session=False)
         db.query(JournalEntry).filter(JournalEntry.user_id == user.id).delete(synchronize_session=False)
         db.query(QuizTaken).filter(QuizTaken.user_id == user.id).delete(synchronize_session=False)
@@ -1479,12 +1542,19 @@ def find_user_by_phone(db: Session, phone: str, exclude_id: Optional[int] = None
 
 
 def _client_ip(request: Optional[Request]) -> str:
-    if request is None:
-        return ""
-    return (
-        request.headers.get("x-forwarded-for", "").split(",")[0].strip()
-        or (request.client.host if request.client else "")
-    )[:45]
+    # X-Forwarded-For 첫 값은 꾸밀 수 있어 nginx 가 덮어쓰는 X-Real-IP 를 쓴다(2026-11-18)
+    return ratelimit.client_ip(request)
+
+
+PHONE_IP_LIMIT = 60             # 같은 IP 에서 1시간에 보낼 수 있는 횟수(번호를 바꿔 가며 보내는 경우). 학교 와이파이에서 한 반이 함께 가입해도 걸리지 않게
+
+
+def _phone_daily_cap() -> int:
+    """하루(최근 24시간) 전체 발송 상한. 문자 요금이 한없이 나가지 않게 하는 마지막 안전장치."""
+    try:
+        return max(int(os.getenv("PHONE_DAILY_CAP", "") or 500), 1)
+    except ValueError:
+        return 500
 
 
 def issue_phone_code(
@@ -1508,6 +1578,29 @@ def issue_phone_code(
         raise HTTPException(
             status_code=429,
             detail="인증번호를 너무 많이 요청했습니다. 잠시 후 다시 시도해주세요.",
+        )
+    ip = _client_ip(request)
+    if not ratelimit.is_local(ip):
+        by_ip = (
+            db.query(PhoneVerification)
+            .filter(PhoneVerification.ip == ip, PhoneVerification.created_at >= since)
+            .count()
+        )
+        if by_ip >= PHONE_IP_LIMIT:
+            raise HTTPException(
+                status_code=429,
+                detail="인증번호를 너무 많이 요청했습니다. 잠시 후 다시 시도해주세요.",
+            )
+    day = (
+        db.query(PhoneVerification)
+        .filter(PhoneVerification.created_at >= datetime.utcnow() - timedelta(hours=24))
+        .count()
+    )
+    if day >= _phone_daily_cap():
+        print(f"[본인확인] 하루 발송 상한({_phone_daily_cap()}건)에 닿아 발송을 멈췄습니다.", flush=True)
+        raise HTTPException(
+            status_code=429,
+            detail="지금은 인증번호를 보낼 수 없습니다. 잠시 후 다시 시도하거나 고객센터에 문의해주세요.",
         )
 
     # 문자가 도착하기 전에 연타하면 그만큼 요금이 나간다. 잠깐 기다리게 한다.
@@ -1535,7 +1628,7 @@ def issue_phone_code(
         purpose=purpose,
         code_hash=_hash_code(code),
         expires_at=datetime.utcnow() + timedelta(minutes=PHONE_CODE_TTL_MIN),
-        ip=_client_ip(request),
+        ip=ip,
     )
     db.add(row)
     db.commit()
@@ -1734,8 +1827,22 @@ def _hash_code(code: str) -> str:
     return hashlib.sha256(code.encode()).hexdigest()
 
 
+RESET_SEND_LIMIT = 5        # 같은 계정으로 1시간에 받을 수 있는 코드 수
+RESET_IP_LIMIT = 40         # 같은 IP 에서 1시간에 요청할 수 있는 수(여러 이메일로 메일 폭탄)
+RESET_FAIL_LIMIT = 10       # 같은 계정으로 1시간에 틀릴 수 있는 횟수(코드를 새로 받아도 합쳐 센다)
+RESET_BLOCK_MSG = "요청이 너무 많습니다. 1시간 뒤에 다시 시도해주세요."
+
+
+def reset_fail_count(db: Session, user_id: int) -> int:
+    """최근 1시간 동안 틀린 횟수. 코드를 다시 받으면 시도 횟수가 0부터 시작하므로
+    코드마다가 아니라 계정 단위로 합쳐야 무차별 대입을 막는다(2026-11-18)."""
+    since = datetime.utcnow() - timedelta(hours=1)
+    return int(db.query(func.coalesce(func.sum(PasswordReset.attempts), 0))
+               .filter(PasswordReset.user_id == user_id, PasswordReset.created_at >= since).scalar() or 0)
+
+
 @app.post("/api/auth/forgot-password")
-def forgot_password(payload: schemas.ForgotPasswordIn, db: Session = Depends(get_db)):
+def forgot_password(payload: schemas.ForgotPasswordIn, request: Request, db: Session = Depends(get_db)):
     """가입 이메일로 6자리 인증코드를 보낸다.
 
     계정 존재 여부가 새어나가지 않도록, 존재하든 아니든 같은 응답을 준다.
@@ -1744,9 +1851,18 @@ def forgot_password(payload: schemas.ForgotPasswordIn, db: Session = Depends(get
         "ok": True,
         "message": "가입된 이메일이라면 인증코드를 보내드렸습니다. 메일함을 확인해주세요.",
     }
+    ip = _client_ip(request)
+    if not ratelimit.is_local(ip):
+        ratelimit.hit(db, "forgot_ip", ip, RESET_IP_LIMIT, 3600, RESET_BLOCK_MSG)
     user = db.query(User).filter(User.email == str(payload.email).strip()).first()
     if not user or not user.is_active:
         return generic
+    recent = (db.query(PasswordReset)
+              .filter(PasswordReset.user_id == user.id,
+                      PasswordReset.created_at >= datetime.utcnow() - timedelta(hours=1))
+              .count())
+    if recent >= RESET_SEND_LIMIT:
+        return generic   # 더 보내지 않는다(응답은 같게 해 계정이 있는지 새지 않게)
 
     # 기존 미사용 코드는 무효화하고 새 코드 발급
     db.query(PasswordReset).filter(
@@ -1806,6 +1922,8 @@ def reset_password(payload: schemas.ResetPasswordIn, db: Session = Depends(get_d
         reset.used = True
         db.commit()
         raise HTTPException(status_code=400, detail="시도 횟수를 초과했습니다. 코드를 다시 요청해주세요.")
+    if reset_fail_count(db, user.id) >= RESET_FAIL_LIMIT:
+        raise HTTPException(status_code=429, detail=RESET_BLOCK_MSG)
 
     if reset.code_hash != _hash_code(payload.code.strip()):
         reset.attempts += 1
@@ -1913,6 +2031,155 @@ def change_my_phone(
             print(f"[번호변경] 이전 번호 통지 실패: {err}", flush=True)
 
     return {"ok": True, "phone": user.phone, "message": "휴대폰번호가 변경되었습니다."}
+
+
+# ---------- 가입 이메일(로그인 아이디) 변경 ----------
+#
+# 가입할 때 메일을 잘못 적으면(예: gmai.com) 비밀번호 찾기 메일도 공지 메일도
+# 못 받는데, 지금까지는 바꿀 길이 없었다. 휴대폰번호 변경과 같은 무게로 막는다:
+# 현재 비밀번호 + **새 주소로 보낸 코드**. 새 주소로 코드를 받아야만 바뀌므로
+# 또 오타를 내도 계정이 엉뚱한 주소에 묶이지 않는다.
+#
+# 관리자·학교 계정은 화면에서 바꾸지 않는다. 그 주소가 다른 곳의 설정
+# (준비해 최종관리자 목록, 학교 담당자 연락처 등)에 쓰여 함께 고쳐야 해서다.
+EMAIL_CHANGE_TTL_MIN = 15
+EMAIL_CHANGE_MAX_ATTEMPTS = 5
+EMAIL_CHANGE_SEND_LIMIT = 5          # 한 시간에 보낼 수 있는 횟수
+EMAIL_CHANGE_COOLDOWN_SEC = 60
+EMAIL_CHANGE_ROLES = (Role.student, Role.teacher)
+
+
+def _email_taken(db: Session, email: str, exclude_id: int) -> bool:
+    """대소문자만 다른 주소도 같은 메일로 본다."""
+    return db.query(User.id).filter(
+        func.lower(User.email) == email.lower(), User.id != exclude_id).first() is not None
+
+
+@app.post("/api/me/email-change/send")
+def email_change_send(
+    payload: schemas.EmailChangeSendIn,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """1단계: 현재 비밀번호를 확인하고 새 주소로 6자리 코드를 보낸다."""
+    return send_email_change_code(db, user, payload.current_password, str(payload.new_email))
+
+
+def send_email_change_code(db: Session, user: User, current_password: str, new_email: str) -> dict:
+    """이메일 변경 1단계 본체. 우리동네 직업계고 화면과 기록해(partner)가 함께 쓴다."""
+    if user.role not in EMAIL_CHANGE_ROLES:
+        raise HTTPException(status_code=403,
+                            detail="관리자·학교 계정의 이메일은 고객센터에서 바꿔 드립니다.")
+    if not verify_password(current_password or "", user.password_hash):
+        raise HTTPException(status_code=400, detail="현재 비밀번호가 맞지 않습니다.")
+    new_email = (new_email or "").strip().lower()
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", new_email):
+        raise HTTPException(status_code=400, detail="이메일 형식이 올바르지 않습니다.")
+    if new_email == (user.email or "").strip().lower():
+        raise HTTPException(status_code=400, detail="지금 쓰는 이메일과 같습니다.")
+    if _email_taken(db, new_email, user.id):
+        raise HTTPException(status_code=409, detail="이미 다른 계정에서 쓰는 이메일입니다.")
+
+    now = datetime.utcnow()
+    recent = (db.query(EmailChange)
+              .filter(EmailChange.user_id == user.id,
+                      EmailChange.created_at >= now - timedelta(hours=1))
+              .order_by(EmailChange.created_at.desc()).all())
+    if len(recent) >= EMAIL_CHANGE_SEND_LIMIT:
+        raise HTTPException(status_code=429,
+                            detail="인증코드를 너무 많이 요청했습니다. 잠시 후 다시 시도해주세요.")
+    if recent and (now - recent[0].created_at).total_seconds() < EMAIL_CHANGE_COOLDOWN_SEC:
+        left = int(EMAIL_CHANGE_COOLDOWN_SEC - (now - recent[0].created_at).total_seconds()) + 1
+        raise HTTPException(status_code=429,
+                            detail=f"인증코드를 방금 보냈습니다. {left}초 후에 다시 시도해주세요.")
+
+    cfg = mailer.system_config()
+    if not cfg.is_ready():
+        raise HTTPException(status_code=503,
+                            detail="지금은 메일을 보낼 수 없어 이메일을 바꿀 수 없습니다. 고객센터로 문의해주세요.")
+
+    # 앞서 보낸 코드는 쓸 수 없게 한다(마지막에 받은 코드만 유효).
+    db.query(EmailChange).filter(EmailChange.user_id == user.id, EmailChange.used.is_(False)).update(
+        {EmailChange.used: True}, synchronize_session=False)
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    db.add(EmailChange(user_id=user.id, new_email=new_email, code_hash=_hash_code(code),
+                       expires_at=now + timedelta(minutes=EMAIL_CHANGE_TTL_MIN)))
+    db.commit()
+
+    ok, err = mailer.send_email(
+        cfg, new_email, "[우리동네 직업계고] 이메일 변경 인증코드",
+        f"{user.name}님, 가입 이메일을 이 주소로 바꾸기 위한 인증코드입니다.\n\n"
+        f"    {code}\n\n"
+        f"{EMAIL_CHANGE_TTL_MIN}분 안에 입력해주세요. 본인이 요청하지 않았다면 이 메일을 무시하세요.\n"
+        "바꾼 이메일은 기록해·준비해 로그인에도 똑같이 쓰입니다.\n",
+        from_name="우리동네 직업계고")
+    if not ok:
+        print(f"[이메일변경] 코드 발송 실패(user {user.id}): {err}", flush=True)
+        raise HTTPException(status_code=502,
+                            detail="인증코드 메일을 보내지 못했습니다. 주소를 확인하고 잠시 후 다시 시도해주세요.")
+    return {"ok": True, "sent_to": new_email, "ttl_min": EMAIL_CHANGE_TTL_MIN}
+
+
+@app.post("/api/me/email-change/confirm")
+def email_change_confirm(
+    payload: schemas.EmailChangeConfirmIn,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """2단계: 새 주소로 받은 코드를 확인하고 이메일을 바꾼다."""
+    return confirm_email_change(db, request, user, payload.code)
+
+
+def confirm_email_change(db: Session, request: Optional[Request], user: User, code: str) -> dict:
+    """이메일 변경 2단계 본체. 우리동네 직업계고 화면과 기록해(partner)가 함께 쓴다."""
+    if user.role not in EMAIL_CHANGE_ROLES:
+        raise HTTPException(status_code=403,
+                            detail="관리자·학교 계정의 이메일은 고객센터에서 바꿔 드립니다.")
+    row = (db.query(EmailChange)
+           .filter(EmailChange.user_id == user.id, EmailChange.used.is_(False))
+           .order_by(EmailChange.created_at.desc()).first())
+    if not row:
+        raise HTTPException(status_code=400, detail="인증코드를 먼저 요청해주세요.")
+    if datetime.utcnow() > row.expires_at:
+        raise HTTPException(status_code=400, detail="인증코드가 만료되었습니다. 다시 요청해주세요.")
+    if (row.attempts or 0) >= EMAIL_CHANGE_MAX_ATTEMPTS:
+        raise HTTPException(status_code=429, detail="확인 시도가 너무 많습니다. 인증코드를 다시 요청해주세요.")
+    row.attempts = (row.attempts or 0) + 1
+    if row.code_hash != _hash_code((code or "").strip()):
+        db.commit()
+        left = max(EMAIL_CHANGE_MAX_ATTEMPTS - row.attempts, 0)
+        raise HTTPException(status_code=400, detail=f"인증코드가 맞지 않습니다. ({left}회 남음)")
+    # 코드를 받는 사이 다른 계정이 그 주소로 가입했을 수 있다.
+    if _email_taken(db, row.new_email, user.id):
+        row.used = True
+        db.commit()
+        raise HTTPException(status_code=409, detail="이미 다른 계정에서 쓰는 이메일입니다.")
+
+    old_email = user.email or ""
+    user.email = row.new_email
+    row.used = True
+    db.commit()
+    write_audit(db, request, user, action="user.change_email", target_type="user",
+                target_id=user.id, detail=f"{mask_email(old_email)} -> {mask_email(row.new_email)}")
+
+    # 이전 주소는 잘못 적은 주소일 수 있어, 알림은 휴대폰 문자로도 보낸다.
+    if user.phone and sms.is_ready():
+        ok, err = sms.send_sms(_normalize_phone(user.phone),
+                               "[우리동네 직업계고] 가입 이메일이 변경되었습니다. 본인이 아니라면 문의해주세요.")
+        if not ok:
+            print(f"[이메일변경] 문자 알림 실패: {err}", flush=True)
+    cfg = mailer.system_config()
+    if old_email and cfg.is_ready():
+        ok, err = mailer.send_email(
+            cfg, old_email, "[우리동네 직업계고] 가입 이메일이 변경되었습니다",
+            f"{user.name}님, 가입 이메일이 {mask_email(row.new_email)}(으)로 바뀌었습니다.\n"
+            "본인이 바꾼 것이 아니라면 바로 고객센터로 알려주세요.\n",
+            from_name="우리동네 직업계고")
+        if not ok:
+            print(f"[이메일변경] 이전 주소 알림 실패: {err}", flush=True)
+    return {"ok": True, "email": user.email, "message": "이메일이 변경되었습니다. 다음 로그인부터 새 이메일을 쓰세요."}
 
 
 @app.post("/api/auth/reset-password-by-phone")
@@ -2771,7 +3038,7 @@ REFUND_POLICY = {
 
 TERMS_OF_SERVICE = {
     "service_name": "우리동네 직업계고(ㅇㅈ)",
-    "effective_date": "2026-08-21",
+    "effective_date": "2026-11-24",  # 제7조의2(기록해 게시판) 추가(2026-11-24 배포). 이전 2026-08-21
     "articles": [
         {
             "title": "제1조 (목적)",
@@ -2850,6 +3117,32 @@ TERMS_OF_SERVICE = {
             ),
         },
         {
+            # 2026-11-23 기록해 전국·지역 익명 게시판(diary-backend/app/community.py)
+            "title": "제7조의2 (기록해 전국·지역 게시판)",
+            "body": (
+                "① 기록해 학생 회원은 전국 게시판(자유게시판·자격증·공부·진로·취업·정보게시판)과, "
+                "다니는 학교가 있는 시·도의 지역 게시판(자유게시판·자격증·공부·진로·취업·정보·행사)을 이용할 수 있습니다. "
+                "학교 정보가 없는 회원은 전국 게시판만 이용할 수 있으며, 다른 시·도의 지역 게시판은 볼 수 "
+                "없습니다. 게시판의 종류는 운영 상황에 따라 바뀔 수 있으며, 바뀌면 게시판 화면에 알립니다.\n"
+                "② 게시판의 글과 댓글은 다른 학생에게 익명으로 표시됩니다. 다만 서비스 운영자는 "
+                "신고 처리, 권리침해 대응, 수사기관 등의 법령에 따른 요청이 있을 때 작성자(이름·학교·"
+                "이메일)를 확인할 수 있으며, 확인한 사실(확인자·일시·접속 IP)을 기록합니다.\n"
+                "③ 욕설·비하, 따돌림·괴롭힘, 개인정보 노출, 음란·선정적인 내용, 광고·도배, 거짓 정보는 "
+                "올릴 수 없습니다. 금칙어는 자동으로 가려지며, 서로 다른 회원에게 3번 신고된 글과 댓글은 "
+                "운영자가 확인할 때까지 자동으로 숨겨집니다. 운영자는 제5조에 따라 게시물을 숨기거나 "
+                "삭제할 수 있습니다.\n"
+                "④ 회원은 다른 회원을 차단할 수 있으며, 차단한 회원의 글과 댓글은 보이지 않습니다. "
+                "내 글에 댓글이 달리면 앱 알림과 게시판 알림함으로 알려 드리며, 회원은 언제든지 이 "
+                "알림을 끌 수 있습니다.\n"
+                "⑤ 게시판은 무료 회원도 이용할 수 있습니다. 서비스는 이용 대상을 이용권(개인·학교)이 "
+                "있는 회원과 무료 체험 중인 회원으로 바꿀 수 있으며, 이 경우 바뀌는 날짜를 게시판 화면에 "
+                "미리 알립니다.\n"
+                "⑥ 글의 조회수는 한 회원이 처음 볼 때만 세며, 누가 글을 보거나 스크랩했는지는 다른 "
+                "회원에게 보이지 않습니다.\n"
+                "⑦ 회원이 탈퇴하면 작성한 글·댓글과 공감·스크랩·조회·신고·차단·알림 기록이 함께 삭제됩니다."
+            ),
+        },
+        {
             "title": "제8조 (회원 탈퇴 및 자격 상실)",
             "body": "이용자는 언제든지 계정 설정에서 탈퇴할 수 있으며, 탈퇴 시 개인정보는 관련 법령에 따라 파기됩니다. 서비스는 이용자가 약관을 위반한 경우 이용을 제한하거나 계정을 정지할 수 있습니다.",
         },
@@ -2865,10 +3158,118 @@ TERMS_OF_SERVICE = {
 }
 
 
+# 2026-12-28 시행 약관(2026-11-26 대표님 확인, 11-27 공지 — 불리한 변경이 있어 30일 전).
+# 기록해 일지도 이용권 필요(11-22부터 실제로 그렇게 동작), 이용 제한 절차, 면책 범위, 변경 공지 기간, 관할.
+_TERMS_1228_REPLACE = {
+    "제7조 (부가서비스와 학교 이용권)": {
+        "title": "제7조 (부가서비스 '기록해'와 이용권)",
+        "body": (
+            "① 서비스는 같은 계정으로 쓰는 부가서비스 '기록해'(diary.ggm.kr)를 함께 운영합니다.\n"
+            "② 기록해의 일지·하루 일기 쓰기, 선생님께 제출, 자기소개서·면접 질문 쓰기, AI 기능은 이용권이 "
+            "있어야 쓸 수 있습니다. 이용권에는 학교가 인원수를 정해 신청하는 학교 이용권, 학생이 직접 구매하는 "
+            "개인 이용권, 서비스가 주는 무료 체험이 있습니다. 이용권이 없어도 이미 쓴 기록은 보고 내려받을 수 있습니다.\n"
+            "③ 학교 이용권 요금은 '1명당 단가 × 인원수'로 산정하며, 학교가 신청한 인원은 운영자가 확인한 뒤 "
+            "확정됩니다. 확인 과정에서 인원과 금액이 조정될 수 있습니다.\n"
+            "④ 학교는 확보한 인원수 범위에서 소속 학생에게 이용 권한을 배정하며, 배정과 회수는 학교가 정합니다. "
+            "회수된 학생이 이미 쓴 기록은 지워지지 않으며 보고 내려받을 수 있습니다.\n"
+            "⑤ 개인 이용권의 종류와 가격은 구매 화면에 표시하며, 만 19세 미만은 보호자의 동의를 받아 구매해야 합니다.\n"
+            "⑥ 이용권의 결제, 청약철회와 환불은 기록해의 환불 규정에 따릅니다.\n"
+            "⑦ AI 첨삭과 자동 생성 결과는 참고 자료이며, 진학이나 취업의 결과를 보장하지 않습니다. 이용자는 "
+            "제출 전 내용을 스스로 확인해야 합니다.\n"
+            "⑧ 이용자가 계정을 탈퇴하면 기록해에 저장된 일지·하루 일기·자기소개서·면접 질문도 함께 삭제됩니다.\n"
+            "⑨ 2026년 8월 21일 이전에 학생 개인이 결제한 이용권은 남은 기간 동안 그대로 이용할 수 있으며, "
+            "결제 당시의 규정에 따라 환불합니다."
+        ),
+    },
+    "제8조 (회원 탈퇴 및 자격 상실)": {
+        "title": "제8조 (회원 탈퇴)",
+        "body": "이용자는 언제든지 계정 설정에서 탈퇴할 수 있으며, 탈퇴 시 개인정보는 개인정보처리방침에 따라 "
+                "파기됩니다. 남은 유료 이용 기간이 있으면 탈퇴 전에 환불을 요청할 수 있습니다.",
+    },
+    "제9조 (면책)": {
+        "title": "제9조 (면책)",
+        "body": "① 서비스는 천재지변, 정전·통신망 장애처럼 서비스가 막을 수 없는 사유로 생긴 손해에는 책임지지 "
+                "않습니다. 다만 서비스의 고의 또는 과실로 생긴 손해는 책임집니다.\n"
+                "② 유료 이용권의 장애 보상은 각 서비스의 환불 규정을 따릅니다.\n"
+                "③ 학교 정보의 최신성·정확성은 각 학교 및 공개 출처에 따르며, 진학 결정 전 최종 확인은 이용자 "
+                "본인이 해야 합니다.",
+    },
+    "제10조 (약관의 변경)": {
+        "title": "제10조 (약관의 변경)",
+        "body": "① 서비스는 관련 법령을 어기지 않는 범위에서 약관을 바꿀 수 있습니다.\n"
+                "② 바꿀 때는 시행일, 바뀌는 내용과 이유를 시행 7일 전부터 서비스 화면에 알리고, 회원에게 불리한 "
+                "변경은 30일 전부터 알리면서 가입한 이메일로도 알립니다.\n"
+                "③ 바뀐 약관에 동의하지 않으면 탈퇴할 수 있습니다.",
+    },
+}
+_TERMS_1228_BOARD_OLD = (
+    "① 기록해 학생 회원은 전국 게시판(자유게시판·자격증·공부·진로·취업·정보게시판)과, "
+    "다니는 학교가 있는 시·도의 지역 게시판(자유게시판·자격증·공부·진로·취업·정보·행사)을 이용할 수 있습니다. "
+)
+_TERMS_1228_BOARD_NEW = (
+    "① 기록해 학생 회원은 '소통게시판'에서 전국 게시판과, 다니는 학교가 있는 시·도의 지역 게시판을 이용할 수 "
+    "있습니다. 두 게시판은 각각 자유게시판, 자격증·공부, 진로·취업, 정보게시판으로 나뉩니다. "
+)
+_TERMS_1228_INSERT_AFTER_8 = {
+    "title": "제8조의2 (이용 제한)",
+    "body": (
+        "① 서비스는 회원이 다음 중 하나에 해당하면 서비스 이용을 제한하거나 기간을 정해 계정을 정지할 수 있습니다.\n"
+        "1. 다른 사람의 정보를 도용하거나 거짓 정보로 가입한 경우\n"
+        "2. 제4조 또는 제7조의2 ③을 어겨 다른 회원이나 학교에 피해를 준 경우\n"
+        "3. 결제를 부정하게 하거나 서비스 운영을 고의로 방해한 경우\n"
+        "4. 그 밖에 법령을 위반한 경우\n"
+        "② 이용을 제한할 때는 사유와 기간을 미리 이메일이나 서비스 화면으로 알립니다. 다만 다른 회원을 보호하기 "
+        "위해 급히 막아야 하는 경우에는 먼저 제한하고 바로 알립니다.\n"
+        "③ 회원은 통지를 받은 날부터 14일 안에 고객센터로 이의를 낼 수 있으며, 서비스는 이의를 받은 날부터 7일 "
+        "안에 결과를 알립니다. 이의가 정당하면 바로 제한을 풀고, 유료 이용권은 제한된 기간만큼 늘립니다.\n"
+        "④ 이용 제한 중 유료 이용권의 환불은 각 서비스의 환불 규정을 따릅니다."
+    ),
+}
+_TERMS_1228_APPEND = {
+    "title": "제11조 (준거법과 관할)",
+    "body": "이 약관은 대한민국 법을 따르며, 서비스 이용으로 생긴 분쟁은 「민사소송법」에 따른 관할 법원에서 해결합니다.",
+}
+
+
+def _terms_1228() -> dict:
+    arts = []
+    for a in TERMS_OF_SERVICE["articles"]:
+        if a["title"] in _TERMS_1228_REPLACE:
+            arts.append(dict(_TERMS_1228_REPLACE[a["title"]]))
+        elif a["title"].startswith("제7조의2"):
+            assert _TERMS_1228_BOARD_OLD in a["body"]
+            arts.append({**a, "body": a["body"].replace(_TERMS_1228_BOARD_OLD, _TERMS_1228_BOARD_NEW)})
+        else:
+            arts.append(dict(a))
+        if a["title"].startswith("제8조 "):
+            arts.append(dict(_TERMS_1228_INSERT_AFTER_8))
+    assert len(arts) == len(TERMS_OF_SERVICE["articles"]) + 1
+    arts.append(dict(_TERMS_1228_APPEND))
+    return {**TERMS_OF_SERVICE, "effective_date": "2026-12-28", "articles": arts,
+            "change_note": "기록해 일지·하루 일기 쓰기와 선생님께 제출도 이용권(무료 체험 포함)이 있어야 쓸 수 있게 "
+                           "바뀐 것(2026년 11월 22일부터)을 제7조에 반영하고, 이용 제한 사유와 이의 절차(제8조의2), "
+                           "면책 범위(제9조), 약관 변경 공지 기간(제10조), 관할(제11조)을 고칩니다."}
+
+
+TERMS_OF_SERVICE_1228 = _terms_1228()
+TERMS_VERSIONS = (TERMS_OF_SERVICE, TERMS_OF_SERVICE_1228)
+
+
+def terms_now(today: date | None = None) -> dict:
+    """오늘 적용되는 약관. 다음 약관이 시행 전이면 '바뀌는 약관'(upcoming)을 함께 싣는다."""
+    today = today or (datetime.utcnow() + timedelta(hours=9)).date()
+    cur = 0
+    for i, t in enumerate(TERMS_VERSIONS):
+        if today >= date.fromisoformat(t["effective_date"]):
+            cur = i
+    nxt = TERMS_VERSIONS[cur + 1] if cur + 1 < len(TERMS_VERSIONS) else None
+    return {**TERMS_VERSIONS[cur], "upcoming": nxt}
+
+
 @app.get("/api/terms")
 def get_terms():
-    """이용약관 원문. 가입 화면과 약관 페이지에서 보여준다."""
-    return TERMS_OF_SERVICE
+    """이용약관 원문. 가입 화면과 약관 페이지에서 보여준다. 시행 전 새 약관은 upcoming 으로 함께 나간다."""
+    return terms_now()
 
 
 @app.get("/api/refund-policy")
@@ -3539,6 +3940,9 @@ def list_users(
             "role": u.role.value,
             "school_name": u.school.name if u.school else None,
             "is_active": u.is_active,
+            # 기간 정지(2026-11-24): 끝나는 시각(UTC, 지나면 None)과 사유
+            "suspended_until": u.suspended_until.isoformat() if suspended_now(u) else None,
+            "suspend_reason": u.suspend_reason or "",
             "created_at": u.created_at.isoformat(),
         }
         for u in query.order_by(User.created_at.desc()).all()
@@ -3563,6 +3967,84 @@ def toggle_user(
     write_audit(db, request, user,
                 action="user.activate" if active else "user.deactivate",
                 target_type="user", target_id=target.id, detail=target.email)
+    return {"ok": True}
+
+
+class SuspendIn(BaseModel):
+    days: Optional[int] = None      # 1·3·7·30 처럼 오늘부터 며칠
+    until: Optional[str] = None     # 또는 이 날짜(YYYY-MM-DD, 한국 시각) 끝까지
+    indefinite: bool = False        # 무기한(예전 '정지'와 같다: is_active=False)
+    reason: str = ""
+
+
+@app.post("/api/admin/users/{user_id}/suspend")
+def suspend_user(
+    user_id: int,
+    payload: SuspendIn,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_admin),
+):
+    """운영자 계정 정지(2026-11-24). 기간을 정하면 그때 저절로 풀린다. UDJ·기록해·준비해 모두 막힌다
+    (기록해·준비해는 로그인 중인 사람도 몇 분 안에 막힌다)."""
+    target = db.get(User, user_id)
+    if not target:
+        raise HTTPException(status_code=404, detail="계정을 찾을 수 없습니다.")
+    if target.id == user.id:
+        raise HTTPException(status_code=400, detail="본인 계정은 정지할 수 없습니다.")
+    reason = (payload.reason or "").strip()[:200]
+    now = datetime.utcnow()
+    if payload.indefinite:
+        target.is_active = False
+        target.suspended_until = None
+        label = "무기한"
+    else:
+        if payload.days:
+            if not 1 <= payload.days <= 3650:
+                raise HTTPException(status_code=400, detail="정지 기간은 1일 이상으로 정해 주세요.")
+            until = now + timedelta(days=payload.days)
+            label = f"{payload.days}일"
+        elif payload.until:
+            try:
+                d = date.fromisoformat(payload.until.strip())
+            except ValueError:
+                raise HTTPException(status_code=400, detail="정지 끝나는 날을 다시 골라 주세요.")
+            # 그 날짜 한국 시각 23:59:59 까지 → UTC
+            until = datetime(d.year, d.month, d.day, 23, 59, 59) - timedelta(hours=9)
+            if until <= now:
+                raise HTTPException(status_code=400, detail="정지 끝나는 날은 오늘 이후로 골라 주세요.")
+            label = f"{d.isoformat()}까지"
+        else:
+            raise HTTPException(status_code=400, detail="정지 기간을 골라 주세요.")
+        target.suspended_until = until
+        target.is_active = True
+    target.suspend_reason = reason
+    db.commit()
+    write_audit(db, request, user, action="user.suspend", target_type="user", target_id=target.id,
+                detail=f"{target.email} {label}" + (f" · {reason}" if reason else ""))
+    return {"ok": True, "suspended_until": target.suspended_until.isoformat() if target.suspended_until else None,
+            "is_active": target.is_active}
+
+
+@app.delete("/api/admin/users/{user_id}/suspend")
+def unsuspend_user(
+    user_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_admin),
+):
+    """정지 풀기(기간·무기한 모두). 보호자 동의를 기다리는 아동 계정은 풀지 않는다."""
+    target = db.get(User, user_id)
+    if not target:
+        raise HTTPException(status_code=404, detail="계정을 찾을 수 없습니다.")
+    if target.guardian_email and not target.guardian_consent_at and not target.is_active:
+        raise HTTPException(status_code=400, detail="보호자 동의를 기다리는 계정이라 풀 수 없어요.")
+    target.suspended_until = None
+    target.suspend_reason = ""
+    target.is_active = True
+    db.commit()
+    write_audit(db, request, user, action="user.unsuspend", target_type="user", target_id=target.id,
+                detail=target.email)
     return {"ok": True}
 
 
@@ -5379,7 +5861,8 @@ def list_plan_expiry(
 @app.get("/api/admin/category-visibility")
 def admin_category_visibility(db: Session = Depends(get_db), user: User = Depends(require_admin)):
     """계열별 학교 수와 노출 상태. 관리자 토글 스위치에 쓴다.
-    한 계열 안에 노출/숨김이 섞여 있으면 visible=False로 본다(전부 노출일 때만 켜짐)."""
+    한 곳이라도 노출 중이면 visible=True(켜짐)로 본다. 몇 곳만 숨긴 건 shown/hidden 으로 따로 보여 준다
+    (2026-11-22 — 심사용 가상 학교 하나 숨겼다고 특성화고 스위치가 꺼져 보이던 것)."""
     rows = (
         db.query(
             School.category,
@@ -5404,7 +5887,7 @@ def admin_category_visibility(db: Session = Depends(get_db), user: User = Depend
             "count": total,
             "shown": shown,        # 노출 중인 학교 수
             "hidden": total - shown,  # 숨긴 학교 수
-            "visible": shown == total,  # 전부 노출이면 켜짐
+            "visible": shown > 0,  # 한 곳이라도 노출 중이면 켜짐
         })
     return result
 
