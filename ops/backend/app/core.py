@@ -214,6 +214,7 @@ CREATE TABLE IF NOT EXISTS inquiry_log(
   id INTEGER PRIMARY KEY, platform TEXT NOT NULL, ext_id TEXT NOT NULL, action TEXT NOT NULL, by_name TEXT, text TEXT, at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS ix_inquiry_log ON inquiry_log(platform, ext_id);
 CREATE TABLE IF NOT EXISTS sales_src(source TEXT PRIMARY KEY, rows TEXT NOT NULL, n INTEGER, at TEXT, error TEXT);
+CREATE TABLE IF NOT EXISTS guardian_nonce(nonce TEXT PRIMARY KEY, at TEXT NOT NULL);
 """
 
 

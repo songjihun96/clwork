@@ -58,6 +58,11 @@ clwork 로 운영하는 모든 플랫폼(우리동네 직업계고·기록해·�
 - 바로 알림(2026-11-29 '문의하기'): 기록해·UDJ 서버가 새 문의를 `POST /api/event/task`(Bearer 토큰)로 바로 넣는다.
   토큰은 A `/srv/ops/backend/.env` 의 `OPS_EVENT_TOKENS=diary:…,udj:…` 와 각 서비스 `.env` 의 `OPS_EVENT_TOKEN` 이 짝.
   받는 종류는 `ingest.EVENT_KINDS`(지금 `contact`)뿐이고, 열림·닫힘은 수집기의 같은 kind SQL 이 10분마다 맞춘다.
+- Guardian 읽기 전용 오류 창구(2026-12-01 대표 승인, `app/guardian.py`): UDS AI Guardian 중앙 서버가 `GET /api/guardian/errors`(·`/{sig}`)로
+  오류 목록을 가져간다. 읽기만 하고(nonce 기록 표 `guardian_nonce` 만 씀), 보내기 전에 이메일·전화번호·주민번호 모양·토큰을 한 번 더 가린다.
+  Bearer 토큰 + HMAC 서명(query 포함)·±300초·nonce 10분·IP 당 분당 120회. 설정(A `.env`, 없으면 창구가 404 로 꺼짐):
+  `OPS_GUARDIAN_TOKEN`·`OPS_GUARDIAN_SECRET`(32자 이상, Guardian 쪽과 짝), `OPS_GUARDIAN_PLATFORMS=readyhae`(`*` 전부), `OPS_GUARDIAN_IPS=서버C주소`.
+  계약: `uds-ai-guardian/OPS_ROOM_API_CONTRACT.md` §3.1~3.3. 시험 `tests/test_guardian.py`.
 
 ## 개발
 ```

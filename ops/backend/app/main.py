@@ -17,7 +17,7 @@ from typing import Optional
 from fastapi import Body, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 
-from . import accounts, alerts, auth, bridge, ingest, notify, push, sales, sms
+from . import accounts, alerts, auth, bridge, guardian, ingest, notify, push, sales, sms
 from .core import (BASE_DIR, PLATFORMS, PUBLIC_URL, agent_tokens, ago, env, event_tokens, ex, fmt_phone, iso, kst_now, kst_today,
                    mask_phone, norm_phone, parse_iso, phone_ok, platform_name, q, q1, utcnow, val)
 
@@ -103,6 +103,10 @@ async def event_task(request: Request):
         raise HTTPException(400, "JSON 아님")
     from starlette.concurrency import run_in_threadpool
     return await run_in_threadpool(ingest.event_task, pid, ev)
+
+
+# UDS AI Guardian 읽기 전용 오류 창구(설정 없으면 404) — guardian.py
+app.include_router(guardian.router)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
