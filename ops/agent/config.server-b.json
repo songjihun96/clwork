@@ -1,0 +1,155 @@
+{
+  "server": "B",
+  "label": "LMS 서버(49.50.141.64)",
+  "hub_url": "https://ops.ggm.kr",
+  "token": "__TOKEN__",
+  "state_file": "/var/lib/ops-agent/state.json",
+  "interval": 60,
+  "slow_every": 600,
+  "disks": [
+    "/"
+  ],
+  "postfix": false,
+  "units": [
+    {
+      "unit": "lms-api",
+      "name": "udlms 서버",
+      "platform": "udlms"
+    },
+    {
+      "unit": "lms-worker",
+      "name": "udlms 일꾼",
+      "platform": "udlms"
+    },
+    {
+      "unit": "gangsa-api",
+      "name": "강사잇다 서버",
+      "platform": "gangsa"
+    },
+    {
+      "unit": "nginx",
+      "name": "nginx(웹 입구)",
+      "platform": "",
+      "journal": false
+    },
+    {
+      "unit": "postgresql@14-main",
+      "name": "PostgreSQL(DB)",
+      "platform": "",
+      "journal": false
+    }
+  ],
+  "probes": [
+    {
+      "name": "udlms 내부",
+      "url": "http://127.0.0.1:8300/api/health",
+      "platform": "udlms"
+    },
+    {
+      "name": "강사잇다 내부",
+      "url": "http://127.0.0.1:8400/api/health",
+      "platform": "gangsa"
+    }
+  ],
+  "logs": [
+    {
+      "path": "/var/log/nginx/ops-hosts.log"
+    }
+  ],
+  "log_hosts": {
+    "udlms.ggm.kr": "udlms",
+    ".udlms.ggm.kr": "udlms",
+    "gangsaitda.ggm.kr": "gangsa"
+  },
+  "certs_dir": "/etc/letsencrypt/live",
+  "backups": [
+    {
+      "name": "udlms DB",
+      "platform": "udlms",
+      "glob": [
+        "/srv/lms/backups/*.dump",
+        "/srv/lms/backups/*.sql.gz"
+      ],
+      "max_age_h": 26,
+      "min_kb": 10
+    },
+    {
+      "name": "강사잇다 DB",
+      "platform": "gangsa",
+      "glob": "/srv/gangsa/backups/*.dump",
+      "max_age_h": 26,
+      "min_kb": 10
+    }
+  ],
+  "maildirs": [],
+  "stats": [
+    {
+      "platform": "udlms",
+      "db": "lms",
+      "metrics": {
+        "users_total": "select count(*) from users where withdrawn_at is null",
+        "users_today": "select count(*) from users where created_at >= {TODAY}",
+        "active_today": "select count(*) from users where last_active_at >= {TODAY}",
+        "tenants_active": "select count(*) from tenants where status = 'active'",
+        "enrollments_today": "select count(*) from enrollments where created_at >= {TODAY}",
+        "errors_24h": "select count(*) from system_logs where lower(level) in ('error','critical') and created_at >= now() at time zone 'UTC' - interval '1 day'"
+      },
+      "tasks": [
+        {
+          "kind": "platform_order",
+          "label": "강사 연회비 결제 대기",
+          "link": "https://udlms.ggm.kr/platform",
+          "sql": "select o.id, concat(coalesce(t.name,''), ' · ', coalesce(o.title, o.kind)) as title, concat(o.amount, '원 결제 대기') as sub, o.created_at from platform_orders o left join tenants t on t.id = o.tenant_id where o.status = 'pending' order by o.created_at desc"
+        }
+      ]
+    },
+    {
+      "platform": "gangsa",
+      "db": "gangsa",
+      "tz": "kst",
+      "metrics": {
+        "users_total": "select count(*) from users where not coalesce(deleted, false)",
+        "users_today": "select count(*) from users where created_at >= {TODAY_KST}",
+        "teachers_total": "select count(*) from teachers",
+        "instructors_total": "select count(*) from instructors",
+        "postings_open": "select count(*) from postings where status = 'open'",
+        "errors_24h": "select count(*) from error_logs where not coalesce(resolved, false) and last_at >= now() at time zone 'Asia/Seoul' - interval '1 day'"
+      },
+      "tasks": [
+        {
+          "kind": "teacher_verify",
+          "label": "교사 인증 서류 확인",
+          "link": "https://gangsaitda.ggm.kr/admin",
+          "sql": "select user_id as id, concat(name, ' · ', school) as title, concat_ws(' · ', region, track) as sub, created_at from teachers where verify = 'pending' and verify_method = 'doc' order by created_at desc"
+        },
+        {
+          "kind": "inquiry",
+          "label": "문의",
+          "link": "https://gangsaitda.ggm.kr/admin",
+          "sql": "select id, title, concat_ws(' · ', who, type) as sub, created_at from inquiries where status = '접수' order by created_at desc"
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "source": "udlms",
+      "db": "lms",
+      "sql": "select u.id as uid, u.login_id, coalesce(u.email, '') as email, u.name, u.status, coalesce(u.is_platform_admin, false) as platform_admin, coalesce(t.name, '') as tenant, coalesce((select string_agg(distinct r.name, ', ') from user_roles ur join roles r on r.id = ur.role_id where ur.user_id = u.id), '') as roles, u.created_at, u.last_login_at, u.withdrawn_at from users u left join tenants t on t.id = u.tenant_id order by u.id"
+    },
+    {
+      "source": "gangsa",
+      "db": "gangsa",
+      "tz": "kst",
+      "sql": "select u.id as uid, u.email, u.role, coalesce(t.name, i.name, nullif(u.admin_name, ''), '') as name, coalesce(t.school, '') as school, coalesce(t.verify, '') as verify, coalesce(u.email_verified, false) as email_verified, coalesce(u.suspended, false) as suspended, coalesce(u.deleted, false) as deleted, u.created_at, u.last_login as last_login_at from users u left join teachers t on t.user_id = u.id left join instructors i on i.user_id = u.id order by u.id"
+    }
+  ],
+  "watchdog": {
+    "enabled": true,
+    "sms_env": "/etc/ops-agent/sms.env",
+    "fail_after": 3,
+    "skip_if_alive": "https://udjschool.ggm.kr/api/meta",
+    "what": "메인 서버",
+    "message": "메인 서버(49.50.133.46) 연락 끊김 — UDJ·기록해·준비해·메일·운영실 확인 필요"
+  }
+}

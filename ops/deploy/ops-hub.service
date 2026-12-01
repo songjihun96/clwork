@@ -1,0 +1,21 @@
+[Unit]
+Description=운영실 관제 서버 (ops.ggm.kr)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ops
+Group=ops
+WorkingDirectory=/srv/ops/backend
+# 워커는 반드시 1개: 주기 작업·알림 일꾼이 프로세스 안에서 돌고 SQLite 를 쓴다
+ExecStart=/srv/ops/backend/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8600 --workers 1 --proxy-headers --forwarded-allow-ips 127.0.0.1 --no-server-header
+Restart=always
+RestartSec=3
+MemoryMax=400M
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+ReadWritePaths=/var/lib/ops-hub
+
+[Install]
+WantedBy=multi-user.target

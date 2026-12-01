@@ -1,0 +1,149 @@
+{
+  "_설명": "운영실이 보는 플랫폼 목록. probes 는 운영실(메인 서버)이 1분마다 바깥 주소로 찔러 보는 곳. server 는 그 플랫폼이 도는 서버(수집기 이름).",
+  "servers": [
+    {
+      "id": "A",
+      "name": "메인 서버",
+      "ip": "49.50.133.46",
+      "desc": "우리동네 직업계고·기록해·준비해·메일"
+    },
+    {
+      "id": "B",
+      "name": "LMS 서버",
+      "ip": "49.50.141.64",
+      "desc": "udlms·강사잇다"
+    }
+  ],
+  "platforms": [
+    {
+      "id": "udj",
+      "name": "우리동네 직업계고",
+      "short": "UDJ",
+      "color": "#2563eb",
+      "server": "A",
+      "url": "https://udjschool.ggm.kr",
+      "admin": "https://udjschool.ggm.kr/admin",
+      "probes": [
+        {
+          "name": "UDJ 화면",
+          "url": "https://udjschool.ggm.kr/"
+        },
+        {
+          "name": "UDJ API",
+          "url": "https://udjschool.ggm.kr/api/meta"
+        }
+      ]
+    },
+    {
+      "id": "diary",
+      "name": "기록해",
+      "short": "기록해",
+      "color": "#16a34a",
+      "server": "A",
+      "url": "https://diary.ggm.kr",
+      "admin": "https://diary.ggm.kr/admin",
+      "probes": [
+        {
+          "name": "기록해 화면",
+          "url": "https://diary.ggm.kr/"
+        },
+        {
+          "name": "기록해 API",
+          "url": "https://diary.ggm.kr/api/health"
+        }
+      ]
+    },
+    {
+      "id": "readyhae",
+      "name": "준비해",
+      "short": "준비해",
+      "color": "#f59e0b",
+      "server": "A",
+      "url": "https://readyhae.ggm.kr",
+      "admin": "https://readyhae.ggm.kr/admin",
+      "probes": [
+        {
+          "name": "준비해 화면",
+          "url": "https://readyhae.ggm.kr/"
+        },
+        {
+          "name": "준비해 API",
+          "url": "https://readyhae.ggm.kr/api/health"
+        }
+      ]
+    },
+    {
+      "id": "udlms",
+      "name": "udlms",
+      "short": "LMS",
+      "color": "#7c3aed",
+      "server": "B",
+      "url": "https://udlms.ggm.kr",
+      "admin": "https://udlms.ggm.kr/platform",
+      "probes": [
+        {
+          "name": "udlms 화면",
+          "url": "https://udlms.ggm.kr/"
+        },
+        {
+          "name": "udlms API",
+          "url": "https://udlms.ggm.kr/api/health"
+        }
+      ]
+    },
+    {
+      "id": "gangsa",
+      "name": "강사잇다",
+      "short": "강사잇다",
+      "color": "#db2777",
+      "server": "B",
+      "url": "https://gangsaitda.ggm.kr",
+      "admin": "https://gangsaitda.ggm.kr/admin",
+      "probes": [
+        {
+          "name": "강사잇다 화면",
+          "url": "https://gangsaitda.ggm.kr/"
+        },
+        {
+          "name": "강사잇다 API",
+          "url": "https://gangsaitda.ggm.kr/api/health"
+        }
+      ]
+    },
+    {
+      "id": "mail",
+      "name": "메일 서버",
+      "short": "메일",
+      "color": "#475569",
+      "server": "A",
+      "url": "https://webmail.udjschool.ggm.kr",
+      "admin": "https://webmail.udjschool.ggm.kr",
+      "probes": [
+        {
+          "name": "웹메일",
+          "url": "https://webmail.udjschool.ggm.kr/"
+        }
+      ]
+    }
+  ],
+  "metric_labels": {
+    "users_total": "전체 회원",
+    "users_today": "오늘 가입",
+    "logins_today": "오늘 로그인",
+    "students": "학생",
+    "schools_paid": "이용 중 학교",
+    "posts_today": "오늘 게시글",
+    "journals_today": "오늘 쓴 일지",
+    "journals_total": "전체 일지",
+    "questions_today": "오늘 질문",
+    "tenants_active": "운영 중 기관",
+    "active_today": "오늘 활동",
+    "enrollments_today": "오늘 수강 신청",
+    "errors_24h": "앱 기록 오류(24시간)",
+    "teachers_total": "교사 회원",
+    "instructors_total": "강사 회원",
+    "postings_open": "열린 강사 모집",
+    "bookings_today": "오늘 섭외 신청",
+    "paid_users": "유료 이용자"
+  }
+}

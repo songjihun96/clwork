@@ -1,0 +1,16 @@
+[Unit]
+Description=운영실 수집기 (1분마다 서버 상태·오류·메일·통계를 운영실로)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Environment=OPS_AGENT_CONFIG=/etc/ops-agent/config.json
+ExecStart=/usr/bin/python3 /srv/ops/agent/ops_agent.py
+Restart=always
+RestartSec=10
+Nice=10
+IOSchedulingClass=idle
+MemoryMax=300M
+
+[Install]
+WantedBy=multi-user.target

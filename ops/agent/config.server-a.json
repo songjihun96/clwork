@@ -1,0 +1,403 @@
+{
+  "server": "A",
+  "label": "메인 서버(49.50.133.46)",
+  "hub_url": "http://127.0.0.1:8600",
+  "token": "__TOKEN__",
+  "state_file": "/var/lib/ops-agent/state.json",
+  "interval": 60,
+  "slow_every": 600,
+  "disks": [
+    "/"
+  ],
+  "postfix": true,
+  "units": [
+    {
+      "unit": "udt-backend",
+      "name": "UDJ 서버",
+      "platform": "udj"
+    },
+    {
+      "unit": "diary-backend",
+      "name": "기록해 서버",
+      "platform": "diary"
+    },
+    {
+      "unit": "readyhae-backend",
+      "name": "준비해 서버",
+      "platform": "readyhae"
+    },
+    {
+      "unit": "nginx",
+      "name": "nginx(웹 입구)",
+      "platform": "",
+      "journal": false
+    },
+    {
+      "unit": "postgresql@14-main",
+      "name": "PostgreSQL(DB)",
+      "platform": "",
+      "journal": false
+    },
+    {
+      "unit": "redis-server",
+      "name": "Redis",
+      "platform": "",
+      "journal": false
+    },
+    {
+      "unit": "postfix@-",
+      "name": "메일 보내기(postfix)",
+      "platform": "mail",
+      "journal": false
+    },
+    {
+      "unit": "dovecot",
+      "name": "메일 받기(dovecot)",
+      "platform": "mail",
+      "journal": false
+    },
+    {
+      "unit": "rspamd",
+      "name": "스팸 거르기(rspamd)",
+      "platform": "mail",
+      "journal": false
+    },
+    {
+      "unit": "opendkim",
+      "name": "메일 서명(opendkim)",
+      "platform": "mail",
+      "journal": false
+    },
+    {
+      "unit": "php8.3-fpm",
+      "name": "웹메일(php)",
+      "platform": "mail",
+      "journal": false
+    },
+    {
+      "unit": "fail2ban",
+      "name": "fail2ban",
+      "platform": "",
+      "journal": false
+    }
+  ],
+  "probes": [
+    {
+      "name": "UDJ 내부",
+      "url": "http://127.0.0.1:8000/api/meta",
+      "platform": "udj"
+    },
+    {
+      "name": "기록해 내부",
+      "url": "http://127.0.0.1:8100/api/health",
+      "platform": "diary"
+    },
+    {
+      "name": "준비해 내부",
+      "url": "http://127.0.0.1:8400/api/health",
+      "platform": "readyhae"
+    }
+  ],
+  "logs": [
+    {
+      "path": "/var/log/nginx/udt.access.log",
+      "site": "udj"
+    },
+    {
+      "path": "/var/log/nginx/diary.access.log",
+      "site": "diary"
+    },
+    {
+      "path": "/var/log/nginx/readyhae.access.log",
+      "site": "readyhae"
+    },
+    {
+      "path": "/var/log/nginx/webmail.access.log",
+      "site": "mail"
+    }
+  ],
+  "certs_dir": "/etc/letsencrypt/live",
+  "backups": [
+    {
+      "name": "UDJ DB",
+      "platform": "udj",
+      "glob": "/root/backups/udt_*.sql.gz",
+      "max_age_h": 26,
+      "min_kb": 10
+    },
+    {
+      "name": "기록해 DB",
+      "platform": "diary",
+      "glob": "/root/backups/diary_*.sql.gz",
+      "max_age_h": 26,
+      "min_kb": 10
+    },
+    {
+      "name": "준비해 DB",
+      "platform": "readyhae",
+      "glob": "/root/backups/readyhae_*.sql.gz",
+      "max_age_h": 26,
+      "min_kb": 10
+    },
+    {
+      "name": "메일함",
+      "platform": "mail",
+      "glob": "/var/backups/mail-server/2*",
+      "max_age_h": 26,
+      "min_kb": 0
+    },
+    {
+      "name": "강사잇다 서버 밖 사본",
+      "platform": "gangsa",
+      "glob": "/home/offsite/gangsa/backups/*.dump",
+      "max_age_h": 26,
+      "min_kb": 10
+    }
+  ],
+  "maildirs": [
+    {
+      "box": "contact@udjschool.ggm.kr",
+      "path": "/var/vmail/udjschool.ggm.kr/contact/Maildir"
+    },
+    {
+      "box": "support@udjschool.ggm.kr",
+      "path": "/var/vmail/udjschool.ggm.kr/support/Maildir"
+    },
+    {
+      "box": "gangsa@udjschool.ggm.kr",
+      "path": "/var/vmail/udjschool.ggm.kr/gangsa/Maildir"
+    },
+    {
+      "box": "admin@udjschool.ggm.kr",
+      "path": "/home/admin/Maildir"
+    },
+    {
+      "box": "contact@diary.ggm.kr",
+      "path": "/var/vmail/diary.ggm.kr/contact/Maildir"
+    },
+    {
+      "box": "support@diary.ggm.kr",
+      "path": "/var/vmail/diary.ggm.kr/support/Maildir"
+    },
+    {
+      "box": "contact@readyhae.ggm.kr",
+      "path": "/var/vmail/readyhae.ggm.kr/contact/Maildir"
+    },
+    {
+      "box": "support@readyhae.ggm.kr",
+      "path": "/var/vmail/readyhae.ggm.kr/support/Maildir"
+    }
+  ],
+  "stats": [
+    {
+      "platform": "udj",
+      "db": "udt",
+      "metrics": {
+        "users_total": "select count(*) from users",
+        "users_today": "select count(*) from users where created_at >= {TODAY}",
+        "students": "select count(*) from users where role::text = 'student'",
+        "posts_today": "select count(*) from board_posts where created_at >= {TODAY} and deleted_at is null"
+      },
+      "tasks": [
+        {
+          "kind": "contact",
+          "label": "문의하기",
+          "link": "https://udjschool.ggm.kr/admin",
+          "sql": "select id, concat('[', case category when 'pub_quote' then '견적·도입' when 'pub_howto' then '사용법' when 'pub_etc' then '기타' else '기타' end, '] ', name, '(', case role when 'guest' then '비회원' when 'student' then '학생' when 'teacher' then '선생님' when 'school' then '학교' when 'admin' then '관리자' else role end, ')', case when coalesce(school_name,'') <> '' then concat(' · ', school_name) else '' end) as title, left(concat(coalesce(nullif(phone,''), nullif(reply_email,''), '-'), ' · ', coalesce(body,'')), 280) as sub, created_at from dev_inquiries where status = 'new' and category like 'pub!_%' escape '!' order by created_at desc"
+        },
+        {
+          "kind": "dev_inquiry",
+          "label": "개발자에게 보내기",
+          "link": "https://udjschool.ggm.kr/admin",
+          "sql": "select id, coalesce(nullif(title,''),'(제목 없음)') as title, concat_ws(' · ', name, school_name, category) as sub, created_at from dev_inquiries where status = 'new' and category not like 'pub!_%' escape '!' order by created_at desc"
+        },
+        {
+          "kind": "service_app",
+          "label": "서비스 신청",
+          "link": "https://udjschool.ggm.kr/admin/applications",
+          "sql": "select id, concat(case kind when 'briefing_survey' then '설명회 설문' when 'counseling' then '상담 신청' when 'graduate_video' then '졸업생 영상' when 'education_inquiry' then '교육 문의' else kind end, ' · ', name) as title, left(coalesce(message,''), 100) as sub, created_at from service_applications where status = 'received' order by created_at desc"
+        },
+        {
+          "kind": "school_account",
+          "label": "학교 계정 신청",
+          "link": "https://udjschool.ggm.kr/admin",
+          "sql": "select id, concat(school_name, ' · ', manager_name) as title, concat_ws(' · ', manager_position, region) as sub, created_at from school_account_requests where status = 'received' order by created_at desc"
+        },
+        {
+          "kind": "plan_order",
+          "label": "학교 이용권 입금 대기",
+          "link": "https://udjschool.ggm.kr/admin",
+          "sql": "select o.id, concat(coalesce(s.name,'학교'), ' · ', o.plan::text, ' ', o.months, '개월') as title, concat(o.amount, '원 입금 대기') as sub, o.created_at from plan_orders o left join schools s on s.id = o.school_id where o.status::text = 'pending' order by o.created_at desc"
+        },
+        {
+          "kind": "sub_order",
+          "label": "개인 결제 입금 대기",
+          "link": "https://udjschool.ggm.kr/admin",
+          "sql": "select id, concat(coalesce(user_email,''), ' · ', months, '개월') as title, concat(amount, '원 입금 대기') as sub, created_at from subscription_orders where status::text = 'pending' and not coalesce(is_test, false) order by created_at desc"
+        },
+        {
+          "kind": "univ_request",
+          "label": "대학 추가 요청",
+          "link": "https://udjschool.ggm.kr/admin",
+          "sql": "select id, concat(name, ' 추가 요청') as title, concat_ws(' · ', university_type, region) as sub, created_at from university_requests where status = 'pending' order by created_at desc"
+        },
+        {
+          "kind": "board_report",
+          "label": "게시판 신고(3일)",
+          "link": "https://udjschool.ggm.kr/admin",
+          "sql": "select id, concat('신고 · ', kind, ' #', target_id) as title, coalesce(reason,'') as sub, created_at from board_reports where created_at >= {DAYS3} order by created_at desc"
+        },
+        {
+          "kind": "school_inquiry",
+          "label": "학교 문의(학교가 답함)",
+          "category": "school_qna",
+          "sql": "select i.id, concat(coalesce(s.name,''), ' · ', i.asker_name) as title, left(i.question, 100) as sub, i.created_at from inquiries i left join schools s on s.id = i.school_id where i.status::text = 'pending' order by i.created_at desc"
+        }
+      ]
+    },
+    {
+      "platform": "diary",
+      "db": "diary",
+      "metrics": {
+        "users_total": "select count(*) from users",
+        "users_today": "select count(*) from users where created_at >= {TODAY}",
+        "logins_today": "select count(*) from users where last_login_at >= {TODAY}",
+        "journals_today": "select count(*) from journal_entries where created_at >= {TODAY}",
+        "journals_total": "select count(*) from journal_entries",
+        "posts_today": "select count(*) from community_posts where created_at >= {TODAY} and deleted_at is null"
+      },
+      "tasks": [
+        {
+          "kind": "contact",
+          "label": "문의하기",
+          "link": "https://diary.ggm.kr/admin",
+          "sql": "select id, concat('[', case category when 'pub_pay' then '이용권·결제' when 'pub_howto' then '사용법' when 'pub_etc' then '기타' else '기타' end, '] ', name, '(', case role when 'guest' then '비회원' when 'student' then '학생' when 'teacher' then '선생님' when 'school' then '학교' when 'admin' then '관리자' else role end, ')', case when coalesce(school_name,'') <> '' then concat(' · ', school_name) else '' end) as title, left(concat(coalesce(nullif(phone,''), nullif(reply_email,''), '-'), ' · ', coalesce(body,'')), 280) as sub, created_at from diary_inquiries where status = 'new' and category like 'pub!_%' escape '!' order by created_at desc"
+        },
+        {
+          "kind": "dev_inquiry",
+          "label": "개발자에게 보내기",
+          "link": "https://diary.ggm.kr/admin",
+          "sql": "select id, coalesce(nullif(title,''),'(제목 없음)') as title, concat_ws(' · ', name, school_name, category) as sub, created_at from diary_inquiries where status = 'new' and category not like 'pub!_%' escape '!' order by created_at desc"
+        },
+        {
+          "kind": "seat_order",
+          "label": "학교 좌석 입금 대기",
+          "link": "https://diary.ggm.kr/admin",
+          "sql": "select id, concat(school_name, ' · 좌석 ', seats, '명') as title, concat(amount, '원 입금 대기') as sub, created_at from seat_orders where status::text = 'pending' order by created_at desc"
+        },
+        {
+          "kind": "sub_order",
+          "label": "개인 이용권 입금 대기",
+          "link": "https://diary.ggm.kr/admin",
+          "sql": "select id, concat(coalesce(nullif(applicant_name,''), user_email, ''), ' · ', months, '개월') as title, concat(amount, '원 입금 대기') as sub, created_at from subscription_orders where status::text = 'pending' and not coalesce(is_test, false) order by created_at desc"
+        },
+        {
+          "kind": "unmatched_deposit",
+          "label": "누구 것인지 모르는 입금",
+          "link": "https://diary.ggm.kr/admin",
+          "sql": "select id, concat(coalesce(name,'?'), ' · ', amount, '원') as title, coalesce(reason,'') as sub, created_at from unmatched_deposits where status = 'open' order by created_at desc"
+        },
+        {
+          "kind": "board_report",
+          "label": "소통게시판 신고(3일)",
+          "link": "https://diary.ggm.kr/admin",
+          "sql": "select id, concat('신고 · ', kind, ' #', target_id) as title, coalesce(reason,'') as sub, created_at from community_reports where created_at >= {DAYS3} order by created_at desc"
+        }
+      ]
+    },
+    {
+      "platform": "readyhae",
+      "db": "readyhae",
+      "metrics": {
+        "users_total": "select count(*) from members",
+        "users_today": "select count(*) from members where created_at >= {TODAY}",
+        "logins_today": "select count(*) from members where last_login_at >= {TODAY}",
+        "questions_today": "select count(*) from questions where created_at >= {TODAY}",
+        "posts_today": "select count(*) from board_posts where created_at >= {TODAY} and deleted_at is null"
+      },
+      "tasks": [
+        {
+          "kind": "license_app",
+          "label": "이용권 신청",
+          "link": "https://readyhae.ggm.kr/admin",
+          "sql": "select id, concat(school_name, ' · ', contact_name) as title, concat_ws(' · ', plan, students || '명', amount || '원') as sub, created_at from license_applications where status = 'received' order by created_at desc"
+        },
+        {
+          "kind": "dev_inquiry",
+          "label": "개발자에게 보내기",
+          "link": "https://readyhae.ggm.kr/dev-inquiries",
+          "sql": "select id, coalesce(nullif(title,''),'(제목 없음)') as title, concat_ws(' · ', name, school_name, category) as sub, created_at from dev_inquiries where status = 'new' order by created_at desc"
+        },
+        {
+          "kind": "board_report",
+          "label": "게시판 신고(3일)",
+          "link": "https://readyhae.ggm.kr/admin/board",
+          "sql": "select id, concat('신고 · ', kind, ' #', target_id) as title, coalesce(reason,'') as sub, created_at from board_reports where created_at >= {DAYS3} order by created_at desc"
+        },
+        {
+          "kind": "question",
+          "label": "학생 질문(선생님이 답함)",
+          "category": "school_qna",
+          "sql": "select id, coalesce(nullif(title,''), left(body, 40)) as title, left(coalesce(body,''), 100) as sub, created_at from questions where answer is null and created_at >= now() at time zone 'UTC' - interval '30 days' order by created_at desc"
+        },
+        {
+          "kind": "consult",
+          "label": "상담 신청(학교가 받음)",
+          "category": "school_qna",
+          "sql": "select id, coalesce(topic,'상담') as title, left(coalesce(memo,''), 100) as sub, created_at from consult_requests where status = '신청' order by created_at desc"
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "source": "udj",
+      "db": "udt",
+      "sql": "select u.id as uid, u.email, u.name, u.role::text as role, coalesce(s.name, (select s2.name from school_verifications v join schools s2 on s2.id = v.school_id where v.user_id = u.id and v.status = 'approved' order by v.id desc limit 1), '') as school, u.is_active as active, u.suspended_until, u.created_at, (select max(g.consented_at) from guardian_consents g where g.user_id = u.id) as consent_at, (coalesce(u.guardian_email, '') <> '' and u.guardian_consent_at is null) as wait_guardian from users u left join schools s on s.id = u.school_id order by u.id"
+    },
+    {
+      "source": "diary",
+      "db": "diary",
+      "sql": "select udj_user_id as uid, role::text as role, coalesce(school_name, '') as school, created_at, last_login_at from users order by udj_user_id"
+    },
+    {
+      "source": "readyhae",
+      "db": "readyhae",
+      "sql": "select m.udj_user_id as uid, m.role, coalesce(m.is_chief, false) as is_chief, m.is_active as active, coalesce(s.name, '') as school, m.created_at, m.last_login_at from members m left join schools s on s.id = m.school_id order by m.udj_user_id"
+    }
+  ],
+  "sales": [
+    {
+      "source": "udj_schools",
+      "db": "udt",
+      "sql": "with v as (select school_id, sum(count) filter (where viewed_on >= current_date - 30) as views30, sum(count) filter (where viewed_on < current_date - 30) as views_prev30 from school_views where viewed_on >= current_date - 60 group by 1), e as (select school_id, sum(search_count) as search30, sum(quiz_count) as quiz30 from school_exposures where shown_on >= current_date - 30 group by 1), f as (select school_id, count(*) as favs, count(*) filter (where created_at >= (now() at time zone 'UTC') - interval '30 days') as favs30 from favorites group by 1), i as (select school_id, count(*) filter (where created_at >= (now() at time zone 'UTC') - interval '30 days') as inq30, count(*) filter (where created_at >= (now() at time zone 'UTC') - interval '365 days') as inq365, count(*) filter (where status::text = 'pending') as inq_open from inquiries group by 1), m as (select school_id, count(*) as material_subs from school_material_subscriptions group by 1), a as (select school_id, count(*) as accounts from users where role::text = 'school' and school_id is not null group by 1), sv as (select school_id, count(distinct user_id) as verified from school_verifications where status = 'approved' group by 1), o as (select school_id, sum(amount) as paid_total, max(coalesce(paid_at, handled_at)) as last_paid_at from plan_orders where status::text in ('paid', 'approved') group by 1) select s.id as sid, s.name, s.region, s.category, coalesce(s.phone, '') as phone, coalesce(s.website, '') as website, s.is_visible as visible, s.plan::text as plan, s.plan_expires_at as plan_expires, s.plan_expired_at as plan_expired, coalesce(s.plan_expired_from, '') as plan_expired_from, coalesce(s.plan_is_free_trial, false) as plan_free, coalesce(s.plan_paused, false) as plan_paused, coalesce(s.view_count, 0) as views_total, coalesce(v.views30, 0) as views30, coalesce(v.views_prev30, 0) as views_prev30, coalesce(e.search30, 0) as search30, coalesce(e.quiz30, 0) as quiz30, coalesce(f.favs, 0) as favs, coalesce(f.favs30, 0) as favs30, coalesce(i.inq30, 0) as inq30, coalesce(i.inq365, 0) as inq365, coalesce(i.inq_open, 0) as inq_open, coalesce(m.material_subs, 0) as material_subs, coalesce(a.accounts, 0) as accounts, coalesce(sv.verified, 0) as verified, coalesce(o.paid_total, 0) as paid_total, o.last_paid_at, (coalesce(s.intro, '') <> '') as has_intro, (coalesce(s.departments, '') <> '') as has_depts from schools s left join v on v.school_id = s.id left join e on e.school_id = s.id left join f on f.school_id = s.id left join i on i.school_id = s.id left join m on m.school_id = s.id left join a on a.school_id = s.id left join sv on sv.school_id = s.id left join o on o.school_id = s.id where coalesce(s.school_level, 'high') = 'high' and (s.category in ('특성화고', '마이스터고', '종합고') or s.plan::text <> 'free' or s.plan_expired_at is not null or a.accounts > 0 or v.views30 > 0 or i.inq365 > 0 or f.favs > 0) order by s.id"
+    },
+    {
+      "source": "diary_schools",
+      "db": "diary",
+      "sql": "with us as (select school_id as sid, max(school_name) as name, count(*) filter (where role::text = 'student') as students, count(*) filter (where role::text = 'student' and last_login_at >= (now() at time zone 'UTC') - interval '30 days') as active30, count(*) filter (where role::text in ('teacher', 'school')) as staff from users where school_id is not null group by 1), j as (select u.school_id as sid, count(*) as journals30 from journal_entries j join users u on u.id = j.user_id where u.school_id is not null and j.created_at >= (now() at time zone 'UTC') - interval '30 days' group by 1), st as (select school_id as sid, sum(seats) filter (where expires_at > (now() at time zone 'UTC')) as seats_active, sum(seats) as seats_total, max(expires_at) as seat_expires_at from school_seats group by 1), h as (select school_id as sid, count(distinct user_id) as holders from seat_holders group by 1), so as (select school_id as sid, sum(amount) as paid_total from seat_orders where status::text in ('paid', 'approved') group by 1), ps as (select u.school_id as sid, count(*) as personal_paid from subscriptions b join users u on u.id = b.user_id where u.school_id is not null and b.expires_at > (now() at time zone 'UTC') group by 1), ids as (select sid from us union select sid from st union select sid from so) select ids.sid, coalesce(us.name, '') as name, coalesce(us.students, 0) as students, coalesce(us.active30, 0) as active30, coalesce(us.staff, 0) as staff, coalesce(j.journals30, 0) as journals30, coalesce(st.seats_active, 0) as seats_active, coalesce(st.seats_total, 0) as seats_total, st.seat_expires_at, coalesce(h.holders, 0) as holders, coalesce(so.paid_total, 0) as paid_total, coalesce(ps.personal_paid, 0) as personal_paid from ids left join us on us.sid = ids.sid left join j on j.sid = ids.sid left join st on st.sid = ids.sid left join h on h.sid = ids.sid left join so on so.sid = ids.sid left join ps on ps.sid = ids.sid order by ids.sid"
+    },
+    {
+      "source": "readyhae_schools",
+      "db": "readyhae",
+      "sql": "select s.id as rid, s.udj_school_id as sid, s.name, coalesce(s.field, '') as field, s.period_start, s.period_end, coalesce(s.plan, '') as plan, s.seats, count(m.id) filter (where m.role = 'student') as students, count(m.id) filter (where m.role = 'student' and m.last_login_at >= (now() at time zone 'UTC') - interval '30 days') as active30, count(m.id) filter (where m.role = 'teacher') as teachers, (select coalesce(sum(l.amount), 0) from license_applications l where l.school_id = s.id and l.status in ('paid', 'done')) as paid_total, (select count(*) from license_applications l where (l.school_id = s.id or l.udj_school_id = s.udj_school_id) and l.status in ('received', 'contacted')) as apps_open from schools s left join members m on m.school_id = s.id group by s.id order by s.id"
+    },
+    {
+      "source": "readyhae_apps",
+      "db": "readyhae",
+      "sql": "select l.id, l.udj_school_id as sid, l.school_name as name, coalesce(l.region, '') as region, l.plan, l.students, l.amount, l.status, l.created_at from license_applications l where l.school_id is null and l.status in ('received', 'contacted') order by l.id"
+    },
+    {
+      "source": "udj_demand",
+      "db": "udt",
+      "sql": "select region, axis, sum(count) filter (where asked_on >= current_date - 30) as n30, sum(count) as n90 from quiz_demands where asked_on >= current_date - 90 group by 1, 2 order by 4 desc limit 300"
+    }
+  ],
+  "watchdog": {
+    "enabled": true,
+    "sms_env": "/root/hs-portal/backend/.env",
+    "fail_after": 3,
+    "what": "운영실(관제 서버)",
+    "message": "운영실(관제 서버)이 응답하지 않습니다. 메인 서버의 ops-hub 서비스를 확인하세요"
+  }
+}
