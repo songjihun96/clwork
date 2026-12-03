@@ -1,0 +1,15 @@
+# 학생 사이트 미리보기 Worker 설정 (npx wrangler deploy 로 한 번 배포)
+# 1) 운영 서비스와 다른 도메인을 Cloudflare 에 추가한다(예: aiclass-preview.kr). 학생 사이트가 관제 툴 쿠키에 닿지 않게 하기 위함.
+# 2) DNS 에 프록시된 와일드카드 레코드를 만든다: 이름 *  ,  AAAA 100::  (주황 구름 켬)
+#    Universal SSL 은 *.aiclass-preview.kr 한 단계 와일드카드만 덮는다. *.preview.example.kr 처럼 두 단계면 별도 인증서가 필요하다.
+# 3) R2 버킷을 만들고(예: aiclass-previews) 아래 bucket_name 에 적는다. API 서버에는 같은 버킷의 R2 접근 키를 넣는다.
+# 4) 백엔드 .env: DEPLOY_PROVIDER=cloudflare_r2, PREVIEW_URL_TEMPLATE=https://{site}.aiclass-preview.kr
+name = "aiclass-preview"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = false
+routes = [{ pattern = "*.aiclass-preview.kr/*", zone_name = "aiclass-preview.kr" }]
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "aiclass-previews"

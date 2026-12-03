@@ -1,0 +1,19 @@
+# /etc/systemd/system/aiclass.service
+# 실시간 허브(WebSocket 연결 목록)가 프로세스 메모리에 있으므로 워커는 반드시 1개.
+# 여러 대·여러 워커로 늘리려면 README 의 '확장' 절(Redis pub/sub 또는 SFU 분리)을 먼저 적용해야 한다.
+[Unit]
+Description=AI classroom monitoring platform (FastAPI)
+After=network.target postgresql.service
+
+[Service]
+User=aiclass
+Group=aiclass
+WorkingDirectory=/srv/aiclass/backend
+EnvironmentFile=/srv/aiclass/backend/.env
+ExecStart=/srv/aiclass/backend/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8510 --workers 1 --proxy-headers --forwarded-allow-ips 127.0.0.1 --ws-ping-interval 20 --ws-ping-timeout 20
+Restart=always
+RestartSec=3
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

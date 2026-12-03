@@ -1,0 +1,918 @@
+event: message_start
+data: {"type":"message_start","message":{"model":"claude-haiku-5-5","id":"msg_011ChDcbbnuHZCgUZZfRqnkK","type":"message","role":"assistant","content":[],"container":null,"stop_reason":null,"stop_sequence":null,"stop_details":null,"usage":{"input_tokens":4,"cache_creation_input_tokens":1660,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":1660,"ephemeral_1h_input_tokens":0},"output_tokens":4,"service_tier":"standard","inference_geo":"global","speed":"standard"},"diagnostics":null}  }
+
+event: content_block_start
+data: {"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":"","signature":""}              }
+
+event: ping
+data: {"type": "ping"}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":""}  }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"CAQSuQsKEAgUGAI4AUIIdGhpbmtpbmcSDC11qYZa+a2UMermSBoMcInZP0bKPO1jQlMBIjBVm+5Z+CAhhAN6HFM0KYFGQccJobIoT83+VZHNYqW+aC7RbDNcQesuO8c1xJ9rvyoq1grELstSKeaQiv6K+F0A2xfP4V2YVLSvb4KltBrkc2mzIlmcO1SKToETF+dA0Z6JjsEndaPkec9tVBnwBr2foZZzClbz9N4mEwsztHQP7XGk0GBK4iOOyBtyeviEdoWcY3LRTtLqm2Tohu4NMk3R24e4B0FfuNNSe9CczUgq4PnClrTDZvgFfkAoiJCTzjcqLCPUiFl3c+vJSMnBDCQ6Wy9gknNhqbrKVpoB2uOHF5s4AthOFGnbZsFUap3FmAsh+50nzxWZ0solsRk0foZiLH4mT6nd2Mnn7kvoWbp03mfo9V0WhPjqzmsAeyCBiAGpPxaZ1bY+X4KrxetX8o7//C+6APmxMy1RXhxKpggpRgAm/s/3EfTMQVdD0lrRvpYBXyBlu00jaYTVbR5Sce8uYKoabklnK6aFdlSRggDNfPtK9Ew4tiz1jy5HfBXY91bHEMJSJ4y5unUTKXi8qnMeP5f36I+aNn59c2Is72/44sgXmuyxtyCDqoW+2HpAJLwuC2x9A4AESoLKq/+lAK/dkOxsvqD6v3brt1PmWsMA6zcmIRvwxYvD3yscRiZ2UfzVB4DzXsXyWMq3oBXeZlNKxx/CY+WdnVzmZsSf+zTyYByD699ujni29OLSxYUEsixYJIxh5tjo7w7GR3a+BEn4qBZsXK87F6k4oe++RB0o5Vn7C3xb/JQqgnUmSTuSYqCZ6HSFmWLUkIj5SGu+1EKINNGx4it5A2lqnF/IMBZFx+ysffHXZ+k1JgcWHo5EefyKiUae2f+5Ig7pm4o8oAtis5hdG21e9b+c01FEZhuDu/BW9Bv6DL80yJ+cOiJcc6s0nIKJJa+9Y/P48Ebz9y2hUKoMkxyOW/gl56ihtwjL+5x65LqehhoWYJfVq18ITYMu5k81ftSq1AV3ssAQd1wkM0RBPgpqk3a/Ktvnwp2RKv1ae73SW6m9z9ZL7TLGtI64CWoo5y7JXk1mpvYq7g+3Vna6HUiiVKHxjyBHrMXuL3LH6ESVIJSxfUk7APlkEztOptf2a4cdgUtZEgtIHZxgkO+EXTladzI92L+X4HBxeXoocXCj2kHYkJT2b7QSI0TwG1geL4magQG57qlD5mxR+OWw4vTDIBzimfuKkYhIbbSu8Zw69uk8OHO+8vHlfgLLBBfK4yu+TusiQi0sFF6HOw8D5oB4UEkBQQUBuF2q1klkS5OXguUL81aEdl+ZvDD7NbGbJ6Nhp5wQHhZT8uluidjBwugr/6DixOcD//pNGIqtiTsjgogtOWbYlntMNbL8LVAYC5ArXiBxNNNMXQI0LlkJlcSlIDiPRZYpJvaQmw/pIT2u3yJR9zunPltRfiFaQwxukhHWK7VHgkus/t44HZ75somioGM/h01OadBA7dRCQKhJxBsadRafB2Jg1Vn+L1y5ydWSd6XjcI5rt5OArkYy/9N/BfE8pu8/kOhnAhMQ34isRxZjKK5kZidL3INogtHxE8XgH1RbTak0Qapc1BTzzW/GRB9ckSWXIhG+y51y5ub4ET6foilrfvPQqdlUdb3Yl9wccz2Mb5PD31NxVcwFGzxpOJNQhOLccfZ/JE6q+6rT4Hbb0iPLp69NsUpICNqM2tFnZj+vWcLLxsp+dsZOsdg4Dd5nQeFeTWWvwuqoFXSVqwS+XXmSwCWHKQ/ftXOzzfLQUn9uVRjw/v1I24oqoyiM1KXNCq1DgshO4taKvXFfvxaCOnmzgtu54wqwsRNgGET/v2+03YvFO9vJdOiZh2xSNG9ZH8B1iPlVHZ9tQPgTmHOfoGbFNrNGCET4r25Wk3QDyZgdaIu1H8lPAXCy4179Wjr4GAE="}         }
+
+event: content_block_stop
+data: {"type":"content_block_stop","index":0        }
+
+event: content_block_start
+data: {"type":"content_block_start","index":1,"content_block":{"type":"server_tool_use","id":"srvtoolu_01Yb21xqhVCXr1eepWDWHCYo","name":"advisor","input":{}}      }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":""}          }
+
+event: content_block_stop
+data: {"type":"content_block_stop","index":1}
+
+event: content_block_start
+data: {"type":"content_block_start","index":2,"content_block":{"type":"advisor_tool_result","tool_use_id":"srvtoolu_01Yb21xqhVCXr1eepWDWHCYo","content":{"type":"advisor_redacted_result","encrypted_content":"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","stop_reason":"end_turn"}} }
+
+event: content_block_stop
+data: {"type":"content_block_stop","index":2     }
+
+event: content_block_start
+data: {"type":"content_block_start","index":3,"content_block":{"type":"thinking","thinking":"","signature":""}            }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":3,"delta":{"type":"thinking_delta","thinking":""}        }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":3,"delta":{"type":"signature_delta","signature":"CAQSvAYKEAgUGAI4AUIIdGhpbmtpbmcSDNE3xl7wbNC3oABwjhoMHPUpg6rm6hQxibrQIjCjuR5/1unKF9erPyDLrx5kjMghOKHkGIxztSM1sGE5jI1My1vwqMx/us2gRVb5IBkq2QVGDu+QOl8GJzDYYhsKJS3RgnoT4zqmGCN82PStEzxlmxzKmLwpGxCG/3VmWge5HPB3bL+YJrWYROUSOBDVm68s03zqUFUFeUFeBZfcwJhoLAHPmLPAmIUo7DcKf5AZFtfQGkqKPcXkvmlErk+H/vpjPXqaUPPx7Epzn0BuO5wed+895DHMt2RtZi+l9kw4A4VQ8w63A+o4xh+ptEBHk7OAfjdmpqAtvUihFUJjzwQHia72cKoHDCp2LK45COmnKFWcvHUsFYeH41v5SX+t248C4UrHpStZDzZ4sp1wH4CKfU7SmRWVoauNLs1lFFWXlye6r9QZOO9gtETKhQRIb7pzCtvHlngbQKMPe0m/nnhPV/ZtZNkvcEWlNvgqOXHMcioFSmbuhvNCxfsclLYjKgkpOwcM1s/72rWAKXtDHr717fyh5bVqxWYHRk23Btc2otHbQHoeugxpQkLUI9g9/MS+E9yzNLMQjKwfwNe6rIGZ0opfNV5aSG+M3P39O83dnl4lKsLsiVwP/p0y7xvj2LhBKiSHd0XzP7KAXpKlgNWtplgjPkQ3UsUSCnS1403XBACPD9oswRzsyRPRKv4dkFUtcoOfqWEcTeBT7uAVjm3PKQxIkx+buqWTeePJ8Lzl4g+21/k7+uGd2bPP54J3xaW/A+jDsaVbLaMZDy4IGo9fFROYzWuTAAokKKLs3s0UofGSLQcw4BRuloalfWPCuSyiIrODDy2VXyXjdWznsBGgnap65DQCy8gis5khsFR7vGoTzjmZ5eb857S5YpcExvK8vW9qrwlPf1tvXir+MOnisFhDxiIi4ZhgsVFmF9D04hsBANnStGo6CSOotQQy4zRVkcFRFFLnWM7PbWiID1MId/oVbuuqDkIFbH3UVIU68X4aJ2blx9tVQLPYKAKtJ4et6f+vM+kzvY2FsXx7+wc4k7njd8U0rGiMua57fhTrqPp/mn6eB0YBMTgYAQ=="}          }
+
+event: content_block_stop
+data: {"type":"content_block_stop","index":3}
+
+event: content_block_start
+data: {"type":"content_block_start","index":4,"content_block":{"type":"text","text":""} }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"##"}    }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 1. 왜 "}             }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"멈추는지"}     }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 먼저 찾아"}   }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"봅시다\n\n지"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"금 코드에"}       }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"는 **종"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"료 조건(기"}            }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"저"}               }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" "}        }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"조"} }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"건, base case)**이 "}   }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"없습니다."} }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" "}    }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"함수가"}        }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" `fib(n-1"}            }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":")`과 `fib("}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"n-2)`를 계"}    }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"속 부르기"}               }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"만 하고 "}    }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"멈출"}           }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 곳이 없어요"}            }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":".\n\n직접 손으"}           }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"로 추적해 "}   }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"볼까요?\n\n```\nf"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"ib(3"}       }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":") → fib(2) →"}          }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" fib(1) → fib"}    }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"(0) → fib(-"}               }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"1) → fib(-2"}    }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":") → ...\n```"} }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"\n\n끝이 없어요"}           }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":". 파"}   }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"이썬에서는 보"}       }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"통 "}      }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"멈추는"}             }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 대신 이"}  }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"런 에러가"}  }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 납"}            }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"니다.\n\n```\nRec"}     }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"ursionError: maximum rec"}        }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"ursion depth exceeded"}     }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"\n```\n\n**"}              }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"확"}             }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"인해"}          }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" "}       }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"볼 것"}        }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":":"}         }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"** 실행"}       }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"했"}    }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"을 때 나온 에"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"러 메시지가"}      }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 무엇인지 확"}               }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"인해 보세요. \""}              }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"멈"}              }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"춘다\"고"}           }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 느"}    }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"껴졌다"}          }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"면 이"}          }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 에러가 나"} }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"온"}            }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 것일"}             }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 수 있습"}             }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"니다.\n\n**"}  }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"힌트:** \"n이 "}             }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"0이나 1일"}  }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 때는"}  }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 함수가 무"}      }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"엇을 "}            }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"돌려"}    }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"줘야 할"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"까?\"를"}      }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 생각해 보세요"}  }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":". 그"}  }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 조건을 `if`"}               }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"문으로 직"}  }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"접 써"}      }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 보는"}               }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 것이 "}          }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"첫 번째 과"}        }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"제예요.\n\n##"}             }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 2. 기"} }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"저 조건을"}  }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" "}             }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"넣어도 느린"}     }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 이"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"유\n\n기저 조건을"}        }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 넣으"}      }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"면 `fib(30)"}            }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"`은 결"}          }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"과가"}   }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 나오지만, 같"}         }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"은 계"}       }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"산을 **"}            }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"여"}       }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"러 번 반복**합"}              }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"니다. `"}             }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"fib(28)`이 "}      }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"`"}    }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"fib(30)`"}     }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 계산 안"}      }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"에서 두"}         }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 번 이"}              }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"상 계산되는 식"}    }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"이"} }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"에요. 호출 트"}  }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"리를 그려 보"}      }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"면 이 반복이 "}               }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"눈에 보입"}              }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"니다.\n\n## 3."}         }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 빠르게 만드"}              }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"는 방법 비교"} }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"\n\n| 방법 | 시"}  }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"간 복잡도 |"}   }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 공간 복잡도"}            }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" | 핵심 아"}    }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"이디어 |\n|---"}             }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"|---|---|---|"}         }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"\n| 단순 재귀"}       }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" | "}   }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"약 O"}       }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"(1"}            }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":".618ⁿ)"}    }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" (대"}      }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"략 O(2"}               }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"ⁿ)로"}      }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" "}           }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"줄여"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 말하"}               }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"기도 함) | O("}   }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"n) | 같은 계"}               }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"산을 반복함"}            }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" |\n| 메모이"}        }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"제이션 ("}     }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"딕셔너리"}    }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 또는 `@lru"}           }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"_cache`) | O("} }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"n) | O(n) |"}    }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 한 번 구"}    }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"한 값을"}           }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 저장해 재"}            }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"사용함"}    }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" |\n| 반복문"}     }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" +"}  }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 배"}       }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"열 (상향"}          }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"식 DP) | O("}   }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"n) | O(n) |"} }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 작은 값부터 "}   }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"표를"}      }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 채움"}              }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" |\n| 변"}             }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"수 두 개만 사"}        }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"용 | O(n) |"}               }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" O(1) | 필"}            }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"요한 이"}             }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"전 두"}  }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 값만 기"}           }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"억함 |\n| 행"}          }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"렬 거"}           }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"듭제곱 / "}            }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"빠른 두"}      }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"배"}      }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 공"}             }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"식 | O(log n)"}              }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" | O(1) "}       }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"~ O(log n) |"}          }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" "}         }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"큰 n"}            }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"도"}           }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 적"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"은"}               }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 단계로"}       }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 계산 (심화)"}   }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" |\n\n**생"} }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"각해 "}          }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"볼 질문:**"}      }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"\n- 메모이제이"}               }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"션에"}            }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"서 저"}            }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"장하"}        }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"는 값은 "}          }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"몇 개인"}             }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"가요? 그래서 "}       }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"시"}      }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"간이 O(n)이"}              }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 되는 이유는 "}      }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"무엇일까요?"}            }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"\n- 반"}          }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"복문 "}               }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"방법"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"에"}             }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"서 `"}    }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"fib(n-"}         }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"1)"}       }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"`과 `fib(n"}       }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"-2)`만"}               }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 필요하다"}              }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"는"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 점"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"을 이"}        }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"용하면 배"}        }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"열이"}     }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" "}  }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"꼭 필요할까요"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"?\n\n## 4. 주"}     }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"의할 점\n\n- "}  }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"메모이제이션도"}        }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 재귀를"}     }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" "}   }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"쓰므로 "}      }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"n이 아"}          }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"주 크면("} }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"대략 1000 "}      }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"이상) 재귀 "}   }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"깊이 제"}   }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"한에 걸"}             }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"릴 수 있어요."}    }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"\n- 파이썬은"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 정"}              }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"수 크"}        }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"기가 커지면"}   }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" "}  }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"덧셈 한"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 번의"}      }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 비용도 커집"}             }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"니다. 이"}            }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 부분은 심화 "}  }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"주제라"}             }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"서 지"}          }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"금은"}             }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 가"}            }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"볍게만"}         }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 알아"}         }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" "}          }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"두세요.\n\n## 5"}             }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":". 직"}     }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"접 해"}            }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" "}     }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"볼 과"}       }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"제\n\n1. 기저 "}               }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"조건을 넣고 "}  }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"`fib(30)`이"}     }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 제"} }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"대로 나"} }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"오는지 확인해 "}    }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"보세요.\n2. "}               }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"메모이제이션 버"}            }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"전을 만들고, `"}      }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"fib(30)`과 "}               }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"`fib(40"} }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":")`의 실행 시"} }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"간을 `"}     }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"time` 모듈로 "}          }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"비"}  }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"교해 보세요."}            }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"\n3. 같은 함"}         }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"수를 반"}             }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"복문(상향식"}             }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":")"} }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"으로 바"}            }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"꾸어"}            }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 보세요."}          }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 막히"}    }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"면 \""}   }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"n"}             }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"=2"}               }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"일"}        }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 때 값은 어"}          }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"떻게 구"}            }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"하지"}           }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"?\"부"}      }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"터 손"}            }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"으로 써"}            }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 보세요.\n\n막히"}               }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"는"}        }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":" 부분이 생"}           }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"기면 어디"} }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"까지 생"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"각했는지 "}              }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"알려 주세요. "}      }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"그 "}              }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"지"}   }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"점부"}         }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"터 같"}         }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"이 살"}       }
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":4,"delta":{"type":"text_delta","text":"펴볼게요."}    }
+
+event: content_block_stop
+data: {"type":"content_block_stop","index":4       }
+
+event: message_delta
+data: {"type":"message_delta","delta":{"stop_reason":"end_turn","stop_sequence":null,"stop_details":null,"container":null},"usage":{"input_tokens":6,"cache_creation_input_tokens":2742,"cache_read_input_tokens":1660,"output_tokens":1802,"output_tokens_details":{"thinking_tokens":353},"server_tool_use":{"web_search_requests":0,"web_fetch_requests":0},"iterations":[{"input_tokens":4,"output_tokens":331,"cache_read_input_tokens":0,"cache_creation_input_tokens":1660,"cache_creation":{"ephemeral_5m_input_tokens":1660,"ephemeral_1h_input_tokens":0},"type":"message"},{"input_tokens":3585,"output_tokens":943,"cache_read_input_tokens":0,"cache_creation_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"type":"advisor_message","model":"claude-opus-5-5"},{"input_tokens":2,"output_tokens":1471,"cache_read_input_tokens":1660,"cache_creation_input_tokens":1082,"cache_creation":{"ephemeral_5m_input_tokens":1082,"ephemeral_1h_input_tokens":0},"type":"message"}]}     }
+
+event: message_stop
+data: {"type":"message_stop"              }
+
