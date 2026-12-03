@@ -317,3 +317,39 @@ class WorkSchoolIssue(Base):
     issued_by = Column(Integer, ForeignKey("work_users.id"), nullable=True, index=True)
     issued_by_name = Column(String(60), default="")
     created_at = Column(DateTime, default=datetime.utcnow, index=True)
+
+
+class WorkBillingDoc(Base):
+    """견적서·영수증 발행 기록(2026-12-03 사용자 요청 "UDJ처럼 기록해·준비해도 견적서·영수증을 운영실·우리업무에서 발행").
+
+    우리업무 화면과 운영실 앱 둘 다 여기(billing_docs.py)서 발행한다. 세 서비스(우리동네 직업계고·기록해·준비해)
+    어느 것이든, 한 장에 여러 서비스를 같이 적을 수도 있다. 공급자는 세 서비스 모두 특성화고신문이다.
+    PDF 는 저장하지 않고 이 기록으로 그때그때 다시 만든다(같은 번호·같은 내용). 지우지 않고 '발행 취소'만 한다.
+    """
+
+    __tablename__ = "work_billing_docs"
+
+    id = Column(Integer, primary_key=True)
+    doc_no = Column(String(20), nullable=False, unique=True)     # 견적 Q261203-001 · 영수 R261203-001
+    kind = Column(String(10), nullable=False, index=True)        # quote | receipt
+    services = Column(String(60), default="")                    # "udj,diary" — 목록 거르기용
+    school_name = Column(String(120), nullable=False)
+    udj_school_id = Column(Integer, nullable=True, index=True)
+    school_address = Column(String(200), default="")
+    recipient_name = Column(String(60), default="")              # 담당자(부서·직책 포함 가능)
+    recipient_email = Column(String(120), default="")
+    items = Column(Text, nullable=False, default="[]")           # [{service,name,spec,qty,unit_price,amount}]
+    total = Column(Integer, nullable=False, default=0)           # 부가세 포함 합계
+    issue_date = Column(String(10), nullable=False)              # 문서에 적는 날짜(한국 날짜 YYYY-MM-DD)
+    valid_until = Column(String(10), default="")                 # 견적 유효기간 끝
+    paid_on = Column(String(10), default="")                     # 영수: 받은 날
+    pay_method = Column(String(20), default="")                  # 영수: 계좌 입금 · 카드 · 현금
+    note = Column(String(500), default="")
+    source = Column(String(120), default="")                     # 채운 곳(매출표 12행 · UDJ 플랜 신청 #3 …)
+    issued_via = Column(String(10), nullable=False, default="work")   # work(우리업무) | ops(운영실)
+    issued_by = Column(Integer, ForeignKey("work_users.id"), nullable=True)
+    issued_by_name = Column(String(60), default="")
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+    canceled_at = Column(DateTime, nullable=True)
+    cancel_reason = Column(String(200), default="")
+    canceled_by_name = Column(String(60), default="")

@@ -5,6 +5,7 @@
 못 고친다, (4) 학생 화면(상세)·전체 목록·즐겨찾기 화면에 새 필드가 나온다.
 """
 import os, sys
+os.environ["UDJ_FREE_ALL_UNTIL"] = "off"   # 플랜별 동작 시험(2027-12-31까지 모두 무료는 preview.py (18)에서 따로)
 os.environ["DATABASE_URL"] = "sqlite:////tmp/events.db"; os.environ["SECRET_KEY"] = "x"
 os.environ["PARTNER_SECRET"] = "test-partner-secret"
 

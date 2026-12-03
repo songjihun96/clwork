@@ -109,7 +109,7 @@ class LoginIn(BaseModel):
 # ---------- 아이디/비밀번호 찾기·변경 ----------
 class PhoneCodeIn(BaseModel):
     phone: str = Field(min_length=10, max_length=30)
-    purpose: Literal["signup", "find_id", "reset_pw", "change_pw", "change_phone"]
+    purpose: Literal["signup", "find_id", "reset_pw", "change_pw", "change_phone", "guardian"]
     # 인증 채널이 이메일일 때 인증번호를 받을 주소(가입·재설정 단계에서 필요).
     email: Optional[EmailStr] = None
 
@@ -171,6 +171,8 @@ class UserOut(BaseModel):
     plan_expires_at: Optional[datetime] = None
     plan_days_left: Optional[int] = None
     plan_paused: bool = False
+    # 2027-12-31까지 모든 학교 무료(프리미엄 혜택 전부) — 그 기간이면 마지막 날, 아니면 비어 있다.
+    free_until: Optional[str] = None
     # 학교 계정의 학교급: high / middle
     school_level: Optional[str] = None
     # 임시 비밀번호로 발급된 계정(학교 계정 신청 승인 등)은 첫 로그인에서
@@ -340,6 +342,10 @@ class EventOut(BaseModel):
     registration_url: str = ""
     description: str
     d_day: int  # 오늘 기준 남은 일수(음수면 지남)
+    # 학교 미리보기 설명회 신청(2026-11-30). apply_enabled=정원이 있어 미리보기에서 신청을 받는 설명회.
+    # apply_status: open(신청 중) / full(정원 마감) / closed(신청 마감) / past(지난 설명회)
+    apply_enabled: bool = False
+    apply_status: str = ""
 
     class Config:
         from_attributes = True
@@ -362,10 +368,13 @@ class SchoolDetailOut(SchoolListItem):
     # 통째로 걸러 버려서, 서버가 담아도 화면에 도착하지 않는다.
     plan_expires_at: Optional[datetime] = None
     plan_days_left: Optional[int] = None
-    # 이 사람이 열 수 있는 진학정보(플래티넘) 페이지가 있는지.
+    # 이 사람이 열 수 있는 진학정보(프리미엄) 페이지가 있는지.
     has_admission_info: bool = False
     # 학교급: high / middle (관리자 학교 관리 화면이 쓴다)
     school_level: Optional[str] = None
+    # 학교 미리보기(2026-11-30): 운영자가 켠 학교만 문의·선배 이야기·설명회 신청 등이 열린다.
+    preview_enabled: bool = False
+    short_name: str = ""
 
 
 # ---------- 즐겨찾기 ----------

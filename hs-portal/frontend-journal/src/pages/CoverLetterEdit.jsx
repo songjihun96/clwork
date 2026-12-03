@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { api, saveBlob } from "../api";
 import Tour, { tourSeen, markTourSeen } from "../components/Tour";
+import { AI_DRAFT_NOTE } from "../guide/content";
 import { useAuth } from "../auth";
 
 const LIMIT = 1000;
@@ -605,6 +606,13 @@ export default function CoverLetterEdit() {
       <div className="cl-layout" style={{ marginTop: 14 }}>
         {/* 왼쪽 — 작성 */}
         <div className="panel">
+          {/* 동의 전에는 AI 단추가 보이지 않는다 — 무엇이 필요한지 누르기 전에 알린다(첫 이용자 UX 2026-12) */}
+          {aiOk?.available && !aiOk?.consented && (
+            <p className="ai-pre-note" style={{ marginTop: 0, marginBottom: 10 }}>
+              &lsquo;여러 문항 한번에 AI로 쓰기&rsquo;·&lsquo;AI가 재료 골라 바로 쓰기&rsquo;는 이용권과 AI 사용 동의가 있어야 나타나요.
+              동의는 재료 목록 아래 &lsquo;AI로 경험을 정리할 수도 있습니다&rsquo; 상자에서 할 수 있어요. AI 없이도 재료를 보고 직접 쓸 수 있어요.
+            </p>
+          )}
           {aiOk?.available && aiOk?.consented && (
             <div className="cl-batch">
               <div className="cl-batch-text">
@@ -614,6 +622,8 @@ export default function CoverLetterEdit() {
                     ? `초안을 쓰고 있습니다… ${batchDone} / ${Object.keys(batch).length} (문항마다 30초쯤)`
                     : "쓰고 싶은 문항 왼쪽 칸에 체크하세요. 문항마다 맞는 기록을 골라 초안을 씁니다."}
                 </span>
+                {/* AI 가 '다 써 준다'로 읽히지 않게, 누르기 전에 한 줄(첫 이용자 UX 2026-12) */}
+                <span>{AI_DRAFT_NOTE} 초안은 문항 아래에 먼저 보이고, [본문에 넣기]를 눌러야 들어가요.</span>
               </div>
               <div className="cl-batch-tools">
                 {!batchRunning && (
@@ -795,8 +805,10 @@ export default function CoverLetterEdit() {
                     ? <>{aiBusy}…{aiTick > 3 && ` (${aiTick}초)`} 30초 정도 걸릴 수 있습니다.</>
                     : picked.length > 0
                       ? `내가 고른 기록 ${picked.length}개를 중심으로, 이 문항에 맞는 기록을 더해 초안을 씁니다.`
-                      : `아래 기록 가운데 이 문항에 가장 맞는 ${Math.min(QUICK_MAX, quickIds().length)}개로 초안을 씁니다. 없는 경험은 지어내지 않습니다.`}
+                      : `아래 기록 가운데 이 문항에 가장 맞는 ${Math.min(QUICK_MAX, quickIds().length)}개로 초안을 씁니다.`}
                 </p>
+                {/* 첫 이용자 UX 2026-12: 버튼 이름은 그대로, 하는 일·안 하는 일을 한 줄로 */}
+                {!(aiBusy && essayAtTop) && <p className="ai-pre-note">{AI_DRAFT_NOTE}</p>}
                 {essay && essayAtTop && (
                   <EssayBox essay={essay}
                     onApply={() => { insert(essay.draft); setEssay(null); setEssayAtTop(false); }}

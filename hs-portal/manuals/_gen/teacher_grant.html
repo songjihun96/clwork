@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>학교 계정의 선생님 권한 부여 안내 — 준비해 · 기록해 · 우리동네 직업계고</title>
+<style>
+  @font-face { font-family: "NotoKR"; src: local("Noto Sans KR"), url("file:///C:/Windows/Fonts/NotoSansKR-VF.ttf"); font-weight: 100 900; }
+  @page { size: A4; margin: 0; }
+  :root {
+    --ink: #1d2430; --sub: #5b6575; --line: #dfe3ea; --bg: #f5f7fa;
+    --udj: #2856c8; --udj-l: #e9effd;
+    --rh: #1f8a5c;  --rh-l: #e5f5ec;
+    --dy: #d0621c;  --dy-l: #fdeee3;
+    --warn: #b4232c; --warn-l: #fdecec;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: "NotoKR", "Noto Sans KR", "Malgun Gothic", sans-serif; color: var(--ink); font-size: 10.2pt; line-height: 1.55; -webkit-print-color-adjust: exact; print-color-adjust: exact; word-break: keep-all; }
+  .page { width: 210mm; height: 297mm; padding: 16mm 15mm 14mm; position: relative; page-break-after: always; overflow: hidden; }
+  .page:last-child { page-break-after: auto; }
+  .foot { position: absolute; left: 15mm; right: 15mm; bottom: 8mm; display: flex; justify-content: space-between; font-size: 8pt; color: #98a1b0; border-top: 1px solid var(--line); padding-top: 4px; }
+  h1 { font-size: 23pt; line-height: 1.25; margin: 0 0 6px; letter-spacing: -0.5px; }
+  h2 { font-size: 15.5pt; margin: 0 0 4px; letter-spacing: -0.3px; }
+  h3 { font-size: 11.5pt; margin: 0 0 6px; }
+  p { margin: 0 0 6px; }
+  .lead { color: var(--sub); font-size: 10.5pt; margin-bottom: 12px; }
+  .kicker { font-size: 9pt; font-weight: 700; letter-spacing: 1px; color: var(--sub); margin-bottom: 6px; }
+  .tag { display: inline-block; font-size: 8.5pt; font-weight: 700; padding: 2px 8px; border-radius: 99px; color: #fff; vertical-align: middle; margin-right: 3px; }
+  .t-udj { background: var(--udj); } .t-rh { background: var(--rh); } .t-dy { background: var(--dy); }
+  .c-udj { color: var(--udj); } .c-rh { color: var(--rh); } .c-dy { color: var(--dy); }
+  .head-band { border-left: 6px solid; padding: 2px 0 2px 12px; margin-bottom: 12px; }
+  .hb-udj { border-color: var(--udj); } .hb-rh { border-color: var(--rh); } .hb-dy { border-color: var(--dy); }
+
+  table { border-collapse: collapse; width: 100%; }
+  .cmp th, .cmp td { border: 1px solid var(--line); padding: 6px 7px; vertical-align: top; font-size: 9pt; text-align: left; }
+  .cmp thead th { background: var(--bg); font-size: 9.5pt; }
+  .cmp tbody th { background: var(--bg); width: 22mm; font-weight: 700; }
+  .cmp td b { font-weight: 700; }
+
+  /* 흐름(스텝) */
+  .flow { display: flex; gap: 0; align-items: stretch; margin: 8px 0 12px; }
+  .step { flex: 1; background: #fff; border: 1.5px solid var(--line); border-radius: 10px; padding: 9px 9px 8px; position: relative; }
+  .step .n { width: 20px; height: 20px; border-radius: 50%; color: #fff; font-size: 9pt; font-weight: 700; display: flex; align-items: center; justify-content: center; margin-bottom: 5px; }
+  .step .tt { font-weight: 700; font-size: 9.8pt; margin-bottom: 3px; line-height: 1.35; }
+  .step .dd { font-size: 8.6pt; color: var(--sub); line-height: 1.45; }
+  .arrow { width: 16px; display: flex; align-items: center; justify-content: center; color: #9aa3b2; font-size: 13pt; flex: 0 0 16px; }
+  .f-rh .step { border-color: #bfe3cf; } .f-rh .n { background: var(--rh); }
+  .f-dy .step { border-color: #f3cdb2; } .f-dy .n { background: var(--dy); }
+  .f-udj .step { border-color: #c5d3f5; } .f-udj .n { background: var(--udj); }
+
+  /* 화면 목업 */
+  .mock { border: 1px solid #cfd5df; border-radius: 9px; overflow: hidden; background: #fff; box-shadow: 0 1px 0 rgba(0,0,0,.03); }
+  .mock .bar { background: #eef1f5; padding: 5px 9px; font-size: 8pt; color: var(--sub); display: flex; gap: 5px; align-items: center; }
+  .mock .bar i { width: 7px; height: 7px; border-radius: 50%; background: #c9cfd8; display: inline-block; }
+  .mock .bar span { margin-left: 6px; }
+  .mock .body { padding: 9px 11px 10px; font-size: 8.6pt; }
+  .mock .nav { display: flex; gap: 4px; margin-bottom: 8px; flex-wrap: wrap; }
+  .mock .nav em { font-style: normal; font-size: 8pt; padding: 2px 7px; border-radius: 5px; background: #f1f3f6; color: var(--sub); }
+  .mock .nav em.on { color: #fff; }
+  .m-rh .nav em.on { background: var(--rh); } .m-dy .nav em.on { background: var(--dy); } .m-udj .nav em.on { background: var(--udj); }
+  .fld { margin-bottom: 5px; }
+  .fld label { display: block; font-size: 7.8pt; color: var(--sub); margin-bottom: 1px; }
+  .fld .in { border: 1px solid #cfd5df; border-radius: 5px; padding: 3px 7px; font-size: 8.4pt; min-height: 19px; background: #fff; }
+  .fld .in.sel::after { content: "▾"; float: right; color: #9aa3b2; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0 8px; }
+  .btn { display: inline-block; font-size: 8.2pt; padding: 3px 10px; border-radius: 5px; color: #fff; font-weight: 700; }
+  .btn.g { background: #fff; color: var(--ink); border: 1px solid #cfd5df; font-weight: 500; }
+  .b-rh { background: var(--rh); } .b-dy { background: var(--dy); } .b-udj { background: var(--udj); }
+  .hl { outline: 2px dashed; outline-offset: 2px; border-radius: 5px; }
+  .hl-rh { outline-color: var(--rh); } .hl-dy { outline-color: var(--dy); } .hl-udj { outline-color: var(--udj); }
+  .mini-row { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-top: 1px solid #eef0f3; font-size: 8.3pt; }
+  .mini-row .who b { font-size: 8.6pt; }
+  .mini-row .who small { color: var(--sub); }
+  .chip { font-size: 7.4pt; padding: 1px 6px; border-radius: 99px; background: #f1f3f6; color: var(--sub); margin-left: 3px; }
+  .chip.y { background: #fff3c4; color: #7a5a00; }
+
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .two.w { grid-template-columns: 1.1fr 0.9fr; }
+  .box { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: #fff; }
+  .box.soft { background: var(--bg); border-color: transparent; }
+  .box.rh { background: var(--rh-l); border-color: transparent; }
+  .box.dy { background: var(--dy-l); border-color: transparent; }
+  .box.udj { background: var(--udj-l); border-color: transparent; }
+  .box.warn { background: var(--warn-l); border-color: transparent; }
+  ul.tight { margin: 0; padding-left: 15px; } ul.tight li { margin: 0 0 3px; font-size: 9pt; }
+  .small { font-size: 8.6pt; color: var(--sub); }
+  .sec { margin-top: 12px; }
+  .perm th, .perm td { border: 1px solid var(--line); padding: 4px 6px; font-size: 8.6pt; text-align: center; }
+  .perm th:first-child, .perm td:first-child { text-align: left; }
+  .perm thead th { background: var(--bg); }
+  .o { color: var(--rh); font-weight: 700; } .x { color: #b3b9c3; } .p { color: var(--dy); font-weight: 700; }
+
+  /* 표지 */
+  .cover-top { background: linear-gradient(135deg, #1f2a44 0%, #2c3e66 100%); color: #fff; margin: -16mm -15mm 0; padding: 22mm 15mm 14mm; }
+  .cover-top .kicker { color: #aeb9d3; }
+  .cover-top h1 { color: #fff; font-size: 26pt; }
+  .cover-top p { color: #d6ddec; font-size: 10.5pt; }
+  .svc3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
+  .svc { border-radius: 10px; padding: 10px 12px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); }
+  .svc .nm { font-weight: 700; font-size: 11.5pt; margin-bottom: 2px; }
+  .svc .ds { font-size: 8.6pt; color: #c8d1e4; line-height: 1.45; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; }
+
+  svg text { font-family: "NotoKR", "Noto Sans KR", "Malgun Gothic", sans-serif; }
+  .shot { position: relative; border: 1px solid #cfd5df; border-radius: 9px; overflow: hidden; background: #fff; box-shadow: 0 1px 3px rgba(20,30,50,.06); }
+  .shot img { display: block; width: 100%; }
+  .shot .cap { display: block; background: #f1f3f6; color: var(--sub); font-size: 7.6pt; padding: 3px 9px; border-top: 1px solid #e3e7ed; }
+  .co { position: absolute; width: 21px; height: 21px; border-radius: 50%; color: #fff; font-weight: 700; font-size: 9.5pt; display: flex; align-items: center; justify-content: center; transform: translate(-50%, -50%); box-shadow: 0 0 0 2.5px #fff, 0 1px 4px rgba(0,0,0,.35); }
+  .co-rh { background: var(--rh); } .co-dy { background: var(--dy); } .co-udj { background: var(--udj); }
+  ol.legend { margin: 0; padding: 0; list-style: none; }
+  ol.legend li { display: flex; gap: 7px; align-items: flex-start; margin: 0 0 5px; font-size: 9pt; line-height: 1.45; }
+  ol.legend li b.k { flex: 0 0 18px; height: 18px; border-radius: 50%; color: #fff; font-size: 8.5pt; display: flex; align-items: center; justify-content: center; margin-top: 1px; }
+  .k-rh { background: var(--rh); } .k-dy { background: var(--dy); } .k-udj { background: var(--udj); }
+  .new { display: inline-block; font-size: 7.5pt; font-weight: 700; color: #fff; background: #e0452b; padding: 1px 6px; border-radius: 99px; vertical-align: 2px; margin-left: 4px; }
+  .xl { border-collapse: collapse; width: 100%; font-size: 8.4pt; }
+  .xl th, .xl td { border: 1px solid #c9d3c9; padding: 3px 6px; text-align: left; }
+  .xl .rn { background: #eef1ee; color: #6b7a6b; width: 22px; text-align: center; }
+  .xl thead th { background: #eef1ee; color: #6b7a6b; font-weight: 500; text-align: center; }
+  .xl tr.h td { background: #fdeee3; font-weight: 700; }
+  .xlbar { background: #1f6e43; color: #fff; font-size: 8pt; padding: 3px 8px; border-radius: 6px 6px 0 0; }
+  .xltabs { display: flex; gap: 2px; font-size: 7.6pt; margin-top: 3px; }
+  .xltabs span { padding: 2px 8px; background: #eef1ee; color: #6b7a6b; border-radius: 0 0 4px 4px; }
+  .xltabs span.on { background: #fff; color: #1f6e43; font-weight: 700; border: 1px solid #c9d3c9; border-top: 0; }
+</style>
+</head>
+<body>
+
+<!-- ───────────────────── 1. 표지 + 한눈에 비교 ───────────────────── -->
+<section class="page">
+  <div class="cover-top">
+    <div class="kicker">학교 담당자용 안내 · 2026년 12월 1일 기준 · 실제 화면 캡처(가상 학교·가상 선생님)</div>
+    <h1>학교 계정으로<br>선생님 권한 주는 방법</h1>
+    <p>준비해 · 기록해 · 우리동네 직업계고 세 서비스 모두, 선생님 권한을 주는 곳을<br>찾기 쉬운 <b>독립 메뉴</b>로 꺼내 두었습니다. 메뉴 위치와 쓰는 법을 화면으로 보여 드립니다.</p>
+    <div class="svc3">
+      <div class="svc"><div class="nm"><span class="dot" style="background:#4cc38a"></span>준비해</div><div class="ds">왼쪽 메뉴 맨 위 <b>[선생님 권한 → 선생님 계정·권한]</b>. 이메일로 계정을 만들고 볼 수 있는 학과를 정합니다.</div></div>
+      <div class="svc"><div class="nm"><span class="dot" style="background:#f08a47"></span>기록해</div><div class="ds">위쪽 메뉴 <b>[선생님 권한]</b>. 가입한 선생님을 찾아 권한·담당 학급을 주고, 담당 과목은 <b>엑셀로 한꺼번에</b> 올립니다.</div></div>
+      <div class="svc"><div class="nm"><span class="dot" style="background:#7d9cf0"></span>우리동네 직업계고</div><div class="ds">학교 관리 <b>[선생님 계정]</b> 탭. 초대 메일로 새 계정을 만들거나, 이미 가입한 계정에 권한을 줍니다.</div></div>
+    </div>
+  </div>
+
+  <div class="sec" style="margin-top:14px">
+    <h2>한눈에 비교</h2>
+    <p class="lead" style="margin-bottom:8px">세 서비스 모두 같은 우리동네 직업계고 계정(이메일)으로 로그인합니다. 권한을 주는 화면과 방식만 다릅니다.</p>
+    <table class="cmp">
+      <thead><tr><th></th><th><span class="tag t-rh">준비해</span></th><th><span class="tag t-dy">기록해</span></th><th><span class="tag t-udj">우리동네 직업계고</span></th></tr></thead>
+      <tbody>
+        <tr><th>누가 주나</th><td><b>총괄 관리자</b>(학교마다 1명)<br><span class="small">운영팀이 학교 등록 때 만듦</span></td><td><b>학교 계정</b><br><span class="small">준비해 총괄 관리자도 기록해에선 학교 계정</span></td><td><b>학교 계정 = 총괄 선생님</b></td></tr>
+        <tr><th>메뉴</th><td>왼쪽 메뉴 맨 위<br><b>선생님 권한 → 선생님 계정·권한</b></td><td>위쪽 메뉴 <b>선생님 권한</b><br><span class="small">탭: 선생님 계정·권한 부여 / 담당 과목·엑셀 등록</span></td><td>학교 관리 → <b>선생님 계정</b> 탭</td></tr>
+        <tr><th>계정 만드는 법</th><td>이름·이메일 넣고 <b>계정 만들기</b><br><span class="small">없는 이메일이면 새 계정을 만들어 줌</span></td><td>선생님이 <b>먼저 회원가입</b> → 학교가 <b>검색해 권한 부여</b><br>또는 <b>엑셀</b>(이메일·담당 과목)로 한꺼번에</td><td>새 이메일: <b>초대 메일</b><br>가입한 계정: <b>선생님 권한 주기</b></td></tr>
+        <tr><th>비밀번호</th><td>새 계정: 메일 링크에서 선생님이 정함(7일)<br>기존 계정: 쓰던 비밀번호</td><td>선생님이 가입할 때 정한 비밀번호 그대로</td><td>초대: 메일 링크에서 선생님이 정함(7일·1회)<br>가입한 계정: 쓰던 비밀번호</td></tr>
+        <tr><th>범위 정하기</th><td><b>볼 수 있는 학생</b>: 전체 학과 / 특정 학과만</td><td><b>담당 학급</b>(담임 1개) + <b>담당 과목</b>(여러 개)</td><td><b>담당</b>: 입학 담당 / ○○학과 담당</td></tr>
+        <tr><th>인원 제한</th><td>없음</td><td>없음</td><td>무료 총괄 1명뿐 · 베이직 5명 · 프리미엄 제한 없음 <span class="small">(총괄 포함)</span></td></tr>
+        <tr><th>권한 거두기</th><td><b>삭제</b> — 준비해 권한만 빠지고 계정은 남음</td><td><b>권한 해제</b> — 일반 회원으로<br><b>정지</b> — 잠시 막기</td><td><b>사용 중지 / 다시 사용</b></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="foot"><span>선생님 권한 부여 안내 — 준비해 · 기록해 · 우리동네 직업계고</span><span>1</span></div>
+</section>
+
+<!-- ───────────────────── 2. 세 서비스 권한 연결 ───────────────────── -->
+<section class="page">
+  <div class="kicker">먼저 알아 두기</div>
+  <h2>계정 하나, 권한은 서비스마다</h2>
+  <p class="lead">선생님 한 분은 이메일 하나로 세 서비스에 모두 로그인합니다. 다만 어디서 권한을 받았느냐에 따라 다른 서비스에도 저절로 따라가는 권한이 있습니다.</p>
+
+  <svg viewBox="0 0 720 330" width="100%" style="display:block;margin:4px 0 6px">
+    <defs>
+      <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7b8494"/></marker>
+      <marker id="ahd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d0621c"/></marker>
+      <marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1f8a5c"/></marker>
+    </defs>
+    <rect x="250" y="8" width="220" height="62" rx="12" fill="#1f2a44"/>
+    <text x="360" y="33" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">선생님의 계정 하나</text>
+    <text x="360" y="53" text-anchor="middle" fill="#c8d1e4" font-size="11">우리동네 직업계고 이메일 · 비밀번호</text>
+    <path d="M300,70 L130,118" stroke="#7b8494" stroke-width="1.5" fill="none" marker-end="url(#ah)"/>
+    <path d="M360,70 L360,118" stroke="#7b8494" stroke-width="1.5" fill="none" marker-end="url(#ah)"/>
+    <path d="M420,70 L590,118" stroke="#7b8494" stroke-width="1.5" fill="none" marker-end="url(#ah)"/>
+    <text x="368" y="102" text-anchor="start" fill="#7b8494" font-size="10.5">같은 이메일로 로그인</text>
+    <rect x="20" y="122" width="220" height="112" rx="12" fill="#e5f5ec" stroke="#1f8a5c" stroke-width="1.5"/>
+    <text x="130" y="146" text-anchor="middle" fill="#1f8a5c" font-size="14" font-weight="700">준비해</text>
+    <text x="130" y="170" text-anchor="middle" fill="#1d2430" font-size="11">총괄 관리자 / 선생님</text>
+    <text x="130" y="190" text-anchor="middle" fill="#5b6575" font-size="10">준비해 안에 따로 저장되는 권한</text>
+    <text x="130" y="208" text-anchor="middle" fill="#5b6575" font-size="10">(다른 서비스 권한은 바꾸지 않음)</text>
+    <rect x="250" y="122" width="220" height="112" rx="12" fill="#fdeee3" stroke="#d0621c" stroke-width="1.5"/>
+    <text x="360" y="146" text-anchor="middle" fill="#d0621c" font-size="14" font-weight="700">기록해</text>
+    <text x="360" y="170" text-anchor="middle" fill="#1d2430" font-size="11">학교 계정 / 선생님</text>
+    <text x="360" y="190" text-anchor="middle" fill="#5b6575" font-size="10">로그인할 때 다른 두 서비스의</text>
+    <text x="360" y="208" text-anchor="middle" fill="#5b6575" font-size="10">권한을 읽어 와 정해짐</text>
+    <rect x="480" y="122" width="220" height="112" rx="12" fill="#e9effd" stroke="#2856c8" stroke-width="1.5"/>
+    <text x="590" y="146" text-anchor="middle" fill="#2856c8" font-size="14" font-weight="700">우리동네 직업계고</text>
+    <text x="590" y="170" text-anchor="middle" fill="#1d2430" font-size="11">총괄 선생님 / 선생님</text>
+    <text x="590" y="190" text-anchor="middle" fill="#5b6575" font-size="10">계정의 원본 — 선생님 권한도</text>
+    <text x="590" y="208" text-anchor="middle" fill="#5b6575" font-size="10">여기에 저장됨</text>
+    <path d="M200,234 C 230,292 300,292 330,240" stroke="#1f8a5c" stroke-width="2" fill="none" marker-end="url(#ahr)"/>
+    <text x="265" y="304" text-anchor="middle" fill="#1f8a5c" font-size="10.5" font-weight="700">① 따라감</text>
+    <path d="M395,240 C 430,300 520,300 555,240" stroke="#d0621c" stroke-width="2" fill="none" marker-start="url(#ahd)" marker-end="url(#ahd)"/>
+    <text x="475" y="306" text-anchor="middle" fill="#d0621c" font-size="10.5" font-weight="700">② 같은 권한</text>
+  </svg>
+
+  <div class="two">
+    <div class="box rh">
+      <h3 class="c-rh">① 준비해 권한 → 기록해에도 따라감</h3>
+      <ul class="tight">
+        <li>준비해 <b>총괄 관리자</b>는 기록해에서 그 학교의 <b>학교 계정</b>으로 들어옵니다.</li>
+        <li>준비해 <b>선생님</b>은 기록해에서 그 학교의 <b>선생님</b>으로 들어옵니다.</li>
+        <li>준비해에서 지우면 다음 로그인 때 기록해도 원래대로 돌아갑니다.</li>
+        <li>우리동네 직업계고의 권한은 바뀌지 않습니다.</li>
+      </ul>
+    </div>
+    <div class="box dy">
+      <h3 class="c-dy">② 기록해 선생님 = 우리동네 직업계고 선생님</h3>
+      <ul class="tight">
+        <li>둘은 <b>같은 선생님 권한</b>입니다. 한쪽에서 주면 다른 쪽 선생님 목록에도 보입니다(7쪽 위 화면).</li>
+        <li>기록해에서 준 선생님은 우리동네 직업계고에서 <b>담당이 ‘학과 미정’</b>입니다. 거기서 담당을 골라 주세요.</li>
+        <li>어느 쪽에서든 권한을 빼면 <b>두 서비스 모두</b>에서 빠집니다.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="box soft sec">
+    <h3>어디서 주면 좋을까요?</h3>
+    <table class="cmp" style="margin-top:4px">
+      <thead><tr><th style="width:44%">이런 선생님이라면</th><th>여기서 주세요</th></tr></thead>
+      <tbody>
+        <tr><td>예비 신입생 영상·과제·질문을 관리할 선생님</td><td><span class="tag t-rh">준비해</span> 선생님 계정·권한 — 기록해 선생님 권한도 함께 생깁니다</td></tr>
+        <tr><td>재학생 일지를 확인할 담임·교과 선생님</td><td><span class="tag t-dy">기록해</span> 선생님 권한 (선생님이 먼저 회원가입)</td></tr>
+        <tr><td>교과 선생님 여러 명의 담당 과목을 한 번에</td><td><span class="tag t-dy">기록해</span> 선생님 권한 → 담당 과목·엑셀 등록</td></tr>
+        <tr><td>중학생 문의에 답할 입학 담당 / 학과 소개를 맡을 학과 선생님</td><td><span class="tag t-udj">우리동네 직업계고</span> 학교 관리 → 선생님 계정</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="foot"><span>선생님 권한 부여 안내 — 준비해 · 기록해 · 우리동네 직업계고</span><span>2</span></div>
+</section>
+
+<!-- ───────────────────── 3. 준비해 ───────────────────── -->
+<section class="page">
+  <div class="head-band hb-rh">
+    <div class="kicker c-rh">준비해 · 총괄 관리자</div>
+    <h2>왼쪽 메뉴 맨 위 [선생님 계정·권한]<span class="new">새 위치</span></h2>
+    <p class="small" style="margin:0">총괄 관리자만 선생님을 추가·수정·삭제할 수 있습니다. 일반 선생님은 같은 메뉴에서 자기 정보만 고칩니다.</p>
+  </div>
+
+  <div class="shot" style="margin-bottom:10px">
+    <img src="img/rh_form.jpg" alt="준비해 선생님 계정 화면">
+    <span class="co co-rh" style="left:3.2%;top:14.6%">1</span>
+    <span class="co co-rh" style="left:22%;top:20%">2</span>
+    <span class="co co-rh" style="left:24%;top:49.3%">3</span>
+    <span class="co co-rh" style="left:23.5%;top:59%">4</span>
+    <span class="co co-rh" style="left:23.5%;top:71.4%">5</span>
+    <span class="cap">가상정보산업고등학교(가상) · 준비해 개발 서버에서 캡처</span>
+  </div>
+
+  <div class="two">
+    <div>
+      <ol class="legend">
+        <li><b class="k k-rh">1</b><span>왼쪽 메뉴 맨 위 <b>선생님 권한 → 선생님 계정·권한</b>을 누릅니다.</span></li>
+        <li><b class="k k-rh">2</b><span><b>[선생님 추가]</b>를 누르고 이름·이메일(필수), 부서·직책, 연락처를 넣습니다.</span></li>
+        <li><b class="k k-rh">3</b><span>이메일이 <b>로그인 아이디</b>가 됩니다.</span></li>
+        <li><b class="k k-rh">4</b><span><b>볼 수 있는 학생</b>: ‘전체 학과’ 또는 ‘○○과 학생만’. 학과를 고르면 그 학과 학생의 시청 현황·작성 내용·3년 플랜·질문만 봅니다.</span></li>
+        <li><b class="k k-rh">5</b><span><b>[계정 만들기]</b> → 선생님 이메일로 안내 메일이 갑니다.</span></li>
+      </ol>
+    </div>
+    <div class="box rh">
+      <h3 class="c-rh">안내 메일은 두 가지</h3>
+      <ul class="tight">
+        <li><b>처음 쓰는 이메일</b> → 새 계정 + <b>비밀번호 설정 링크</b>(7일 안에).</li>
+        <li><b>이미 우리동네 직업계고·기록해에서 쓰는 이메일</b> → 권한만 더하고 <b>쓰던 비밀번호로 로그인</b> 안내.</li>
+        <li>목록의 <b>수정·안내 메일 다시·삭제</b>로 관리합니다. 삭제하면 준비해 권한만 빠지고 계정은 남습니다.</li>
+        <li>총괄 관리자 변경은 준비해 운영팀에 ‘총괄 지정’을 요청하세요.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>선생님 권한 부여 안내 — 준비해 · 기록해 · 우리동네 직업계고</span><span>3</span></div>
+</section>
+
+<!-- ───────────────────── 4. 기록해: 권한 부여 ───────────────────── -->
+<section class="page">
+  <div class="head-band hb-dy">
+    <div class="kicker c-dy">기록해 · 학교 계정</div>
+    <h2>위쪽 메뉴 [선생님 권한]<span class="new">새 메뉴</span></h2>
+    <p class="small" style="margin:0">예전 ‘학급·과목’ 안에 있던 선생님 계정·담당 과목을 독립 메뉴로 꺼냈습니다. ‘학급·과목’은 <b>학생 명단</b>이 되었습니다.</p>
+  </div>
+
+  <div class="shot" style="margin-bottom:10px">
+    <img src="img/dy_accounts.jpg" alt="기록해 선생님 권한 화면">
+    <span class="co co-dy" style="left:47.9%;top:8.2%">1</span>
+    <span class="co co-dy" style="left:11.3%;top:27%">2</span>
+    <span class="co co-dy" style="left:74%;top:45.7%">3</span>
+    <span class="co co-dy" style="left:71.5%;top:63.6%">4</span>
+    <span class="co co-dy" style="left:15%;top:88.7%">5</span>
+    <span class="cap">가상 학교 · 기록해 개발 서버에서 캡처</span>
+  </div>
+
+  <div class="two">
+    <ol class="legend">
+      <li><b class="k k-dy">1</b><span>학교 계정으로 로그인 → 위쪽 메뉴 <b>선생님 권한</b>.</span></li>
+      <li><b class="k k-dy">2</b><span>첫 탭 <b>선생님 계정 · 권한 부여</b>. (둘째 탭은 담당 과목·엑셀 등록, 5쪽)</span></li>
+      <li><b class="k k-dy">3</b><span>이메일·이름·연락처로 <b>검색</b>(2글자 이상). 선생님이 <b>먼저 우리동네 직업계고에 가입</b>해 있어야 나옵니다.</span></li>
+      <li><b class="k k-dy">4</b><span><b>[선생님 권한 부여]</b>. ‘이미 우리 학교 선생님’·‘다른 학교 선생님’은 줄 수 없습니다.</span></li>
+      <li><b class="k k-dy">5</b><span><b>담당 학급</b>(예: 1학년 2반)을 넣고 [권한 부여].</span></li>
+    </ol>
+    <div class="box dy">
+      <h3 class="c-dy">관리 버튼(아래 ‘우리 학교 선생님’ 목록)</h3>
+      <ul class="tight">
+        <li><b>학급 변경</b> — 담당 학급(담임 1개)을 바꿉니다.</li>
+        <li><b>정지 / 활성화</b> — 잠시 로그인을 막았다가 다시 엽니다.</li>
+        <li><b>권한 해제</b> — 일반 회원으로. 우리동네 직업계고 선생님 권한도 함께 빠집니다.</li>
+        <li>준비해 총괄·선생님은 따로 주지 않아도 기록해에 학교 계정·선생님으로 들어옵니다.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>선생님 권한 부여 안내 — 준비해 · 기록해 · 우리동네 직업계고</span><span>4</span></div>
+</section>
+
+<!-- ───────────────────── 5. 기록해: 엑셀 일괄 ───────────────────── -->
+<section class="page">
+  <div class="head-band hb-dy">
+    <div class="kicker c-dy">기록해 · 선생님 권한 → 담당 과목 · 엑셀 등록</div>
+    <h2>엑셀로 권한·담당 과목 한꺼번에<span class="new">새 기능</span></h2>
+    <p class="small" style="margin:0">엑셀에는 <b>선생님 이메일</b>과 <b>담당 과목</b> 두 칸만 적습니다. 아직 우리 학교 선생님이 아닌 가입 계정에는 선생님 권한도 함께 줍니다.</p>
+  </div>
+
+  <div class="flow f-dy" style="margin:0 0 9px">
+    <div class="step"><div class="n">1</div><div class="tt">[양식 내려받기]</div><div class="dd">지금 선생님·담당 과목이 채워져 있고 ‘과목 목록’ 시트가 함께 옵니다.</div></div>
+    <div class="arrow">›</div>
+    <div class="step"><div class="n">2</div><div class="tt">이메일·담당 과목 적기</div><div class="dd">과목 여러 개는 쉼표(,)로. 같은 이름 과목이 여럿이면 ‘과목 목록’ 이름 그대로.</div></div>
+    <div class="arrow">›</div>
+    <div class="step"><div class="n">3</div><div class="tt">[파일 선택] → 미리보기</div><div class="dd">아직 아무것도 바뀌지 않아요. 줄마다 결과 확인.</div></div>
+    <div class="arrow">›</div>
+    <div class="step"><div class="n">4</div><div class="tt">[○명 등록하기]</div><div class="dd">틀린 줄만 빠지고 나머지 등록. 다시 올려도 중복 없음.</div></div>
+  </div>
+
+  <div class="two" style="grid-template-columns: 1fr 1fr; align-items:start">
+    <div>
+      <div class="xlbar">기록해_선생님_담당과목_양식.xlsx</div>
+      <table class="xl">
+        <thead><tr><th></th><th>A</th><th>B</th></tr></thead>
+        <tbody>
+          <tr class="h"><td class="rn">1</td><td>선생님 이메일</td><td>담당 과목 (여러 개는 쉼표로)</td></tr>
+          <tr><td class="rn">2</td><td>teacher.kim@example.com</td><td>데이터베이스, 웹 프로그래밍</td></tr>
+          <tr><td class="rn">3</td><td>teacher.park@example.com</td><td>프로그래밍 (컴퓨터소프트웨어과 2학년), 수학Ⅰ</td></tr>
+          <tr><td class="rn">4</td><td>teacher.choi@example.com</td><td>문학</td></tr>
+          <tr><td class="rn">5</td><td>new.teacher@example.com</td><td>프로그래밍</td></tr>
+          <tr><td class="rn">6</td><td>teacher.lee@example.com</td><td>체육</td></tr>
+        </tbody>
+      </table>
+      <div class="xltabs"><span class="on">선생님 담당 과목</span><span>과목 목록</span><span>작성 안내</span></div>
+    </div>
+    <div class="shot"><img src="img/dy_result.jpg" alt="등록 뒤 담당 과목"><span class="cap">등록 뒤: 박교과·최전공이 선생님 목록에 들어오고 과목이 붙음</span></div>
+  </div>
+
+  <div class="shot" style="margin-top:9px;width:86%;margin-left:auto;margin-right:auto">
+    <img src="img/dy_preview.jpg" alt="엑셀 미리보기">
+    <span class="co co-dy" style="left:82.5%;top:7.5%">1</span>
+    <span class="co co-dy" style="left:3%;top:23.5%">3</span>
+    <span class="co co-dy" style="left:3%;top:92%">4</span>
+    <span class="cap">미리보기 화면(가상 데이터) — 5명 중 3명 등록 가능, 2명은 빨간 사유로 빠짐</span>
+  </div>
+
+  <div class="box warn" style="margin-top:9px;padding:7px 12px">
+    <b style="color:var(--warn);font-size:9.4pt">미리보기에서 빠지는 줄</b>
+    <span class="small" style="color:var(--ink)"> &nbsp;가입하지 않은 이메일 · 다른 학교 선생님 · 재학생 인증 학생 · 우리 학교 과목 목록에 없는 과목 · 여러 학과·학년에 같은 이름이 있는 과목명만 적은 경우.
+    담당 학급(담임)은 엑셀로 정하지 않으니 4쪽 [학급 변경]으로 정하세요.</span>
+  </div>
+  <div class="foot"><span>선생님 권한 부여 안내 — 준비해 · 기록해 · 우리동네 직업계고</span><span>5</span></div>
+</section>
+
+<!-- ───────────────────── 6. 우리동네 직업계고 ───────────────────── -->
+<section class="page">
+  <div class="head-band hb-udj">
+    <div class="kicker c-udj">우리동네 직업계고 · 학교 관리</div>
+    <h2>학교 관리 [선생님 계정] 탭<span class="new">새 탭</span></h2>
+    <p class="small" style="margin:0">예전엔 ‘학교 미리보기’와 ‘취업/진학 정보’ 안에 나뉘어 있던 것을 한 탭에 모았습니다. 학교 계정(총괄 선생님)에만 보입니다.</p>
+  </div>
+
+  <div class="shot" style="margin-bottom:9px">
+    <img src="img/udj_tab.jpg" alt="우리동네 직업계고 선생님 계정 탭">
+    <span class="co co-udj" style="left:17.4%;top:14%">1</span>
+    <span class="co co-udj" style="left:78%;top:42.4%">2</span>
+    <span class="co co-udj" style="left:83%;top:62.9%">3</span>
+    <span class="co co-udj" style="left:19%;top:82.9%">4</span>
+    <span class="cap">가상정보산업고등학교(가상) · 베이직 플랜 · 우리동네 직업계고 개발 서버에서 캡처</span>
+  </div>
+  <div class="two">
+    <ol class="legend">
+      <li><b class="k k-udj">1</b><span>학교 관리 → <b>선생님 계정</b> 탭.</span></li>
+      <li><b class="k k-udj">2</b><span><b>새 선생님 계정 만들기</b> — 처음 쓰는 이메일. 이름·학교 이메일·담당 → [계정 만들고 초대 메일 보내기]. 선생님이 메일 링크에서 비밀번호를 정합니다(7일·1회).</span></li>
+      <li><b class="k k-udj">3</b><span><b>이미 가입한 선생님에게 권한 주기</b><span class="new">새 기능</span> — 우리동네 직업계고·기록해·준비해에서 쓰는 이메일. 쓰던 비밀번호 그대로.</span></li>
+      <li><b class="k k-udj">4</b><span>목록에서 <b>담당 바꾸기 · 비밀번호 재설정 메일 · 사용 중지</b>.</span></li>
+    </ol>
+    <div class="box warn" style="padding:8px 12px">
+      <ul class="tight">
+        <li>계정 수(총괄 포함): 무료 1명 · 베이직 5명 · 프리미엄 제한 없음. 다 쓰면 쓰지 않는 계정을 사용 중지하거나 플랜을 올리세요.</li>
+        <li>재학생 인증을 받은 학생 계정, 다른 학교 계정에는 줄 수 없습니다.</li>
+        <li>여기서 준 권한은 기록해 선생님 권한과 같습니다(2쪽 ②).</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>선생님 권한 부여 안내 — 준비해 · 기록해 · 우리동네 직업계고</span><span>6</span></div>
+</section>
+
+<!-- ───────────────────── 7. 담당별 권한 + 상황별 ───────────────────── -->
+<section class="page">
+  <div class="kicker c-udj">우리동네 직업계고 · 선생님 계정 목록</div>
+  <h3>기록해에서 준 권한도 같은 목록에 <span class="small">(5쪽 엑셀로 권한을 받은 박교과·최전공)</span></h3>
+  <div class="shot" style="width:78%;margin:0 auto 10px"><img src="img/udj_list.jpg" alt="기록해에서 준 선생님이 보이는 목록"><span class="cap">담당이 ‘학과 담당(학과 미정)’으로 들어옴 → 여기서 학과를 골라 주세요</span></div>
+  <div class="two" style="grid-template-columns:1.2fr 0.8fr">
+    <div>
+      <div class="kicker c-udj">우리동네 직업계고</div>
+      <h3>담당별로 할 수 있는 일</h3>
+      <table class="perm">
+        <thead><tr><th></th><th>총괄 선생님</th><th>입학 담당</th><th>○○과 담당</th></tr></thead>
+        <tbody>
+          <tr><td>학교 전체 문의 보기·답하기</td><td class="o">●</td><td class="o">●</td><td class="x">—</td></tr>
+          <tr><td>우리 학과 문의 보기·답하기</td><td class="o">●</td><td class="x">—</td><td class="p">자기 학과</td></tr>
+          <tr><td>학과 정보·진로·영상 고치기</td><td class="o">●</td><td class="x">—</td><td class="p">자기 학과</td></tr>
+          <tr><td>선배 이야기·설명회·자료실·보도자료</td><td class="o">●</td><td class="o">●</td><td class="o">●</td></tr>
+          <tr><td>취업/진학 숫자 입력</td><td class="o">학교 전체</td><td class="x">—</td><td class="p">자기 학과</td></tr>
+          <tr><td>노출 플랜(결제)·공개 범위</td><td class="o">●</td><td class="x">—</td><td class="x">—</td></tr>
+          <tr><td>선생님 계정 탭</td><td class="o">●</td><td class="x">—</td><td class="x">—</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="box soft">
+      <h3>예전 위치는 어떻게 되나요?</h3>
+      <ul class="tight">
+        <li><span class="tag t-udj">우리동네 직업계고</span> 학교 미리보기의 ‘선생님 계정’ → 새 탭으로 옮김(예전 링크는 자동 이동)</li>
+        <li><span class="tag t-udj">우리동네 직업계고</span> 취업/진학 정보(프리미엄)의 ‘선생님 계정’은 그대로 두고, 새 탭 안내를 붙임. 임시 비밀번호 발급은 그 화면에서만</li>
+        <li><span class="tag t-dy">기록해</span> ‘학급·과목’ → ‘학생 명단’으로 이름이 바뀜</li>
+        <li><span class="tag t-rh">준비해</span> 메뉴 맨 아래 → 맨 위로</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="sec" style="margin-top:10px">
+    <h2 style="font-size:13.5pt">이럴 땐 이렇게</h2>
+    <table class="cmp" style="margin-top:6px">
+      <thead><tr><th style="width:32%">상황</th><th>해결</th></tr></thead>
+      <tbody>
+        <tr><td><b>선생님이 안내 메일을 못 받았어요</b></td><td><span class="tag t-rh">준비해</span> [안내 메일 다시] (로그인 전에만 보임) <span class="tag t-udj">우리동네 직업계고</span> [초대 메일 다시 보내기]. 스팸함도 확인하세요. 링크는 7일 동안만 쓸 수 있습니다.</td></tr>
+        <tr><td><b>기록해 검색·엑셀에서 ‘가입하지 않은 이메일’</b></td><td>선생님께 우리동네 직업계고 일반 회원가입을 먼저 부탁하세요. 가입한 이메일과 같은지도 확인하세요.</td></tr>
+        <tr><td><b>엑셀에서 ‘과목이 여러 학과·학년에 있어요’</b></td><td>양식의 ‘과목 목록’ 시트에서 이름을 그대로 복사해 쓰세요. 예: 공업수학 (전기과 1학년)</td></tr>
+        <tr><td><b>우리동네 직업계고에서 “이미 가입된 이메일”</b></td><td>같은 탭 아래 <b>이미 가입한 선생님에게 권한 주기</b>에 그 이메일을 넣으세요.</td></tr>
+        <tr><td><b>학교 담당자(총괄)가 바뀌었어요</b></td><td><span class="tag t-rh">준비해</span> 운영팀에 ‘총괄 지정’ 요청 <span class="tag t-udj">우리동네 직업계고</span><span class="tag t-dy">기록해</span> 학교 계정을 새 담당자에게 넘기고 비밀번호를 바꾸세요.</td></tr>
+        <tr><td><b>선생님이 다른 학교로 옮겼어요</b></td><td><span class="tag t-rh">준비해</span> 삭제 <span class="tag t-dy">기록해</span> 권한 해제 <span class="tag t-udj">우리동네 직업계고</span> 사용 중지. 계정은 남아 새 학교에서 다시 권한을 받을 수 있습니다.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="foot"><span>선생님 권한 부여 안내 — 준비해 · 기록해 · 우리동네 직업계고</span><span>7</span></div>
+</section>
+
+</body>
+</html>

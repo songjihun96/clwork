@@ -134,6 +134,7 @@ export default function Pricing() {
 
       <p className="meta" style={{ marginTop: 28 }}>
         중도 해지·환불 기준은 <Link to="/refund">환불 규정</Link>을 확인해 주세요.
+        이용권·결제에 궁금한 점이 있으면 <Link to="/contact">문의하기</Link>로 남겨 주세요.
       </p>
     </div>
   );

@@ -21,9 +21,11 @@ from .common import current_school_year, entry_year_of, ensure_school_open, need
 from .crypto import lookup_hash, token_hash
 from .database import get_db
 from .licensing import board_open, member_features, tier_of
+from . import dormant
+from .teacher_sync import NOT_REGISTERED as TEACHER_NOT_REGISTERED, adopt_udj_teacher, udj_teacher_school
 from .models import (
-    ConsultRequest, JoinCode, Major, MailLog, Member, PasswordToken, PhoneProof, Plan, PlanEvent, PushDevice,
-    Question, School, SchoolEventDone, StudyProgress, WatchRecord,
+    ConsultRequest, DormantMember, JoinCode, Major, MailLog, Member, PasswordToken, PhoneProof, Plan, PlanEvent,
+    PushDevice, Question, School, SchoolEventDone, StudyProgress, WatchRecord,
 )
 
 router = APIRouter(prefix="/api", tags=["auth"])
@@ -84,6 +86,8 @@ def me_out(db: Session, m: Member) -> dict:
 
 
 def token_out(db: Session, m: Member) -> dict:
+    # 휴면 회원이 다시 로그인하면 바로 깨운다(이름·연락처는 떼어 둔 곳에서 되돌림, 2026-11-30)
+    dormant.wake(db, m)
     m.last_login_at = datetime.utcnow()
     db.commit()
     return {"access_token": create_access_token(m), "user": me_out(db, m)}
@@ -461,6 +465,11 @@ def login(p: LoginIn, request: Request, db: Session = Depends(get_db)):
     ratelimit.clear(db, "login_fail", f"{ip}:{email}")
     own_school = None if is_super_profile(profile) else school_account_school(db, profile)
     m = db.query(Member).filter(Member.udj_user_id == profile["udj_user_id"]).first()
+    # 우리동네 직업계고·기록해 선생님이면 준비해에서도 그 학교 선생님(2026-12-03). 학교가 준비해에 없고
+    # 아직 학교에 연결되지 않은 회원이면 학교 계정처럼 '아직 등록되지 않은 학교'로 안내한다.
+    t_school = None if is_super_profile(profile) else udj_teacher_school(db, profile)
+    if t_school is False and (not m or (m.role == "student" and not m.school_id)):
+        raise HTTPException(status_code=403, detail=TEACHER_NOT_REGISTERED)
     if not m:
         m = new_member(profile, "super" if is_super_profile(profile) else "student")
         db.add(m)
@@ -471,6 +480,8 @@ def login(p: LoginIn, request: Request, db: Session = Depends(get_db)):
         db.commit()
     if own_school:
         link_school_account(db, m, own_school)
+    elif t_school:
+        adopt_udj_teacher(db, m, profile)
     if not m.is_active:
         raise HTTPException(status_code=403, detail="사용이 중지된 계정입니다. 학교에 문의해주세요.")
     # 이름은 UDJ 가 원본이다(다른 서비스에서 바꿨을 수 있다)
@@ -597,8 +608,8 @@ def forgot(p: ForgotIn, request: Request, db: Session = Depends(get_db)):
     db.add(PasswordToken(udj_user_id=m.udj_user_id, purpose="reset", token_hash=token_hash(f"{m.id}:{code}"),
                          expires_at=datetime.utcnow() + RESET_TTL))
     db.commit()
-    ok, err = mailer.send(m.email, "[준비해] 비밀번호 재설정 인증코드",
-                          f"{m.name}님, 비밀번호 재설정 인증코드는 아래와 같습니다.\n\n    {code}\n\n"
+    ok, err = mailer.send(dormant.contact_email(db, m), "[준비해] 비밀번호 재설정 인증코드",
+                          f"{dormant.contact_name(db, m)}님, 비밀번호 재설정 인증코드는 아래와 같습니다.\n\n    {code}\n\n"
                           "30분 안에 입력해주세요. 본인이 요청하지 않았다면 이 메일을 무시하세요.\n"
                           "바꾼 비밀번호는 우리동네 직업계고·기록해 로그인에도 똑같이 적용됩니다.\n")
     db.add(MailLog(school_id=m.school_id, kind="reset", subject="비밀번호 재설정", recipients=1,
@@ -764,6 +775,7 @@ def purge_student(db: Session, m: Member) -> None:
         db.query(model).filter(model.member_id == m.id).delete(synchronize_session=False)
     db.query(Plan).filter(Plan.member_id == m.id).delete(synchronize_session=False)
     db.query(PushDevice).filter(PushDevice.member_id == m.id).delete(synchronize_session=False)
+    db.query(DormantMember).filter(DormantMember.member_id == m.id).delete(synchronize_session=False)
     db.delete(m)
     db.commit()
 

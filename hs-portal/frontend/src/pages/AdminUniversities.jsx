@@ -843,7 +843,7 @@ function ReviewTab() {
             <thead><tr><th>학교</th><th>연도</th><th>대학별 행(인원)</th><th>미연결 행</th><th>공개 범위</th><th>관리자 보류</th><th>지금 공개</th><th /></tr></thead>
             <tbody>{rows.map((r) => (
               <tr key={r.school_id}>
-                <td>{r.school_name}{!r.has_perk && <div className="meta" style={{ fontSize: 11 }}>플래티넘 아님</div>}</td>
+                <td>{r.school_name}{!r.has_perk && <div className="meta" style={{ fontSize: 11 }}>프리미엄 아님</div>}</td>
                 <td>{r.years.join(", ") || "—"}</td><td>{r.record_rows} ({r.record_total}명)</td><td>{r.unlinked_rows}</td>
                 <td>{r.visibility_label}</td><td>{r.admin_hold ? `보류 — ${r.admin_hold_reason}` : "—"}</td>
                 <td>{r.public_now ? "예" : "아니오"}</td>

@@ -243,3 +243,9 @@ pre.code {
 .tbl th:first-child, .tbl td:first-child { text-align: left; }
 .tile .k, .tile .v small { white-space: nowrap; }
 .tile .k { overflow: hidden; text-overflow: ellipsis; }
+
+/* 견적서·영수증(2026-12-03) */
+.bill-src { border: 1px solid var(--line); border-radius: 10px; max-height: 360px; overflow-y: auto; }
+.bill-src > button.item { width: 100%; background: none; border: 0; border-top: 1px solid var(--line); font: inherit; color: inherit; cursor: pointer; padding: 10px 12px; }
+.bill-src > button.item:first-child { border-top: 0; }
+.bill-doc { align-items: flex-start; }

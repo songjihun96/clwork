@@ -8,7 +8,7 @@ import { DormBadge, PlanBadge } from "./SchoolCard";
 import { ddayClass, ddayText } from "../dday";
 import { errMsg } from "../toast";
 
-function eventTimeLine(e) {
+export function eventTimeLine(e) {
   const parts = [e.start_date + (e.end_date ? ` ~ ${e.end_date}` : "")];
   if (e.start_time) parts.push(`${e.start_time}${e.end_time ? `~${e.end_time}` : ""}`);
   if (e.location) parts.push(e.location);
@@ -16,7 +16,7 @@ function eventTimeLine(e) {
 }
 
 /** 같은 이름의 일정(같은 설명회를 여러 날짜에 걸쳐 등록한 경우)을 한 그룹으로 묶는다. */
-function groupEvents(list) {
+export function groupEvents(list) {
   const groups = [];
   const byTitle = new Map();
   for (const e of list) {
@@ -30,7 +30,7 @@ function groupEvents(list) {
   return groups;
 }
 
-function EventDetailModal({ event, onClose }) {
+export function EventDetailModal({ event, onClose }) {
   return createPortal(
     <div className="notice-modal-backdrop" onClick={onClose}>
       <div className="notice-modal" onClick={(e) => e.stopPropagation()}>
@@ -59,7 +59,7 @@ function EventDetailModal({ event, onClose }) {
 
 /** 학교가 등록한 소개 영상. 처음엔 썸네일만 두고, 재생을 누른 뒤에야
  *  유튜브를 불러온다. 영상 3개를 한꺼번에 띄우면 상세 페이지가 무거워진다. */
-function YoutubeCard({ video }) {
+export function YoutubeCard({ video }) {
   const [playing, setPlaying] = useState(false);
   return (
     <div style={{ position: "relative", width: "100%", aspectRatio: "16 / 9",
@@ -92,7 +92,7 @@ function YoutubeCard({ video }) {
   );
 }
 
-function InquiryForm({ schoolId, schoolName, canQuick }) {
+export function InquiryForm({ schoolId, schoolName, canQuick }) {
   const [form, setForm] = useState({ asker_name: "", contact_email: "", contact_phone: "", question: "" });
   const [consent, setConsent] = useState(false);
   const [notice, setNotice] = useState(null);
@@ -226,7 +226,7 @@ function InquiryForm({ schoolId, schoolName, canQuick }) {
 
 /** 이 학교 안내 자료를 이메일로 받기(동의한 학생 회원에게 학교가 자료를 보낸다).
  *  학교에는 받는 사람 수만 보이고, 메일은 포털이 대신 보낸다. 학교 계정이 없는 학교에는 안 보인다. */
-function MaterialSubscribe({ schoolId, schoolName }) {
+export function MaterialSubscribe({ schoolId, schoolName }) {
   const { user } = useAuth();
   const [st, setSt] = useState(null);
   const [consent, setConsent] = useState(false);
@@ -375,9 +375,10 @@ export default function SchoolDetailView({ schoolId, embedded, onLoaded }) {
           학교 홈페이지 <span className="msi" style={{ fontSize: 15 }}>open_in_new</span>
         </a>
       )}
+      {/* 학교 미리보기(2026-11-30): 검색·즐겨찾기 창은 간단히 보기 — 전체 화면은 학교 홈페이지 링크와 같은 주소 */}
       {embedded && (
-        <a className="btn btn-sm hero-action" href={`/schools/${school.id}`} target="_blank" rel="noreferrer">
-          새 탭에서 열기
+        <a className="btn btn-signal btn-sm" href={`/schools/${school.id}?from=udj`}>
+          학교 미리보기 전체 보기
         </a>
       )}
     </div>
@@ -425,7 +426,9 @@ export default function SchoolDetailView({ schoolId, embedded, onLoaded }) {
         </div>
       )}
 
-      <div className="detail-body" style={embedded ? undefined : { padding: "0 28px 28px" }}>
+      {/* 페이지로 열 때는 정보 상자 가장자리를 위 사진 상자와 맞춘다(2026-11-29 — 예전엔 좌우 28px 을
+          글자로 박아 휴대폰에서 상자가 사진보다 양쪽 28px 씩 좁았다). 창(embedded)은 예전 그대로. */}
+      <div className={embedded ? "detail-body" : "detail-body detail-body-page"}>
         <div className={embedded ? undefined : "detail-grid"}>
           <div className={embedded ? undefined : "detail-main"}>
         {stats.length > 0 && (
@@ -501,7 +504,7 @@ export default function SchoolDetailView({ schoolId, embedded, onLoaded }) {
           </div>
         )}
 
-        {/* 진학정보(플래티넘). 서버가 이 사람이 열 수 있을 때만 true 를 준다. */}
+        {/* 진학정보(프리미엄). 서버가 이 사람이 열 수 있을 때만 true 를 준다. */}
         {school.has_admission_info && (
           <div className="panel adm-link-panel">
             <div>

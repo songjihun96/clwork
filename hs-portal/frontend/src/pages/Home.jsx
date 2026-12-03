@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import { useSeo } from "../seo";
 import { categoryIcon } from "../categoryIcon";
+import HomeGuide from "../guide/HomeGuide";
 
 const PLAN_BADGE = {
   premium: { label: "프리미엄", color: "var(--plan-premium)" },
-  platinum: { label: "플래티넘", color: "var(--plan-platinum)" },
 };
 
 export default function Home() {
@@ -93,9 +93,11 @@ export default function Home() {
           <form onSubmit={submitQuickSearch} style={{ position: "relative", maxWidth: 420 }}>
             <span className="msi" style={{ position: "absolute", left: 16, top: "50%",
               transform: "translateY(-50%)", color: "var(--steel-light)" }}>search</span>
+            {/* 서버는 학교 이름(별칭 포함)으로만 찾는다 — 학과·지역은 학교 검색 화면에서(첫 이용자 UX 2026-12) */}
             <input
               className="input"
-              placeholder="학교명, 학과, 지역으로 검색해보세요"
+              placeholder="학교 이름으로 검색해 보세요"
+              aria-label="학교 이름으로 검색"
               value={quickSearch}
               onChange={(e) => setQuickSearch(e.target.value)}
               style={{ padding: "14px 100px 14px 44px", fontSize: 15, boxShadow: "var(--shadow-lift)" }}
@@ -111,6 +113,10 @@ export default function Home() {
               어떤 학과가 맞을지 모르겠다면? 진로 테스트 →
             </button>
           </div>
+          {/* 검색창은 이름만 찾으므로 지역·학과로 찾는 길을 따로 알린다(첫 이용자 UX 2026-12) */}
+          <p style={{ fontSize: 13, color: "var(--steel)", margin: "6px 0 0 12px" }}>
+            지역·학과로 찾으려면 <Link to="/search" style={{ fontWeight: 600 }}>학교 검색 화면에서 고르기 →</Link>
+          </p>
           {showAdvanced && (
             <form onSubmit={submitAdvancedSearch} className="row" style={{ gap: 8, marginTop: 10, flexWrap: "wrap", maxWidth: 420 }}>
               <select className="select" value={advRegion} onChange={(e) => setAdvRegion(e.target.value)}
@@ -175,6 +181,9 @@ export default function Home() {
           </div>
         )}
       </section>
+
+      {/* 처음 오셨나요? 길잡이 — 고른 값은 이 브라우저에만(첫 이용자 UX 2026-12) */}
+      <HomeGuide />
 
       {/* 2. 통계 요약 — bento 카드, 마지막 칸은 실시간 랭킹 1위를 강조해 보여준다 */}
       <section style={{ background: "var(--raised)", padding: "56px 0" }}>

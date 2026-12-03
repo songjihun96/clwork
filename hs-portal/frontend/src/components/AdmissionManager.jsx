@@ -4,7 +4,7 @@ import { api } from "../api";
 import { errMsg, okMsg } from "../toast";
 
 /* 학교 관리 → 취업/진학 정보 탭.
- * 플래티넘이 아니면 안내 화면만 보인다. 이건 화면 편의일 뿐이고, 실제로
+ * 프리미엄이 아니면 안내 화면만 보인다. 이건 화면 편의일 뿐이고, 실제로
  * 막는 것은 서버다(모든 관리 API 가 플랜 혜택을 다시 확인한다). */
 
 const CUR_YEAR = new Date().getFullYear();
@@ -22,35 +22,69 @@ const EMPTY_ROW = {
   department_category: "ENGINEERING", admission_type: "", student_count: "",
 };
 
+/* 2026-11-30 학과별 진학·취업. 학교 계정은 위에서 '학교 전체 / ○○과' 를 골라
+ * 입력하고, 학과 선생님 계정은 담당 학과로 고정된다(서버가 막는다). 학과 숫자는
+ * 학교 전체 숫자와 따로 넣는다 — 더해서 만들지 않는다. */
 export default function AdmissionManager({ onUpgrade }) {
   const [access, setAccess] = useState(null);
   const [dash, setDash] = useState(null);
+  const [dept, setDept] = useState("");
   const [year, setYear] = useState(DEFAULT_YEAR);
   const [section, setSection] = useState("stats");
   const [msg, setMsg] = useState(null);
 
-  const loadDash = () =>
-    api.admissionDashboard().then((d) => {
-      setDash(d);
-      return d;
+  const loadDash = (d = dept) =>
+    api.admissionDashboard(d).then((r) => {
+      setDash(r);
+      return r;
     }).catch((e) => setMsg(errMsg(e.message)));
 
   useEffect(() => {
     api.admissionAccess().then((a) => {
       setAccess(a);
-      if (a.allowed) loadDash().then((d) => d?.years?.[0] && setYear(d.years[0].year));
+      const d0 = a.role === "teacher" ? a.department : "";
+      setDept(d0);
+      if (a.allowed && !a.needs_department) {
+        loadDash(d0).then((d) => d?.years?.[0] && setYear(d.years[0].year));
+      }
     }).catch((e) => setMsg(errMsg(e.message)));
   }, []);
 
+  const switchDept = (d) => {
+    setDept(d);
+    setMsg(null);
+    setDash(null);
+    if (section === "depts" || section === "teachers") setSection("stats");
+    loadDash(d).then((r) => r?.years?.[0] && setYear(r.years[0].year));
+  };
+
   if (!access) return <div className="empty"><p>{msg?.text || "불러오는 중…"}</p></div>;
-  if (!access.allowed) return <SalesPanel access={access} onUpgrade={onUpgrade} />;
+  const isTeacher = access.role === "teacher";
+  if (!access.allowed) {
+    return isTeacher
+      ? <div className="panel"><p>우리 학교가 프리미엄 플랜이 아니라 진학·취업 정보를 입력할 수 없습니다. 학교 담당자에게 문의해 주세요.</p></div>
+      : <SalesPanel access={access} onUpgrade={onUpgrade} />;
+  }
+  if (access.needs_department) {
+    return (
+      <div className="panel">
+        <h3>담당 학과가 정해지지 않았습니다</h3>
+        <p className="adm-note">
+          학교 계정의 [학교 관리 → 취업/진학 정보 → 선생님 계정]에서 담당 학과를 정하면
+          그 학과의 진학·취업 정보를 입력할 수 있습니다. 학교 담당자에게 요청해 주세요.
+        </p>
+      </div>
+    );
+  }
   if (!dash) return <div className="empty"><p>{msg?.text || "불러오는 중…"}</p></div>;
 
   const L = dash.labels;
+  const scopeLabel = dept || "학교 전체";
   const yearRow = dash.years.find((y) => y.year === year);
   const vocational = dash.settings.effective_school_type === "VOCATIONAL_HIGH";
   const yearOptions = Array.from(new Set([...dash.years.map((y) => y.year), DEFAULT_YEAR, year]))
     .sort((a, b) => b - a);
+  const departments = dash.scope.departments || [];
 
   const sections = [
     ["stats", "졸업생 기본 통계"],
@@ -58,13 +92,17 @@ export default function AdmissionManager({ onUpgrade }) {
     ["employment", "취업 데이터"],
     ["employers", "주요 취업처"],
     ["import", "Excel 일괄 업로드"],
-    ["settings", "공개 설정"],
+    ["settings", dept ? "학과 공개 설정" : "공개 설정"],
+    ...(!isTeacher && !dept ? [["depts", "학과별 현황"], ["teachers", "선생님 계정"]] : []),
   ];
 
   return (
     <div style={{ display: "grid", gap: 16 }}>
+      <ScopeBar isTeacher={isTeacher} dept={dept} departments={departments}
+        onChange={switchDept} schoolName={dash.school.name} />
+
       <Dashboard dash={dash} year={year} setYear={setYear} yearOptions={yearOptions}
-        yearRow={yearRow} vocational={vocational} />
+        yearRow={yearRow} vocational={vocational} dept={dept} />
 
       {dash.settings.admin_hold && (
         <div className="notice notice-error" role="status">
@@ -86,28 +124,330 @@ export default function AdmissionManager({ onUpgrade }) {
       {msg && <div className={`notice notice-${msg.type}`}>{msg.text}</div>}
 
       {section === "stats" && (
-        <StatForm key={year} year={year} stat={yearRow?.stat} vocational={vocational}
-          onSaved={() => loadDash()} setMsg={setMsg} />
+        <StatForm key={`${dept}-${year}`} year={year} stat={yearRow?.stat} vocational={vocational}
+          dept={dept} scopeLabel={scopeLabel} onSaved={() => loadDash()} setMsg={setMsg} />
       )}
-      {section === "records" && <RecordsSection year={year} L={L} reload={loadDash} setMsg={setMsg} />}
+      {section === "records" && (
+        <RecordsSection key={dept} year={year} L={L} dept={dept} scopeLabel={scopeLabel}
+          reload={loadDash} setMsg={setMsg} />
+      )}
       {section === "employment" && (
-        <EmploymentForm key={year} year={year} L={L} current={yearRow?.employment || {}}
-          stat={yearRow?.stat} reload={loadDash} setMsg={setMsg} />
+        <EmploymentForm key={`${dept}-${year}`} year={year} L={L} current={yearRow?.employment || {}}
+          stat={yearRow?.stat} dept={dept} scopeLabel={scopeLabel} reload={loadDash} setMsg={setMsg} />
       )}
       {section === "employers" && (
         <div className="panel">
-          <h3>주요 취업처</h3>
-          <EmployersEditor initial={dash.major_employers || []}
+          <h3>{dept ? `${dept} 주요 취업처` : "주요 취업처"}</h3>
+          <EmployersEditor key={dept} initial={dash.major_employers || []}
             onSave={async (items) => {
-              await api.saveAdmissionEmployers(items);
+              await api.saveAdmissionEmployers(items, dept);
               await loadDash();
             }} setMsg={setMsg} />
         </div>
       )}
-      {section === "import" && <ImportSection reload={loadDash} setMsg={setMsg} />}
-      {section === "settings" && (
+      {section === "import" && <ImportSection key={dept} dept={dept} reload={loadDash} setMsg={setMsg} />}
+      {section === "settings" && !dept && (
         <SettingsForm dash={dash} L={L} reload={loadDash} setMsg={setMsg} />
       )}
+      {section === "settings" && dept && (
+        <DeptSettingsForm key={dept} dash={dash} L={L} isTeacher={isTeacher}
+          reload={loadDash} setMsg={setMsg} />
+      )}
+      {section === "depts" && (
+        <DeptOverview departments={departments} L={L} onOpen={switchDept}
+          reload={loadDash} setMsg={setMsg} />
+      )}
+      {section === "teachers" && <TeachersSection departments={departments} reload={loadDash} setMsg={setMsg} />}
+    </div>
+  );
+}
+
+/** 입력 범위 — 학교 계정은 '학교 전체'와 학과 가운데 고르고, 선생님은 담당 학과만 보인다. */
+function ScopeBar({ isTeacher, dept, departments, onChange, schoolName }) {
+  if (isTeacher) {
+    return (
+      <div className="panel adm-scope">
+        <span className="label">{schoolName} · 담당 학과</span>
+        <h3 style={{ margin: "4px 0 0" }}>{dept} 진학·취업 정보 입력</h3>
+        <p className="adm-note" style={{ margin: "6px 0 0" }}>
+          담당 학과 졸업생의 숫자만 넣습니다. 공개 여부는 학교 계정이 정합니다.
+        </p>
+      </div>
+    );
+  }
+  return (
+    <div className="panel adm-scope">
+      <div style={{ display: "flex", gap: 10, alignItems: "end", flexWrap: "wrap" }}>
+        <div className="field" style={{ margin: 0 }}>
+          <label className="label" htmlFor="adm-scope">입력 범위</label>
+          <select id="adm-scope" className="select" value={dept} onChange={(e) => onChange(e.target.value)}>
+            <option value="">학교 전체</option>
+            {departments.map((d) => (
+              <option key={d.name} value={d.name}>{d.name}{d.listed ? "" : " (학과 목록에 없음)"}</option>
+            ))}
+          </select>
+        </div>
+        <p className="adm-note" style={{ margin: 0, flex: "1 1 260px" }}>
+          {dept
+            ? `${dept} 졸업생만의 숫자를 넣습니다. 학교 전체 숫자와 따로 저장되고, 공개 범위도 학과마다 따로 정합니다.`
+            : departments.length
+              ? "학교 전체 졸업생 숫자입니다. 학과별 숫자는 위에서 학과를 고르거나 학과 선생님 계정을 만들어 입력하세요."
+              : "학과별로 입력하려면 [학교 정보] 탭의 학과 목록을 먼저 채워 주세요."}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+const VIS_HELP = {
+  PUBLIC: "누구나 볼 수 있습니다.",
+  MEMBERS: "로그인한 회원만 봅니다.",
+  STUDENTS: "우리 학교 재학생(인증)만 봅니다.",
+  PRIVATE: "학교 계정·선생님만 미리 볼 수 있습니다.",
+};
+
+/** 학과 공개 범위. 학교 계정만 바꾸고, 선생님에게는 지금 상태만 보여 준다. */
+function DeptSettingsForm({ dash, L, isTeacher, reload, setMsg }) {
+  const cur = dash.dept_setting || { visibility: "PRIVATE" };
+  const [vis, setVis] = useState(cur.visibility);
+  const dept = dash.scope.department;
+  const save = async () => {
+    try {
+      await api.saveAdmissionDeptSettings(dept, vis);
+      setMsg(okMsg(`${dept} 공개 범위를 저장했습니다.`));
+      reload();
+    } catch (e) { setMsg(errMsg(e.message)); }
+  };
+  if (isTeacher) {
+    return (
+      <div className="panel">
+        <h3>{dept} 공개 상태</h3>
+        <p>현재 <b>{L.visibility.find((v) => v.key === cur.visibility)?.label || cur.visibility}</b> — {VIS_HELP[cur.visibility]}</p>
+        <p className="adm-note">공개 범위는 학교 계정이 정합니다. 숫자를 다 넣었으면 학교 담당자에게 공개를 요청해 주세요.</p>
+      </div>
+    );
+  }
+  return (
+    <div className="panel">
+      <h3>{dept} 공개 설정</h3>
+      <fieldset className="adm-radio">
+        <legend className="label">공개 범위 (학과마다 따로)</legend>
+        {L.visibility.map((v) => (
+          <label key={v.key}>
+            <input type="radio" name="dept-vis" checked={vis === v.key} onChange={() => setVis(v.key)} />
+            {v.label}
+          </label>
+        ))}
+      </fieldset>
+      <p className="adm-note">
+        {VIS_HELP[vis]} 학교 전체 공개 범위와 상관없이 이 학과에만 적용됩니다.
+        학과 화면은 검색엔진에 싣지 않습니다. 관리자 검토 보류 중이면 학과 화면도 보이지 않습니다.
+      </p>
+      <button className="btn btn-signal" style={{ marginTop: 8 }} onClick={save}>저장</button>
+    </div>
+  );
+}
+
+/** 학과별 현황 — 학과마다 입력 상태·담당 선생님·공개 범위를 한눈에 보고 바로 바꾼다. */
+function DeptOverview({ departments, L, onOpen, reload, setMsg }) {
+  const [busy, setBusy] = useState("");
+  if (!departments.length) {
+    return (
+      <div className="panel">
+        <h3>학과별 현황</h3>
+        <p className="adm-empty">학교 정보의 학과 목록이 비어 있습니다. [학교 정보] 탭에서 학과를 먼저 적어 주세요.</p>
+      </div>
+    );
+  }
+  const change = async (d, v) => {
+    setBusy(d.name);
+    try {
+      await api.saveAdmissionDeptSettings(d.name, v);
+      setMsg(okMsg(`${d.name} 공개 범위를 '${L.visibility.find((x) => x.key === v)?.label}'(으)로 바꿨습니다.`));
+      await reload("");
+    } catch (e) { setMsg(errMsg(e.message)); } finally { setBusy(""); }
+  };
+  return (
+    <div className="panel">
+      <h3>학과별 현황</h3>
+      <p className="adm-note">
+        학과마다 졸업생 숫자를 따로 넣고 공개 범위도 따로 정합니다. 학과는 처음에 비공개입니다 —
+        숫자를 확인한 뒤 공개로 바꿔 주세요.
+      </p>
+      <div className="adm-table-wrap">
+        <table className="table">
+          <thead>
+            <tr><th>학과</th><th>기본 통계</th><th>대학 행</th><th>담당 선생님</th><th>공개 범위</th><th /></tr>
+          </thead>
+          <tbody>
+            {departments.map((d) => (
+              <tr key={d.name}>
+                <td>{d.name}{!d.listed && <span className="badge badge-muted" style={{ marginLeft: 6 }}>목록에 없음</span>}</td>
+                <td>{d.stat_years ? `${d.stat_years}개년` : "—"}</td>
+                <td>{d.record_rows ? `${d.record_rows}행` : "—"}</td>
+                <td>{d.teachers.length ? d.teachers.join(", ") : <span className="adm-hint">없음</span>}</td>
+                <td>
+                  <select className="select" aria-label={`${d.name} 공개 범위`} value={d.visibility}
+                    disabled={busy === d.name} onChange={(e) => change(d, e.target.value)}>
+                    {L.visibility.map((v) => <option key={v.key} value={v.key}>{v.label}</option>)}
+                  </select>
+                </td>
+                <td><button className="btn btn-ghost btn-sm" onClick={() => onOpen(d.name)}>입력하기</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+/** 학과 선생님 계정 — 학교 계정이 만들고 담당 학과를 정한다. 선생님은 그 학과 숫자만 넣는다.
+ *  같은 계정으로 기록해 선생님 기능도 쓰므로, 권한을 빼면 기록해 선생님 권한도 함께 빠진다. */
+function TeachersSection({ departments, reload, setMsg }) {
+  const listed = departments.filter((d) => d.listed).map((d) => d.name);
+  const [data, setData] = useState(null);
+  const [f, setF] = useState({ name: "", email: "", department: listed[0] || "" });
+  const [issued, setIssued] = useState(null);   // { name, email, password }
+  const [busy, setBusy] = useState(false);
+
+  const load = () => api.admissionTeachers().then(setData).catch((e) => setMsg(errMsg(e.message)));
+  useEffect(() => { load(); }, []);
+
+  const add = async (grant = false) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await api.addAdmissionTeacher({ ...f, grant_existing: grant });
+      if (r.needs_confirm) {
+        if (window.confirm(`이미 가입된 계정입니다(이름: ${r.existing_name}). 이 계정에 선생님 권한을 줄까요?\n비밀번호는 바뀌지 않고, 본인이 쓰던 비밀번호로 로그인합니다.`)) {
+          setBusy(false);
+          return add(true);
+        }
+        return;
+      }
+      if (r.temp_password) {
+        setIssued({ name: r.teacher.name, email: r.teacher.email, password: r.temp_password });
+      } else {
+        setIssued(null);
+        setMsg(okMsg(`${r.teacher.name} 선생님 계정에 ${r.teacher.department} 담당 권한을 주었습니다. 쓰던 비밀번호로 로그인합니다.`));
+      }
+      setF({ ...f, name: "", email: "" });
+      load();
+      reload("");
+    } catch (e) { setMsg(errMsg(e.message)); } finally { setBusy(false); }
+  };
+
+  const changeDept = async (t, department) => {
+    try {
+      await api.updateAdmissionTeacher(t.id, { department });
+      setMsg(okMsg(`${t.name} 선생님 담당 학과를 ${department}(으)로 바꿨습니다.`));
+      load();
+      reload("");
+    } catch (e) { setMsg(errMsg(e.message)); }
+  };
+  const resetPw = async (t) => {
+    if (!window.confirm(`${t.name} 선생님 비밀번호를 새 임시 비밀번호로 바꿀까요? 지금 비밀번호로는 로그인할 수 없게 됩니다.`)) return;
+    try {
+      const r = await api.resetAdmissionTeacherPassword(t.id);
+      setIssued({ name: t.name, email: t.email, password: r.temp_password });
+      load();
+    } catch (e) { setMsg(errMsg(e.message)); }
+  };
+  const revoke = async (t) => {
+    if (!window.confirm(`${t.name} 선생님의 선생님 권한을 뺄까요?\n계정은 일반 회원으로 남고, 기록해 선생님 권한도 함께 빠집니다. 입력해 둔 학과 숫자는 그대로 남습니다.`)) return;
+    try {
+      await api.revokeAdmissionTeacher(t.id);
+      setMsg(okMsg(`${t.name} 선생님 권한을 뺐습니다.`));
+      load();
+      reload("");
+    } catch (e) { setMsg(errMsg(e.message)); }
+  };
+
+  const copy = (text) => navigator.clipboard?.writeText(text).then(
+    () => setMsg(okMsg("복사했습니다.")), () => {});
+
+  return (
+    <div style={{ display: "grid", gap: 16 }}>
+      {/* 2026-12-01 선생님 계정은 학교 관리의 독립 탭에서 한곳에서 관리한다(여기 목록도 같은 계정) */}
+      <div className="notice notice-info">
+        선생님 계정은 이제 <a href="/my-school?tab=teachers"><b>학교 관리 → 선생님 계정</b></a> 탭에서 한곳에서 관리할 수 있어요.
+        여기 목록도 같은 계정이고, 임시 비밀번호 발급은 이 화면에서만 할 수 있어요.
+      </div>
+      <div className="panel">
+        <h3>선생님 계정 만들기</h3>
+        <p className="adm-note">
+          선생님은 학교 관리 화면(통계·학교 정보·문의 관리·자료 발송·학교일정·공지 알림 설정)을
+          학교 계정처럼 씁니다. 취업/진학 정보는 담당 학과 숫자만 넣고 고칠 수 있습니다.
+          노출 플랜(결제), 선생님 계정 관리, 공개 범위, 학교 전체 진학 숫자는 학교 계정만 다룹니다.
+        </p>
+        {listed.length === 0 ? (
+          <p className="adm-empty">학교 정보의 학과 목록이 비어 있어 담당 학과를 고를 수 없습니다. [학교 정보] 탭에서 학과를 먼저 적어 주세요.</p>
+        ) : (
+          <>
+            <div className="adm-form-grid">
+              <div className="field"><label className="label">이름</label>
+                <input className="input" aria-label="선생님 이름" value={f.name} maxLength={60}
+                  onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="김전기" /></div>
+              <div className="field"><label className="label">이메일 (로그인 아이디)</label>
+                <input className="input" type="email" aria-label="선생님 이메일" value={f.email} maxLength={120}
+                  onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="teacher@school.kr" /></div>
+              <div className="field"><label className="label">담당 학과</label>
+                <select className="select" aria-label="담당 학과" value={f.department} onChange={(e) => setF({ ...f, department: e.target.value })}>
+                  {listed.map((d) => <option key={d} value={d}>{d}</option>)}
+                </select></div>
+            </div>
+            <button className="btn btn-signal" style={{ marginTop: 10 }}
+              disabled={busy || !f.name.trim() || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim()) || !f.department}
+              onClick={() => add(false)}>{busy ? "만드는 중…" : "선생님 계정 만들기"}</button>
+          </>
+        )}
+        {issued && (
+          <div className="notice notice-info" role="status" style={{ marginTop: 12 }}>
+            <b>{issued.name} 선생님 임시 비밀번호</b> — 이 화면을 벗어나면 다시 볼 수 없습니다. 선생님께 직접 전해 주세요.
+            <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 6, flexWrap: "wrap" }}>
+              <code style={{ fontSize: 16 }}>{issued.password}</code>
+              <button className="btn btn-ghost btn-sm" onClick={() => copy(`아이디: ${issued.email}\n임시 비밀번호: ${issued.password}\n${window.location.origin}/login 에서 로그인한 뒤 비밀번호를 바꿔 주세요.`)}>안내문 복사</button>
+            </div>
+            <p className="adm-note" style={{ margin: "6px 0 0" }}>첫 로그인 때 비밀번호를 바꾸라는 안내가 나옵니다.</p>
+          </div>
+        )}
+      </div>
+
+      <div className="panel">
+        <h3>우리 학교 선생님 <small className="label">({data?.teachers.length ?? 0}명)</small></h3>
+        {!data ? <p className="adm-note">불러오는 중…</p> : data.teachers.length === 0 ? (
+          <p className="adm-empty">아직 선생님 계정이 없습니다.</p>
+        ) : (
+          <div className="adm-table-wrap">
+            <table className="table">
+              <thead><tr><th>이름</th><th>이메일</th><th>담당 학과</th><th>상태</th><th /></tr></thead>
+              <tbody>
+                {data.teachers.map((t) => (
+                  <tr key={t.id}>
+                    <td>{t.name}</td>
+                    <td>{t.email}</td>
+                    <td>
+                      <select className="select" aria-label={`${t.name} 담당 학과`} value={t.department}
+                        onChange={(e) => changeDept(t, e.target.value)}>
+                        {!t.department && <option value="">미지정</option>}
+                        {t.department && !data.departments.includes(t.department) && <option value={t.department}>{t.department}</option>}
+                        {data.departments.map((d) => <option key={d} value={d}>{d}</option>)}
+                      </select>
+                    </td>
+                    <td>{!t.is_active ? "정지" : t.must_change_password ? "첫 로그인 전" : "사용 중"}</td>
+                    <td style={{ whiteSpace: "nowrap" }}>
+                      <button className="btn btn-ghost btn-sm" onClick={() => resetPw(t)}>비밀번호 다시 발급</button>{" "}
+                      <button className="btn btn-ghost btn-sm" onClick={() => revoke(t)}>권한 빼기</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="adm-note">기록해에서 선생님 권한을 받은 분도 여기 보입니다. 담당 학과를 정하면 우리동네 직업계고에서 그 학과 숫자를 입력할 수 있습니다.</p>
+      </div>
     </div>
   );
 }
@@ -234,20 +574,20 @@ function SalesPanel({ access, onUpgrade }) {
   return (
     <div className="panel adm-sales">
       <p className="adm-sales-lead">우리 학교의 취업/진학 정보를<br />학생과 학부모에게 제공하세요.</p>
-      <span className="badge" style={{ background: "var(--plan-platinum)", color: "#fff" }}>PLATINUM</span>
+      <span className="badge" style={{ background: "var(--plan-premium)", color: "#fff" }}>PREMIUM</span>
       <ul className="adm-sales-list">
         {items.map((t) => <li key={t}><span className="msi" aria-hidden="true" style={{ fontSize: 18, verticalAlign: "-4px", marginRight: 4, color: "var(--color-success)" }}>check</span>{t}</li>)}
       </ul>
       {access.plan_paused && (
         <p className="adm-note">현재 플랜이 일시정지 상태라 이용할 수 없습니다. 관리자에게 문의해 주세요.</p>
       )}
-      <button className="btn btn-signal" onClick={onUpgrade}>Platinum 시작하기</button>
+      <button className="btn btn-signal" onClick={onUpgrade}>프리미엄 시작하기</button>
       <p className="adm-note">학교가 직접 입력한 숫자로만 통계를 만듭니다. 외부 자료를 가져오거나 추정하지 않습니다.</p>
     </div>
   );
 }
 
-function Dashboard({ dash, year, setYear, yearOptions, yearRow, vocational }) {
+function Dashboard({ dash, year, setYear, yearOptions, yearRow, vocational, dept }) {
   const st = yearRow?.stat;
   const [newYear, setNewYear] = useState("");
   const n = (v) => (v === null || v === undefined ? "—" : `${Number(v).toLocaleString()}`);
@@ -255,7 +595,7 @@ function Dashboard({ dash, year, setYear, yearOptions, yearRow, vocational }) {
     <div className="panel">
       <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "end" }}>
         <div>
-          <h3 style={{ marginBottom: 4 }}>취업/진학 정보 관리</h3>
+          <h3 style={{ marginBottom: 4 }}>취업/진학 정보 관리 · {dept || "학교 전체"}</h3>
           <span className="label">
             데이터 최종 수정일 {dash.last_updated ? dash.last_updated.slice(0, 10).replaceAll("-", ".") : "—"}
           </span>
@@ -276,7 +616,8 @@ function Dashboard({ dash, year, setYear, yearOptions, yearRow, vocational }) {
                 onClick={() => { setYear(Number(newYear)); setNewYear(""); }}>이동</button>
             </div>
           </div>
-          <Link className="btn btn-ghost btn-sm" to={`/schools/${dash.school.id}/admission`} target="_blank">
+          <Link className="btn btn-ghost btn-sm" target="_blank"
+            to={`/schools/${dash.school.id}/admission${dept ? `?department=${encodeURIComponent(dept)}` : ""}`}>
             공개 화면 보기
           </Link>
         </div>
@@ -311,7 +652,7 @@ function Card({ label, value, unit = "명" }) {
   );
 }
 
-function StatForm({ year, stat, vocational, onSaved, setMsg }) {
+function StatForm({ year, stat, vocational, dept, scopeLabel, onSaved, setMsg }) {
   const [f, setF] = useState(() => (stat ? {
     ...EMPTY_STAT,
     ...Object.fromEntries(Object.keys(EMPTY_STAT).map((k) => [k, stat[k] ?? EMPTY_STAT[k]])),
@@ -335,7 +676,7 @@ function StatForm({ year, stat, vocational, onSaved, setMsg }) {
         const opt = k === "same_field_count" || k === "diff_field_count";
         body[k] = f[k] === "" || f[k] === null ? (opt ? null : 0) : Number(f[k]);
       }
-      const saved = await api.saveAdmissionStat(year, body);
+      const saved = await api.saveAdmissionStat(year, body, dept);
       const warns = saved?.warnings || [];
       setMsg(warns.length
         ? { type: "info", text: `${year}년 기본 통계를 저장했습니다. 확인해 주세요: ${warns.join(" ")}` }
@@ -351,7 +692,7 @@ function StatForm({ year, stat, vocational, onSaved, setMsg }) {
   const remove = async () => {
     if (!window.confirm(`${year}년 기본 통계를 지울까요? 대학별 데이터는 남습니다.`)) return;
     try {
-      await api.deleteAdmissionStat(year);
+      await api.deleteAdmissionStat(year, dept);
       setMsg(okMsg("삭제했습니다."));
       setF(EMPTY_STAT);
       onSaved();
@@ -369,7 +710,7 @@ function StatForm({ year, stat, vocational, onSaved, setMsg }) {
 
   return (
     <div className="panel">
-      <h3>{year}년 졸업생 기본 통계</h3>
+      <h3>{year}년 {scopeLabel} 졸업생 기본 통계</h3>
       <div className="adm-form-grid">
         {field("total_graduates", "졸업생 수")}
         {field("four_year_count", "4년제 대학 진학", rate(num("four_year_count")))}
@@ -409,14 +750,14 @@ function RowSelect({ value, options, onChange, label }) {
   );
 }
 
-function RecordsSection({ year, L, reload, setMsg }) {
+function RecordsSection({ year, L, dept, scopeLabel, reload, setMsg }) {
   const [records, setRecords] = useState([]);
   const [rows, setRows] = useState([{ ...EMPTY_ROW }, { ...EMPTY_ROW }, { ...EMPTY_ROW }]);
   const [editing, setEditing] = useState(null);
   const [busy, setBusy] = useState(false);
   const admTypes = useMemo(() => [{ key: "", label: "전형 (선택)" }, ...L.admission_types], [L]);
 
-  const load = () => api.admissionRecords(year).then(setRecords).catch((e) => setMsg(errMsg(e.message)));
+  const load = () => api.admissionRecords(year, dept).then(setRecords).catch((e) => setMsg(errMsg(e.message)));
   useEffect(() => { load(); }, [year]);
 
   const setRow = (i, k, v) => setRows(rows.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
@@ -427,7 +768,7 @@ function RecordsSection({ year, L, reload, setMsg }) {
     setBusy(true);
     setMsg(null);
     try {
-      await api.addAdmissionRecords(filled.map((r) => ({ ...r, year, student_count: Number(r.student_count || 0) })));
+      await api.addAdmissionRecords(filled.map((r) => ({ ...r, year, student_count: Number(r.student_count || 0) })), dept);
       const unlinked = filled.filter((r) => !r.university_id).length;
       setMsg(okMsg(`${filled.length}행을 등록했습니다.` + (unlinked
         ? ` 목록에서 고르지 않은 ${unlinked}행은 이름이 정확히 같은 대학이 있을 때만 대학 정보와 연결됩니다.` : "")));
@@ -443,7 +784,7 @@ function RecordsSection({ year, L, reload, setMsg }) {
 
   const saveEdit = async () => {
     try {
-      await api.updateAdmissionRecord(editing.id, { ...editing, student_count: Number(editing.student_count) });
+      await api.updateAdmissionRecord(editing.id, { ...editing, student_count: Number(editing.student_count) }, dept);
       setEditing(null);
       setMsg(okMsg("수정했습니다."));
       load();
@@ -454,7 +795,7 @@ function RecordsSection({ year, L, reload, setMsg }) {
   const remove = async (r) => {
     if (!window.confirm(`${r.university_name} ${r.department_name} ${r.student_count}명 행을 지울까요?`)) return;
     try {
-      await api.deleteAdmissionRecord(r.id);
+      await api.deleteAdmissionRecord(r.id, dept);
       load();
       reload();
     } catch (e) { setMsg(errMsg(e.message)); }
@@ -462,7 +803,7 @@ function RecordsSection({ year, L, reload, setMsg }) {
 
   const togglePublish = async (r) => {
     try {
-      await api.updateAdmissionRecord(r.id, { is_published: !r.is_published });
+      await api.updateAdmissionRecord(r.id, { is_published: !r.is_published }, dept);
       load();
     } catch (e) { setMsg(errMsg(e.message)); }
   };
@@ -472,7 +813,7 @@ function RecordsSection({ year, L, reload, setMsg }) {
   return (
     <div style={{ display: "grid", gap: 16 }}>
       <div className="panel">
-        <h3>{year}년 주요대학 진학 데이터 입력</h3>
+        <h3>{year}년 {scopeLabel} 주요대학 진학 데이터 입력</h3>
         <p className="adm-note">
           진학한 모든 학생을 적을 필요는 없습니다. 학교가 소개하고 싶은 <b>주요 대학</b>만 대학·학과별 인원으로 적어 주세요.
           학생 이름·학번은 적지 않습니다.
@@ -522,7 +863,7 @@ function RecordsSection({ year, L, reload, setMsg }) {
       <UniversityRequestPanel L={L} setMsg={setMsg} />
 
       <div className="panel">
-        <h3>{year}년 등록된 데이터 <small className="label">({records.length}행 · {total.toLocaleString()}명)</small></h3>
+        <h3>{year}년 {scopeLabel} 등록된 데이터 <small className="label">({records.length}행 · {total.toLocaleString()}명)</small></h3>
         {records.length === 0 ? (
           <p className="adm-empty">아직 등록된 데이터가 없습니다.</p>
         ) : (
@@ -692,20 +1033,20 @@ function UniversityRequestPanel({ L, setMsg }) {
   );
 }
 
-function EmploymentForm({ year, L, current, stat, reload, setMsg }) {
+function EmploymentForm({ year, L, current, stat, dept, scopeLabel, reload, setMsg }) {
   const [f, setF] = useState(() => Object.fromEntries(L.employment_fields.map((x) => [x.key, current[x.key] ?? ""])));
   const total = Object.values(f).reduce((n, v) => n + Number(v || 0), 0);
   const save = async () => {
     try {
       const items = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, Number(v || 0)]));
-      await api.saveAdmissionEmployment(year, items);
+      await api.saveAdmissionEmployment(year, items, dept);
       setMsg(okMsg(`${year}년 취업 분야를 저장했습니다.`));
       reload();
     } catch (e) { setMsg(errMsg(e.message)); }
   };
   return (
     <div className="panel">
-      <h3>{year}년 취업 분야</h3>
+      <h3>{year}년 {scopeLabel} 취업 분야</h3>
       <div className="adm-form-grid">
         {L.employment_fields.map((x) => (
           <div className="field" key={x.key}>
@@ -723,14 +1064,14 @@ function EmploymentForm({ year, L, current, stat, reload, setMsg }) {
   );
 }
 
-function ImportSection({ reload, setMsg }) {
+function ImportSection({ dept, reload, setMsg }) {
   const [file, setFile] = useState(null);
   const [report, setReport] = useState(null);
   const [replace, setReplace] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const download = async (kind, fmt) => {
-    try { await api.downloadAdmissionFile(kind, fmt); } catch (e) { setMsg(errMsg(e.message)); }
+    try { await api.downloadAdmissionFile(kind, fmt, dept); } catch (e) { setMsg(errMsg(e.message)); }
   };
 
   const check = async (f = file, rep = replace) => {
@@ -738,7 +1079,7 @@ function ImportSection({ reload, setMsg }) {
     setBusy(true);
     setMsg(null);
     try {
-      setReport(await api.importAdmission(f, { replace: rep }));
+      setReport(await api.importAdmission(f, { replace: rep, department: dept }));
     } catch (e) {
       setReport(null);
       setMsg(errMsg(e.message));
@@ -751,7 +1092,7 @@ function ImportSection({ reload, setMsg }) {
     setBusy(true);
     setMsg(null);
     try {
-      const r = await api.importAdmission(file, { commit: true, skipErrors, replace });
+      const r = await api.importAdmission(file, { commit: true, skipErrors, replace, department: dept });
       setMsg(okMsg(`${r.inserted.toLocaleString()}행을 업로드했습니다.${r.replaced ? ` (기존 ${r.replaced}행 교체)` : ""}`));
       setReport(null);
       setFile(null);
@@ -765,7 +1106,7 @@ function ImportSection({ reload, setMsg }) {
 
   return (
     <div className="panel">
-      <h3>Excel / CSV 일괄 업로드</h3>
+      <h3>Excel / CSV 일괄 업로드{dept ? ` · ${dept}` : ""}</h3>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
         <button className="btn btn-ghost btn-sm" onClick={() => download("template", "xlsx")}>Excel 템플릿 다운로드</button>
         <button className="btn btn-ghost btn-sm" onClick={() => download("template", "csv")}>CSV 템플릿</button>

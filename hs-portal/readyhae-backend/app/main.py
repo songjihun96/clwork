@@ -41,6 +41,10 @@ ADDED_COLUMNS = [
     # 2026-11-24 UDJ 운영자 정지 확인
     ("members", "udj_checked_at", "TIMESTAMP"),
     ("members", "udj_block", "VARCHAR(300) DEFAULT ''"),
+    # 2026-11-30 휴면(학교 미연결 학생 1년 미이용 → 휴면, 휴면 5년 → 파기)
+    ("members", "last_seen_at", "TIMESTAMP"),
+    ("members", "dormant_at", "TIMESTAMP"),
+    ("members", "dormant_notice_at", "TIMESTAMP"),
 ]
 
 
@@ -126,6 +130,7 @@ app.include_router(routes_board.router)         # 우리 기수 게시판(2026-1
 app.include_router(routes_board.staff_router)
 app.include_router(routes_board.super_router)    # 최종관리자: 전국 기수 게시판 관리·공개 스위치(2026-11-23)
 app.include_router(routes_issue.router)          # 우리업무 학교 계정 발급(2026-11-26, 서버끼리만)
+app.include_router(routes_issue.chief_router)    # 기록해가 묻는 '준비해 총괄인가'(2026-11-29, 서버끼리만)
 
 
 @app.get("/api/health")

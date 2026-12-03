@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
+import { PageHelp } from "../guide/Guide";
+import { HELP } from "../guide/content";
 
 const PERIODS = [["week", "이번 주"], ["last_week", "지난주"], ["semester", "이번 학기"]];
 
@@ -59,6 +61,7 @@ export default function TeacherHome() {
           <span className="label">선생님 · {user?.name || ""} 선생님</span>
           <h1 style={{ margin: "6px 0 2px" }}>
             {d.class_name || "담당 학급 미정"}{d.department ? ` · ${d.department}` : ""}
+            <PageHelp help={HELP.teacherHome} />
           </h1>
           <p className="meta" style={{ margin: 0 }}>{user?.school_name || "소속 학교 미연결"}</p>
         </div>

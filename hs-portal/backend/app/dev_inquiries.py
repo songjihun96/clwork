@@ -16,12 +16,12 @@ import re
 from datetime import datetime, timedelta
 from typing import List, Optional
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from . import mailer
-from .auth import require_admin, require_roles
+from . import mailer, ops_bridge, public_contact
+from .auth import get_current_user_optional, require_admin, require_roles
 from .database import SessionLocal, get_db
 from .models import DevInquiry, Role, Setting, User
 
@@ -31,7 +31,14 @@ require_staff = require_roles(Role.school, Role.teacher)
 
 CATEGORIES = {"suggest": "건의", "question": "문의", "bug": "오류 신고", "etc": "기타"}
 STATUS_LABEL = {"new": "접수", "answered": "답변 완료", "closed": "처리 완료"}
-ROLE_LABEL = {"teacher": "선생님", "school": "학교 계정"}
+ROLE_LABEL = {"teacher": "선생님", "school": "학교 계정", "guest": "비회원", "student": "학생", "admin": "관리자"}
+# 누구나 쓰는 '문의하기'(2026-11-29, 로그인 없이도). 같은 표에 종류만 달리 둔다.
+PUBLIC_CATEGORIES = {"pub_quote": "견적·도입", "pub_howto": "사용법", "pub_etc": "기타"}
+LABELS = {**CATEGORIES, **{k: f"문의하기 · {v}" for k, v in PUBLIC_CATEGORIES.items()}}
+PUBLIC_DAILY_PER_CONTACT = 3     # 같은 연락처로 하루 3건
+PUBLIC_DAILY_PER_USER = 5        # 로그인한 한 계정이 하루 5건
+PUBLIC_DAILY_TOTAL = 100         # 전체 하루 100건
+_ip_limit = public_contact.IpLimiter(per_10min=3, per_day=10)
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 DAILY_LIMIT = 10          # 한 계정이 하루에 보낼 수 있는 건수(장난·실수로 쌓이는 것 막기)
 SETTING_KEY = "dev_inquiry_notify_emails"
@@ -49,7 +56,7 @@ def notify_emails(db: Session) -> List[str]:
 
 def out(q: DevInquiry, admin: bool = False) -> dict:
     d = {
-        "id": q.id, "category": q.category, "category_label": CATEGORIES.get(q.category, q.category),
+        "id": q.id, "category": q.category, "category_label": LABELS.get(q.category, q.category),
         "title": q.title, "body": q.body or "",
         "status": q.status, "status_label": STATUS_LABEL.get(q.status, q.status),
         "reply": q.reply or "", "replied_at": q.replied_at,
@@ -77,8 +84,8 @@ def _send_notify(inquiry_id: int) -> None:
             db.commit()
             return
         who = f"{q.school_name} {q.name}".strip() or "(이름 없음)"
-        subject = f"[우리동네 직업계고 {CATEGORIES.get(q.category, '문의')}] {q.title}"
-        body = (f"우리동네 직업계고에 새 {CATEGORIES.get(q.category, '문의')}가 들어왔습니다.\n\n"
+        subject = f"[우리동네 직업계고 {LABELS.get(q.category, '문의')}] {q.title}"
+        body = (f"우리동네 직업계고에 새 글이 들어왔습니다({LABELS.get(q.category, '문의')}).\n\n"
                 f"보낸 사람: {who} ({ROLE_LABEL.get(q.role, q.role)})\n"
                 f"답장 받을 메일: {q.reply_email or '-'}\n"
                 f"연락처: {q.phone or '-'}\n"
@@ -104,11 +111,12 @@ def _send_reply(inquiry_id: int) -> None:
             q.reply_mail_status = "skipped"
             db.commit()
             return
-        subject = f"[우리동네 직업계고] 보내 주신 {CATEGORIES.get(q.category, '문의')}에 답변드립니다 — {q.title}"
+        subject = f"[우리동네 직업계고] 보내 주신 {'문의' if q.category in PUBLIC_CATEGORIES else LABELS.get(q.category, '문의')}에 답변드립니다 — {q.title}"
         body = (f"{q.name or ''}님, 안녕하세요. 우리동네 직업계고입니다.\n\n"
                 f"보내 주신 내용\n제목: {q.title}\n{q.body}\n\n"
                 f"──────────\n답변\n{q.reply}\n──────────\n\n"
-                f"우리동네 직업계고 '개발자에게 보내기' 화면에서도 확인하실 수 있습니다: {site_url()}/dev-inquiries\n")
+                + ("" if q.category in PUBLIC_CATEGORIES else
+                   f"우리동네 직업계고 '개발자에게 보내기' 화면에서도 확인하실 수 있습니다: {site_url()}/dev-inquiries\n"))
         ok, _err = mailer.send_email(mailer.system_config(), q.reply_email, subject, body, from_name="우리동네 직업계고")
         q.reply_mail_status = "sent" if ok else "failed"
         db.commit()
@@ -128,7 +136,8 @@ class InquiryIn(BaseModel):
 
 @router.get("/dev-inquiries/mine")
 def my_inquiries(db: Session = Depends(get_db), user: User = Depends(require_staff)):
-    rows = (db.query(DevInquiry).filter(DevInquiry.user_id == user.id)
+    rows = (db.query(DevInquiry).filter(DevInquiry.user_id == user.id,
+                                           DevInquiry.category.notin_(list(PUBLIC_CATEGORIES)))
             .order_by(DevInquiry.created_at.desc()).limit(100).all())
     return {"items": [out(q) for q in rows], "categories": CATEGORIES, "default_email": user.email or ""}
 
@@ -158,6 +167,84 @@ def create_inquiry(payload: InquiryIn, background: BackgroundTasks,
     db.refresh(q)
     background.add_task(_send_notify, q.id)
     return out(q)
+
+
+# ── 누구나 '문의하기'(로그인 없이도, 2026-11-29) ──────────────
+
+class ContactIn(BaseModel):
+    category: str = Field(default="pub_etc", max_length=12)
+    name: str = Field(min_length=1, max_length=60)
+    contact: str = Field(min_length=3, max_length=120)      # 전화 또는 이메일
+    body: str = Field(min_length=1, max_length=3000)
+    agree: bool = False
+    website: str = Field(default="", max_length=200)         # 사람에겐 안 보이는 칸(자동 글쓰기 거르기)
+
+
+def _school_name(user: Optional[User]) -> str:
+    s = getattr(user, "school", None) if user else None
+    return ((s.name if s else "") or "")[:120]
+
+
+@router.get("/contact/form")
+def contact_form(user: Optional[User] = Depends(get_current_user_optional)):
+    """문의 종류와, 로그인한 사람이면 미리 채울 이름·연락처(전화가 있으면 전화)."""
+    return {"categories": PUBLIC_CATEGORIES,
+            "name": (user.name or "") if user else "",
+            "contact": ((user.phone or "").strip() or (user.email or "")) if user else ""}
+
+
+def _ops_notify(inquiry_id: int) -> None:
+    db = SessionLocal()
+    try:
+        q = db.get(DevInquiry, inquiry_id)
+        if not q:
+            return
+        cat = PUBLIC_CATEGORIES.get(q.category, "기타")
+        contact = q.phone or q.reply_email or "-"
+        who = f"{q.name}({ROLE_LABEL.get(q.role, q.role)})" + (f" · {q.school_name}" if q.school_name else "")
+        public_contact.notify_ops(
+            "contact", q.id, "문의하기", f"[{cat}] {who}", f"{contact} · {(q.body or '')[:200]}", q.body or "",
+            f"{site_url()}/admin", f"UDJ 문의({cat}) {q.name}: {(q.body or '')[:40]}",
+            q.created_at.isoformat() + "Z" if q.created_at else None)
+    finally:
+        db.close()
+
+
+@router.post("/contact")
+def create_contact(payload: ContactIn, request: Request, background: BackgroundTasks,
+                   db: Session = Depends(get_db), user: Optional[User] = Depends(get_current_user_optional)):
+    if payload.website.strip():
+        return {"ok": True}          # 자동 글쓰기 — 받은 척만 한다
+    if payload.category not in PUBLIC_CATEGORIES:
+        raise HTTPException(status_code=400, detail="문의 종류를 골라 주세요.")
+    name, body = payload.name.strip(), payload.body.strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="이름을 적어 주세요.")
+    if len(body) < 5:
+        raise HTTPException(status_code=400, detail="문의 내용을 조금 더 자세히 적어 주세요.")
+    email, phone = public_contact.split_contact(payload.contact)
+    if not email and not phone:
+        raise HTTPException(status_code=400, detail="답변 받을 전화번호나 이메일 주소를 확인해 주세요.")
+    if not payload.agree:
+        raise HTTPException(status_code=400, detail="개인정보 수집·이용에 동의해 주세요.")
+    since = datetime.utcnow() - timedelta(days=1)
+    base = db.query(DevInquiry).filter(DevInquiry.category.in_(list(PUBLIC_CATEGORIES)),
+                                       DevInquiry.created_at >= since)
+    same = base.filter(DevInquiry.reply_email == email) if email else base.filter(DevInquiry.phone == phone)
+    too_many = (same.count() >= PUBLIC_DAILY_PER_CONTACT or base.count() >= PUBLIC_DAILY_TOTAL
+                or (user is not None and base.filter(DevInquiry.user_id == user.id).count() >= PUBLIC_DAILY_PER_USER))
+    if too_many or not _ip_limit.hit(public_contact.client_ip(request)):
+        raise HTTPException(status_code=429, detail="문의가 짧은 시간에 많이 들어왔어요. 잠시 뒤에 다시 보내 주세요.")
+    first = re.sub(r"\s+", " ", body)[:60]
+    q = DevInquiry(user_id=user.id if user else None, role=(user.role.value if user else "guest"),
+                   name=name[:60], school_name=_school_name(user), reply_email=email, phone=phone,
+                   category=payload.category, title=f"[{PUBLIC_CATEGORIES[payload.category]}] {first}"[:150],
+                   body=body[:3000])
+    db.add(q)
+    db.commit()
+    background.add_task(_send_notify, q.id)
+    background.add_task(_ops_notify, q.id)
+    return {"ok": True}
 
 
 # ── 관리자 ──────────────────────────────────────────────────
@@ -227,3 +314,44 @@ def admin_inquiry_settings(payload: NotifyIn, db: Session = Depends(get_db),
         db.add(Setting(key=SETTING_KEY, value=value))
     db.commit()
     return {"ok": True, "notify_emails": value}
+
+
+# ── 운영실(ops.ggm.kr)에서 처리(2026-11-30) ─────────────────────
+# 같은 서버의 운영실만 토큰으로 부른다(ops_bridge.require_ops). 관리자 화면의 답변·상태 변경과 같은 일을 한다.
+
+class OpsReplyIn(BaseModel):
+    reply: str = Field(min_length=1, max_length=5000)
+    by: str = Field(default="", max_length=40)      # 운영실에서 답한 사람(기록용)
+
+
+@router.get("/ops-bridge/inquiries/{inquiry_id}", dependencies=[Depends(ops_bridge.require_ops)])
+def ops_inquiry(inquiry_id: int, db: Session = Depends(get_db)):
+    q = db.get(DevInquiry, inquiry_id)
+    if not q:
+        raise HTTPException(status_code=404, detail="문의를 찾을 수 없습니다.")
+    return {**out(q, admin=True), "public": q.category in PUBLIC_CATEGORIES, "mail_ready": mailer.system_config().is_ready()}
+
+
+@router.post("/ops-bridge/inquiries/{inquiry_id}/reply", dependencies=[Depends(ops_bridge.require_ops)])
+def ops_reply(inquiry_id: int, payload: OpsReplyIn, background: BackgroundTasks, db: Session = Depends(get_db)):
+    q = db.get(DevInquiry, inquiry_id)
+    if not q:
+        raise HTTPException(status_code=404, detail="문의를 찾을 수 없습니다.")
+    reply = payload.reply.strip()
+    if not reply:
+        raise HTTPException(status_code=400, detail="답변을 적어 주세요.")
+    q.reply, q.replied_at, q.replied_by = reply[:5000], datetime.utcnow(), None
+    q.status, q.reply_mail_status = "answered", ""
+    db.commit()
+    background.add_task(_send_reply, q.id)
+    return {**out(q, admin=True), "mail_will_send": bool(EMAIL_RE.match(q.reply_email or ""))}
+
+
+@router.patch("/ops-bridge/inquiries/{inquiry_id}", dependencies=[Depends(ops_bridge.require_ops)])
+def ops_set_status(inquiry_id: int, payload: StatusIn, db: Session = Depends(get_db)):
+    q = db.get(DevInquiry, inquiry_id)
+    if not q:
+        raise HTTPException(status_code=404, detail="문의를 찾을 수 없습니다.")
+    q.status = payload.status
+    db.commit()
+    return out(q, admin=True)

@@ -144,6 +144,13 @@ class Member(Base):
     # UDJ 운영자 정지 확인(2026-11-24): 마지막으로 UDJ 에 물은 때와 그 답(막힌 이유, 없으면 '')
     udj_checked_at = Column(DateTime, nullable=True)
     udj_block = Column(String(300), default="")
+    # 휴면(2026-11-30 대표님 결정, 개인정보 안내 2027-01-04 시행분): 학교에 연결하지 않은 학생이 1년 동안
+    # 이용하지 않으면 휴면으로 바꾸고, 휴면 5년이 지나면 파기한다(app/dormant.py, app/retention.py).
+    # last_seen_at = 로그인한 채로 준비해를 쓴 마지막 날(하루 한 번만 적는다. 로그인 토큰이 7일이라
+    # last_login_at 만 보면 매일 쓰는 학생도 오래 안 들어온 것처럼 보일 수 있다).
+    last_seen_at = Column(DateTime, nullable=True)
+    dormant_at = Column(DateTime, nullable=True)          # 휴면으로 바뀐 때. None = 휴면 아님
+    dormant_notice_at = Column(DateTime, nullable=True)   # 휴면 30일 전 안내 메일을 보낸 때
 
 
 class JoinCode(Base):
@@ -357,6 +364,20 @@ class PushDevice(Base):
     platform = Column(String(10), default="")        # ios | android
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow)
+
+
+class DormantMember(Base):
+    """휴면 회원의 이름·이메일·휴대폰을 따로 떼어 둔 곳(분리 보관). 휴면이 되면 members 에서는 지우고
+    여기로 옮기며, 다시 로그인하면 되돌린다. 회원을 파기할 때 같이 지운다(FK 는 PushDevice 처럼 걸지 않음)."""
+
+    __tablename__ = "dormant_members"
+
+    id = Column(Integer, primary_key=True)
+    member_id = Column(Integer, unique=True, nullable=False, index=True)
+    name = Column(Encrypted, default="")
+    email = Column(Encrypted, default="")
+    phone = Column(Encrypted, default="")
+    moved_at = Column(DateTime, default=datetime.utcnow)
 
 
 class MailLog(Base):

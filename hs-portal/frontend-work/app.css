@@ -496,3 +496,25 @@ label.check-line input { width: auto; margin: 0; }
   body:not(.widget) .wrap > .grid.g3 .stat .n { font-size: 26px; }
   body:not(.widget) .wrap > .grid.g3 .stat .t { font-size: 10.5px; }
 }
+
+/* ── 견적서·영수증(2026-12-03) ─────────────────────────────────────────────── */
+.bill-src { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--surface-2); }
+.bill-src summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+.bill-src .pick-list { max-height: 340px; overflow-y: auto; }
+.bill-items-head { display: flex; justify-content: space-between; margin: 4px 0 6px; }
+.bill-item {
+  display: grid; grid-template-columns: 150px minmax(0, 1.6fr) minmax(0, 1fr) 70px 120px 100px auto;
+  gap: 6px; align-items: center; margin-bottom: 6px;
+}
+.bill-item input, .bill-item select { margin: 0; padding: 8px 9px; }
+.bill-item .bill-price { text-align: right; }
+.bill-item .bill-amount { text-align: right; font-weight: 600; white-space: nowrap; font-size: 13px; }
+tr.bill-canceled td { opacity: .55; }
+tr.bill-canceled td:last-child { opacity: 1; }
+@media (max-width: 780px) {
+  .bill-item {
+    grid-template-columns: 1fr 1fr; padding: 10px; border: 1px solid var(--line); border-radius: 12px;
+  }
+  .bill-item [data-k=name] { grid-column: 1 / -1; order: -1; }
+  .bill-item .bill-amount { align-self: center; }
+}

@@ -90,6 +90,9 @@ def _ensure_columns() -> None:
             # UDJ 운영자 정지 확인(2026-11-24)
             "udj_checked_at": "TIMESTAMP",
             "udj_block": "VARCHAR(300) DEFAULT ''",
+            # 준비해 권한이 기록해에도 따라감(2026-11-29): 총괄=학교 관리자, 선생님=선생님
+            "readyhae_chief_school": "INTEGER",
+            "readyhae_role": "VARCHAR(10) DEFAULT ''",
         },
         # 게시판 스크랩·대댓글·댓글 공감(2026-11-23 에브리타임식 개편)
         "community_posts": {"scrap_count": "INTEGER DEFAULT 0", "view_count": "INTEGER DEFAULT 0",
@@ -7360,3 +7363,6 @@ app.include_router(_push_routes.router)
 from . import community as _community  # noqa: E402
 app.include_router(_community.router)
 app.include_router(_community.admin_router)
+# 엑셀로 선생님 권한 + 담당 과목 한꺼번에 등록(학교 계정, 2026-12-01)
+from . import teacher_subject_import as _teacher_subject_import  # noqa: E402
+app.include_router(_teacher_subject_import.router)

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, PLAN_LABEL } from "../api";
-import SchoolDetailView from "../components/SchoolDetailView";
 import { useSeo } from "../seo";
 import { categoryIcon } from "../categoryIcon";
+import { PageHelp } from "../guide/Guide";
+import { HELP } from "../guide/content";
 import CareerChat from "../components/CareerChat";
 import CareerChatExport from "../components/CareerChatReport";
 
@@ -16,22 +17,36 @@ const AXIS_COLOR = {
   AGRI: "#7cb342",
 };
 
+const QUIZ_BACK_KEY = "udj_quiz_back";
+
 // 단계: intro(위치·통학) -> quiz(문항) -> result(결과)
 export default function Quiz() {
   useSeo({ title: "진로 적성 검사", description: "간단한 진로 적성 검사로 나에게 맞는 직업계고(특성화고·마이스터고) 계열과 학교를 추천받으세요.", path: "/quiz" });
   const navigate = useNavigate();
-  const [stage, setStage] = useState("intro");
+  // 결과에서 학교를 누르면 팝업 대신 학교 미리보기 페이지로(2026-11-30). '뒤로'로 돌아오면 결과를 다시 보여 준다.
+  const [back] = useState(() => {
+    try {
+      const v = JSON.parse(window.sessionStorage.getItem(QUIZ_BACK_KEY) || "null");
+      window.sessionStorage.removeItem(QUIZ_BACK_KEY);
+      return v;
+    } catch { return null; }
+  });
+  const [stage, setStage] = useState(back ? "result" : "intro");
   const [meta, setMeta] = useState(null);
   const [addressSearchAvailable, setAddressSearchAvailable] = useState(false);
   const [location, setLocation] = useState(null); // { lat, lng, label }
   const [commute, setCommute] = useState("1h");
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState([]);
-  const [result, setResult] = useState(null);
+  const [result, setResult] = useState(back?.result || null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [openId, setOpenId] = useState(null);
   const cardRef = useRef(null);
+
+  // 돌아왔으면 결과를 그린 뒤 보던 자리로.
+  useEffect(() => {
+    if (back?.y && meta) setTimeout(() => window.scrollTo(0, back.y), 50);
+  }, [meta]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     api.quizQuestions().then(setMeta).catch((e) => setError(e.message));
@@ -138,21 +153,14 @@ export default function Quiz() {
           cardRef={cardRef}
           onSaveImage={saveImage}
           onRestart={restart}
-          onOpenSchool={setOpenId}
+          onOpenSchool={(id) => {
+            try { window.sessionStorage.setItem(QUIZ_BACK_KEY, JSON.stringify({ result, y: window.scrollY })); } catch { /* 무시 */ }
+            navigate(`/schools/${id}?from=udj`);
+          }}
           navigate={navigate}
         />
       )}
 
-      {openId && (
-        <div className="modal-backdrop" onClick={() => setOpenId(null)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <SchoolDetailView schoolId={openId} embedded />
-            <div style={{ padding: "0 28px 24px" }}>
-              <button className="btn btn-ghost" onClick={() => setOpenId(null)}>닫기</button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
@@ -216,6 +224,7 @@ function Intro({ meta, location, setLocation, addressSearchAvailable, commute, s
         </div>
         <h1 style={{ fontSize: 32, margin: "0 0 14px", lineHeight: 1.3 }}>
           나에게 딱 맞는<br /><span style={{ color: "var(--color-accent)" }}>미래의 무대</span>를 발견하세요
+          <PageHelp help={HELP.quiz} label="진로 테스트 도움말" />
         </h1>
         <p style={{ color: "var(--steel)", fontSize: 15, margin: "0 auto", lineHeight: 1.7 }}>
           상황과 활동에 대한 생각을 차근차근 답하면 관심 분야와 세부 성향에 맞는 학과와 학교를 추천해드립니다.
@@ -245,19 +254,20 @@ function Intro({ meta, location, setLocation, addressSearchAvailable, commute, s
               <div style={{ display: "flex", gap: 6 }}>
                 <input
                   className="input"
-                  placeholder={addressSearchAvailable ? "예: 인천 남동구 정각로 29" : "주소 검색이 설정되지 않았습니다"}
+                  placeholder={addressSearchAvailable ? "예: 인천 남동구 정각로 29" : "지금은 쓸 수 없어요"}
                   value={address}
                   disabled={!addressSearchAvailable}
                   onChange={(e) => setAddress(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && searchAddress()}
                 />
-                <button className="btn" onClick={searchAddress} disabled={busy || !addressSearchAvailable}>
+                <button className="btn" onClick={searchAddress} disabled={busy || !addressSearchAvailable}
+                  style={{ whiteSpace: "nowrap", flexShrink: 0 }}>
                   {busy ? "검색 중…" : "검색"}
                 </button>
               </div>
               {!addressSearchAvailable && (
                 <span style={{ fontSize: 12, color: "var(--steel-light)" }}>
-                  주소 검색은 카카오 API 키가 필요합니다. 대신 아래 현재 위치를 눌러주세요.
+                  지금은 주소 검색을 쓸 수 없어요. 아래 [현재 위치 사용하기]를 누르거나, 위치 없이 바로 시작해도 돼요.
                 </span>
               )}
             </div>
@@ -590,7 +600,7 @@ function Result({ result, cardRef, onSaveImage, onRestart, onOpenSchool, navigat
                 <div className="card-main">
                   <div className="card-top">
                     <span className="card-name">{s.name}</span>
-                    {s.plan === "platinum" && <span className="badge badge-top"><span>추천</span></span>}
+                    {s.plan === "premium" && <span className="badge badge-top"><span>추천</span></span>}
                   </div>
                   <div className="card-specs" style={{ marginTop: 6 }}>
                     <span className="spec"><b>위치</b>{s.region} · {s.address.replace(/^[^ ]+ /, "")}</span>
@@ -616,7 +626,8 @@ function Result({ result, cardRef, onSaveImage, onRestart, onOpenSchool, navigat
           </div>
         )}
 
-        <button className="btn btn-ghost" style={{ marginTop: 16, width: "100%" }} onClick={() => navigate("/")}>
+        {/* 예전엔 홈("/")으로 갔다 — 학교 검색 화면으로(첫 이용자 UX 2026-12) */}
+        <button className="btn btn-ghost" style={{ marginTop: 16, width: "100%" }} onClick={() => navigate("/search")}>
           검색 페이지에서 더 찾아보기
         </button>
       </div>

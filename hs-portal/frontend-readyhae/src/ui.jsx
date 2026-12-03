@@ -1,6 +1,7 @@
 // 여러 화면이 함께 쓰는 작은 조각들
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { download, fmtSize } from "./api";
+import { PageHelp } from "./guide/Guide";
 
 // ── 알림(토스트) ──
 const ToastCtx = createContext(() => {});
@@ -44,11 +45,11 @@ export function Loading({ state, children }) {
 }
 
 // ── 머리말·조각 ──
-export function PageHead({ title, lead, children }) {
+export function PageHead({ title, lead, help, children }) {
   return (
     <div className="page-head">
       <div>
-        <h1>{title}</h1>
+        <h1>{title}{help ? <PageHelp help={help} /> : null}</h1>
         {lead ? <p className="lead">{lead}</p> : null}
       </div>
       {children ? <div className="row">{children}</div> : null}

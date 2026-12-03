@@ -40,7 +40,9 @@ export default function AdminInquiries() {
     setBusy(q.id);
     try {
       await api.replyDevInquiry(q.id, text);
-      setMsg({ type: "ok", text: `답변을 저장했고 ${q.reply_email || "보낸 사람"}에게 메일로 보냅니다.` });
+      setMsg({ type: "ok", text: q.reply_email
+        ? `답변을 저장했고 ${q.reply_email}에게 메일로 보냅니다.`
+        : `답변을 저장했습니다. 메일 주소가 없으니 ${q.phone || "남긴 연락처"}로 직접 연락해 주세요.` });
       load();
     } catch (e) { setMsg({ type: "error", text: e.message }); } finally { setBusy(0); }
   };
@@ -56,6 +58,7 @@ export default function AdminInquiries() {
       <h3 style={{ marginTop: 0 }}>개발자에게 보내기</h3>
       <p className="meta" style={{ marginTop: 0, lineHeight: 1.7 }}>
         학교 계정이 보낸 건의·문의입니다. 답변하면 보낸 사람 메일로 가고, 그 사람의 '개발자에게 보내기' 화면에도 보입니다.
+        누구나(로그인 없이) 남기는 '문의하기'도 여기로 들어옵니다(종류 앞에 '문의하기'). 전화번호만 남긴 문의는 메일이 가지 않으니 전화로 답해 주세요.
       </p>
       {msg && <div className={`notice notice-${msg.type}`} style={{ margin: "10px 0" }}>{msg.text}</div>}
 
@@ -92,6 +95,7 @@ export default function AdminInquiries() {
               <div className="meta" style={{ marginTop: 4, lineHeight: 1.7 }}>
                 {q.school_name || "-"} · {q.name || "-"} ({q.role_label}) · 답장 {q.reply_email || "-"}
                 {q.phone && ` · ${q.phone}`}
+                {!q.reply_email && q.phone && " · 메일 없음, 전화로 답변"}
                 {q.notify_status && ` · 알림 ${MAIL[q.notify_status] || q.notify_status}`}
               </div>
               <p style={{ whiteSpace: "pre-wrap", margin: "10px 0" }}>{q.body}</p>

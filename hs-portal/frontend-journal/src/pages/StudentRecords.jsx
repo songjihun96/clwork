@@ -3,6 +3,8 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import Help from "../components/Help";
+import { PageHelp } from "../guide/Guide";
+import { HELP } from "../guide/content";
 
 /** 학생을 카드로 골라 수업일지·학교생활일지를 보고 한마디를 남기는 화면.
  *  /students 는 목록, /students/:id 는 그 학생의 상세다 — 주소로 바로
@@ -102,7 +104,7 @@ export default function StudentRecords() {
   return (
     <div className="wrap page">
       <span className="label">학생 기록</span>
-      <h1>학생 기록</h1>
+      <h1>학생 기록<PageHelp help={HELP.studentRecords} /></h1>
       <p style={{ color: "var(--steel)", lineHeight: 1.8, marginTop: 0 }}>
         학생을 골라 제출한 수업일지·학교생활일지를 확인하고, 학생에게 한마디를 남길 수 있습니다.
       </p>

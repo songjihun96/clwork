@@ -27,6 +27,7 @@ from .auth import (
     hash_password,
     require_admin,
     require_school,
+    require_school_staff,
     require_student,
     verify_password,
 )
@@ -38,6 +39,7 @@ from . import ratelimit
 from . import toss
 from . import spellcheck
 from . import dept_fields as dept_fields_mod
+from . import preview as _preview
 from . import ai
 from . import articles as articles_mod
 from .database import Base, SessionLocal, engine, get_db
@@ -56,6 +58,7 @@ from .models import (
     Favorite,
     GuardianConsent,
     Inquiry,
+    PreviewEvent,
     InquiryStatus,
     JournalEntry,
     Notice,
@@ -79,7 +82,28 @@ from .models import (
     QuizDemand,
 )
 
-Base.metadata.create_all(bind=engine)
+
+def _create_tables() -> None:
+    """새 표 만들기. gunicorn 일꾼 3개가 동시에 create_all 을 돌리면 새 표가 있을 때
+    PostgreSQL 이 같은 타입 이름을 두 번 만들다 UniqueViolation(pg_type_typname_nsp_index)으로
+    일꾼 하나가 죽고 서버 전체가 한 번 다시 뜬다(2026-12-01 학교 미리보기 배포 때 운영실 오류 3건).
+    PostgreSQL 에서는 advisory lock 으로 한 일꾼씩 차례로 만든다 — 뒤 일꾼은 이미 있는 표를 건너뛴다."""
+    if engine.dialect.name != "postgresql":
+        Base.metadata.create_all(bind=engine)
+        return
+    from sqlalchemy import text
+    with engine.connect() as conn:
+        conn.execute(text("SELECT pg_advisory_lock(73102201)"))
+        conn.commit()
+        try:
+            Base.metadata.create_all(bind=conn)
+            conn.commit()
+        finally:
+            conn.execute(text("SELECT pg_advisory_unlock(73102201)"))
+            conn.commit()
+
+
+_create_tables()
 
 # 업로드 파일 저장 위치. /api/uploads 로 서빙하므로 nginx 설정 변경이 필요 없다.
 UPLOAD_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "uploads")
@@ -260,6 +284,33 @@ def _ensure_columns() -> None:
             "sip_uri_expires_at": ts_type,
         },
     }
+    # 학교 미리보기(2026-11-30). 이미 있는 표에 붙는 칸만 여기서 — 새 표는 create_all 이 만든다.
+    int0 = "INTEGER NOT NULL DEFAULT 0"
+    preview_cols = {
+        "schools": {"preview_enabled": bool_default, "preview_sale": "VARCHAR(10) DEFAULT ''",
+                    "short_name": "VARCHAR(40) DEFAULT ''",
+                    # 2026-12-01 최종판 1-2·1-3장: 전용 주소, 월간 메일 받기(기본 켬)
+                    "preview_slug": "VARCHAR(40) DEFAULT ''",
+                    "preview_report_mail": "BOOLEAN DEFAULT TRUE" if is_pg else "BOOLEAN DEFAULT 1"},
+        "users": {"staff_role": "VARCHAR(20) DEFAULT ''"},
+        "admission_events": {
+            "close_date": "DATE", "mode": "VARCHAR(10) DEFAULT ''", "target": "VARCHAR(60) DEFAULT ''",
+            "capacity": "INTEGER", "is_closed": bool_default, "button_label": "VARCHAR(30) DEFAULT ''",
+            "image_url": "VARCHAR(300) DEFAULT ''", "image_consent": bool_default,
+            "program": "TEXT DEFAULT ''", "exp_depts": "TEXT DEFAULT ''", "reminded_at": ts_type,
+        },
+        "admission_stats": {"military_count": int0},
+        "admission_dept_stats": {"military_count": int0},
+        "inquiries": {
+            "user_id": "INTEGER", "department": "VARCHAR(60) DEFAULT ''", "qtype": "VARCHAR(20) DEFAULT ''",
+            "sensitive": bool_default, "is_faq": bool_default, "faq_pinned": bool_default,
+            "reminded_at": ts_type,
+        },
+        "preview_session_apps": {"guardian_verified_at": ts_type},   # 2026-12-01 보호자 문자 인증
+    }
+    for t, cols in preview_cols.items():
+        plan.setdefault(t, {}).update(cols)
+
     # 대상 테이블이 아직 없으면(완전 새 DB) create_all이 모델대로 만들었으므로 건너뛴다.
     existing_tables = set(inspector.get_table_names())
     for table, additions in plan.items():
@@ -275,6 +326,60 @@ def _ensure_columns() -> None:
 
 
 _ensure_columns()
+
+
+PLAN_MERGE_MARK = "migrated_platinum_to_premium_20261129"
+
+
+def _merge_platinum_into_premium() -> None:
+    """플랜 세 가지로 줄이기(2026-11-29 사용자 결정).
+
+    예전 플래티넘이 이름만 '프리미엄'이 되고 예전 프리미엄은 없어진다.
+    - 학교·플랜 주문·무상 지급 기록의 platinum → premium
+      (예전 프리미엄 학교는 남은 기간 동안 새 프리미엄 혜택을 받는다)
+    - 관리자가 저장한 가격·혜택 설정: 예전 프리미엄 것은 지우고 플래티넘 것을 프리미엄 이름으로
+    설정을 옮기는 일은 두 번 하면 새 프리미엄 설정이 지워지므로, 한 번 하고 표시를 남긴다.
+    """
+    from sqlalchemy import inspect, text
+
+    try:
+        tables = set(inspect(engine).get_table_names())
+    except Exception as exc:
+        print(f"[warn] 플래티넘→프리미엄 옮기기 실패: {exc}", flush=True)
+        return
+    try:
+        with engine.begin() as conn:
+            # 플랜 값 옮기기는 몇 번 해도 같다(새 서버·다른 경로로 들어온 값도 잡는다).
+            for table in ("schools", "plan_orders", "plan_grants"):
+                if table in tables:
+                    conn.execute(text(
+                        f"UPDATE {table} SET plan = 'premium' WHERE CAST(plan AS TEXT) = 'platinum'"))
+            if "schools" in tables:
+                conn.execute(text(
+                    "UPDATE schools SET plan_expired_from = 'premium' WHERE plan_expired_from = 'platinum'"))
+    except Exception as exc:  # 실패하면 다음에 뜰 때 다시 한다
+        print(f"[warn] 플래티넘→프리미엄 플랜 값 옮기기 실패: {exc}", flush=True)
+    if "settings" not in tables:
+        return
+    try:
+        with engine.begin() as conn:
+            if conn.execute(text("SELECT 1 FROM settings WHERE key = :k"),
+                            {"k": PLAN_MERGE_MARK}).first():
+                return
+            # 운영은 gunicorn 일꾼 여럿이 동시에 이 파일을 읽는다. 표시를 **먼저** 넣어
+            # 두 번째 일꾼은 같은 키 넣기에서 기다렸다가 실패하고(전부 되돌림) 한 번만 옮겨진다.
+            conn.execute(text("INSERT INTO settings (key, value) VALUES (:k, :v)"),
+                         {"k": PLAN_MERGE_MARK, "v": datetime.utcnow().isoformat()})
+            for prefix in ("plan_price_", "plan_price_year_", "plan_perks_", "plan_perks_known_"):
+                conn.execute(text("DELETE FROM settings WHERE key = :k"), {"k": prefix + "premium"})
+                conn.execute(text("UPDATE settings SET key = :new WHERE key = :old"),
+                             {"new": prefix + "premium", "old": prefix + "platinum"})
+        print("[플랜] 플래티넘 → 프리미엄 설정 합치기 완료", flush=True)
+    except Exception as exc:  # 다른 일꾼이 이미 했으면 여기로 온다
+        print(f"[플랜] 설정 합치기 건너뜀(이미 했거나 실패): {exc.__class__.__name__}", flush=True)
+
+
+_merge_platinum_into_premium()
 
 
 def _ensure_indexes() -> None:
@@ -564,6 +669,10 @@ def _load_plan_perk_keys(db: Session, plan: Plan) -> List[str]:
         try:
             items = json.loads(row.value)
             if isinstance(items, list):
+                # 2026-11-29 합친 혜택: 설명회(briefing)·참가 행사(events) 중 하나라도
+                # 켜져 있었으면 합친 혜택(events)을 켠다. 지금 쓰던 학교가 잃지 않게.
+                items = ["events" if k == "briefing" else k for k in items]
+                items = list(dict.fromkeys(items))
                 # 카탈로그에 있는 키만 인정한다(옛 형식·삭제된 항목은 무시)
                 keys = [k for k in items if k in PERK_LABEL]
                 # 저장 당시 몰랐던 키는 플랜 기본값을 따른다. 안 그러면 혜택을
@@ -732,7 +841,7 @@ app.include_router(_notices.router)
 from . import dev_inquiries as _dev_inquiries  # noqa: E402
 app.include_router(_dev_inquiries.router)
 
-# 진학정보(플래티넘). 학교가 입력한 졸업생 진로 통계와 공개 페이지.
+# 진학정보(프리미엄). 학교가 입력한 졸업생 진로 통계와 공개 페이지.
 from . import admission as _admission
 app.include_router(_admission.router)
 
@@ -764,6 +873,15 @@ app.include_router(_visits.router)
 # 서버·트래픽 감시. 바탕화면 위젯이 /api/monitor/snapshot 하나만 부른다.
 from . import monitor as _monitor
 app.include_router(_monitor.router)
+
+# 전국·지역 익명 게시판(2026-11-29). 지역 = 현재 위치의 시·도(좌표는 저장하지 않는다).
+from . import board as _board  # noqa: E402
+app.include_router(_board.router)
+app.include_router(_board.admin_router)
+
+# 학교 미리보기(2026-11-30). 학교 상세에 붙는 중학생·재학생·선생님 탭 묶음.
+app.include_router(_preview.router)
+_preview.start_jobs()
 
 
 @app.on_event("startup")
@@ -835,7 +953,7 @@ BASE_FEATURES = [
     # 통계 탭(누적 조회수·즐겨찾기 수·노출 순서·최근 14일 조회수)은 모든 플랜에 열려 있다.
     # 예전에는 '조회수 통계·일자별 상세 통계·즐겨찾기 전환 분석'을 유료 혜택으로 적었지만
     # 실제로는 플랜을 따지지 않았고 전환 분석 화면은 없었다(2026-10 정리).
-    ("stats", "조회수·즐겨찾기 통계"),
+    ("stats", "방문·즐겨찾기 통계(운영 현황)"),
 ]
 # 화면 목록에는 안 보이지만 항상 켜져 있는 기본 기능.
 # teacher_accounts: 선생님 권한은 UDJ에서 없앴지만, 기록해가 partner API 로 선생님 권한을
@@ -846,14 +964,27 @@ BASE_FEATURE_KEYS = {k for k, _ in BASE_FEATURES} | HIDDEN_BASE_FEATURE_KEYS
 # 플랜별로 켜고 끄는 '유료 혜택'. 관리자가 관리자 화면에서 조정한다.
 PERK_CATALOG = [
     ("search_upper", "일반 학교보다 상단 노출"),
-    ("search_pin", "검색 결과 상위 고정"),
-    ("search_top", "검색 결과 최상단 고정"),
+    ("search_pin", "학교검색 탭 상위 고정"),
+    ("search_top", "학교검색 탭 최상단 고정"),
     ("card_highlight", "검색 카드 색상 강조"),
-    ("events", "참가 행사 일정 등록"),
-    ("briefing", "학교 설명회 일정 등록"),
-    ("banner", "추천 학교 배너 노출"),
-    ("article_priority", "메인 소식 우선 노출"),
+    # 2026-11-29 '참가 행사 일정 등록'(events)과 '학교 설명회 일정 등록'(briefing)을
+    # 하나로 합쳤다(사용자 결정). 키는 events 를 쓰고, 예전에 저장된 briefing 은
+    # 읽을 때 events 로 바꾼다(_load_plan_perk_keys).
+    ("events", "학교 설명회·참가 행사 일정 등록"),
+    # "banner"(추천 학교 배너 노출)는 2026-11-29 뺐다. 실제로 배너를 보여 주는 화면이 없었다.
+    ("article_priority", "메인 기사 우선 노출"),
     ("admission_stats", "취업/진학 정보 분석·공개 페이지"),
+    # 2026-12-01 학교 미리보기 최종판(명세서 1-1장): 미리보기 기능을 우동직 플랜 혜택으로 합쳤다.
+    # 문의(답변 메일·자료 발송·빠른 문의 배지)·학과 소개·언론 보도는 무료라 혜택 목록에 없다.
+    ("pv_career", "졸업 후 진로(학교 전체·학과별) 공개"),
+    ("pv_session", "학교설명회 신청 받기·명단·안내 메일"),
+    ("pv_content", "자료실·영상·학과 찾기 테스트"),
+    ("pv_faq", "자주 묻는 문의·3일 미답 재알림"),
+    ("pv_story", "선배 이야기"),
+    # 명세서 1-2장 통계(무료: 한 일·준비도·관심 숫자·월별 방문은 기본) / 1-3장 전용 주소
+    ("pv_interest", "관심 행동(방문한 사람 중 행동한 비율)"),
+    ("pv_report", "학과별 관심도·많이 본 콘텐츠·연말 성과 리포트"),
+    ("pv_link", "학교 전용 주소·QR(우리 학교만 보이는 화면)"),
 ]
 PERK_LABEL = dict(PERK_CATALOG)
 
@@ -871,10 +1002,9 @@ LEGACY_PERK_KEYS = {
 # 운영은 관리자가 저장한 값을 쓰지만, 새 서버·테스트 DB 에서 다른 혜택이 보이지 않게.
 PLAN_DEFAULT_PERKS = {
     Plan.free: [],
-    Plan.basic: ["events", "briefing"],
-    Plan.premium: ["search_upper", "search_pin", "card_highlight", "events",
-                   "briefing", "banner"],
-    Plan.platinum: [k for k, _ in PERK_CATALOG],  # 전체
+    Plan.basic: ["events", "pv_career", "pv_session", "pv_content", "pv_faq", "pv_interest"],
+    # 2026-11-29 예전 플래티넘이 프리미엄이 되어 혜택 전체.
+    Plan.premium: [k for k, _ in PERK_CATALOG],
 }
 
 
@@ -885,17 +1015,55 @@ PLAN_META = {
     },
     Plan.basic: {
         "label": "베이직",
-        "perks": ["참가 행사 일정 등록", "학교 설명회 일정 등록"],
+        "perks": ["학교 설명회·참가 행사 일정 등록", "학교설명회 신청 받기", "졸업 후 진로 공개",
+                  "자료실·영상·학과 찾기 테스트", "자주 묻는 문의", "관심 행동 통계", "선생님 계정 5명까지"],
     },
     Plan.premium: {
         "label": "프리미엄",
-        "perks": ["베이직 혜택 전체", "일반 학교보다 상단 노출", "검색 결과 상위 고정", "추천 학교 배너 노출"],
-    },
-    Plan.platinum: {
-        "label": "플래티넘",
-        "perks": ["프리미엄 혜택 전체", "검색 결과 최상단 고정", "메인 소식 우선 노출", "취업/진학 정보 분석·공개 페이지"],
+        "perks": ["베이직 혜택 전체", "학교검색 탭 최상단 고정", "검색 카드 색상 강조",
+                  "메인 기사 우선 노출", "취업/진학 정보 분석·공개 페이지", "선배 이야기",
+                  "연말 성과 리포트", "학교 전용 주소·QR", "선생님 계정 제한 없음"],
     },
 }
+
+# 학교 한 곳의 계정 수 한도(학교 계정=총괄 포함, 쓰는 계정만). None 은 제한 없음.
+# 2026-12-01 학교 미리보기 최종판 명세서 1-1장: 무료 총괄 1명 · 베이직 5명까지 · 프리미엄 제한 없음.
+PLAN_ACCOUNT_LIMIT = {Plan.free: 1, Plan.basic: 5, Plan.premium: None}
+
+
+# 2026-12-03 사용자 결정: 2027-12-31까지 모든 학교가 프리미엄 혜택 전부(검색 노출 혜택 포함)를 무료로 쓴다.
+# 이 기간에는 플랜 신청·가격 화면을 숨기고 새 신청을 받지 않는다. 학교마다 저장된 플랜·만료일·결제 기록은 손대지 않는다
+# (기간이 끝나면 저장된 플랜대로 돌아간다). 운영자 '기간 정지'는 이 기간에도 그대로 무료로 본다.
+def _free_all_until() -> date:
+    # 시험·개발 서버에서 플랜별 동작을 보려면 UDJ_FREE_ALL_UNTIL=off (또는 YYYY-MM-DD)로 바꾼다. 운영은 설정하지 않는다.
+    v = (os.environ.get("UDJ_FREE_ALL_UNTIL") or "").strip()
+    if v.lower() == "off":
+        return date(2000, 1, 1)
+    try:
+        return date.fromisoformat(v) if v else date(2027, 12, 31)
+    except ValueError:
+        return date(2027, 12, 31)
+
+
+FREE_ALL_UNTIL = _free_all_until()
+
+
+def free_promo_on(today: Optional[date] = None) -> bool:
+    return (today or date.today()) <= FREE_ALL_UNTIL
+
+
+def free_until_iso() -> Optional[str]:
+    """화면에 알릴 무료 기간 마지막 날(기간이 끝났으면 None)."""
+    return FREE_ALL_UNTIL.isoformat() if free_promo_on() else None
+
+
+def effective_plan(school: Optional[School]) -> Plan:
+    """혜택을 판정할 때 쓰는 플랜: 기간 정지면 무료, 모두 무료 기간이면 프리미엄, 아니면 저장된 플랜."""
+    if school is None or getattr(school, "plan_paused", False):
+        return Plan.free
+    if free_promo_on():
+        return Plan.premium
+    return school.plan or Plan.free
 
 
 # ============================================================
@@ -924,7 +1092,6 @@ def expire_plans(db: Session) -> None:
 
 
 PLAN_ORDER_SQL = case(
-    (School.plan == Plan.platinum, 3),
     (School.plan == Plan.premium, 2),
     (School.plan == Plan.basic, 1),
     else_=0,
@@ -939,30 +1106,43 @@ def school_has_perk(db: Session, school: School, perk_key: str) -> bool:
         return True   # 기본 기능은 플랜과 무관하게 항상 제공
     if school is None:
         return False
-    plan = Plan.free if school.plan_paused else school.plan
-    return perk_key in set(get_plan_perk_keys(db, plan))
+    return perk_key in set(get_plan_perk_keys(db, effective_plan(school)))
 
 
 def plans_with_perk(db: Session, perk_key: str) -> List[Plan]:
     """해당 혜택이 켜져 있는 플랜 목록. 검색 정렬·필터에 쓴다."""
     if perk_key in BASE_FEATURE_KEYS:
-        return [Plan.free, Plan.basic, Plan.premium, Plan.platinum]
+        return [Plan.free, Plan.basic, Plan.premium]
     return [
-        p for p in (Plan.free, Plan.basic, Plan.premium, Plan.platinum)
+        p for p in (Plan.free, Plan.basic, Plan.premium)
         if perk_key in set(get_plan_perk_keys(db, p))
     ]
 
 
 def plan_order_sql(db: Session):
     """검색 노출 우선순위를 혜택 설정에 따라 만든다.
-    최상단 고정(3) > 상위 고정(2) > 상단 노출(1) > 기본(0)"""
-    top = plans_with_perk(db, "search_top")
-    pin = plans_with_perk(db, "search_pin")
-    upper = plans_with_perk(db, "search_upper")
+    최상단 고정(3) > 상위 고정(2) > 상단 노출(1) > 기본(0)
+
+    기간 정지된 학교는 다른 혜택(school_has_perk)과 같이 무료 플랜으로 본다
+    (2026-11-29 고침 — 전에는 정지돼도 검색 맨 위에 그대로 나왔다)."""
+    paused = School.plan_paused.is_(True)
+    promo = free_promo_on()
+
+    def has(plans):
+        if not plans:
+            return School.id.is_(None)   # 늘 거짓
+        if promo:   # 모두 무료 기간: 정지 안 된 학교는 모두 프리미엄, 정지된 학교는 무료
+            conds = ([~paused] if Plan.premium in plans else []) + ([paused] if Plan.free in plans else [])
+            return or_(*conds) if conds else School.id.is_(None)
+        cond = and_(School.plan.in_(plans), ~paused)
+        if Plan.free in plans:
+            cond = or_(cond, paused)
+        return cond
+
     return case(
-        (School.plan.in_(top), 3) if top else (School.id.is_(None), 3),
-        (School.plan.in_(pin), 2) if pin else (School.id.is_(None), 2),
-        (School.plan.in_(upper), 1) if upper else (School.id.is_(None), 1),
+        (has(plans_with_perk(db, "search_top")), 3),
+        (has(plans_with_perk(db, "search_pin")), 2),
+        (has(plans_with_perk(db, "search_upper")), 1),
         else_=0,
     )
 
@@ -985,7 +1165,7 @@ def can_quick_inquiry(school: School) -> bool:
 
 def to_list_item(school: School, fav: bool, db: Session = None) -> dict:
     # 플랜이 일시정지면 유료 혜택(색상·우선노출)을 무효화해 무료처럼 취급한다.
-    effective_plan = Plan.free if school.plan_paused else school.plan
+    eff_plan = effective_plan(school)
     # 혜택 토글 반영: 꺼져 있으면 카드 강조·대표이미지를 노출하지 않는다.
     highlight = school_has_perk(db, school, "card_highlight") if db is not None else True
     show_hero = school_has_perk(db, school, "hero_image") if db is not None else True
@@ -1008,7 +1188,7 @@ def to_list_item(school: School, fav: bool, db: Session = None) -> dict:
         "slogan": school.slogan or "",
         "hero_image": (school.hero_image or "") if show_hero else "",
         # 카드 색상 강조가 꺼져 있으면 무료처럼 표시한다
-        "plan": effective_plan if highlight else Plan.free,
+        "plan": eff_plan if highlight else Plan.free,
         "actual_plan": school.plan,  # 관리자용: 정지 전 실제 플랜
         "plan_paused": school.plan_paused,
         "is_visible": school.is_visible,
@@ -1034,6 +1214,8 @@ def _event_out(e: AdmissionEvent) -> dict:
         "registration_url": e.registration_url or "",
         "description": e.description or "",
         "d_day": d_day(e.start_date),
+        # 학교 미리보기 설명회 신청 상태(우동직 학교 일정에도 '마감'이 같이 보이게)
+        **_preview.event_apply_state(e),
     }
 
 
@@ -1133,6 +1315,7 @@ def get_meta(db: Session = Depends(get_db)):
         "dept_field_enabled": dept_filter_enabled(db),
         "dept_fields": available_dept_fields(db) if dept_filter_enabled(db) else [],
         "school_count": db.query(School).filter(School.is_visible.is_(True)).count(),
+        "free_until": free_until_iso(),
         "plans": [
             {
                 "plan": p.value,
@@ -1141,10 +1324,14 @@ def get_meta(db: Session = Depends(get_db)):
                 "price_per_year": get_plan_price_year(db, p),
                 "rank": PLAN_RANK[p],
                 "perks": get_plan_perks(db, p),
+                # 플랜 비교표가 기능별로 켜짐/꺼짐을 그리는 데 쓴다(관리자 혜택 설정 반영).
+                "perk_keys": get_plan_perk_keys(db, p),
                 "base_features": [label for _k, label in BASE_FEATURES],
             }
-            for p in [Plan.free, Plan.basic, Plan.premium, Plan.platinum]
+            for p in [Plan.free, Plan.basic, Plan.premium]
         ],
+        "perk_catalog": [{"key": k, "label": v} for k, v in PERK_CATALOG],
+        "base_feature_catalog": [{"key": k, "label": v} for k, v in BASE_FEATURES],
     }
 
 
@@ -1340,9 +1527,11 @@ def user_out(user: User) -> dict:
         # 는 갖고 있지만, 결제가 언제 끝나는지는 그쪽이 알 일이 아니다.
         # 화면에서 안 그리는 것과 응답에 없는 것은 다르다.
         **({
-            "plan": s.plan.value if s and s.plan else None,
+            "plan": effective_plan(s).value if s else None,
             "plan_expires_at": s.plan_expires_at if s else None,
-            "plan_days_left": plan_days_left(s),
+            # 모두 무료 기간에는 만료 D-day 를 띄우지 않는다(저장된 만료일이 기간 안이면 의미가 없다).
+            "plan_days_left": None if free_promo_on() else plan_days_left(s),
+            "free_until": free_until_iso(),
             "plan_paused": bool(getattr(s, "plan_paused", False)) if s else False,
             # 중학교/고등학교. 화면이 메뉴·첫 화면을 나눈다(서버도 권한으로 막는다).
             "school_level": (s.school_level or "high") if s else "high",
@@ -1444,6 +1633,9 @@ def delete_my_account(
         db.query(GuardianConsent).filter(
             GuardianConsent.user_id == user.id
         ).delete(synchronize_session=False)
+        # 익명 게시판 글·댓글·공감·신고·차단·알림(board.py)
+        from . import board as _board_purge
+        _board_purge.purge_user(db, user.id)
 
         # 본인확인용으로 남은 인증번호 기록(휴대폰번호 포함)도 지운다.
         if user.phone:
@@ -1517,7 +1709,8 @@ PHONE_MAX_ATTEMPTS = 5          # 인증번호 확인 시도 한도
 PHONE_TOKEN_TTL_MIN = 10        # 인증 성공 후 작업을 마쳐야 하는 시간
 PHONE_SEND_LIMIT = 5            # 같은 번호로 1시간에 보낼 수 있는 횟수
 PHONE_RESEND_COOLDOWN_SEC = 60  # 재발송 대기 시간. 연타로 문자가 낭비되는 것을 막는다
-PHONE_PURPOSES = ("signup", "find_id", "reset_pw", "change_pw", "change_phone")
+# guardian: 학교 미리보기 비회원 설명회 신청에서 만 14세 미만 학생의 보호자 확인(2026-12-01)
+PHONE_PURPOSES = ("signup", "find_id", "reset_pw", "change_pw", "change_phone", "guardian")
 
 
 def find_user_by_phone(db: Session, phone: str, exclude_id: Optional[int] = None):
@@ -1639,7 +1832,11 @@ def issue_phone_code(
         if not ok:
             print(f"[본인확인] 메일 발송 실패({purpose}): {err}", flush=True)
     else:
-        text = f"[우리동네 직업계고] 인증번호 {code} (유효시간 {PHONE_CODE_TTL_MIN}분)"
+        if purpose == "guardian":
+            text = (f"[우리동네 직업계고] 자녀의 학교 설명회 신청 보호자 확인 인증번호 {code} "
+                    f"(유효시간 {PHONE_CODE_TTL_MIN}분)")
+        else:
+            text = f"[우리동네 직업계고] 인증번호 {code} (유효시간 {PHONE_CODE_TTL_MIN}분)"
         ok, err = sms.send_sms(digits, text)
         if not ok:
             print(f"[본인확인] 문자 발송 실패({purpose}): {err}", flush=True)
@@ -1754,6 +1951,11 @@ def phone_send_code(
             to_email = str(payload.email or "").strip()
             if not to_email:
                 raise HTTPException(status_code=400, detail="이메일을 먼저 입력해주세요.")
+        elif payload.purpose == "guardian":
+            # 문자 채널이 꺼져 있으면 비회원 신청 폼에 적은 이메일로 보낸다(시행령 제17조의2 전자우편 방법).
+            to_email = str(payload.email or "").strip()
+            if not to_email:
+                raise HTTPException(status_code=400, detail="안내 받을 이메일을 먼저 적어 주세요.")
         elif payload.purpose == "reset_pw":
             acct = db.query(User).filter(User.email == str(payload.email or "").strip()).first()
             if not acct:
@@ -2739,6 +2941,51 @@ def bump_exposure(db: Session, school_ids, kind: str) -> None:
         print(f"[노출 집계] 실패: {exc!r}", flush=True)
 
 
+_SIDO_PREFIXES = ("서울", "부산", "대구", "인천", "광주", "대전", "울산", "세종", "경기", "강원", "충청", "충북", "충남",
+                  "전라", "전북", "전남", "경상", "경북", "경남", "제주")
+_school_points = {"at": 0.0, "rows": []}
+
+
+def _area_of_address(address: str) -> str:
+    """'경기도 양주시 고암동 …' → '경기도 양주시'. 시·도로 시작하지 않으면 ''.
+    세종처럼 시·군이 따로 없는 곳은 시·도만 둔다."""
+    parts = [p for p in (address or "").split() if p]
+    if not parts or not parts[0].startswith(_SIDO_PREFIXES):
+        return ""
+    if parts[0].startswith("세종") or len(parts) < 2 or not parts[1].endswith(("시", "군", "구")):
+        return parts[0]
+    return f"{parts[0]} {parts[1]}"
+
+
+def demand_region(db: Session, lat, lng, label: str = "") -> str:
+    """진로 테스트 수요를 셀 지역(시·도 + 시·군).
+
+    2026-11-30: 전에는 화면이 보낸 위치 문구를 그대로 잘라 썼다. 그런데 그 문구는 학생이 친
+    검색어('마상로114')이거나 '현재 위치'라서 지역을 알 수 없는 값이 쌓였다. 이제 문구가
+    시·도로 시작할 때만 그것을 쓰고, 아니면 좌표에서 가장 가까운 학교의 주소로 정한다.
+    좌표는 저장하지 않는다(지역 이름만 남긴다).
+    """
+    area = _area_of_address(label)
+    if area:
+        return area
+    import time as _time
+    if _time.time() - _school_points["at"] > 3600 or not _school_points["rows"]:
+        _school_points["rows"] = [
+            (la, ln, addr) for la, ln, addr in
+            db.query(School.latitude, School.longitude, School.address)
+            .filter(School.latitude.isnot(None), School.longitude.isnot(None)).all()
+            if _area_of_address(addr)
+        ]
+        _school_points["at"] = _time.time()
+    best, best_d = "", None
+    for la, ln, addr in _school_points["rows"]:
+        d = geo.haversine_km(lat, lng, la, ln)
+        if best_d is None or d < best_d:
+            best, best_d = addr, d
+    # 가장 가까운 학교도 60km 넘게 떨어져 있으면(바다 위·국외 좌표 등) 지역을 모르는 것으로 둔다
+    return _area_of_address(best) if best_d is not None and best_d <= 60 else ""
+
+
 def bump_demand(db: Session, region: str, axes) -> None:
     """어느 지역 학생이 어떤 계열을 원했는지 센다.
 
@@ -2797,6 +3044,8 @@ def school_detail(
             "established_year": school.established_year,
             "view_count": school.view_count or 0,
             "school_level": school.school_level or "high",
+            "preview_enabled": bool(school.preview_enabled),
+            "short_name": school.short_name or "",
             "events": [
                 _event_out(e)
                 for e in sorted(school.events, key=lambda e: e.start_date)
@@ -3380,9 +3629,9 @@ def my_school(db: Session, user: User) -> School:
 
 
 @app.get("/api/school-admin/profile")
-def get_my_profile(db: Session = Depends(get_db), user: User = Depends(require_school)):
+def get_my_profile(db: Session = Depends(get_db), user: User = Depends(require_school_staff)):
     s = my_school(db, user)
-    effective = Plan.free if s.plan_paused else s.plan
+    effective = effective_plan(s)   # 기간 정지=무료, 2027-12-31까지는 모두 프리미엄
     return {
         # 현재 플랜에서 제공되는 기능 (기본 기능 + 켜져 있는 유료 혜택)
         "base_features": [label for _k, label in BASE_FEATURES],
@@ -3409,11 +3658,21 @@ def get_my_profile(db: Session = Depends(get_db), user: User = Depends(require_s
         "student_count": s.student_count,
         "established_year": s.established_year,
         "hero_image": s.hero_image or "",
-        "plan": s.plan.value,
-        "plan_expires_at": s.plan_expires_at.isoformat() if s.plan_expires_at else None,
-        # 무상 체험이면 화면에서 안내 문구를 달리 보여준다.
-        "plan_is_free_trial": bool(s.plan_is_free_trial),
-        "plan_granted_note": s.plan_granted_note or "",
+        "plan": effective_plan(s).value,
+        "actual_plan": s.plan.value,
+        "free_until": free_until_iso(),
+        "plan_paused": bool(s.plan_paused),
+        # 만료일·무상 체험 메모는 학교 계정에만(노출 플랜은 학교 계정 전용, 2026-11-30).
+        # 선생님은 플랜 이름만 받는다 — 일정·진학정보 같은 기능이 플랜에 따라 열리므로.
+        **({
+            "plan_expires_at": s.plan_expires_at.isoformat() if s.plan_expires_at else None,
+            # 무상 체험이면 화면에서 안내 문구를 달리 보여준다.
+            "plan_is_free_trial": bool(s.plan_is_free_trial),
+            "plan_granted_note": s.plan_granted_note or "",
+        } if user.role == Role.school else {
+            "plan_expires_at": None, "plan_is_free_trial": False, "plan_granted_note": "",
+        }),
+        "viewer_role": user.role.value,
     }
 
 
@@ -3421,7 +3680,7 @@ def get_my_profile(db: Session = Depends(get_db), user: User = Depends(require_s
 def update_my_profile(
     payload: schemas.SchoolProfileUpdate,
     db: Session = Depends(get_db),
-    user: User = Depends(require_school),
+    user: User = Depends(require_school_staff),
 ):
     s = my_school(db, user)
     for field, value in payload.model_dump(exclude_unset=True).items():
@@ -3432,7 +3691,7 @@ def update_my_profile(
 
 
 @app.get("/api/school-admin/stats", response_model=schemas.SchoolStatsOut)
-def my_stats(db: Session = Depends(get_db), user: User = Depends(require_school)):
+def my_stats(db: Session = Depends(get_db), user: User = Depends(require_school_staff)):
     s = my_school(db, user)
     fav_count = db.query(Favorite).filter(Favorite.school_id == s.id).count()
 
@@ -3449,7 +3708,21 @@ def my_stats(db: Session = Depends(get_db), user: User = Depends(require_school)
         for i in range(14)
     ]
 
-    # 같은 지역·계열 안에서 몇 번째로 노출되는지
+    rank_hint = search_rank_hint(db, s)
+
+    return {
+        "view_count": s.view_count or 0,
+        "favorite_count": fav_count,
+        "plan": effective_plan(s),
+        "plan_expires_at": s.plan_expires_at,
+        "plan_is_free_trial": bool(s.plan_is_free_trial),
+        "search_rank_hint": rank_hint,
+        "daily_views": daily,
+    }
+
+
+def search_rank_hint(db: Session, s: School) -> int:
+    """같은 지역·계열 안에서 몇 번째로 노출되는지(학교 미리보기 운영 현황에도 쓴다)."""
     ranked = (
         db.query(School.id)
         .filter(School.region == s.region, School.category == s.category)
@@ -3459,32 +3732,21 @@ def my_stats(db: Session = Depends(get_db), user: User = Depends(require_school)
         )
         .all()
     )
-    rank_hint = next((i + 1 for i, (sid,) in enumerate(ranked) if sid == s.id), 0)
-
-    return {
-        "view_count": s.view_count or 0,
-        "favorite_count": fav_count,
-        "plan": s.plan,
-        "plan_expires_at": s.plan_expires_at,
-        "plan_is_free_trial": bool(s.plan_is_free_trial),
-        "search_rank_hint": rank_hint,
-        "daily_views": daily,
-    }
+    return next((i + 1 for i, (sid,) in enumerate(ranked) if sid == s.id), 0)
 
 
 @app.get("/api/school-admin/events", response_model=List[schemas.EventOut])
-def my_events(db: Session = Depends(get_db), user: User = Depends(require_school)):
+def my_events(db: Session = Depends(get_db), user: User = Depends(require_school_staff)):
     s = my_school(db, user)
     return [_event_out(e) for e in sorted(s.events, key=lambda e: e.start_date)]
 
 
 def _require_event_perk(db: Session, s: School, kind: str) -> None:
-    need = "briefing" if kind == "briefing" else "events"
-    if not school_has_perk(db, s, need):
-        label = "학교 설명회" if need == "briefing" else "참가 행사"
+    # 설명회·참가 행사는 2026-11-29부터 혜택 하나(events)로 함께 켜고 끈다.
+    if not school_has_perk(db, s, "events"):
         raise HTTPException(
             status_code=403,
-            detail=f"{label} 등록은 현재 플랜에서 제공하지 않습니다. 플랜을 확인해주세요.",
+            detail="학교 설명회·참가 행사 등록은 현재 플랜에서 제공하지 않습니다. 플랜을 확인해주세요.",
         )
 
 
@@ -3492,7 +3754,7 @@ def _require_event_perk(db: Session, s: School, kind: str) -> None:
 def add_event(
     payload: schemas.EventIn,
     db: Session = Depends(get_db),
-    user: User = Depends(require_school),
+    user: User = Depends(require_school_staff),
 ):
     s = my_school(db, user)
     _require_event_perk(db, s, payload.kind)
@@ -3505,7 +3767,7 @@ def add_event(
 def add_events_batch(
     payload: schemas.EventBatchIn,
     db: Session = Depends(get_db),
-    user: User = Depends(require_school),
+    user: User = Depends(require_school_staff),
 ):
     """같은 일정을 여러 날짜에 걸쳐 한 번에 등록한다."""
     s = my_school(db, user)
@@ -3530,7 +3792,7 @@ def add_events_batch(
 
 @app.delete("/api/school-admin/events/{event_id}")
 def delete_event(
-    event_id: int, db: Session = Depends(get_db), user: User = Depends(require_school)
+    event_id: int, db: Session = Depends(get_db), user: User = Depends(require_school_staff)
 ):
     e = db.get(AdmissionEvent, event_id)
     if not e or e.school_id != user.school_id:
@@ -3545,7 +3807,7 @@ def update_event(
     event_id: int,
     payload: schemas.EventUpdate,
     db: Session = Depends(get_db),
-    user: User = Depends(require_school),
+    user: User = Depends(require_school_staff),
 ):
     e = db.get(AdmissionEvent, event_id)
     if not e or e.school_id != user.school_id:
@@ -3566,6 +3828,10 @@ def request_plan(
 ):
     """플랜을 신청한다. 관리자가 입금을 확인하고 승인하면 실제로 적용된다."""
     s = my_school(db, user)
+    if free_promo_on():
+        raise HTTPException(status_code=400, detail=(
+            f"{FREE_ALL_UNTIL.year}년 {FREE_ALL_UNTIL.month}월 {FREE_ALL_UNTIL.day}일까지 모든 학교가 "
+            "프리미엄 혜택을 무료로 쓰고 있어 플랜 신청이 필요 없어요."))
     if payload.plan == Plan.free:
         raise HTTPException(status_code=400, detail="무료 플랜은 신청 대상이 아닙니다.")
     pending = (
@@ -3662,7 +3928,7 @@ def inquiry_out(i: Inquiry) -> dict:
 def my_inquiries(
     status: Optional[InquiryStatus] = None,
     db: Session = Depends(get_db),
-    user: User = Depends(require_school),
+    user: User = Depends(require_school_staff),
 ):
     s = my_school(db, user)
     purge_old_inquiries(db, school_id=s.id)
@@ -3670,7 +3936,15 @@ def my_inquiries(
     if status:
         q = q.filter(Inquiry.status == status)
     rows = q.order_by(Inquiry.created_at.desc()).all()
-    return [inquiry_out(i) for i in rows]
+    # 학교 미리보기 학교: 학과 담당은 자기 학과 문의만, 민감 문의는 미리보기 화면에서 열람 기록을 남기며 연다.
+    rows = [i for i in rows if _preview.staff_can_see_inquiry(user, i)]
+    out = []
+    for i in rows:
+        d = inquiry_out(i)
+        if getattr(i, "sensitive", False):
+            d["question"] = "(민감한 문의 — 학교 미리보기 > 문의 답변에서 열어 보세요. 열면 열람 기록이 남아요.)"
+        out.append(d)
+    return out
 
 
 @app.post("/api/school-admin/inquiries/{inquiry_id}/answer")
@@ -3679,12 +3953,12 @@ def answer_inquiry(
     answer: str = Form(...),
     files: List[UploadFile] = File(default=[]),
     db: Session = Depends(get_db),
-    user: User = Depends(require_school),
+    user: User = Depends(require_school_staff),
 ):
     """답변을 저장하고, 문의자가 남긴 이메일로 (첨부파일과 함께) 답변을 발송한다."""
     s = my_school(db, user)
     inquiry = db.get(Inquiry, inquiry_id)
-    if not inquiry or inquiry.school_id != s.id:
+    if not inquiry or inquiry.school_id != s.id or not _preview.staff_can_see_inquiry(user, inquiry):
         raise HTTPException(status_code=404, detail="문의를 찾을 수 없습니다.")
 
     # 첨부파일 읽기 (개수 5개, 합계 10MB 제한)
@@ -3769,12 +4043,12 @@ def answer_inquiry(
 def delete_inquiry(
     inquiry_id: int,
     db: Session = Depends(get_db),
-    user: User = Depends(require_school),
+    user: User = Depends(require_school_staff),
 ):
     """문의를 삭제한다(개인정보 파기). 문의자 요청 또는 처리 완료 후 사용."""
     s = my_school(db, user)
     inquiry = db.get(Inquiry, inquiry_id)
-    if not inquiry or inquiry.school_id != s.id:
+    if not inquiry or inquiry.school_id != s.id or not _preview.staff_can_see_inquiry(user, inquiry):
         raise HTTPException(status_code=404, detail="문의를 찾을 수 없습니다.")
     db.delete(inquiry)
     db.commit()
@@ -4539,7 +4813,7 @@ def admin_stats(db: Session = Depends(get_db), user: User = Depends(require_admi
     pending = db.query(PlanOrder).filter(PlanOrder.status == OrderStatus.pending).count()
 
     plan_dist = {}
-    for p in [Plan.free, Plan.basic, Plan.premium, Plan.platinum]:
+    for p in [Plan.free, Plan.basic, Plan.premium]:
         n = db.query(School).filter(School.plan == p).count()
         plan_dist[PLAN_META[p]["label"]] = n
 
@@ -4556,15 +4830,21 @@ def admin_stats(db: Session = Depends(get_db), user: User = Depends(require_admi
         .all()
     }
 
+    # 방문 상위 학교: 학교 미리보기 운영 현황과 같은 기준(대표 점검 3-2, 2026-12-02).
+    # 최근 30일, 같은 사람 하루 1번, 그 학교 선생님·운영자·봇 제외(preview_events 의 visit).
+    since = (datetime.utcnow() + timedelta(hours=9)).date() - timedelta(days=29)
     top = (
-        db.query(School)
-        .order_by(School.view_count.desc())
+        db.query(School, func.count(PreviewEvent.id).label("n"))
+        .join(PreviewEvent, PreviewEvent.school_id == School.id)
+        .filter(PreviewEvent.kind == "visit", PreviewEvent.day >= since)
+        .group_by(School.id)
+        .order_by(func.count(PreviewEvent.id).desc(), School.name.asc())
         .limit(8)
         .all()
     )
     top_viewed = [
-        {"name": s.name, "views": s.view_count or 0, "plan": PLAN_META[s.plan]["label"]}
-        for s in top
+        {"name": s.name, "views": int(n or 0), "plan": PLAN_META[effective_plan(s)]["label"]}
+        for s, n in top
     ]
 
     return {
@@ -4943,12 +5223,12 @@ def admin_stats_export(db: Session = Depends(get_db), user: User = Depends(requi
     # ---------- 10. 매출 ----------
     w.writerow(["[10. 플랜·매출]"])
     w.writerow(["플랜", "학교 수", "월 가격(원)"])
-    for p in (Plan.free, Plan.basic, Plan.premium, Plan.platinum):
+    for p in (Plan.free, Plan.basic, Plan.premium):
         cnt = db.query(func.count(School.id)).filter(School.plan == p).scalar() or 0
         w.writerow([PLAN_META[p]["label"], cnt, get_plan_price(db, p)])
     revenue = sum(
         get_plan_price(db, p) * (db.query(func.count(School.id)).filter(School.plan == p).scalar() or 0)
-        for p in (Plan.basic, Plan.premium, Plan.platinum)
+        for p in (Plan.basic, Plan.premium)
     )
     w.writerow(["월 예상 매출", revenue, ""])
 
@@ -5088,7 +5368,7 @@ def quiz_result(
                 "school": s,
                 "matched": matched,
                 "distance": dist,
-                "plan_rank": PLAN_RANK.get(s.plan, 0),
+                "plan_rank": PLAN_RANK.get(effective_plan(s), 0),
             }
         )
 
@@ -5114,12 +5394,7 @@ def quiz_result(
     # 어느 지역 학생이 어떤 계열을 원했는지. 수요와 공급을 견주는 데 쓴다.
     # 위치를 안 알려준 경우에는 지역을 알 수 없어 세지 않는다.
     if has_location:
-        area = (payload.location_label or "").strip()
-        # '경기도 양주시 고암동 …' 에서 시·군까지만 남긴다.
-        # 동·번지까지 두면 조각이 잘게 나뉘어 셈이 의미를 잃는다.
-        parts = [p for p in area.split() if p]
-        region = " ".join(parts[:2]) if len(parts) >= 2 else (parts[0] if parts else "")
-        bump_demand(db, region, tops)
+        bump_demand(db, demand_region(db, payload.lat, payload.lng, payload.location_label), tops)
 
     return {
         "scores": scores,
@@ -5203,7 +5478,9 @@ def list_articles(
         db.query(Article)
         .join(School, Article.school_id == School.id)
         .filter(
-            School.plan.in_(plans_with_perk(db, "article_priority") or [Plan.platinum]),
+            # 모두 무료 기간(2027-12-31까지)에는 모든 학교가 프리미엄이라 저장된 플랜을 보지 않는다.
+            *([] if free_promo_on() else
+              [School.plan.in_(plans_with_perk(db, "article_priority") or [Plan.premium])]),
             School.is_visible.is_(True),
             School.plan_paused.is_(False),
         )
@@ -5293,6 +5570,37 @@ def search_articles(
         .all()
     )
     return [_article_to_out(a) for a in rows]
+
+
+@app.get("/api/admin/articles")
+def admin_list_articles(
+    page: int = Query(1, ge=1),
+    per: int = Query(30, ge=1, le=100),
+    q: str = Query("", max_length=60),
+    linked: str = Query("", pattern="^(|yes|no)$"),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_admin),
+):
+    """운영자 기사 관리 목록(대표 점검 4-2, 2026-12-02). 메인용 /api/articles(학교마다 1건, 무작위)와 달리
+    전체를 최신순으로 넘기고, 전체·학교 연결 건수를 함께 준다. q 는 제목·학교 이름 검색."""
+    base = db.query(Article).outerjoin(School, Article.school_id == School.id)
+    if q.strip():
+        like = f"%{q.strip()}%"
+        base = base.filter(or_(Article.title.ilike(like), School.name.ilike(like)))
+    if linked == "yes":
+        base = base.filter(Article.school_id.isnot(None))
+    elif linked == "no":
+        base = base.filter(Article.school_id.is_(None))
+    total = base.count()
+    rows = base.order_by(Article.published_at.desc().nullslast(), Article.id.desc()).offset(
+        (page - 1) * per).limit(per).all()
+    return {
+        "total": total,
+        "all": db.query(func.count(Article.id)).scalar() or 0,
+        "linked": db.query(func.count(Article.id)).filter(Article.school_id.isnot(None)).scalar() or 0,
+        "page": page, "pages": max(1, (total + per - 1) // per),
+        "items": [_article_to_out(a) for a in rows],
+    }
 
 
 @app.post("/api/admin/articles/crawl")
@@ -5498,7 +5806,7 @@ def admin_get_plan_prices(db: Session = Depends(get_db), user: User = Depends(re
             "perk_keys": get_plan_perk_keys(db, p),
             "perks": get_plan_perks(db, p),
         }
-        for p in [Plan.free, Plan.basic, Plan.premium, Plan.platinum]
+        for p in [Plan.free, Plan.basic, Plan.premium]
     ]
 
 
@@ -5647,7 +5955,7 @@ def school_plan_status(
         "is_paid": is_paid,              # 결제해서 이용 중
         "is_free_trial": bool(school.plan_is_free_trial),
         # 결제 고객에게는 상위 플랜을 줄 수 없다(남은 기간이 사라지므로).
-        "max_rank": PLAN_RANK[school.plan] if is_paid else PLAN_RANK[Plan.platinum],
+        "max_rank": PLAN_RANK[school.plan] if is_paid else PLAN_RANK[Plan.premium],
         "note": school.plan_granted_note or "",
     }
 
@@ -6399,7 +6707,7 @@ def admin_upload_notice_image(
 
 @app.post("/api/school-admin/hero-image")
 def school_upload_hero_image(
-    file: UploadFile = File(...), db: Session = Depends(get_db), user: User = Depends(require_school)
+    file: UploadFile = File(...), db: Session = Depends(get_db), user: User = Depends(require_school_staff)
 ):
     """학교 대표 이미지를 업로드한다. hero_image는 BASE_FEATURES(모든 플랜 공통
     기본 기능)라 플랜과 무관하게 항상 업로드·노출된다."""
@@ -6455,7 +6763,7 @@ def sitemap_xml(request: Request, db: Session = Depends(get_db)):
             f"<changefreq>weekly</changefreq><priority>0.8</priority></url>"
         )
 
-    # 진학정보는 '전체 공개'로 둔 플래티넘 학교만 싣는다. 로그인·학생 한정이나
+    # 진학정보는 '전체 공개'로 둔 프리미엄 학교만 싣는다. 로그인·학생 한정이나
     # 비공개 학교의 주소는 검색엔진에 알려 주지 않는다.
     from .models import AdmissionSetting
     public_ids = [

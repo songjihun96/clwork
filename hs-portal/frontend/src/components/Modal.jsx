@@ -23,18 +23,14 @@ export default function Modal({ title, onClose, children, maxWidth = 520 }) {
     return () => { document.body.style.overflow = before; };
   }, []);
 
+  // 2026-11-29: 가운데 정렬(place-items:center)이면 창이 화면보다 길 때 위쪽(닫기 버튼)이
+  // 화면 밖으로 잘려 스크롤로도 못 올라갔다(휴대폰에서 플랜 설명 창을 못 닫음). 이제는
+  // margin:auto 로 '짧으면 가운데, 길면 위에서부터' 놓고, 제목줄(닫기)은 스크롤해도 위에 붙는다.
   return (
-    <div role="dialog" aria-modal="true" aria-label={title}
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
-      style={{
-        position: "fixed", inset: 0, zIndex: 100, background: "rgba(0,0,0,.55)",
-        display: "grid", placeItems: "center", padding: 16, overflowY: "auto",
-      }}>
-      <div className="panel" style={{
-        width: "100%", maxWidth, margin: 0,
-        boxShadow: "0 12px 40px rgba(0,0,0,.35)",
-      }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+    <div role="dialog" aria-modal="true" aria-label={title} className="ui-modal-backdrop"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="panel ui-modal" style={{ maxWidth }}>
+        <div className="ui-modal-head">
           <h3 style={{ border: "none", padding: 0, margin: 0, flex: 1 }}>{title}</h3>
           <button className="btn btn-ghost btn-sm" onClick={onClose}>닫기</button>
         </div>

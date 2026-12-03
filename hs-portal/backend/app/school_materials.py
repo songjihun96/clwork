@@ -28,7 +28,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
 from . import mailer
-from .auth import SECRET_KEY, get_current_user_optional, require_school, require_student
+from .auth import SECRET_KEY, get_current_user_optional, require_school, require_school_staff, require_student
 from .database import SessionLocal, get_db
 from .models import Role, School, SchoolMaterialSend, SchoolMaterialSubscription, User
 
@@ -209,7 +209,7 @@ def _send_out(r: SchoolMaterialSend) -> dict:
 
 
 @router.get("/school-admin/materials")
-def admin_overview(db: Session = Depends(get_db), user: User = Depends(require_school)):
+def admin_overview(db: Session = Depends(get_db), user: User = Depends(require_school_staff)):
     s = _my_school(db, user)
     rows = (db.query(SchoolMaterialSend).filter(SchoolMaterialSend.school_id == s.id)
             .order_by(SchoolMaterialSend.created_at.desc()).limit(20).all())
@@ -277,7 +277,7 @@ def email_parts(school: School, p, to_name: str, unsub: str) -> tuple[str, str]:
 
 
 @router.post("/school-admin/materials/test")
-def send_test(payload: MaterialIn, db: Session = Depends(get_db), user: User = Depends(require_school)):
+def send_test(payload: MaterialIn, db: Session = Depends(get_db), user: User = Depends(require_school_staff)):
     """보내기 전에 학교 계정 이메일로 한 통 먼저 받아 본다(횟수에 안 셈)."""
     s = _my_school(db, user)
     cfg = mailer.system_config()
@@ -316,7 +316,7 @@ def deliver(send_id: int) -> None:
 
 @router.post("/school-admin/materials/send")
 def send(payload: MaterialIn, background: BackgroundTasks, db: Session = Depends(get_db),
-         user: User = Depends(require_school)):
+         user: User = Depends(require_school_staff)):
     s = _my_school(db, user)
     if not mailer.system_config().is_ready():
         raise HTTPException(status_code=503, detail="메일 발송 설정이 아직 되어 있지 않습니다. 운영자에게 문의해 주세요.")

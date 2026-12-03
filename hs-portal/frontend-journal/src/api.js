@@ -201,6 +201,9 @@ export const api = {
   // 선생님·학교 → 개발사 건의·문의 (2026-11-21)
   myInquiries: () => request("/api/inquiries/mine"),
   createInquiry: (body) => request("/api/inquiries", { method: "POST", body }),
+  // 누구나 '문의하기'(2026-11-29). 로그인했으면 이름·메일을 미리 채운다.
+  contactForm: () => request("/api/contact/form"),
+  sendContact: (body) => request("/api/contact", { method: "POST", body }),
   adminInquiries: (status) => request("/api/admin/inquiries", { params: status ? { status } : {} }),
   replyInquiry: (id, reply) => request(`/api/admin/inquiries/${id}/reply`, { method: "POST", body: { reply } }),
   setInquiryStatus: (id, status) => request(`/api/admin/inquiries/${id}`, { method: "PATCH", body: { status } }),
@@ -361,6 +364,8 @@ export const api = {
   coverLetters: () => request("/api/cover-letters"),
   // 내 기록 내려받기(2026-11-22) — 이용권 없이도 본인 기록 목록·일지 한 파일
   myRecords: () => request("/api/my-records"),
+  // 졸업 때 모두 한꺼번에(2026-11-27): 일지·하루 일기·자소서·면접 질문을 zip 하나로
+  downloadAllMyRecords: (fmt = "both") => downloadPdf(`/api/my-records/all?fmt=${fmt}`, "기록해 내 기록 전체.zip"),
   downloadMyJournals: (fmt, kind = "all") =>
     downloadPdf(`/api/my-records/journals?fmt=${fmt}&kind=${kind}`, `내 일지.${fmt}`),
   // 파일로 내려받기. 브라우저가 저장하도록 blob 으로 받는다.
@@ -469,6 +474,22 @@ export const api = {
 
   // 담당 과목 (담당 학급은 여전히 class_name 하나뿐, 여기서 다루지 않는다)
   schoolTeachers: () => request("/api/school/teachers"),
+  // 엑셀로 선생님 권한 + 담당 과목 한꺼번에(2026-12-01). dryRun 이면 미리보기만.
+  teacherSubjectTemplate: () =>
+    downloadPdf("/api/school/teacher-subjects/template", "기록해_선생님_담당과목_양식.xlsx"),
+  importTeacherSubjects: async (file, dryRun) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("dry_run", dryRun ? "1" : "0");
+    const res = await fetch("/api/school/teacher-subjects/import", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${getToken()}` },
+      body: fd,
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(detailOf(data) || "파일을 읽지 못했습니다.");
+    return data;
+  },
   mySubjects: () => request("/api/teacher/my-subjects"),
   teacherSubjects: (teacherId) => request(`/api/school/teachers/${teacherId}/subjects`),
   addTeacherSubject: (teacherId, subject_id) =>

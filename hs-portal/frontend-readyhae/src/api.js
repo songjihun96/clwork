@@ -10,6 +10,8 @@ export const clearToken = () => store()?.removeItem(TOKEN_KEY);
 
 export const LINKS = {
   diary: "https://diary.ggm.kr/",
+  // 기록해 외부활동/학습일지 바로 쓰기. 로그인 전이면 기록해가 로그인 뒤 이 화면으로 돌려보낸다.
+  diaryActivity: "https://diary.ggm.kr/journals/new?kind=activity",
   consult: "https://www.itsmystage.com/49",
   udj: "https://udjschool.ggm.kr/",
   qnet: "https://www.q-net.or.kr",

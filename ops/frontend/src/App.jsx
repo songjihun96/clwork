@@ -12,6 +12,7 @@ import Settings from './pages/Settings.jsx'
 import Accounts, { AccountDetail } from './pages/Accounts.jsx'
 import Sales, { SalesSchool, SalesSchools } from './pages/Sales.jsx'
 import Inquiry from './pages/Inquiry.jsx'
+import Billing, { BillingNew } from './pages/Billing.jsx'
 
 const TABS = [
   { to: '/', label: '현황', icon: 'home', match: (p) => p === '/' || p.startsWith('/p/') || p.startsWith('/servers') || p.startsWith('/incidents') },
@@ -74,6 +75,8 @@ export default function App() {
   else if (seg[0] === 'mail') page = <Mail />
   else if (seg[0] === 'sales' && seg[1] === 's' && seg[2]) page = <SalesSchool id={decodeURIComponent(seg[2])} />
   else if (seg[0] === 'sales' && seg[1] === 'schools') page = <SalesSchools />
+  else if (seg[0] === 'sales' && seg[1] === 'docs' && seg[2] === 'new') page = <BillingNew key={path} />
+  else if (seg[0] === 'sales' && seg[1] === 'docs') page = <Billing />
   else if (seg[0] === 'sales') page = <Sales />
   else if (seg[0] === 'accounts' && seg[1]) page = <AccountDetail id={decodeURIComponent(seg[1])} />
   else if (seg[0] === 'accounts') page = <Accounts />

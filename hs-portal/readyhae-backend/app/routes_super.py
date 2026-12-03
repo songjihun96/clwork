@@ -55,10 +55,12 @@ def dashboard(db: Session = Depends(get_db)):
             "chief": chief.name if chief else "",
             "license": school_license_out(db, s),
         })
-    unconnected = db.query(Member).filter(Member.role == "student", Member.school_id.is_(None)).count()
+    unconnected = db.query(Member).filter(Member.role == "student", Member.school_id.is_(None),
+                                          Member.dormant_at.is_(None)).count()
+    dormant_n = db.query(Member).filter(Member.role == "student", Member.dormant_at.isnot(None)).count()
     from .models import LicenseApplication
     apps_new = db.query(LicenseApplication).filter(LicenseApplication.status == "received").count()
-    return {"schools": out, "unconnected": unconnected, "applications_new": apps_new, "consults_new": db.query(ConsultRequest).filter(ConsultRequest.status == "신청").count()}
+    return {"schools": out, "unconnected": unconnected, "dormant": dormant_n, "applications_new": apps_new, "consults_new": db.query(ConsultRequest).filter(ConsultRequest.status == "신청").count()}
 
 
 # ── 차시 콘텐츠 ────────────────────────────────────────────────

@@ -6,6 +6,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { api, normPhone } from "../api";
 import { useAuth } from "../App";
 import { Icon, PageHead, useToast } from "../ui";
+import { licenseStateOf } from "../guide/content";
 import PhoneVerify from "../components/PhoneVerify";
 import SchoolPick, { schoolPickBody, schoolPickError } from "../components/SchoolPick";
 
@@ -97,6 +98,9 @@ export function NeedSchool({ what }) {
           {what ? `${what}은(는) ` : ""}학교에 연결된 뒤에 볼 수 있어요. 학교에서 받은 학교 코드를 넣고 학과·학년을 고르면 우리 학교 학생으로 등록돼요.
           코드를 아직 못 받았다면 학교에서 안내가 올 때까지 영상 시청·입학전 공부하기·3년 플랜을 먼저 써 보세요.
         </p>
+        <p className="small muted" style={{ margin: "6px 0 0" }}>
+          선생님이신가요? 선생님 계정은 총괄 선생님(또는 준비해 운영팀)이 초대해야 만들어져요. 초대 메일의 링크에서 비밀번호를 정한 뒤 그 이메일로 로그인해 주세요.
+        </p>
       </div>
       {open ? (
         <div className="connect-inline">
@@ -142,9 +146,9 @@ export function NeedLicense({ what }) {
       <div style={{ flex: "1 1 320px" }}>
         <h2 className="lock-title"><Icon name="lock" size={19} />{what ? `${what} · ` : ""}이용권 회원 기능이에요</h2>
         <p className="small muted" style={{ margin: "4px 0 0" }}>
-          {user.school?.name}의 준비해 이용권이 아직 시작 전이거나 기간이 끝나서 지금은 무료 회원 기능만 쓸 수 있어요.
-          학교 선생님께 문의해 주세요. 지금까지의 기록은 그대로 남아 있어요.
+          {licenseReason(user.school)} 학교 선생님께 문의해 주세요. 지금까지의 기록은 그대로 남아 있어요.
         </p>
+        {freeList(user).length ? <p className="small" style={{ margin: "6px 0 0" }}>지금도 쓸 수 있는 것: <b>{freeList(user).join(" · ")}</b></p> : null}
       </div>
     </section>
   );
@@ -160,3 +164,19 @@ export function Gate({ feature, what, needSchool, children }) {
 }
 
 export const can = (user, feature) => user?.role !== "student" || !user.features || user.features[feature] !== false;
+
+// 잠금 이유를 이용권 상태대로 알려 준다(서버 licensing.license_state 와 같은 기준, 첫 이용자 UX 2026-12)
+const md = (s) => { const [, m, d] = s.split("-").map(Number); return `${m}월 ${d}일`; };
+function licenseReason(school) {
+  const name = school?.name || "우리 학교";
+  const st = licenseStateOf(school);
+  if (st === "scheduled") return `${name}의 준비해 이용권은 ${md(school.period_start)}부터 시작돼요. 그 전까지는 무료 회원 기능만 쓸 수 있어요.`;
+  if (st === "expired") return `${name}의 준비해 이용권 기간이 ${md(school.period_end)}에 끝나서 지금은 무료 회원 기능만 쓸 수 있어요.`;
+  return `${name}은(는) 아직 준비해 이용권을 쓰고 있지 않아 지금은 무료 회원 기능만 쓸 수 있어요.`;
+}
+const FREE_LABELS = [["lessons_watch", "영상 시청"], ["study_words", "입학전 공부하기"], ["study_math", "입학전 공부하기"], ["plan", "3년 플랜"]];
+function freeList(user) {
+  const out = [];
+  FREE_LABELS.forEach(([k, l]) => { if (can(user, k) && !out.includes(l)) out.push(l); });
+  return out;
+}

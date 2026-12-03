@@ -27,10 +27,12 @@ const NotForRole = lazy(() => import("./pages/NotForRole"));
 const SharedJournal = lazy(() => import("./pages/SharedJournal"));
 const Refund = lazy(() => import("./pages/Refund"));
 const Pricing = lazy(() => import("./pages/Pricing"));
+const Contact = lazy(() => import("./pages/Contact"));
 const Inquiries = lazy(() => import("./pages/Inquiries"));
 const SchoolSeats = lazy(() => import("./pages/SchoolSeats"));
 const SchoolHome = lazy(() => import("./pages/SchoolHome"));
 const SchoolClasses = lazy(() => import("./pages/SchoolClasses"));
+const SchoolTeachers = lazy(() => import("./pages/SchoolClasses").then((m) => ({ default: m.SchoolTeachers })));
 const StudentRecords = lazy(() => import("./pages/StudentRecords"));
 const TeacherVerify = lazy(() => import("./pages/TeacherVerify"));
 const TeacherHome = lazy(() => import("./pages/TeacherHome"));
@@ -45,6 +47,8 @@ const CommunityPost = lazy(() => import("./pages/Community").then((m) => ({ defa
 const CommunityBoard = lazy(() => import("./pages/Community").then((m) => ({ default: m.CommunityBoard })));
 const Videos = lazy(() => import("./pages/Videos"));
 const VideoView = lazy(() => import("./pages/Videos").then((m) => ({ default: m.VideoView })));
+// 이용 안내(/guide) — 역할별 흐름·메뉴 설명·자주 막히는 곳·처음 안내 다시 보기(첫 이용자 UX 2026-12)
+const GuidePage = lazy(() => import("./guide/GuidePage"));
 
 // 첫 화면: 로그인 전에는 서비스 소개(랜딩), 학생은 내 홈, 그 밖의 역할은 그 역할의 첫 화면.
 function HomeGate() {
@@ -143,6 +147,12 @@ export default function App() {
           <Link to="/" className="brand">
             기록해 <em>ㄱㄹ</em>
           </Link>
+          {/* 이용 안내 — 메뉴 줄이 아니라 로고 옆 작은 링크(첫 이용자 UX 2026-12). 메뉴 줄 수·순서를 바꾸지 않는다. 관리자는 뺀다. */}
+          {user && user.role !== "admin" && (
+            <NavLink to="/guide" className={({ isActive }) => `nav-util${isActive ? " on" : ""}`} title="이용 안내">
+              <span className="nav-util-q" aria-hidden="true">?</span><span className="nav-util-text">이용 안내</span>
+            </NavLink>
+          )}
           <nav className="nav">
             {isStudent && (
               <>
@@ -180,6 +190,12 @@ export default function App() {
                 우리 학교
               </NavLink>
             )}
+            {/* 선생님 권한 주는 곳을 찾기 쉽게 따로 메뉴로(2026-12-01 사용자 요청) */}
+            {user?.role === "school" && (
+              <NavLink to="/school/teachers" className={({ isActive }) => (isActive ? "on" : "")}>
+                선생님 권한
+              </NavLink>
+            )}
             {user?.role === "teacher" && (
               <NavLink to="/teacher" end className={({ isActive }) => (isActive ? "on" : "")}>
                 홈
@@ -192,7 +208,7 @@ export default function App() {
             )}
             {user?.role === "school" && (
               <NavLink to="/school/classes" className={({ isActive }) => (isActive ? "on" : "")}>
-                학급·과목
+                학생 명단
               </NavLink>
             )}
             {/* 관리자에게는 이 메뉴를 띄우지 않는다. 학생 기록은 민감한
@@ -255,6 +271,12 @@ export default function App() {
                 로그아웃
               </a>
             )}
+            {/* 누구나 문의하기(2026-11-29). 로그인한 사람은 아래쪽(바닥글)에서 연다. */}
+            {!user && (
+              <NavLink to="/contact" className={({ isActive }) => (isActive ? "on" : "")}>
+                문의하기
+              </NavLink>
+            )}
             {!user && <NavLink to="/login">로그인</NavLink>}
             {!user && <Link to="/signup" className="btn btn-primary btn-sm nav-start">시작하기</Link>}
           </nav>
@@ -276,11 +298,13 @@ export default function App() {
             {/* 결제 전에 읽을 수 있어야 하므로 로그인을 요구하지 않는다. */}
             <Route path="/refund" element={<Refund />} />
             <Route path="/pricing" element={<Pricing />} />
+            <Route path="/contact" element={<Contact />} />
             <Route path="/login" element={<Login />} />
             <Route path="/signup" element={<Signup />} />
             <Route path="/admin" element={<Guard role="admin"><Admin /></Guard>} />
             <Route path="/" element={<HomeGate />} />
             <Route path="/notices" element={<Notices />} />
+            <Route path="/guide" element={<Guard role={["student", "teacher", "school"]}><GuidePage /></Guard>} />
             {/* 로그인 없이도 열린다(무료 영상). 유료 영상은 서버가 이용권을 확인한다. */}
             <Route path="/videos" element={<Videos />} />
             <Route path="/videos/:id" element={<VideoView />} />
@@ -319,6 +343,8 @@ export default function App() {
                 예전엔 '이용권' 메뉴 안 탭으로 섞여 있어 찾기 어려웠다. */}
             <Route path="/school/classes"
               element={<Guard role={["school", "admin"]}><SchoolClasses /></Guard>} />
+            <Route path="/school/teachers"
+              element={<Guard role={["school", "admin"]}><SchoolTeachers /></Guard>} />
             <Route path="/payment/result" element={<Guard role="student"><PaymentResult /></Guard>} />
             {/* 메일의 결제 링크 — 로그인 없이 그 계정의 결제 화면만(2026-11-22) */}
             <Route path="/pay/:token" element={<PayLink />} />
@@ -340,11 +366,13 @@ export default function App() {
       <footer className="footer">
         <div className="wrap">
           기록해 · 우리동네 직업계고 부가서비스<br />
-          운영 특성화고신문 · 대표 강승구 · 사업자등록번호 214-13-75982<br />
+          운영 특성화고신문 · 대표 강승구 · 사업자등록번호 214-13-75982 · 통신판매업 신고 제2026-경기양주-3388호<br />
+          경기도 양주시 고암동 128-2 대영빌딩 4층 4-1호 · 호스팅 제공 네이버클라우드 주식회사<br />
           문의 news@sinmoon.net · 070-7867-7970 ·{" "}
           <a href="https://udjschool.ggm.kr/privacy">개인정보처리방침</a> ·{" "}
           <a href="https://udjschool.ggm.kr/terms">이용약관</a> ·{" "}
-          <Link to="/refund">환불 규정</Link>
+          <Link to="/refund">환불 규정</Link> ·{" "}
+          <Link to="/contact">문의하기</Link>
 
           <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid var(--line)" }}>
             <FamilySites current="diary" />

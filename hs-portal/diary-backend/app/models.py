@@ -12,7 +12,7 @@ from sqlalchemy import (
     Boolean, Column, Date, DateTime, Enum, ForeignKey, Index, Integer, String, Text,
     UniqueConstraint,
 )
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import object_session, relationship
 
 from .database import Base
 
@@ -92,6 +92,10 @@ class User(Base):
     udj_block = Column(String(300), default="")
     # 전국·지역 게시판: 내 글에 댓글이 달리면 알림(2026-11-23). 학생이 끌 수 있다.
     community_notify = Column(Boolean, default=True)
+    # 준비해 총괄·선생님이라 기록해에서 그 권한으로 보는 학교(UDJ 학교 ID)와 권한(school/teacher), 2026-11-29.
+    # 준비해에 못 물을 때 이 값을 쓴다.
+    readyhae_chief_school = Column(Integer, nullable=True)
+    readyhae_role = Column(String(10), default="")
 
     def apply_profile(self, p: dict) -> None:
         """UDJ 가 준 프로필로 갱신한다.
@@ -113,7 +117,13 @@ class User(Base):
             self.school_id = p.get("school_id")
             self.school_name = (p.get("school_name") or "")[:120]
         self.verified = bool(p.get("verified"))
-        self.teacher_udj_id = p.get("teacher_udj_id")
+        # 담당 선생님: UDJ 재학생 인증이 있으면 그 선생님. UDJ 가 비워 보내도 학생이 그 선생님이
+        # 만든 이용권 코드로 좌석을 받았으면 코드로 이어진 담당을 지킨다(2026-11-29 — 예전에는
+        # 다음 로그인 때 지워져 코드로 이어 준 담임이 끊겼다). 좌석을 회수하면 다음 로그인 때 풀린다.
+        teacher = p.get("teacher_udj_id")
+        if teacher is None and self.teacher_udj_id and self._seat_from_teacher(self.teacher_udj_id):
+            teacher = self.teacher_udj_id
+        self.teacher_udj_id = teacher
         self.is_active = bool(p.get("is_active", True))
 
         if p.get("department"):
@@ -127,6 +137,56 @@ class User(Base):
         # 학년 계산용이라 여기서 건드리지 않는다.
         if self.role == Role.school and p.get("school_level") in ("high", "middle"):
             self.school_level = p["school_level"]
+        self.apply_readyhae_chief(p)
+
+    def _seat_from_teacher(self, teacher_udj_id: int) -> bool:
+        """이 학생이 그 선생님(UDJ id)에게서 이 학교 좌석을 받았는가(이용권 코드·좌석 배정)."""
+        db = object_session(self)
+        if db is None or not self.id or not self.school_id:
+            return False
+        return bool(
+            db.query(SeatHolder.id)
+            .join(User, User.id == SeatHolder.granted_by)
+            .filter(SeatHolder.user_id == self.id, SeatHolder.school_id == self.school_id,
+                    User.udj_user_id == teacher_udj_id, User.role == Role.teacher,
+                    User.school_id == self.school_id)
+            .first()
+        )
+
+    def apply_readyhae_chief(self, p: dict) -> None:
+        """준비해 권한이 기록해에도 따라간다(2026-11-29 사용자 결정).
+
+        준비해 총괄 → 그 학교의 기록해 학교 관리자, 준비해 선생님 → 그 학교의 기록해 선생님.
+        준비해에서 이메일로 넣은 총괄·선생님은 UDJ 에서는 학생(또는 기록해 선생님) 계정이라,
+        UDJ 프로필만 따르면 학생 화면이 나왔다. UDJ role 은 그대로 두고 기록해 사본만 바꾼다.
+        준비해에서 빠지면 다음 로그인·내 정보 갱신 때 UDJ 값으로 돌아간다.
+        UDJ 에서 이미 선생님이면 준비해 총괄일 때만(같은 학교) 학교 관리자로 올리고, 선생님은 그대로 둔다.
+        """
+        from . import readyhae
+        was = self.readyhae_chief_school
+        staff = None
+        if self.role in (Role.student, Role.teacher):
+            staff = readyhae.staff_of(self.udj_user_id)
+            if staff is None:      # 준비해에 못 물었다 → 마지막으로 알던 값
+                staff = ({"role": self.readyhae_role or "school", "udj_school_id": was,
+                          "school_name": self.school_name} if was else False)
+            if staff and self.role == Role.teacher:
+                # 기록해 선생님은 같은 학교 준비해 총괄일 때만 학교 관리자로. 다른 학교 선생님이면 건드리지 않는다
+                if staff["role"] != "school" or p.get("school_id") not in (None, staff["udj_school_id"]):
+                    staff = False
+        if staff:
+            self.role = Role.school if staff["role"] == "school" else Role.teacher
+            self.school_id = staff["udj_school_id"]
+            self.school_name = (staff.get("school_name") or self.school_name or "")[:120]
+            self.readyhae_chief_school = staff["udj_school_id"]
+            self.readyhae_role = staff["role"]
+        elif was:
+            # 준비해에서 빠졌다 — 그때 넣은 학교를 지우고 UDJ 값으로 되돌린다
+            self.readyhae_chief_school = None
+            self.readyhae_role = ""
+            if self.role not in (Role.school, Role.teacher):
+                self.school_id = p.get("school_id")
+                self.school_name = (p.get("school_name") or "")[:120]
 
 
 class JournalEntry(Base):

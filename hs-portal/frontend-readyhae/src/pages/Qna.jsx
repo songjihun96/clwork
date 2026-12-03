@@ -4,6 +4,7 @@ import { api, fmtDate } from "../api";
 import { useAuth } from "../App";
 import { can, NeedLicense } from "./Connect";
 import { Chip, Empty, Icon, Loading, PageHead, Tabs, Text, useLoad, useToast } from "../ui";
+import { HELP } from "../guide/content";
 
 export function QaCard({ q, admin, onAnswer, onDelete }) {
   const [ans, setAns] = useState(q.answer || "");
@@ -55,7 +56,7 @@ export default function Qna() {
 
   return (
     <>
-      <PageHead title="학교에 질문하기" lead="궁금한 점을 학교나 학과 선생님께 물어보세요." />
+      <PageHead title="학교에 질문하기" lead="궁금한 점을 학교나 학과 선생님께 물어보세요." help={HELP.qna} />
       {!user.connected || !can(user, "qna") ? <NeedLicense what="학교에 질문하기" /> : <section className="panel">
         <Tabs value={kind} onChange={setKind} items={[["school", "학교에 질문"], ["major", `${user.major?.name || "학과"}에 질문`]]} />
         <form className="form" onSubmit={ask}>

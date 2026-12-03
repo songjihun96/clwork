@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
+import { EmptyGuide, PageHelp } from "../guide/Guide";
+import { HELP } from "../guide/content";
 
 /** 하루 일기(2026-10-31) — 그날 쓴 일지들을 AI 가 일기처럼 엮어 보여 준다.
  *  탭: 오늘 하루 돌아보기(날짜 고르고 일기 만들기) · 지난 일기 · 타임라인(일기 속 핵심 사건).
@@ -22,20 +24,21 @@ export default function DailyDiary() {
   return (
     <div className="wrap page" style={{ maxWidth: 860 }}>
       <span className="label">하루 일기</span>
-      <h1 style={{ margin: "4px 0 6px" }}>내 하루를 일기로</h1>
+      <h1 style={{ margin: "4px 0 6px" }}>내 하루를 일기로<PageHelp help={HELP.dailyDiary} /></h1>
+      {/* 하루 일기는 손으로 쓰는 게 아니라 그날 일지(세 종류 모두 — 서버 daily_diary._day_journals)로 만든다(첫 이용자 UX 2026-12) */}
       <p className="meta" style={{ margin: "0 0 12px", lineHeight: 1.7 }}>
-        그날 쓴 수업일지·학교생활일지를 AI 가 한 편의 일기로 엮어 줘요. 일지에 적힌 내용만 쓰고, 나만 볼 수 있어요.
+        하루 일기는 직접 쓰지 않아요. 그날 쓴 일지(수업·학교생활·외부활동/학습)를 AI 가 한 편의 일기로 엮어 줘요. 일지에 적힌 내용만 쓰고, 나만 볼 수 있어요.
       </p>
       {/* 처음 온 학생이 '하루 일기'가 무엇인지 몰라 그냥 지나치지 않게 쓰는 법을 먼저 보여 준다.
           다 아는 학생은 접어 둘 수 있다. */}
       <details className="dd-intro" open>
         <summary>하루 일기는 무엇인가요?</summary>
         <p>
-          하루 일기는 그날 쓴 수업일지와 학교생활일지를 모아, 하루를 한 편의 일기로 정리해 드리는 기능이에요.
+          하루 일기는 그날 쓴 수업일지·학교생활일지·외부활동/학습일지를 모아, 하루를 한 편의 일기로 정리해 드리는 기능이에요.
           따로 일기를 쓰지 않아도, 일지만 꾸준히 남겨 두시면 그날의 이야기를 다시 읽어 보실 수 있어요.
         </p>
         <ol>
-          <li><b>먼저 일지를 써 주세요.</b> 수업일지나 학교생활일지를 하나 이상 쓰시면 그 날짜가 아래 목록에 나타나요.</li>
+          <li><b>먼저 일지를 써 주세요.</b> 어떤 일지든 하나 이상 쓰시면 그 날짜가 아래 목록에 나타나요.</li>
           <li><b>날짜를 고르고 [이 날 일기 만들기]를 눌러 주세요.</b> 그날 쓴 일지만으로 일기와 '오늘의 핵심 사건'을 만들어 드려요.</li>
           <li><b>지난 일기와 타임라인에서 다시 볼 수 있어요.</b> 자기소개서나 면접을 준비하실 때, 그동안 해 온 일을 한눈에 돌아보시기 좋아요.</li>
         </ol>
@@ -96,10 +99,10 @@ function TodayTab() {
   if (!data) return <p className="meta">불러오는 중…</p>;
   if (!data.days.length) {
     return (
-      <div className="empty-state" style={{ padding: "32px 0", textAlign: "center" }}>
-        <p>최근 30일 동안 쓴 일지가 없어요. 일지를 쓰면 그날 하루를 일기로 엮을 수 있어요.</p>
-        <Link className="btn btn-primary" to="/journals/new?kind=diary">학교생활일지 쓰기</Link>
-      </div>
+      // 스타일 없던 .empty-state 대신 안내 조각(첫 이용자 UX 2026-12)
+      <EmptyGuide title="최근 30일 동안 쓴 일지가 없어요"
+        desc="하루 일기는 그날 쓴 일지로 만들어요. 일지를 쓰면 그 날짜가 여기에 나타나요."
+        action={{ to: "/journals?new=1", label: "오늘 일지 쓰기" }} />
     );
   }
   const canMake = data.enabled && data.ai_left > 0;
@@ -181,7 +184,13 @@ function PastTab() {
     );
   }
   if (!list.items.length) {
-    return <p className="meta" style={{ padding: "24px 0" }}>아직 만든 일기가 없어요. '오늘 하루 돌아보기'에서 날짜를 골라 만들어 보세요.</p>;
+    // 빈 목록에 다음 할 일(첫 이용자 UX 2026-12)
+    return (
+      <EmptyGuide title="아직 만든 일기가 없어요"
+        desc="'오늘 하루 돌아보기'에서 일지를 쓴 날짜를 골라 [이 날 일기 만들기]를 누르세요. 쓴 일지가 없으면 먼저 일지를 써요."
+        action={{ to: "/journals?new=1", label: "오늘 일지 쓰기" }}
+        secondary={{ to: "/my-diary", label: "오늘 하루 돌아보기" }} />
+    );
   }
   return (
     <ul className="dd-list">

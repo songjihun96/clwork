@@ -1,4 +1,4 @@
-"""진학정보 — 학교가 직접 입력한 졸업생 진로 통계 (플래티넘 혜택 "admission_stats").
+"""진학정보 — 학교가 직접 입력한 졸업생 진로 통계 (프리미엄 혜택 "admission_stats").
 
 두 갈래로 나뉜다.
 
@@ -17,6 +17,13 @@
 
 엑셀(.xlsx)은 표준 라이브러리(zipfile + xml)로 읽고 쓴다. 우리가 다루는
 것은 글자·정수뿐이라 이것으로 충분하고, 서버에 새 패키지를 깔 일이 없다.
+
+**학과별 진학·취업 (2026-11-30).** 관리·공개 API 가 ``department`` 를 받으면 그
+학과의 표(admission_dept_*)를, 비우면 예전 학교 전체 표를 쓴다(Scope). 둘은
+섞지 않는다 — 학과 숫자를 더해 학교 전체를 만들거나 그 반대로 하지 않는다.
+학과마다 공개 범위가 따로 있다(AdmissionDeptSetting, 기본 비공개).
+선생님 계정(Role.teacher)은 학교 계정이 정해 준 담당 학과(User.department)만
+입력·수정한다. 공개 범위·학교 전체 숫자·선생님 계정 관리는 학교 계정만 한다.
 """
 from __future__ import annotations
 
@@ -35,9 +42,14 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from .auth import get_current_user_optional, require_school
+from .auth import (get_current_user_optional, hash_password, require_school,
+                   require_school_staff)
 from .database import get_db
 from .models import (
+    AdmissionDeptEmployment,
+    AdmissionDeptRecord,
+    AdmissionDeptSetting,
+    AdmissionDeptStat,
     AdmissionEmployment,
     AdmissionRecord,
     AdmissionSetting,
@@ -145,6 +157,90 @@ def school_type_of(school: School, setting: AdmissionSetting) -> str:
     return "VOCATIONAL_HIGH" if school.category in VOCATIONAL_CATEGORIES else "GENERAL_HIGH"
 
 
+class Scope:
+    """학교 전체(department="") 또는 한 학과. 어느 표를 읽고 무엇으로 거를지
+    한곳에서 정한다 — 아래 집계 함수는 이것만 받아 두 경우를 똑같이 다룬다."""
+
+    def __init__(self, school_id: int, department: str = ""):
+        self.school_id = school_id
+        self.department = department or ""
+        dept = bool(self.department)
+        self.Stat = AdmissionDeptStat if dept else AdmissionStat
+        self.Record = AdmissionDeptRecord if dept else AdmissionRecord
+        self.Emp = AdmissionDeptEmployment if dept else AdmissionEmployment
+        self.prefix = "admission_dept" if dept else "admission"
+
+    def where(self, model) -> list:
+        conds = [model.school_id == self.school_id]
+        if self.department:
+            conds.append(model.department == self.department)
+        return conds
+
+    def q(self, db: Session, model, *cols):
+        return db.query(*(cols or (model,))).filter(*self.where(model))
+
+    def extra(self) -> dict:
+        """새 행을 만들 때 붙일 값."""
+        return {"department": self.department} if self.department else {}
+
+
+def clean_department(raw) -> str:
+    return " ".join(str(raw or "").split())[:60]
+
+
+def school_departments(school: School) -> List[str]:
+    out: List[str] = []
+    for d in (school.departments or "").splitlines():
+        d = clean_department(d)
+        if d and d not in out:
+            out.append(d)
+    return out
+
+
+def data_departments(db: Session, school_id: int) -> List[str]:
+    """학과별 표에 값이 있는 학과. 학과 이름을 바꾸거나 지워도 예전 값을 찾아 고칠 수 있게."""
+    names = set()
+    for model in (AdmissionDeptStat, AdmissionDeptRecord, AdmissionDeptEmployment,
+                  AdmissionDeptSetting):
+        names |= {r[0] for r in db.query(model.department).filter(
+            model.school_id == school_id).distinct().all() if r[0]}
+    return sorted(names)
+
+
+def known_departments(db: Session, school: School) -> List[str]:
+    base = school_departments(school)
+    return base + [d for d in data_departments(db, school.id) if d not in base]
+
+
+def get_dept_setting(db: Session, school_id: int, department: str) -> AdmissionDeptSetting:
+    row = db.get(AdmissionDeptSetting, (school_id, department))
+    return row or AdmissionDeptSetting(school_id=school_id, department=department,
+                                       visibility="PRIVATE", major_employers="")
+
+
+# 진학정보 입력 화면 — 고등학교 학교 계정과 그 학교 선생님(auth.require_school_staff).
+require_admission_editor = require_school_staff
+
+
+def manage_scope(db: Session, user: User, department: str = "") -> Tuple[School, Scope]:
+    """학교·플랜 혜택을 확인하고 이 요청이 다룰 범위(학교 전체/학과)를 정한다.
+    선생님은 담당 학과로 못 박는다 — 경로·쿼리로 다른 학과를 짚어도 바뀌지 않는다."""
+    school = manage_school(db, user)
+    dept = clean_department(department)
+    if user.role == Role.teacher:
+        own = clean_department(user.department)
+        if not own:
+            raise HTTPException(
+                status_code=403,
+                detail="담당 학과가 정해지지 않았습니다. 학교 계정에 담당 학과 지정을 요청해 주세요.")
+        if dept and dept != own:
+            raise HTTPException(status_code=403, detail="담당 학과의 진학·취업 정보만 다룰 수 있습니다.")
+        return school, Scope(school.id, own)
+    if dept and dept not in known_departments(db, school):
+        raise HTTPException(status_code=404, detail="학교 학과 목록에 없는 학과입니다.")
+    return school, Scope(school.id, dept)
+
+
 def manage_school(db: Session, user: User) -> School:
     """학교 계정 + 플랜 혜택. 관리 API 는 전부 이걸 먼저 지난다."""
     if not user.school_id:
@@ -155,7 +251,7 @@ def manage_school(db: Session, user: User) -> School:
     if not has_perk(db, school):
         raise HTTPException(
             status_code=403,
-            detail="진학정보는 플래티넘 플랜 전용 기능입니다. 플랜을 확인해주세요.",
+            detail="진학정보는 프리미엄 플랜 전용 기능입니다. 플랜을 확인해주세요.",
         )
     return school
 
@@ -174,9 +270,10 @@ def _belongs_to(db: Session, user: User, school_id: int) -> bool:
 
 
 def check_view(db: Session, school: School, setting: AdmissionSetting,
-               user: Optional[User]) -> None:
+               user: Optional[User], department: str = "") -> None:
     """볼 수 없으면 예외. 비공개·혜택 없음은 '없는 페이지'(404)로 돌려 존재도
-    드러내지 않는다. 로그인·소속 제한은 무엇이 필요한지 알려준다."""
+    드러내지 않는다. 로그인·소속 제한은 무엇이 필요한지 알려준다.
+    department 를 주면 그 학과의 공개 범위를 본다(관리자 보류는 학교 전체에 걸린다)."""
     if user is not None and user.role == Role.admin:
         return
     if not has_perk(db, school):
@@ -187,7 +284,8 @@ def check_view(db: Session, school: School, setting: AdmissionSetting,
     # 관리자 보류(검토에서 반려) 중이면 공개 범위와 상관없이 밖에 내지 않는다.
     if getattr(setting, "admin_hold", False):
         raise HTTPException(status_code=404, detail="이 학교는 진학정보를 제공하지 않습니다.")
-    vis = setting.visibility
+    vis = (get_dept_setting(db, school.id, department).visibility if department
+           else setting.visibility)
     if vis == "PUBLIC":
         return
     if vis == "MEMBERS":
@@ -204,19 +302,42 @@ def check_view(db: Session, school: School, setting: AdmissionSetting,
 
 
 def can_view(db: Session, school: School, setting: AdmissionSetting,
-             user: Optional[User]) -> bool:
+             user: Optional[User], department: str = "") -> bool:
     try:
-        check_view(db, school, setting, user)
+        check_view(db, school, setting, user, department)
         return True
     except HTTPException:
         return False
 
 
-def published_years(db: Session, school_id: int) -> List[int]:
-    rows = db.query(AdmissionStat.year).filter(
-        AdmissionStat.school_id == school_id, AdmissionStat.is_published.is_(True),
-    ).order_by(AdmissionStat.year.desc()).all()
+def published_years(db: Session, school_id: int, department: str = "") -> List[int]:
+    sc = Scope(school_id, department)
+    rows = sc.q(db, sc.Stat, sc.Stat.year).filter(
+        sc.Stat.is_published.is_(True),
+    ).order_by(sc.Stat.year.desc()).all()
     return [r[0] for r in rows]
+
+
+def dept_employers(db: Session, school_id: int, department: str) -> List[str]:
+    row = get_dept_setting(db, school_id, department)
+    return [x.strip() for x in (row.major_employers or "").splitlines() if x.strip()]
+
+
+def viewable_departments(db: Session, school: School, user: Optional[User]) -> List[str]:
+    """이 사람이 학교 페이지에서 고를 수 있는 학과 — 공개된 연도나 주요 취업처가
+    있고, 그 학과의 공개 범위 안에 드는 학과만. 순서는 학교 학과 목록 순서."""
+    if not has_perk(db, school):
+        return []
+    have = {r[0] for r in db.query(AdmissionDeptStat.department).filter(
+        AdmissionDeptStat.school_id == school.id,
+        AdmissionDeptStat.is_published.is_(True)).distinct().all()}
+    have |= {r.department for r in db.query(AdmissionDeptSetting).filter(
+        AdmissionDeptSetting.school_id == school.id).all() if (r.major_employers or "").strip()}
+    if not have:
+        return []
+    setting = get_setting(db, school.id)
+    order = known_departments(db, school)
+    return [d for d in order if d in have and can_view(db, school, setting, user, d)]
 
 
 def is_indexable(db: Session, school: School) -> bool:
@@ -256,10 +377,12 @@ def employers_of(school: School) -> List[str]:
 
 def has_viewable_info(db: Session, school: School, user: Optional[User]) -> bool:
     """학교 상세에 '취업/진학 정보' 링크를 띄울지. 볼 수 없는 사람에게는 안 띄운다.
-    진학 통계가 없어도 주요 취업처가 있으면 띄운다."""
-    if not published_years(db, school.id) and not employers_of(school):
-        return False
-    return can_view(db, school, get_setting(db, school.id), user)
+    진학 통계가 없어도 주요 취업처가 있으면 띄운다. 학교 전체는 비공개여도 공개한
+    학과가 있으면 띄운다."""
+    if ((published_years(db, school.id) or employers_of(school))
+            and can_view(db, school, get_setting(db, school.id), user)):
+        return True
+    return bool(viewable_departments(db, school, user))
 
 
 # ══════════════════════════════════════════════════════════════
@@ -513,71 +636,72 @@ class RecordFilter:
                                     if department_category in DEPT_CATEGORIES else "")
         self.published_only = published_only
 
-    def apply(self, q, school_id: int):
-        q = q.filter(AdmissionRecord.school_id == school_id)
+    def apply(self, q, sc: Scope):
+        R = sc.Record
+        q = q.filter(*sc.where(R))
         if self.years:
-            q = q.filter(AdmissionRecord.year.in_(self.years))
+            q = q.filter(R.year.in_(self.years))
         if self.published_only:
-            q = q.filter(AdmissionRecord.is_published.is_(True))
+            q = q.filter(R.is_published.is_(True))
         if self.university_type:
-            q = q.filter(AdmissionRecord.university_type == self.university_type)
+            q = q.filter(R.university_type == self.university_type)
         if self.region:
-            q = q.filter(AdmissionRecord.region == self.region)
+            q = q.filter(R.region == self.region)
         if self.department_category:
-            q = q.filter(AdmissionRecord.department_category == self.department_category)
+            q = q.filter(R.department_category == self.department_category)
         return q
 
 
-def _group(db: Session, school_id: int, flt: RecordFilter, col) -> List[Tuple[str, int]]:
-    total = func.sum(AdmissionRecord.student_count)
-    return flt.apply(db.query(col, total), school_id).group_by(col).all()
+def _group(db: Session, sc: Scope, flt: RecordFilter, col: str) -> List[Tuple[str, int]]:
+    c = getattr(sc.Record, col)
+    total = func.sum(sc.Record.student_count)
+    return flt.apply(db.query(c, total), sc).group_by(c).all()
 
 
-def _top(db: Session, school_id: int, flt: RecordFilter, name_col, extra_cols,
+def _top(db: Session, sc: Scope, flt: RecordFilter, name_col: str, extra_cols: List[str],
          threshold: int, limit: int = TOP_N) -> List[dict]:
-    total = func.sum(AdmissionRecord.student_count).label("n")
-    q = flt.apply(db.query(name_col, *[func.max(c) for c in extra_cols], total), school_id)
-    rows = q.group_by(name_col).order_by(total.desc(), name_col.asc()).limit(limit).all()
+    R = sc.Record
+    name = getattr(R, name_col)
+    extras = [getattr(R, c) for c in extra_cols]
+    total = func.sum(R.student_count).label("n")
+    q = flt.apply(db.query(name, *[func.max(c) for c in extras], total), sc)
+    rows = q.group_by(name).order_by(total.desc(), name.asc()).limit(limit).all()
     out = []
     for r in rows:
         item = {"name": r[0], **_mask(int(r[-1] or 0), threshold)}
         for i, c in enumerate(extra_cols):
-            item[c.key] = r[1 + i]
+            item[c] = r[1 + i]
         out.append(item)
     return out
 
 
-def _record_block(db: Session, school_id: int, flt: RecordFilter, threshold: int) -> dict:
-    n_total = flt.apply(db.query(func.coalesce(func.sum(AdmissionRecord.student_count), 0)),
-                        school_id).scalar() or 0
+def _record_block(db: Session, sc: Scope, flt: RecordFilter, threshold: int) -> dict:
+    R = sc.Record
+    n_total = flt.apply(db.query(func.coalesce(func.sum(R.student_count), 0)), sc).scalar() or 0
     return {
         "record_total": int(n_total),
-        "region_distribution": _dist(_group(db, school_id, flt, AdmissionRecord.region), REGIONS),
-        "record_type_distribution": _dist(
-            _group(db, school_id, flt, AdmissionRecord.university_type), UNIVERSITY_TYPES),
-        "category_distribution": _dist(
-            _group(db, school_id, flt, AdmissionRecord.department_category), DEPT_CATEGORIES),
+        "region_distribution": _dist(_group(db, sc, flt, "region"), REGIONS),
+        "record_type_distribution": _dist(_group(db, sc, flt, "university_type"), UNIVERSITY_TYPES),
+        "category_distribution": _dist(_group(db, sc, flt, "department_category"), DEPT_CATEGORIES),
         "top_universities": [
             {**u, "university_type_label": UNIVERSITY_TYPES.get(u["university_type"], ""),
              "region_label": REGIONS.get(u["region"], "")}
-            for u in _top(db, school_id, flt, AdmissionRecord.university_name,
-                          [AdmissionRecord.university_type, AdmissionRecord.region], threshold)
+            for u in _top(db, sc, flt, "university_name", ["university_type", "region"], threshold)
         ],
         "top_departments": [
             {**d, "department_category_label":
                 DEPT_CATEGORIES.get(d["department_category"], "")}
-            for d in _top(db, school_id, flt, AdmissionRecord.department_name,
-                          [AdmissionRecord.department_category], threshold)
+            for d in _top(db, sc, flt, "department_name", ["department_category"], threshold)
         ],
     }
 
 
-def _employment(db: Session, school_id: int, years: List[int]) -> List[dict]:
+def _employment(db: Session, sc: Scope, years: List[int]) -> List[dict]:
     if not years:
         return []
-    rows = db.query(AdmissionEmployment.field, func.sum(AdmissionEmployment.count)).filter(
-        AdmissionEmployment.school_id == school_id, AdmissionEmployment.year.in_(years),
-    ).group_by(AdmissionEmployment.field).all()
+    E = sc.Emp
+    rows = sc.q(db, E, E.field, func.sum(E.count)).filter(
+        E.year.in_(years)).group_by(E.field).all()
     return _dist(rows, EMPLOYMENT_FIELDS)
 
 
@@ -607,14 +731,14 @@ def _type_distribution(summary: Optional[dict]) -> List[dict]:
             for k, n in parts if n]
 
 
-def _recent3(db: Session, school: School, stats_by_year: Dict[int, AdmissionStat]) -> dict:
+def _recent3(db: Session, sc: Scope, stats_by_year: Dict[int, AdmissionStat]) -> dict:
     years = sorted(stats_by_year, reverse=True)[:3]
     if not years:
         return {"available": False, "message": "최근 3년 데이터를 확인할 수 없습니다.",
                 "years": []}
     agg = _sum_stats([stats_by_year[y] for y in years])
     flt = RecordFilter(years)
-    by_region = dict(_group(db, school.id, flt, AdmissionRecord.region))
+    by_region = dict(_group(db, sc, flt, "region"))
     rec_total = sum(int(v or 0) for v in by_region.values())
     capital = sum(int(by_region.get(r) or 0) for r in CAPITAL_REGIONS)
     return {
@@ -635,7 +759,7 @@ def _recent3(db: Session, school: School, stats_by_year: Dict[int, AdmissionStat
     }
 
 
-def _profile(db: Session, school: School, stype: str, recent: dict) -> dict:
+def _profile(db: Session, sc: Scope, stype: str, recent: dict) -> dict:
     base = {"school_type": stype, "school_type_label": SCHOOL_TYPES[stype]}
     if not recent.get("available"):
         return {**base, "available": False, "message": "최근 3년 데이터를 확인할 수 없습니다."}
@@ -646,10 +770,9 @@ def _profile(db: Session, school: School, stype: str, recent: dict) -> dict:
         paths.append(("취업", s["employment_count"]))
     paths = [p for p in sorted(paths, key=lambda p: -p[1]) if p[1] > 0]
     flt = RecordFilter(recent["years"])
-    regions = _dist(_group(db, school.id, flt, AdmissionRecord.region), REGIONS)[:2]
-    cats = _dist(_group(db, school.id, flt, AdmissionRecord.department_category),
-                 DEPT_CATEGORIES)[:3]
-    univs = _top(db, school.id, flt, AdmissionRecord.university_name, [], 0, limit=3)
+    regions = _dist(_group(db, sc, flt, "region"), REGIONS)[:2]
+    cats = _dist(_group(db, sc, flt, "department_category"), DEPT_CATEGORIES)[:3]
+    univs = _top(db, sc, flt, "university_name", [], 0, limit=3)
     return {
         **base, "available": True, "years": recent["years"],
         "total_graduates": s["total_graduates"],
@@ -663,25 +786,26 @@ def _profile(db: Session, school: School, stype: str, recent: dict) -> dict:
     }
 
 
-def _last_updated(db: Session, school_id: int, published_only: bool) -> Optional[str]:
+def _last_updated(db: Session, sc, published_only: bool) -> Optional[str]:
+    if isinstance(sc, int):          # 예전 호출(학교 id)
+        sc = Scope(sc)
     cands = []
-    for model in (AdmissionStat, AdmissionRecord):
-        q = db.query(func.max(model.updated_at)).filter(model.school_id == school_id)
+    for model in (sc.Stat, sc.Record):
+        q = sc.q(db, model, func.max(model.updated_at))
         if published_only:
             q = q.filter(model.is_published.is_(True))
         cands.append(q.scalar())
-    cands.append(db.query(func.max(AdmissionEmployment.updated_at)).filter(
-        AdmissionEmployment.school_id == school_id).scalar())
+    cands.append(sc.q(db, sc.Emp, func.max(sc.Emp.updated_at)).scalar())
     cands = [c for c in cands if c]
     return max(cands).isoformat() if cands else None
 
 
 def build_public(db: Session, school: School, setting: AdmissionSetting, year: str = "",
                  university_type: str = "", region: str = "",
-                 department_category: str = "") -> dict:
-    stats = db.query(AdmissionStat).filter(
-        AdmissionStat.school_id == school.id, AdmissionStat.is_published.is_(True),
-    ).order_by(AdmissionStat.year.asc()).all()
+                 department_category: str = "", department: str = "") -> dict:
+    sc = Scope(school.id, department)
+    stats = sc.q(db, sc.Stat).filter(sc.Stat.is_published.is_(True)) \
+        .order_by(sc.Stat.year.asc()).all()
     by_year = {s.year: s for s in stats}
     years_desc = sorted(by_year, reverse=True)
     stype = school_type_of(school, setting)
@@ -698,19 +822,23 @@ def build_public(db: Session, school: School, setting: AdmissionSetting, year: s
         year = str(y) if y is not None else ""
 
     flt = RecordFilter(sel_years, university_type, region, department_category)
-    recent = _recent3(db, school, by_year)
+    recent = _recent3(db, sc, by_year)
     trend = [
         {k: stat_out(by_year[y])[k] for k in (
             "year", "total_graduates", "admission_rate", "four_year_rate",
             "junior_college_rate", "employment_rate")}
         for y in sorted(by_year)[-5:]
     ]
+    visibility = (get_dept_setting(db, school.id, department).visibility if department
+                  else setting.visibility)
     return {
         "school": {"id": school.id, "name": school.name, "category": school.category,
                    "region": school.region},
         "school_type": stype, "school_type_label": SCHOOL_TYPES[stype],
-        "visibility": setting.visibility,
-        "indexable": setting.visibility == "PUBLIC" and bool(by_year),
+        "department": department,
+        "visibility": visibility,
+        # 학과 화면은 학교 화면과 겹치는 내용이 많아 검색엔진에는 학교 화면만 싣는다.
+        "indexable": not department and visibility == "PUBLIC" and bool(by_year),
         "years": years_desc,
         "selected_year": year,
         "selected_years": sorted(sel_years),
@@ -719,16 +847,17 @@ def build_public(db: Session, school: School, setting: AdmissionSetting, year: s
         "summary": summary,
         "path_distribution": _path_distribution(summary),
         "type_distribution": _type_distribution(summary),
-        **(_record_block(db, school.id, flt, threshold) if sel_years else {
+        **(_record_block(db, sc, flt, threshold) if sel_years else {
             "record_total": 0, "region_distribution": [], "record_type_distribution": [],
             "category_distribution": [], "top_universities": [], "top_departments": []}),
-        "employment_fields": _employment(db, school.id, sel_years),
-        "major_employers": employers_of(school),
+        "employment_fields": _employment(db, sc, sel_years),
+        "major_employers": (dept_employers(db, school.id, department) if department
+                            else employers_of(school)),
         "trend": trend,
         "recent3": {k: v for k, v in recent.items() if k != "summary"},
-        "profile": _profile(db, school, stype, recent),
+        "profile": _profile(db, sc, stype, recent),
         "small_count_threshold": threshold,
-        "last_updated": _last_updated(db, school.id, True),
+        "last_updated": _last_updated(db, sc, True),
         "disclaimer": DISCLAIMER,
         "labels": labels_payload(),
     }
@@ -744,6 +873,7 @@ def public_admission(
     university_type: str = Query("", max_length=20),
     region: str = Query("", max_length=20),
     department_category: str = Query("", max_length=20),
+    department: str = Query("", max_length=60, description="학과 이름. 비우면 학교 전체"),
     db: Session = Depends(get_db),
     user: Optional[User] = Depends(get_current_user_optional),
 ):
@@ -751,11 +881,23 @@ def public_admission(
     if not school or (not school.is_visible and not (user and user.role == Role.admin)):
         raise HTTPException(status_code=404, detail="학교를 찾을 수 없습니다.")
     setting = get_setting(db, school.id)
-    check_view(db, school, setting, user)
-    data = build_public(db, school, setting, year, university_type, region, department_category)
+    dept = clean_department(department)
+    depts = viewable_departments(db, school, user)
+    school_ok = can_view(db, school, setting, user)
+    if dept:
+        check_view(db, school, setting, user, dept)
+    elif not school_ok and depts:
+        # 학교 전체는 비공개지만 공개한 학과가 있으면 첫 학과를 보여 준다.
+        dept = depts[0]
+    else:
+        check_view(db, school, setting, user)
+    data = build_public(db, school, setting, year, university_type, region,
+                        department_category, dept)
     # 공개 범위가 아닌 사람이 미리보기로 보는 경우(학교 본인·관리자) 검색엔진
     # 표시는 실제 설정을 따른다.
     data["indexable"] = data["indexable"] and has_perk(db, school)
+    data["departments"] = depts
+    data["school_viewable"] = school_ok
     return data
 
 
@@ -819,9 +961,10 @@ def interest_admission(
             continue
         years = published_years(db, sid)[:3]
         flt = RecordFilter(years, department_category=category)
+        sc = Scope(sid)
         n = flt.apply(db.query(func.coalesce(func.sum(AdmissionRecord.student_count), 0)),
-                      sid).scalar() if years else 0
-        tops = _top(db, sid, flt, AdmissionRecord.university_name, [],
+                      sc).scalar() if years else 0
+        tops = _top(db, sc, flt, "university_name", [],
                     setting.small_count_threshold or 0, limit=3) if years else []
         out.append({"school": {"id": school.id, "name": school.name},
                     "category": category, "category_label": DEPT_CATEGORIES[category],
@@ -831,37 +974,43 @@ def interest_admission(
 
 
 # ══════════════════════════════════════════════════════════════
-#  학교 관리 API
+#  학교 관리 API — 학교 계정과 그 학교 선생님(담당 학과만)
+#  모든 입력 API 는 department 쿼리를 받는다. 비우면 학교 전체, 주면 그 학과.
+#  선생님은 무엇을 보내도 담당 학과로 고정된다(manage_scope).
 # ══════════════════════════════════════════════════════════════
 @router.get("/school-admin/admission/access")
-def admission_access(db: Session = Depends(get_db), user: User = Depends(require_school)):
+def admission_access(db: Session = Depends(get_db),
+                     user: User = Depends(require_admission_editor)):
     """탭을 열 때 안내 화면을 띄울지 정한다. 데이터는 싣지 않는다."""
-    if not user.school_id:
-        raise HTTPException(status_code=400, detail="계정에 연결된 학교가 없습니다.")
     school = db.get(School, user.school_id)
     if not school:
         raise HTTPException(status_code=404, detail="학교를 찾을 수 없습니다.")
-    return {"allowed": has_perk(db, school), "plan": school.plan.value,
-            "plan_paused": bool(school.plan_paused), "required_plan": Plan.platinum.value}
+    teacher = user.role == Role.teacher
+    from .main import effective_plan
+    return {"allowed": has_perk(db, school), "plan": effective_plan(school).value,
+            "plan_paused": bool(school.plan_paused), "required_plan": Plan.premium.value,
+            "role": user.role.value, "school_name": school.name,
+            "department": clean_department(user.department) if teacher else "",
+            "needs_department": teacher and not clean_department(user.department)}
 
 
-def _records_sum(db: Session, school_id: int, year: int, exclude_id: int = 0) -> int:
-    q = db.query(func.coalesce(func.sum(AdmissionRecord.student_count), 0)).filter(
-        AdmissionRecord.school_id == school_id, AdmissionRecord.year == year)
+def _records_sum(db: Session, sc: Scope, year: int, exclude_id: int = 0) -> int:
+    R = sc.Record
+    q = sc.q(db, R, func.coalesce(func.sum(R.student_count), 0)).filter(R.year == year)
     if exclude_id:
-        q = q.filter(AdmissionRecord.id != exclude_id)
+        q = q.filter(R.id != exclude_id)
     return int(q.scalar() or 0)
 
 
-def _graduates(db: Session, school_id: int, year: int) -> Optional[int]:
-    s = db.query(AdmissionStat.total_graduates).filter(
-        AdmissionStat.school_id == school_id, AdmissionStat.year == year).first()
+def _graduates(db: Session, sc: Scope, year: int) -> Optional[int]:
+    s = sc.q(db, sc.Stat, sc.Stat.total_graduates).filter(sc.Stat.year == year).first()
     return s[0] if s else None
 
 
-def record_out(r: AdmissionRecord) -> dict:
+def record_out(r) -> dict:
     return {
         "id": r.id, "year": r.year, "university_name": r.university_name,
+        "department": getattr(r, "department", "") or "",
         "university_type": r.university_type,
         "university_type_label": UNIVERSITY_TYPES.get(r.university_type, r.university_type),
         "region": r.region, "region_label": REGIONS.get(r.region, r.region),
@@ -887,27 +1036,68 @@ def settings_out(school: School, s: AdmissionSetting) -> dict:
             "updated_at": s.updated_at.isoformat() if s.updated_at else None}
 
 
+def dept_setting_out(s: AdmissionDeptSetting) -> dict:
+    return {"department": s.department, "visibility": s.visibility,
+            "visibility_label": VISIBILITY.get(s.visibility, ""),
+            "updated_at": s.updated_at.isoformat() if s.updated_at else None}
+
+
+def dept_overview(db: Session, school: School) -> List[dict]:
+    """학교 계정 화면의 '학과별 현황' — 학과마다 입력한 연도 수·공개 범위·담당 선생님."""
+    listed = school_departments(school)
+    years = dict(db.query(AdmissionDeptStat.department, func.count(AdmissionDeptStat.id))
+                 .filter(AdmissionDeptStat.school_id == school.id)
+                 .group_by(AdmissionDeptStat.department).all())
+    rows = dict(db.query(AdmissionDeptRecord.department, func.count(AdmissionDeptRecord.id))
+                .filter(AdmissionDeptRecord.school_id == school.id)
+                .group_by(AdmissionDeptRecord.department).all())
+    sets = {s.department: s for s in db.query(AdmissionDeptSetting).filter(
+        AdmissionDeptSetting.school_id == school.id).all()}
+    teachers: Dict[str, List[str]] = {}
+    for t in db.query(User).filter(User.school_id == school.id, User.role == Role.teacher,
+                                   User.is_active.is_(True)).order_by(User.name).all():
+        d = clean_department(t.department)
+        if d:
+            teachers.setdefault(d, []).append(t.name)
+    out = []
+    for d in known_departments(db, school):
+        vis = sets[d].visibility if d in sets else "PRIVATE"
+        out.append({"name": d, "listed": d in listed, "visibility": vis,
+                    "visibility_label": VISIBILITY.get(vis, ""),
+                    "stat_years": int(years.get(d, 0)), "record_rows": int(rows.get(d, 0)),
+                    "has_employers": bool(d in sets and (sets[d].major_employers or "").strip()),
+                    "teachers": teachers.get(d, [])})
+    return out
+
+
 @router.get("/school-admin/admission")
-def admission_dashboard(db: Session = Depends(get_db), user: User = Depends(require_school)):
-    school = manage_school(db, user)
+def admission_dashboard(department: str = Query("", max_length=60), db: Session = Depends(get_db),
+                        user: User = Depends(require_admission_editor)):
+    school, sc = manage_scope(db, user, department)
     setting = get_setting(db, school.id)
-    stats = db.query(AdmissionStat).filter(AdmissionStat.school_id == school.id) \
-        .order_by(AdmissionStat.year.desc()).all()
+    S, R, E = sc.Stat, sc.Record, sc.Emp
+    stats = sc.q(db, S).order_by(S.year.desc()).all()
     per_year = {
         y: {"records": int(n or 0), "rows": int(c or 0), "universities": int(u or 0),
             "departments": int(d or 0)}
-        for y, n, c, u, d in db.query(
-            AdmissionRecord.year, func.sum(AdmissionRecord.student_count),
-            func.count(AdmissionRecord.id),
-            func.count(func.distinct(AdmissionRecord.university_name)),
-            func.count(func.distinct(AdmissionRecord.department_name)),
-        ).filter(AdmissionRecord.school_id == school.id).group_by(AdmissionRecord.year).all()
+        for y, n, c, u, d in sc.q(
+            db, R, R.year, func.sum(R.student_count), func.count(R.id),
+            func.count(func.distinct(R.university_name)),
+            func.count(func.distinct(R.department_name)),
+        ).group_by(R.year).all()
     }
     emp = {}
-    for y, f, n in db.query(AdmissionEmployment.year, AdmissionEmployment.field,
-                            AdmissionEmployment.count).filter(
-            AdmissionEmployment.school_id == school.id).all():
+    for y, f, n in sc.q(db, E, E.year, E.field, E.count).all():
         emp.setdefault(y, {})[f] = n
+
+    # 학교 전체와 학과 숫자를 서로 견줘 본다. 따로 넣는 숫자라 어긋날 수 있다.
+    if sc.department:
+        other = dict(db.query(AdmissionStat.year, AdmissionStat.total_graduates).filter(
+            AdmissionStat.school_id == school.id).all())
+    else:
+        other = dict(db.query(AdmissionDeptStat.year, func.sum(AdmissionDeptStat.total_graduates))
+                     .filter(AdmissionDeptStat.school_id == school.id)
+                     .group_by(AdmissionDeptStat.year).all())
 
     years = sorted(set(per_year) | {s.year for s in stats}, reverse=True)
     rows = []
@@ -928,15 +1118,32 @@ def admission_dashboard(db: Session = Depends(get_db), user: User = Depends(requ
         if st is not None and emp_sum and emp_sum != st["employment_count"]:
             warnings.append(
                 f"취업 분야 합계({emp_sum}명)와 기본 통계의 취업자({st['employment_count']}명)가 다릅니다.")
+        if st is not None and other.get(y) is not None:
+            o = int(other[y] or 0)
+            if sc.department and st["total_graduates"] > o:
+                warnings.append(f"학과 졸업생({st['total_graduates']}명)이 학교 전체 졸업생({o}명)보다 많습니다.")
+            if not sc.department and o > st["total_graduates"]:
+                warnings.append(f"학과별 졸업생 합계({o}명)가 학교 전체 졸업생({st['total_graduates']}명)보다 많습니다.")
         rows.append({"year": y, "stat": st, **rec, "employment": emp.get(y, {}),
                      "warnings": warnings})
+    is_school = user.role == Role.school
     return {
         "school": {"id": school.id, "name": school.name, "category": school.category},
+        "scope": {
+            "department": sc.department,
+            "role": user.role.value,
+            # 선생님은 담당 학과로 고정된다. 학교 계정만 범위를 바꾼다.
+            "locked": not is_school,
+            "departments": dept_overview(db, school) if is_school else [],
+        },
         "settings": settings_out(school, setting),
-        "major_employers": employers_of(school),
+        "dept_setting": (dept_setting_out(get_dept_setting(db, school.id, sc.department))
+                         if sc.department else None),
+        "major_employers": (dept_employers(db, school.id, sc.department) if sc.department
+                            else employers_of(school)),
         "years": rows,
-        "last_updated": _last_updated(db, school.id, False),
-        "indexable": is_indexable(db, school),
+        "last_updated": _last_updated(db, sc, False),
+        "indexable": False if sc.department else is_indexable(db, school),
         "labels": labels_payload(),
         "disclaimer": DISCLAIMER,
     }
@@ -962,36 +1169,60 @@ def admission_save_settings(payload: SettingsIn, db: Session = Depends(get_db),
     return settings_out(school, row)
 
 
+class DeptSettingsIn(BaseModel):
+    department: str = Field(min_length=1, max_length=60)
+    visibility: str
+
+
+@router.put("/school-admin/admission/dept-settings")
+def admission_save_dept_settings(payload: DeptSettingsIn, db: Session = Depends(get_db),
+                                 user: User = Depends(require_school)):
+    """학과 하나의 공개 범위. 학교 계정만 바꾼다(선생님은 입력만)."""
+    school, sc = manage_scope(db, user, payload.department)
+    if not sc.department:
+        raise HTTPException(status_code=422, detail="학과를 골라 주세요.")
+    if payload.visibility not in VISIBILITY:
+        raise HTTPException(status_code=422, detail="알 수 없는 공개 범위입니다.")
+    row = db.get(AdmissionDeptSetting, (school.id, sc.department))
+    if row is None:
+        row = AdmissionDeptSetting(school_id=school.id, department=sc.department, major_employers="")
+        db.add(row)
+    row.visibility = payload.visibility
+    row.updated_at = datetime.utcnow()
+    db.commit()
+    return dept_setting_out(row)
+
+
 @router.put("/school-admin/admission/stats/{year}")
-def admission_save_stat(year: int, payload: StatIn, db: Session = Depends(get_db),
-                        user: User = Depends(require_school)):
-    school = manage_school(db, user)
+def admission_save_stat(year: int, payload: StatIn, department: str = Query("", max_length=60),
+                        db: Session = Depends(get_db),
+                        user: User = Depends(require_admission_editor)):
+    school, sc = manage_scope(db, user, department)
     if not _year_ok(year):
         raise HTTPException(status_code=422, detail=f"연도 형식 오류 ({MIN_YEAR}~{max_year()})")
     errs = stat_errors(payload)
-    rec = _records_sum(db, school.id, year)
+    rec = _records_sum(db, sc, year)
     if rec > payload.total_graduates:
         errs.append(f"이미 입력한 대학별 진학자 합계({rec}명) > 졸업생 수({payload.total_graduates})")
-    emp_sum = int(db.query(func.coalesce(func.sum(AdmissionEmployment.count), 0)).filter(
-        AdmissionEmployment.school_id == school.id, AdmissionEmployment.year == year,
-    ).scalar() or 0)
+    E = sc.Emp
+    emp_sum = int(sc.q(db, E, func.coalesce(func.sum(E.count), 0)).filter(
+        E.year == year).scalar() or 0)
     if emp_sum > payload.employment_count:
         errs.append(f"이미 입력한 취업 분야 합계({emp_sum}명) > 취업자 수({payload.employment_count})")
     if errs:
         raise HTTPException(status_code=422, detail=" / ".join(errs))
     from .universities import log_change, stat_warnings
-    row = db.query(AdmissionStat).filter(AdmissionStat.school_id == school.id,
-                                         AdmissionStat.year == year).first()
+    row = sc.q(db, sc.Stat).filter(sc.Stat.year == year).first()
     before = stat_out(row) if row else None
     if row is None:
-        row = AdmissionStat(school_id=school.id, year=year)
+        row = sc.Stat(school_id=school.id, year=year, **sc.extra())
         db.add(row)
     for k, v in payload.model_dump().items():
         setattr(row, k, v)
     row.updated_at = datetime.utcnow()
     db.flush()
-    log_change(db, user, "admission_stat", row.id, "update" if before else "create",
-               before, stat_out(row), school_id=school.id)
+    log_change(db, user, f"{sc.prefix}_stat", row.id, "update" if before else "create",
+               before, {**stat_out(row), **sc.extra()}, school_id=school.id)
     db.commit()
     db.refresh(row)
     out = stat_out(row)
@@ -999,54 +1230,56 @@ def admission_save_stat(year: int, payload: StatIn, db: Session = Depends(get_db
 
 
 @router.delete("/school-admin/admission/stats/{year}")
-def admission_delete_stat(year: int, db: Session = Depends(get_db),
-                          user: User = Depends(require_school)):
+def admission_delete_stat(year: int, department: str = Query("", max_length=60), db: Session = Depends(get_db),
+                          user: User = Depends(require_admission_editor)):
     """기본 통계만 지운다. 대학별 행·취업 분야는 남는다(따로 지운다)."""
     from .universities import log_change
-    school = manage_school(db, user)
-    row = db.query(AdmissionStat).filter(AdmissionStat.school_id == school.id,
-                                         AdmissionStat.year == year).first()
+    school, sc = manage_scope(db, user, department)
+    row = sc.q(db, sc.Stat).filter(sc.Stat.year == year).first()
     if row is None:
         raise HTTPException(status_code=404, detail="해당 연도 통계가 없습니다.")
-    log_change(db, user, "admission_stat", row.id, "delete", stat_out(row), None, school_id=school.id)
+    log_change(db, user, f"{sc.prefix}_stat", row.id, "delete",
+               {**stat_out(row), **sc.extra()}, None, school_id=school.id)
     db.delete(row)
     db.commit()
     return {"ok": True}
 
 
 @router.get("/school-admin/admission/records")
-def admission_records(year: Optional[int] = Query(None), db: Session = Depends(get_db),
-                      user: User = Depends(require_school)):
-    school = manage_school(db, user)
-    q = db.query(AdmissionRecord).filter(AdmissionRecord.school_id == school.id)
+def admission_records(year: Optional[int] = Query(None), department: str = Query("", max_length=60),
+                      db: Session = Depends(get_db),
+                      user: User = Depends(require_admission_editor)):
+    school, sc = manage_scope(db, user, department)
+    R = sc.Record
+    q = sc.q(db, R)
     if year is not None:
-        q = q.filter(AdmissionRecord.year == year)
-    rows = q.order_by(AdmissionRecord.year.desc(), AdmissionRecord.student_count.desc(),
-                      AdmissionRecord.university_name.asc()).all()
+        q = q.filter(R.year == year)
+    rows = q.order_by(R.year.desc(), R.student_count.desc(), R.university_name.asc()).all()
     return [record_out(r) for r in rows]
 
 
-def _check_year_totals(db: Session, school_id: int, adds: Dict[int, int],
+def _check_year_totals(db: Session, sc: Scope, adds: Dict[int, int],
                        replace_years: Iterable[int] = ()) -> List[str]:
     """연도별로 '기존 + 새로 넣을' 인원이 졸업생 수를 넘는지."""
     replace_years = set(replace_years)
     errs = []
     for y, n in sorted(adds.items()):
-        g = _graduates(db, school_id, y)
+        g = _graduates(db, sc, y)
         if g is None:
             continue   # 기본 통계를 아직 안 넣은 해는 비교할 기준이 없다
-        existing = 0 if y in replace_years else _records_sum(db, school_id, y)
+        existing = 0 if y in replace_years else _records_sum(db, sc, y)
         if existing + n > g:
             errs.append(f"{y}년: 진학자 수 합계({existing + n}명) > 졸업생 수({g}명)")
     return errs
 
 
 @router.post("/school-admin/admission/records")
-def admission_add_records(payload: RecordBatchIn, db: Session = Depends(get_db),
-                          user: User = Depends(require_school)):
+def admission_add_records(payload: RecordBatchIn, department: str = Query("", max_length=60),
+                          db: Session = Depends(get_db),
+                          user: User = Depends(require_admission_editor)):
     """여러 줄을 한 번에 넣는다. 한 줄이라도 틀리면 아무것도 넣지 않는다."""
     from .universities import link_record_university, log_change
-    school = manage_school(db, user)
+    school, sc = manage_scope(db, user, department)
     clean, errors, adds = [], [], {}
     for i, raw in enumerate(payload.rows, start=1):
         raw = raw if isinstance(raw, dict) else {}
@@ -1058,33 +1291,34 @@ def admission_add_records(payload: RecordBatchIn, db: Session = Depends(get_db),
             row = link_record_university(db, row, raw)
             clean.append(row)
             adds[row["year"]] = adds.get(row["year"], 0) + row["student_count"]
-    general = _check_year_totals(db, school.id, adds) if not errors else []
+    general = _check_year_totals(db, sc, adds) if not errors else []
     if errors or general:
         msg = "; ".join([f"{e['row']}행: {', '.join(e['messages'])}" for e in errors] + general)
         raise HTTPException(status_code=422, detail=msg)
-    made = [AdmissionRecord(school_id=school.id, **r) for r in clean]
+    made = [sc.Record(school_id=school.id, **sc.extra(), **r) for r in clean]
     db.add_all(made)
     db.flush()
     for r in made:
-        log_change(db, user, "admission_record", r.id, "create", None, record_out(r), school_id=school.id)
+        log_change(db, user, f"{sc.prefix}_record", r.id, "create", None, record_out(r),
+                   school_id=school.id)
     db.commit()
     return [record_out(r) for r in made]
 
 
-def _own_record(db: Session, school: School, record_id: int) -> AdmissionRecord:
-    r = db.query(AdmissionRecord).filter(AdmissionRecord.id == record_id,
-                                         AdmissionRecord.school_id == school.id).first()
+def _own_record(db: Session, sc: Scope, record_id: int):
+    r = sc.q(db, sc.Record).filter(sc.Record.id == record_id).first()
     if r is None:
         raise HTTPException(status_code=404, detail="진학 데이터를 찾을 수 없습니다.")
     return r
 
 
 @router.put("/school-admin/admission/records/{record_id}")
-def admission_update_record(record_id: int, payload: dict, db: Session = Depends(get_db),
-                            user: User = Depends(require_school)):
+def admission_update_record(record_id: int, payload: dict, department: str = Query("", max_length=60),
+                            db: Session = Depends(get_db),
+                            user: User = Depends(require_admission_editor)):
     from .universities import link_record_university, log_change
-    school = manage_school(db, user)
-    r = _own_record(db, school, record_id)
+    school, sc = manage_scope(db, user, department)
+    r = _own_record(db, sc, record_id)
     before = record_out(r)
     payload = payload or {}
     merged = {**before, **payload}
@@ -1095,37 +1329,41 @@ def admission_update_record(record_id: int, payload: dict, db: Session = Depends
     if errs:
         raise HTTPException(status_code=422, detail=", ".join(errs))
     row = link_record_university(db, row, merged)
-    g = _graduates(db, school.id, row["year"])
+    g = _graduates(db, sc, row["year"])
     if g is not None:
-        total = _records_sum(db, school.id, row["year"], exclude_id=r.id) + row["student_count"]
+        total = _records_sum(db, sc, row["year"], exclude_id=r.id) + row["student_count"]
         if total > g:
             raise HTTPException(status_code=422,
                                 detail=f"{row['year']}년: 진학자 수 합계({total}명) > 졸업생 수({g}명)")
     for k, v in row.items():
         setattr(r, k, v)
     r.updated_at = datetime.utcnow()
-    log_change(db, user, "admission_record", r.id, "update", before, record_out(r), school_id=school.id)
+    log_change(db, user, f"{sc.prefix}_record", r.id, "update", before, record_out(r),
+               school_id=school.id)
     db.commit()
     return record_out(r)
 
 
 @router.delete("/school-admin/admission/records/{record_id}")
-def admission_delete_record(record_id: int, db: Session = Depends(get_db),
-                            user: User = Depends(require_school)):
+def admission_delete_record(record_id: int, department: str = Query("", max_length=60),
+                            db: Session = Depends(get_db),
+                            user: User = Depends(require_admission_editor)):
     from .universities import log_change
-    school = manage_school(db, user)
-    r = _own_record(db, school, record_id)
-    log_change(db, user, "admission_record", r.id, "delete", record_out(r), None, school_id=school.id)
+    school, sc = manage_scope(db, user, department)
+    r = _own_record(db, sc, record_id)
+    log_change(db, user, f"{sc.prefix}_record", r.id, "delete", record_out(r), None,
+               school_id=school.id)
     db.delete(r)
     db.commit()
     return {"ok": True}
 
 
 @router.put("/school-admin/admission/employment/{year}")
-def admission_save_employment(year: int, payload: EmploymentIn, db: Session = Depends(get_db),
-                              user: User = Depends(require_school)):
+def admission_save_employment(year: int, payload: EmploymentIn, department: str = Query("", max_length=60),
+                              db: Session = Depends(get_db),
+                              user: User = Depends(require_admission_editor)):
     """그 해의 취업 분야 인원을 통째로 바꾼다. 0 인 분야는 지운다."""
-    school = manage_school(db, user)
+    school, sc = manage_scope(db, user, department)
     if not _year_ok(year):
         raise HTTPException(status_code=422, detail=f"연도 형식 오류 ({MIN_YEAR}~{max_year()})")
     items = {}
@@ -1137,16 +1375,14 @@ def admission_save_employment(year: int, payload: EmploymentIn, db: Session = De
             raise HTTPException(status_code=422, detail=f"{EMPLOYMENT_FIELDS[k]}: 인원은 0 이상 숫자")
         if n:
             items[k] = n
-    st = db.query(AdmissionStat).filter(AdmissionStat.school_id == school.id,
-                                        AdmissionStat.year == year).first()
+    st = sc.q(db, sc.Stat).filter(sc.Stat.year == year).first()
     total = sum(items.values())
     if st is not None and total > st.employment_count:
         raise HTTPException(status_code=422,
                             detail=f"취업 분야 합계({total}명) > 취업자 수({st.employment_count}명)")
-    db.query(AdmissionEmployment).filter(AdmissionEmployment.school_id == school.id,
-                                         AdmissionEmployment.year == year).delete()
+    sc.q(db, sc.Emp).filter(sc.Emp.year == year).delete(synchronize_session=False)
     for k, n in items.items():
-        db.add(AdmissionEmployment(school_id=school.id, year=year, field=k, count=n))
+        db.add(sc.Emp(school_id=school.id, year=year, field=k, count=n, **sc.extra()))
     db.commit()
     return {"year": year, "items": items}
 
@@ -1156,14 +1392,202 @@ class EmployersIn(BaseModel):
 
 
 @router.put("/school-admin/admission/employers")
-def admission_save_employers(payload: EmployersIn, db: Session = Depends(get_db),
-                             user: User = Depends(require_school)):
+def admission_save_employers(payload: EmployersIn, department: str = Query("", max_length=60),
+                             db: Session = Depends(get_db),
+                             user: User = Depends(require_admission_editor)):
     """주요 취업처 목록을 통째로 바꾼다. 순서는 적은 순서 그대로 보인다."""
-    school = manage_school(db, user)
+    school, sc = manage_scope(db, user, department)
     items = clean_employers(payload.items)
-    school.major_employers = join_employers(items)
+    if sc.department:
+        row = db.get(AdmissionDeptSetting, (school.id, sc.department))
+        if row is None:
+            row = AdmissionDeptSetting(school_id=school.id, department=sc.department,
+                                       visibility="PRIVATE")
+            db.add(row)
+        row.major_employers = join_employers(items)
+        row.updated_at = datetime.utcnow()
+    else:
+        school.major_employers = join_employers(items)
     db.commit()
     return {"items": items}
+
+
+# ══════════════════════════════════════════════════════════════
+#  선생님 계정 (학교 계정이 만들고 담당 학과를 정한다)
+#  선생님은 UDJ 에서 담당 학과의 진학·취업 정보만 입력한다. 같은 계정이 기록해
+#  선생님 계정이기도 하다(기록해는 이 계정으로 로그인하고 partner API 로 권한을 본다).
+# ══════════════════════════════════════════════════════════════
+_PW_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789"
+
+
+def _temp_password() -> str:
+    import secrets
+    while True:
+        pw = "".join(secrets.choice(_PW_CHARS) for _ in range(10))
+        if any(c.isdigit() for c in pw) and any(c.isalpha() for c in pw):
+            return pw
+
+
+def _mask_name(name: str) -> str:
+    name = name or ""
+    if len(name) <= 1:
+        return name + "*"
+    if len(name) == 2:
+        return name[0] + "*"
+    return name[0] + "*" * (len(name) - 2) + name[-1]
+
+
+def teacher_out(u: User) -> dict:
+    return {"id": u.id, "name": u.name, "email": u.email,
+            "department": clean_department(u.department),
+            "class_name": u.class_name or "",
+            "is_active": bool(u.is_active),
+            "must_change_password": bool(u.must_change_password),
+            "created_at": u.created_at.isoformat() if u.created_at else None}
+
+
+def _teacher_school(db: Session, user: User) -> School:
+    return manage_school(db, user)
+
+
+def _own_teacher(db: Session, school: School, teacher_id: int) -> User:
+    t = db.get(User, teacher_id)
+    if not t or t.school_id != school.id or t.role != Role.teacher:
+        raise HTTPException(status_code=404, detail="선생님 계정을 찾을 수 없습니다.")
+    return t
+
+
+def _teacher_department(school: School, raw) -> str:
+    dept = clean_department(raw)
+    if not dept:
+        raise HTTPException(status_code=422, detail="담당 학과를 골라 주세요.")
+    if dept not in school_departments(school):
+        raise HTTPException(status_code=422,
+                            detail="학교 정보의 학과 목록에 있는 학과만 고를 수 있습니다.")
+    return dept
+
+
+@router.get("/school-admin/admission/teachers")
+def admission_teachers(db: Session = Depends(get_db), user: User = Depends(require_school)):
+    school = _teacher_school(db, user)
+    rows = db.query(User).filter(User.school_id == school.id, User.role == Role.teacher) \
+        .order_by(User.department, User.name).all()
+    return {"teachers": [teacher_out(t) for t in rows],
+            "departments": school_departments(school)}
+
+
+class TeacherIn(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    email: str = Field(min_length=3, max_length=120)
+    department: str = Field(min_length=1, max_length=60)
+    # 이미 가입한 학생 계정이면 화면에서 한 번 더 묻고 True 로 다시 보낸다.
+    grant_existing: bool = False
+
+
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+@router.post("/school-admin/admission/teachers")
+def admission_add_teacher(payload: TeacherIn, db: Session = Depends(get_db),
+                          user: User = Depends(require_school)):
+    """선생님 계정을 만든다. 새 계정이면 임시 비밀번호를 한 번만 돌려준다
+    (첫 로그인 때 바꾸게 한다). 이미 가입한 계정이면 확인을 받은 뒤 권한만 준다."""
+    school = _teacher_school(db, user)
+    dept = _teacher_department(school, payload.department)
+    email = payload.email.strip()
+    name = " ".join(payload.name.split())[:60]
+    if not _EMAIL_RE.match(email):
+        raise HTTPException(status_code=422, detail="이메일 형식이 올바르지 않습니다.")
+    if not name:
+        raise HTTPException(status_code=422, detail="이름을 적어 주세요.")
+    found = db.query(User).filter(func.lower(User.email) == email.lower()).first()
+    if found is not None:
+        if found.role == Role.teacher and found.school_id == school.id:
+            raise HTTPException(status_code=409,
+                                detail="이미 우리 학교 선생님 계정입니다. 목록에서 담당 학과를 바꿔 주세요.")
+        if found.role != Role.student or found.school_id not in (None, school.id):
+            raise HTTPException(status_code=400,
+                                detail="다른 학교·관리용 계정으로 쓰이는 이메일이라 선생님 계정으로 만들 수 없습니다.")
+        verified = db.query(SchoolVerification.id).filter(
+            SchoolVerification.user_id == found.id,
+            SchoolVerification.status == "approved").first()
+        if verified:
+            raise HTTPException(status_code=400,
+                                detail="재학생 인증을 받은 학생 계정이라 선생님 권한을 줄 수 없습니다.")
+        if not payload.grant_existing:
+            return {"needs_confirm": True, "existing_name": _mask_name(found.name)}
+        from .preview import check_account_limit
+        check_account_limit(db, school)
+        found.role = Role.teacher
+        found.school_id = school.id
+        found.department = dept
+        db.commit()
+        return {"ok": True, "existing": True, "teacher": teacher_out(found)}
+    # 계정 수 한도(학교 미리보기 최종판 명세서 1-1장: 무료 총괄 1명 · 베이직 5명 · 프리미엄 제한 없음)
+    from .preview import check_account_limit
+    check_account_limit(db, school)
+    temp = _temp_password()
+    t = User(email=email, name=name, role=Role.teacher, school_id=school.id,
+             department=dept, password_hash=hash_password(temp),
+             must_change_password=True, is_active=True)
+    db.add(t)
+    db.commit()
+    db.refresh(t)
+    return {"ok": True, "existing": False, "teacher": teacher_out(t), "temp_password": temp}
+
+
+class TeacherUpdateIn(BaseModel):
+    department: Optional[str] = Field(None, max_length=60)
+    name: Optional[str] = Field(None, max_length=60)
+    is_active: Optional[bool] = None
+
+
+@router.put("/school-admin/admission/teachers/{teacher_id}")
+def admission_update_teacher(teacher_id: int, payload: TeacherUpdateIn,
+                             db: Session = Depends(get_db), user: User = Depends(require_school)):
+    school = _teacher_school(db, user)
+    t = _own_teacher(db, school, teacher_id)
+    if payload.department is not None:
+        t.department = _teacher_department(school, payload.department)
+    if payload.name is not None:
+        name = " ".join(payload.name.split())[:60]
+        if not name:
+            raise HTTPException(status_code=422, detail="이름을 적어 주세요.")
+        t.name = name
+    if payload.is_active is not None:
+        if payload.is_active and not t.is_active:
+            from .preview import check_account_limit
+            check_account_limit(db, school)
+        t.is_active = bool(payload.is_active)
+    db.commit()
+    return teacher_out(t)
+
+
+@router.post("/school-admin/admission/teachers/{teacher_id}/reset-password")
+def admission_reset_teacher_password(teacher_id: int, db: Session = Depends(get_db),
+                                     user: User = Depends(require_school)):
+    school = _teacher_school(db, user)
+    t = _own_teacher(db, school, teacher_id)
+    temp = _temp_password()
+    t.password_hash = hash_password(temp)
+    t.must_change_password = True
+    db.commit()
+    return {"ok": True, "temp_password": temp, "teacher": teacher_out(t)}
+
+
+@router.delete("/school-admin/admission/teachers/{teacher_id}")
+def admission_revoke_teacher(teacher_id: int, db: Session = Depends(get_db),
+                             user: User = Depends(require_school)):
+    """선생님 권한만 뺀다. 계정은 남기고 일반 회원으로 되돌린다(기록해 선생님 권한도 함께 빠진다).
+    입력해 둔 학과 진학·취업 숫자는 학교 것이라 그대로 남는다."""
+    school = _teacher_school(db, user)
+    t = _own_teacher(db, school, teacher_id)
+    t.role = Role.student
+    t.school_id = None
+    t.class_name = ""
+    t.department = ""
+    db.commit()
+    return {"ok": True}
 
 
 # ══════════════════════════════════════════════════════════════
@@ -1405,7 +1829,8 @@ def _download(data: bytes, filename: str, fmt: str) -> Response:
 
 @router.get("/school-admin/admission/template")
 def admission_template(format: str = Query("xlsx", pattern="^(xlsx|csv)$"),
-                       db: Session = Depends(get_db), user: User = Depends(require_school)):
+                       db: Session = Depends(get_db),
+                       user: User = Depends(require_admission_editor)):
     manage_school(db, user)
     y = max_year() - (1 if date.today().month < 3 else 0)
     sample = [TEMPLATE_HEADERS,
@@ -1420,20 +1845,23 @@ def admission_template(format: str = Query("xlsx", pattern="^(xlsx|csv)$"),
 
 @router.get("/school-admin/admission/export")
 def admission_export(format: str = Query("xlsx", pattern="^(xlsx|csv)$"),
-                     db: Session = Depends(get_db), user: User = Depends(require_school)):
-    school = manage_school(db, user)
+                     department: str = Query("", max_length=60),
+                     db: Session = Depends(get_db),
+                     user: User = Depends(require_admission_editor)):
+    school, sc = manage_scope(db, user, department)
     rows = [TEMPLATE_HEADERS + ["공개"]]
-    for r in db.query(AdmissionRecord).filter(AdmissionRecord.school_id == school.id) \
-            .order_by(AdmissionRecord.year.desc(), AdmissionRecord.university_name).all():
+    for r in sc.q(db, sc.Record).order_by(sc.Record.year.desc(),
+                                          sc.Record.university_name).all():
         rows.append([r.year, r.university_name, UNIVERSITY_TYPES.get(r.university_type, ""),
                      REGIONS.get(r.region, ""), r.department_name,
                      DEPT_CATEGORIES.get(r.department_category, ""), r.student_count,
                      ADMISSION_TYPES.get(r.admission_type or "", "") if r.admission_type else "",
                      "공개" if r.is_published else "비공개"])
     stamp = date.today().strftime("%Y%m%d")
+    base = f"진학정보_{sc.department}_{stamp}" if sc.department else f"진학정보_{stamp}"
     if format == "csv":
-        return _download(write_csv(rows), f"진학정보_{stamp}.csv", "csv")
-    return _download(write_xlsx([("진학데이터", rows)]), f"진학정보_{stamp}.xlsx", "xlsx")
+        return _download(write_csv(rows), f"{base}.csv", "csv")
+    return _download(write_xlsx([("진학데이터", rows)]), f"{base}.xlsx", "xlsx")
 
 
 @router.post("/school-admin/admission/import")
@@ -1442,12 +1870,13 @@ async def admission_import(
     commit: bool = Query(False, description="False 면 검사만 한다"),
     skip_errors: bool = Query(False, description="오류 행만 빼고 올린다"),
     replace: bool = Query(False, description="파일에 있는 연도의 기존 행을 지우고 올린다"),
+    department: str = Query("", max_length=60),
     db: Session = Depends(get_db),
-    user: User = Depends(require_school),
+    user: User = Depends(require_admission_editor),
 ):
     """엑셀·CSV 일괄 업로드. 먼저 commit=false 로 검사 결과를 보여주고,
     학교가 확인한 뒤 같은 파일을 commit=true 로 다시 보낸다."""
-    school = manage_school(db, user)
+    school, sc = manage_scope(db, user, department)
     data = await file.read(IMPORT_MAX_BYTES + 1)
     if len(data) > IMPORT_MAX_BYTES:
         raise HTTPException(status_code=413, detail="파일은 2MB 까지 올릴 수 있습니다.")
@@ -1476,7 +1905,7 @@ async def admission_import(
             valid.append(row)
             adds[row["year"]] = adds.get(row["year"], 0) + row["student_count"]
     if not general:
-        general = _check_year_totals(db, school.id, adds, adds.keys() if replace else ())
+        general = _check_year_totals(db, sc, adds, adds.keys() if replace else ())
 
     report = {
         "total": len(items), "valid": len(valid), "error_count": len(errors),
@@ -1494,22 +1923,21 @@ async def admission_import(
     if not valid:
         raise HTTPException(status_code=422, detail="올릴 수 있는 행이 없습니다.")
     from .universities import link_record_university, log_change
+    R = sc.Record
     if replace:
-        old = db.query(AdmissionRecord).filter(
-            AdmissionRecord.school_id == school.id,
-            AdmissionRecord.year.in_(list(adds.keys()))).all()
+        old = sc.q(db, R).filter(R.year.in_(list(adds.keys()))).all()
         # 덮어쓰기 전 값을 변경 이력에 남긴다(되돌릴 근거).
-        log_change(db, user, "admission_record", "", "import_replace",
+        log_change(db, user, f"{sc.prefix}_record", "", "import_replace",
                    [record_out(r) for r in old], None, f"엑셀 업로드 {file.filename or ''}", school.id)
-        report["replaced"] = db.query(AdmissionRecord).filter(
-            AdmissionRecord.school_id == school.id,
-            AdmissionRecord.year.in_(list(adds.keys())),
-        ).delete(synchronize_session=False)
+        report["replaced"] = sc.q(db, R).filter(
+            R.year.in_(list(adds.keys()))).delete(synchronize_session=False)
     # 엑셀 행은 대학을 고르지 않으므로 이름이 정확히 같은 대학이 있을 때만 잇는다.
-    made = [AdmissionRecord(school_id=school.id, **link_record_university(db, r, {})) for r in valid]
+    made = [R(school_id=school.id, **sc.extra(), **link_record_university(db, r, {}))
+            for r in valid]
     db.add_all(made)
-    log_change(db, user, "admission_record", "", "import", None,
-               {"inserted": len(made), "years": sorted(adds)}, f"엑셀 업로드 {file.filename or ''}", school.id)
+    log_change(db, user, f"{sc.prefix}_record", "", "import", None,
+               {"inserted": len(made), "years": sorted(adds), **sc.extra()},
+               f"엑셀 업로드 {file.filename or ''}", school.id)
     db.commit()
     report.update(committed=True, inserted=len(valid))
     return report

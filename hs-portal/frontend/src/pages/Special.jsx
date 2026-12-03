@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useSeo } from "../seo";
 import InquiryModal from "../components/InquiryModal";
+import { PageHelp } from "../guide/Guide";
+import { HELP } from "../guide/content";
 
 /** 특강 — 강의로 보는 것과, 사람이 직접 봐 주는 것.
  *
@@ -88,7 +90,7 @@ export default function Special() {
 
   return (
     <div className="wrap" style={{ padding: "34px 0 60px" }}>
-      <h1 style={{ fontSize: 26, margin: "0 0 4px" }}>온라인 직업계고 설명회</h1>
+      <h1 style={{ fontSize: 26, margin: "0 0 4px" }}>온라인 직업계고 설명회<PageHelp help={HELP.special} label="온라인 설명회 도움말" /></h1>
       <p style={{ color: "var(--steel)", fontSize: 14, marginTop: 0 }}>
         직업계고 진로·취업 이야기를 영상으로 만나보세요.
       </p>

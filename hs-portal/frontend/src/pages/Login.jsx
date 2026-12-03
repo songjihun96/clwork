@@ -25,6 +25,7 @@ export default function Login() {
       if (next.startsWith("/") && !next.startsWith("//")) navigate(next);
       else if (user.role === "admin") navigate("/admin");
       else if (user.role === "school") navigate("/my-school");
+      else if (user.role === "teacher") navigate("/my-school");
       else navigate("/");
     } catch (err) {
       setError(err.message);

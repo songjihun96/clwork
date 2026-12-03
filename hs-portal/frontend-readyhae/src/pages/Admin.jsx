@@ -10,6 +10,8 @@ import {
 import { PostList } from "./Student";
 import { QaCard } from "./Qna";
 import { DOW, dayLabel, evEnd, rangeLabel } from "./Plan";
+import { EmptyGuide, GuideHost } from "../guide/Guide";
+import { HELP, SVC, TEACHER_WELCOME } from "../guide/content";
 
 export function useSchoolCtx() {
   return useLoad(() => api.get("/school/context"), []);
@@ -49,13 +51,15 @@ function StudentDrawer({ id, onClose }) {
 
 // ── 시청 현황 ──
 export function AdminProgress() {
+  const { user } = useAuth();
   const ctx = useSchoolCtx();
   const [major, setMajor] = useState(null);
   const [open, setOpen] = useState(null);
   const st = useLoad(() => api.get("/school/progress", { major_id: major }), [major]);
   return (
     <>
-      <PageHead title="시청 현황" lead="합격생이 1~4차시를 어디까지 봤는지, 내용 요약과 느낀 점을 작성했는지 확인합니다.">
+      <GuideHost svc={SVC} uid={user.id} steps={TEACHER_WELCOME} enabled />
+      <PageHead title="시청 현황" lead="합격생이 1~4차시를 어디까지 봤는지, 내용 요약과 느낀 점을 작성했는지 확인합니다." help={HELP.progress}>
         <MajorFilter ctx={ctx} value={major} onChange={setMajor} id="pMajor" />
         <DocButton path="/school/work/docx" params={{ major_id: major, plan: 1 }} label="학생 기록 Word 내려받기" />
       </PageHead>
@@ -89,7 +93,9 @@ export function AdminProgress() {
                     );
                   })}</tbody>
                 </table></div>
-              ) : <Empty>아직 가입한 학생이 없어요. 회원 관리의 학교 코드를 학생들에게 보내 주세요.</Empty>}
+              ) : <EmptyGuide title={major ? "이 학과에 가입한 학생이 아직 없어요" : "아직 가입한 학생이 없어요"}
+                desc="회원 관리에서 학교 코드와 안내 문구를 복사해 학생들에게 보내 주세요. 학생이 가입하면 여기에 차시별 시청 상황이 보여요."
+                action={{ to: "/admin/members", label: "학교 코드 보러 가기" }} />}
             </section>
             {ctx.data?.waiting_questions ? (
               <section className="panel row" style={{ justifyContent: "space-between" }}>
@@ -142,7 +148,7 @@ export function AdminMembers() {
 
   return (
     <>
-      <PageHead title="회원 관리" lead="학교 코드를 신입생·재학생에게 보내면, 학생이 가입할 때 학과·학년을 골라 우리 학교 학생으로 등록됩니다." />
+      <PageHead title="회원 관리" lead="학교 코드를 신입생·재학생에게 보내면, 학생이 가입할 때 학과·학년을 골라 우리 학교 학생으로 등록됩니다." help={HELP.members} />
       <section className="panel">
         <div className="panel-head"><h2>학교 코드</h2><span className="small muted">학교마다 코드 하나예요. 학생이 가입 화면에서 코드를 넣고 학과·학년을 직접 골라요.</span></div>
         <Loading state={codes}>{(d) => {
@@ -221,7 +227,7 @@ export function AdminWork() {
   const st = useLoad(() => api.get("/school/work", { lesson, major_id: major }), [lesson, major]);
   return (
     <>
-      <PageHead title="내용 요약·느낀 점" lead="차시별로 학생이 쓴 내용 요약과 느끼고 깨달은 점 및 실천을 읽어 봅니다.">
+      <PageHead title="내용 요약·느낀 점" lead="차시별로 학생이 쓴 내용 요약과 느끼고 깨달은 점 및 실천을 읽어 봅니다." help={HELP.work}>
         <MajorFilter ctx={ctx} value={major} onChange={setMajor} id="wMajor" />
         <DocButton path="/school/work/docx" params={{ major_id: major }} label="1~4차시 일괄 내려받기" />
       </PageHead>

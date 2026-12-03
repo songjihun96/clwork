@@ -4,12 +4,12 @@
 이어지지 않는다. 코드에 딸려 오게 한 것이 실제로 도는지 확인한다.
 """
 import os,sys,json
-os.environ["DATABASE_URL"]="sqlite:////tmp/cc.db"; os.environ["SECRET_KEY"]="x"
+os.environ["DATABASE_URL"]="sqlite:///"+os.path.join(os.environ.get("TEMP","/tmp"),"cc.db")+""; os.environ["SECRET_KEY"]="x"
 
 # 앞선 검사의 자료가 남아 있으면 결과가 달라져,
 # 멀쩡한 코드가 실패한 것처럼 보인다. 먼저 지운다.
-if os.path.exists("/tmp/cc.db"):
-    os.remove("/tmp/cc.db")
+if os.path.exists(os.path.join(os.environ.get("TEMP","/tmp"),"cc.db")):
+    os.remove(os.path.join(os.environ.get("TEMP","/tmp"),"cc.db"))
 for k in ("TOSS_SECRET_KEY","TOSS_CLIENT_KEY"): os.environ.pop(k,None)
 sys.path.insert(0,".")
 from fastapi.testclient import TestClient
@@ -83,6 +83,21 @@ s2.apply_profile({"email":"s@t.kr","name":"홍길동","role":"student",
                   "grade":3,"class_name":"1반","department":"전기과"})
 db.commit(); db.refresh(s2)
 chk("UDJ 가 주면 따름", s2.grade==3 and s2.class_name=="1반", f"{s2.grade} {s2.class_name}")
+db.close()
+
+print("=== 4-1. 코드로 이어진 담당 선생님이 다음 로그인에 안 끊긴다(2026-11-29) ===")
+BASE={"email":"s@t.kr","name":"홍길동","role":"student","school_id":7,"school_name":"근명고","verified":False}
+db=SessionLocal(); s=db.query(User).filter(User.email=="s@t.kr").first()
+s.apply_profile(dict(BASE, teacher_udj_id=None)); db.commit(); db.refresh(s)
+chk("UDJ 담당 없음 → 코드 담당 유지", s.teacher_udj_id==10, str(s.teacher_udj_id))
+s.apply_profile(dict(BASE, verified=True, teacher_udj_id=13)); db.commit(); db.refresh(s)
+chk("UDJ 재학생 인증 담당이 있으면 그것", s.teacher_udj_id==13, str(s.teacher_udj_id))
+s.apply_profile(dict(BASE, teacher_udj_id=None)); db.commit(); db.refresh(s)
+chk("인증 해제 뒤 코드 담당이 아니면 풀림", s.teacher_udj_id is None, str(s.teacher_udj_id))
+s.teacher_udj_id=10; db.commit()
+db.query(SeatHolder).filter(SeatHolder.user_id==s.id).delete(); db.commit()
+s.apply_profile(dict(BASE, teacher_udj_id=None)); db.commit(); db.refresh(s)
+chk("좌석 회수하면 코드 담당도 풀림", s.teacher_udj_id is None, str(s.teacher_udj_id))
 db.close()
 
 print("=== 5. 학교 계정은 직접 적는다 ===")

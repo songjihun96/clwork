@@ -4,8 +4,9 @@ import { api } from "../api";
 import { useSeo } from "../seo";
 import { BarList, Donut, RankList, TrendChart, pct } from "../components/AdmissionCharts";
 import UniversityCard from "../components/UniversityCard";
+import { DIARY_URL } from "../guide/content";
 
-/** 학교 취업/진학 정보 공개 페이지 (플래티넘 학교가 공개한 경우만 열린다).
+/** 학교 취업/진학 정보 공개 페이지 (프리미엄 학교가 공개한 경우만 열린다).
  *  [진학 정보] [취업 정보] [주요 취업처] 세 갈래로 나눠 보여 준다.
  *  권한·공개 범위는 서버가 판단한다. 여기서는 받은 것만 그린다. */
 export default function SchoolAdmission() {
@@ -21,6 +22,7 @@ export default function SchoolAdmission() {
     university_type: sp.get("university_type") || "",
     region: sp.get("region") || "",
     department_category: sp.get("department_category") || "",
+    department: sp.get("department") || "",
   };
   const key = JSON.stringify(filters);
 
@@ -32,7 +34,7 @@ export default function SchoolAdmission() {
 
   const s = data?.summary;
   useSeo({
-    title: data ? `${data.school.name} 취업/진학 정보` : "학교 취업/진학 정보",
+    title: data ? `${data.school.name}${data.department ? ` ${data.department}` : ""} 취업/진학 정보` : "학교 취업/진학 정보",
     description: data && s
       ? `${data.school.name}(${data.school_type_label}) ${data.selected_years.join("·")}년 졸업생 ${s.total_graduates}명 기준 대학 진학률 ${pct(s.admission_rate)}, 4년제 ${pct(s.four_year_rate)}, 전문대 ${pct(s.junior_college_rate)}. 학교가 직접 입력한 진학 통계입니다.`
       : undefined,
@@ -67,7 +69,19 @@ export default function SchoolAdmission() {
         {backLink}
         <div className="empty" style={{ marginTop: 20 }}>
           <p>{error}</p>
-          {/로그인/.test(error) && <Link className="btn btn-signal btn-sm" to="/login">로그인</Link>}
+          {/* '우리 학교 학생만' 공개(admission.py STUDENTS)는 재학생 인증이 있어야 열린다.
+              인증은 그 학교 선생님이 기록해 '재학생 인증'에서 한다 — 받는 길을 알린다(첫 이용자 UX 2026-12). */}
+          {/이 학교 학생만/.test(error) && (
+            <p style={{ fontSize: 13.5, color: "var(--steel)", lineHeight: 1.7, maxWidth: 480, margin: "8px auto 0" }}>
+              이 학교 재학생이라면 <b>재학생 인증</b>을 받으면 볼 수 있어요. 인증은 우리 학교 선생님이
+              {" "}<a href={DIARY_URL} target="_blank" rel="noopener noreferrer">기록해</a>에서 해 줘요.
+              이 사이트와 같은 계정이니, 가입한 이름이나 이메일을 선생님께 알려 드리고 인증을 부탁해 보세요.
+            </p>
+          )}
+          {/로그인/.test(error) && (
+            <Link className="btn btn-signal btn-sm" style={{ marginTop: 10 }}
+              to={`/login?next=${encodeURIComponent(location.pathname + location.search)}`}>로그인</Link>
+          )}
         </div>
       </div>
     );
@@ -81,6 +95,26 @@ export default function SchoolAdmission() {
     ? `최근 ${data.selected_years.length}개년(${data.selected_years.join("·")}) 졸업생 기준`
     : data.selected_years.length ? `${data.selected_years[0]}년 졸업생 기준` : "";
   const filtered = data.filters.university_type || data.filters.region || data.filters.department_category;
+  const dept = data.department || "";
+  const basis = dept ? `${dept} 졸업생` : "학교 전체 졸업생";
+  // 학과를 바꾸면 연도·대학 필터는 그 학과에 없을 수 있어 비운다.
+  const pickDept = (d) => {
+    const next = new URLSearchParams();
+    if (d) next.set("department", d);
+    setSp(next, { replace: true, state: location.state });
+  };
+  const deptTabs = (data.departments || []).length > 0 && (
+    <nav className="adm-dept-tabs" aria-label="학과 선택">
+      {data.school_viewable && (
+        <button type="button" className={`btn btn-sm ${!dept ? "btn-primary" : "btn-ghost"}`}
+          aria-pressed={!dept} onClick={() => pickDept("")}>학교 전체</button>
+      )}
+      {data.departments.map((d) => (
+        <button type="button" key={d} className={`btn btn-sm ${dept === d ? "btn-primary" : "btn-ghost"}`}
+          aria-pressed={dept === d} onClick={() => pickDept(d)}>{d}</button>
+      ))}
+    </nav>
+  );
 
   return (
     <div className="wrap adm-page" style={{ padding: "24px 0 60px" }}>
@@ -89,15 +123,18 @@ export default function SchoolAdmission() {
       <header className="adm-head">
         <div>
           <span className="label">취업/진학 정보</span>
-          <h1>{data.school.name}</h1>
+          <h1>{data.school.name}{dept && <span className="adm-dept-name"> · {dept}</span>}</h1>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             <span className="badge badge-cat">{data.school_type_label}</span>
+            {dept && <span className="badge">학과별 정보</span>}
             <span className="badge">{data.school.region}</span>
             {data.visibility !== "PUBLIC" && <span className="badge">미리보기 · {labelOf(L.visibility, data.visibility)}</span>}
           </div>
         </div>
-        {yearLabel && <p className="adm-basis">{yearLabel}</p>}
+        {yearLabel && <p className="adm-basis">{dept ? `${dept} · ` : ""}{yearLabel}</p>}
       </header>
+
+      {deptTabs}
 
       <nav className="adm-jump" aria-label="바로 가기">
         <a href="#adm-admission">진학 정보</a>
@@ -145,7 +182,7 @@ export default function SchoolAdmission() {
           {filtered && (
             <p className="adm-note">
               필터는 대학·학과별 입력 자료(아래 차트와 순위)에만 적용됩니다.
-              위 요약은 학교 전체 졸업생 기준입니다. · 필터 결과 {data.record_total.toLocaleString()}명
+              위 요약은 {basis} 기준입니다. · 필터 결과 {data.record_total.toLocaleString()}명
             </p>
           )}
 
@@ -163,7 +200,8 @@ export default function SchoolAdmission() {
             </div>
           </div>
 
-          <UniversityCards schoolId={id} year={data.selected_year} />
+          {/* 대학 카드는 학교 전체 입력 자료로 만든다. 학과 화면에서는 위 순위로 대신한다. */}
+          {!dept && <UniversityCards schoolId={id} year={data.selected_year} />}
 
           {vocational && (
             <div className="panel">
@@ -176,7 +214,7 @@ export default function SchoolAdmission() {
 
           <div className="adm-grid">
             <Recent3 r={data.recent3} showEmployment={showEmployment} />
-            <Profile p={data.profile} />
+            <Profile p={data.profile} dept={dept} />
           </div>
         </>
       )}
@@ -208,7 +246,7 @@ export default function SchoolAdmission() {
           <ol className="adm-employers">
             {data.major_employers.map((name) => <li key={name}>{name}</li>)}
           </ol>
-          <p className="adm-note">졸업생이 취업한 주요 기업입니다. 학교가 직접 입력했습니다.</p>
+          <p className="adm-note">{dept ? `${dept} 졸업생` : "졸업생"}이 취업한 주요 기업입니다. 학교가 직접 입력했습니다.</p>
         </div>
       ) : (
         <div className="empty"><p>아직 입력된 주요 취업처가 없습니다.</p></div>
@@ -337,10 +375,10 @@ function Recent3({ r, showEmployment }) {
   );
 }
 
-function Profile({ p }) {
+function Profile({ p, dept }) {
   return (
     <div className="panel">
-      <h4 className="adm-chart-title">학교 진학 프로필</h4>
+      <h4 className="adm-chart-title">{dept ? `${dept} 진학 프로필` : "학교 진학 프로필"}</h4>
       <dl className="adm-kv">
         <div><dt>학교 유형</dt><dd>{p.school_type_label}</dd></div>
         {p.available ? (

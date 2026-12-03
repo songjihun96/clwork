@@ -11,7 +11,7 @@ export const ORG = {
   contactPhone: "070-7867-7970",
   contactEmail: "news@sinmoon.net",
   hostingProvider: "네이버클라우드 주식회사",
-  mailOrderNumber: "",
+  mailOrderNumber: "제2026-경기양주-3388호",
   // 2026-11-18 사용자 결정: 운영사(특성화고신문)가 개인정보 처리자, 우리동네소프트는 개발·운영 수탁사.
   // 보호책임자는 운영사 대표, 송지훈(우리동네소프트 대표)은 실무 담당자. (우리동네 직업계고·기록해는 아직 예전 표기)
   privacyOfficerName: "강승구(대표)",

@@ -93,6 +93,9 @@ with SessionLocal() as db:
     # (2) 1년 넘게 안 들어옴
     idle = db.get(Member, s_idle["user"]["id"])
     idle.last_login_at = datetime.utcnow() - timedelta(days=400)
+    # 2026-11-30부터 '마지막 이용'은 로그인·이용(last_seen_at)·가입 중 늦은 때다
+    idle.last_seen_at = None
+    idle.created_at = datetime.utcnow() - timedelta(days=401)
     db.commit()
     ids = {"school": m.id, "idle": idle.id, "gone": s_gone["user"]["id"], "keep": s_keep["user"]["id"]}
 

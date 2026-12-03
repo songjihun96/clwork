@@ -64,6 +64,10 @@ export default function Portfolio() {
           <div className="empty">
             <h3>아직 만든 포트폴리오가 없습니다</h3>
             <p>일지에 남긴 경험으로 첫 포트폴리오를 만들어보세요.</p>
+            {/* 위 [+ 포트폴리오 만들기]와 같은 창을 연다(첫 이용자 UX 2026-12) */}
+            <button className="btn btn-primary" style={{ marginTop: 12 }} onClick={() => setShowNew(true)}>
+              첫 포트폴리오 만들기
+            </button>
           </div>
         ) : (
           <div style={{ display: "grid", gap: 12,

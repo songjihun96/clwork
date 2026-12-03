@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import RecordsKept from "../components/RecordsKept";
+import { PageHelp } from "../guide/Guide";
+import { HELP } from "../guide/content";
 
 /** 내 기록 내려받기(2026-11-22 대표님 요청 — 결제하지 않으면 기록은 어떻게 되는지·받는 방법).
  *  이용권과 상관없이 본인 일지·하루 일기를 한 파일로, 자기소개서·면접 질문을 한 편씩 받는다. */
@@ -30,16 +32,34 @@ export default function MyRecords() {
     </button>
   );
 
+  const btnPrimary = (key, label, fn) => (
+    <button type="button" className="btn btn-primary" disabled={!!busy} onClick={() => run(key, fn)}>
+      {busy === key ? "만드는 중… (조금 걸려요)" : label}
+    </button>
+  );
+
   return (
     <div className="wrap page" style={{ maxWidth: 720 }}>
       <span className="label">내 기록</span>
-      <h1 style={{ margin: "6px 0 4px" }}>내 기록 내려받기</h1>
+      <h1 style={{ margin: "6px 0 4px" }}>내 기록 내려받기<PageHelp help={HELP.myRecords} /></h1>
       <p className="meta" style={{ marginTop: 0 }}>내가 쓴 기록을 PDF·Word 파일로 받아 보관할 수 있어요.</p>
       {error && <div className="notice notice-error">{error}</div>}
       <RecordsKept link={false} style={{ marginTop: 12 }} />
 
       {d && (
         <>
+          {/* 졸업 때 한꺼번에(2026-11-27, 업무처리 확인 11/11 요청 — 학교가 아니라 학생이 받는다) */}
+          {(total > 0 || d.cover_letters.length > 0) && (
+            <div className="panel" style={{ marginTop: 16, borderColor: "var(--signal, #f26522)" }}>
+              <h3 style={{ marginTop: 0 }}>모두 한꺼번에 받기</h3>
+              <p style={{ color: "var(--steel)", fontSize: 14, lineHeight: 1.7, margin: "0 0 12px" }}>
+                졸업하거나 기록해를 그만 쓰기 전에 받아 두세요. 일지(종류마다)·하루 일기·자기소개서·면접 질문을
+                PDF와 Word 파일로 만들어 <b>zip 파일 하나</b>로 받아요.
+              </p>
+              {btnPrimary("all", "모두 한꺼번에 받기 (zip)", () => api.downloadAllMyRecords("both"))}
+            </div>
+          )}
+
           <div className="panel" style={{ marginTop: 16 }}>
             <h3 style={{ marginTop: 0 }}>일지 · 하루 일기</h3>
             <p className="meta" style={{ margin: "0 0 10px" }}>

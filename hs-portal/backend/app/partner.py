@@ -515,9 +515,29 @@ def _acting_teacher(db: Session, school_id: int, teacher_udj_id) -> User:
     except (TypeError, ValueError):
         tid = 0
     t = db.get(User, tid) if tid else None
-    if not t or t.role != Role.teacher or t.school_id != school_id or not t.is_active:
-        raise HTTPException(status_code=403, detail="이 학교 선생님 계정만 재학생 인증을 처리할 수 있습니다.")
-    return t
+    if t and t.is_active and t.role == Role.teacher and t.school_id == school_id:
+        return t
+    # 준비해 선생님(2026-11-29 사용자 결정: 권한은 플랫폼마다 따라간다). 준비해에서 이메일로 넣은 선생님은
+    # 여기서는 학생 계정이라, 이 학교(UDJ 학교 ID)의 준비해 선생님·총괄인지 준비해에 직접 묻는다.
+    if t and t.is_active and t.role == Role.student and _readyhae_teacher_school(t.id) == school_id:
+        return t
+    raise HTTPException(status_code=403, detail="이 학교 선생님 계정만 재학생 인증을 처리할 수 있습니다.")
+
+
+def _readyhae_teacher_school(udj_user_id: int) -> Optional[int]:
+    """준비해에서 이 계정이 선생님(총괄 포함)인 학교의 UDJ 학교 ID. 아니거나 물어보지 못하면 None(막는다)."""
+    import requests
+
+    base = (os.getenv("READYHAE_API_BASE", "") or "http://127.0.0.1:8400").split("#", 1)[0].strip().rstrip("/")
+    try:
+        res = requests.get(f"{base}/api/internal/chief/{int(udj_user_id)}", timeout=3,
+                           headers={"X-Partner-Secret": partner_secret()})
+        data = res.json() if res.status_code == 200 else {}
+    except (requests.RequestException, ValueError):
+        return None
+    if isinstance(data, dict) and data.get("teacher") and data.get("udj_school_id"):
+        return int(data["udj_school_id"])
+    return None
 
 
 def _verified_elsewhere(db: Session, user_id: int, school_id: int) -> bool:
@@ -557,7 +577,7 @@ def partner_search_students(
     school_id: int, q: str, teacher_udj_id: int, db: Session = Depends(get_db)
 ):
     """재학생으로 등록할 학생을 아이디(이메일)·이름·연락처로 찾는다."""
-    _acting_teacher(db, school_id, teacher_udj_id)
+    me = _acting_teacher(db, school_id, teacher_udj_id)
     term = (q or "").strip()
     if len(term) < 2:
         raise HTTPException(status_code=400, detail="2글자 이상 입력해주세요.")
@@ -580,7 +600,8 @@ def partner_search_students(
     out = []
     for u in rows:
         # 다른 학교 재학생의 이름·연락처가 이 학교 선생님에게 보이면 안 된다.
-        if _verified_elsewhere(db, u.id, school_id):
+        # 준비해 선생님은 여기서 학생 계정이라 본인도 검색된다 — 빼 준다.
+        if u.id == me.id or _verified_elsewhere(db, u.id, school_id):
             continue
         v = (
             db.query(SchoolVerification)
@@ -623,6 +644,8 @@ def partner_register_student(school_id: int, payload: dict, db: Session = Depend
     student = db.get(User, payload.get("user_id"))
     if not student or student.role != Role.student or not student.is_active:
         raise HTTPException(status_code=404, detail="학생 계정을 찾을 수 없습니다.")
+    if student.id == t.id:
+        raise HTTPException(status_code=400, detail="본인 계정은 재학생으로 등록할 수 없습니다.")
     if student.school_id not in (None, school_id) or _verified_elsewhere(db, student.id, school_id):
         raise HTTPException(status_code=400, detail="다른 학교 재학생으로 인증된 계정입니다.")
     class_name = str(payload.get("class_name") or t.class_name or "").strip()[:40]
@@ -654,6 +677,8 @@ def partner_approve_verification(
     v = db.get(SchoolVerification, verification_id)
     if not v or v.school_id != school_id:
         raise HTTPException(status_code=404, detail="인증 신청을 찾을 수 없습니다.")
+    if v.user_id == t.id:
+        raise HTTPException(status_code=400, detail="본인 신청은 승인할 수 없습니다.")
     if _verified_elsewhere(db, v.user_id, school_id):
         raise HTTPException(status_code=400, detail="다른 학교 재학생으로 인증된 계정입니다.")
     v.status = "approved"

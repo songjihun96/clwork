@@ -1,9 +1,10 @@
-// 입학전 공부하기: 학과별 탭 — 영어단어, 기초수학, 전공용어, 자격증, 전공관련직업
+// 입학전 공부하기: 학과별 탭 — (학교추천 준비학습), 영어단어, 기초수학, 전공용어, 자격증, 전공관련직업
 import { useMemo, useRef, useState } from "react";
 import { api, LINKS } from "../api";
 import { useAuth } from "../App";
 import { hasMath, MATH_TOTAL, mathSet, sameAnswer } from "../math";
 import { Bar, Chip, Empty, Icon, Loading, PageHead, Seg, Tabs, useLoad, useToast } from "../ui";
+import { HELP } from "../guide/content";
 import { NeedLicense } from "./Connect";
 
 const PER = 100;
@@ -238,17 +239,184 @@ function Jobs({ c }) {
   );
 }
 
+// 학교추천 준비학습: 학교가 신입생 안내 책자에 실은 준비 학습(2026-12-03, 지금은 경북공고만).
+// 서버가 그 학교 학생에게만 school_prep 을 보내고, 다른 학교는 이 탭이 없다.
+const PREP_TABS = [["reading", "독서"], ["korean", "국어"], ["english", "영어"], ["math", "수학"]];
+const MARK = "①②③④";
+
+function PrepReading({ r }) {
+  const cats = [...new Set(r.books.map((b) => b[1]))];
+  const [cat, setCat] = useState("");
+  const list = cat ? r.books.filter((b) => b[1] === cat) : r.books;
+  return (
+    <div className="list" style={{ gap: 18 }}>
+      <div className="explain" style={{ marginTop: 0 }}><b>과제</b> {r.task}</div>
+      <section>
+        <h3 style={{ margin: "0 0 8px" }}>독서의 중요성</h3>
+        {r.why.map((p, i) => <p key={i} style={{ margin: "0 0 8px", lineHeight: 1.7 }}>{p}</p>)}
+      </section>
+      <section>
+        <h3 style={{ margin: "0 0 8px" }}>독서의 방법(SQ3R)</h3>
+        <ol style={{ margin: 0, paddingLeft: 22, lineHeight: 1.7 }}>
+          {r.sq3r.map(([t, d]) => <li key={t}><b>{t}</b> — {d}</li>)}
+        </ol>
+      </section>
+      <section>
+        <h3 style={{ margin: "0 0 8px" }}>독서 내용 정리법</h3>
+        <p style={{ margin: "0 0 6px", lineHeight: 1.7 }}>{r.notes_intro}</p>
+        <ul style={{ margin: 0, paddingLeft: 22, lineHeight: 1.7 }}>{r.notes.map((x) => <li key={x}>{x}</li>)}</ul>
+      </section>
+      <section>
+        <div className="row" style={{ justifyContent: "space-between", marginBottom: 6 }}>
+          <h3 style={{ margin: 0 }}>권장 도서 목록 {r.books.length}</h3>
+          <span className="small muted">{list.length}권</span>
+        </div>
+        <div className="pager" role="group" aria-label="도서 분야">
+          <button type="button" aria-pressed={!cat} onClick={() => setCat("")}>전체</button>
+          {cats.map((x) => <button key={x} type="button" aria-pressed={cat === x} onClick={() => setCat(x)}>{x}</button>)}
+        </div>
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th className="num">번호</th><th>분야</th><th>책 이름</th><th>글쓴이</th><th>펴낸 곳</th></tr></thead>
+            <tbody>{list.map((b) => (
+              <tr key={b[0]}><td className="num">{b[0]}</td><td style={{ whiteSpace: "nowrap" }}>{b[1]}</td><td><b>{b[2]}</b></td><td>{b[3]}</td><td>{b[4]}</td></tr>
+            ))}</tbody>
+          </table>
+        </div>
+      </section>
+      <section>
+        <h3 style={{ margin: "0 0 8px" }}>나의 책읽기 계획</h3>
+        <p style={{ margin: 0, lineHeight: 1.7 }}>{r.plan}</p>
+      </section>
+      <section>
+        <h3 style={{ margin: "0 0 8px" }}>독후감 쓰기</h3>
+        <p style={{ margin: "0 0 6px", lineHeight: 1.7 }}><b>작성 요령</b> {r.report_tip}</p>
+        <ul style={{ margin: 0, paddingLeft: 22, lineHeight: 1.7 }}>{r.report_items.map((x) => <li key={x}>{x}</li>)}</ul>
+      </section>
+    </div>
+  );
+}
+
+function PrepKorean({ k }) {
+  return (
+    <div className="list" style={{ gap: 14 }}>
+      <div className="explain" style={{ marginTop: 0 }}><b>신입생 과제물(국어)</b><br />{k.form}</div>
+      <section>
+        <h3 style={{ margin: "0 0 8px" }}>제목: {k.title}</h3>
+        <ol style={{ margin: 0, paddingLeft: 22, lineHeight: 1.8 }}>{k.rules.map((x) => <li key={x}>{x}</li>)}</ol>
+      </section>
+      <p className="small muted" style={{ margin: 0 }}>종이에 써서 입학 후 국어 선생님께 내요. 미리 개요를 잡아 두면 쓰기 쉬워요.</p>
+    </div>
+  );
+}
+
+function PrepEnglish({ e }) {
+  const [part, setPart] = useState(0);
+  const [hide, setHide] = useState(false);
+  const p = e.parts[part];
+  return (
+    <>
+      <div className="row" style={{ justifyContent: "space-between", marginBottom: 6, gap: 10 }}>
+        <Seg label="영어 문장 범위" value={part} onChange={setPart} items={e.parts.map((x, i) => [i, x.name])} />
+        <label className="row small" htmlFor="prepHide"><input type="checkbox" id="prepHide" checked={hide} onChange={(ev) => setHide(ev.target.checked)} style={{ width: "auto" }} /> 뜻 가리고 외우기</label>
+      </div>
+      <p className="small muted" style={{ margin: "6px 0 10px" }}>{e.title} · {e.note}</p>
+      {p.groups.map((g) => (
+        <section key={part + g.name} style={{ marginBottom: 14 }}>
+          <h3 style={{ margin: "0 0 6px" }}>{g.name}</h3>
+          <WordTable items={g.items.map((x) => [x[1], x[2]])} from={g.items[0][0]} words hide={hide} />
+        </section>
+      ))}
+    </>
+  );
+}
+
+function PrepMath({ m }) {
+  const [pick, setPick] = useState({});
+  const [open, setOpen] = useState({});
+  const done = Object.keys(pick).length;
+  const right = m.items.filter((q, i) => pick[i] === q.a).length;
+  const box = (lines) => (lines ? <div className="explain" style={{ marginTop: 8 }}>{lines.join("\n")}</div> : null);
+  return (
+    <>
+      <div className="row" style={{ justifyContent: "space-between", marginBottom: 6 }}>
+        <span className="small muted">{m.title} · 푼 문제 {done}개 · 맞힌 문제 {right}개</span>
+        {done ? <button className="btn sm ghost" type="button" onClick={() => { setPick({}); setOpen({}); }}>처음부터 다시 풀기</button> : null}
+      </div>
+      <p className="small muted" style={{ margin: "0 0 12px" }}>{m.note}</p>
+      <div className="list">
+        {m.items.map((q, i) => {
+          const sel = pick[i];
+          const answered = sel !== undefined;
+          return (
+            <div className="mathq" key={i}>
+              <span className="q-n">{i + 1}번</span>
+              <div>
+                <div style={{ whiteSpace: "pre-line", lineHeight: 1.7 }}>{q.q}</div>
+                {box(q.box)}
+                {q.t ? (
+                  <div className="table-wrap" style={{ marginTop: 8 }}>
+                    {q.t.caption ? <div className="small muted" style={{ marginBottom: 4 }}>{q.t.caption}</div> : null}
+                    <table>
+                      <thead><tr>{q.t.head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
+                      <tbody>{q.t.rows.map((r) => <tr key={r[0]}>{r.map((x, j) => <td key={j}>{x}</td>)}</tr>)}</tbody>
+                    </table>
+                  </div>
+                ) : null}
+                {box(q.box2)}
+                <div className="ans" role="group" aria-label={`${i + 1}번 보기`}>
+                  {q.c.map((x, j) => (
+                    <button key={j} type="button" className="btn sm" aria-pressed={sel === j} aria-disabled={answered}
+                      style={!answered ? undefined : j === q.a ? { borderColor: "var(--good)", color: "var(--good)", fontWeight: 700 }
+                        : j === sel ? { borderColor: "var(--bad)", color: "var(--bad)" } : { opacity: 0.45 }}
+                      onClick={answered ? undefined : () => setPick({ ...pick, [i]: j })}>{MARK[j]} {x}</button>
+                  ))}
+                </div>
+                {answered ? (
+                  <div className="ans">
+                    <span className={"result " + (sel === q.a ? "ok" : "no")}>{sel === q.a ? "정답이에요" : `틀렸어요. 정답은 ${MARK[q.a]} ${q.c[q.a]}`}</span>
+                    <button className="btn sm ghost" type="button" onClick={() => setOpen({ ...open, [i]: !open[i] })}>{open[i] ? "풀이 닫기" : "풀이 보기"}</button>
+                  </div>
+                ) : null}
+                {answered && open[i] ? <div className="explain"><b>풀이</b><br />{q.e}</div> : null}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+function SchoolPrep({ p }) {
+  const [sub, setSub] = useState("reading");
+  return (
+    <>
+      <p className="preview-note" style={{ margin: "0 0 12px" }}>{p.school}에서 신입생에게 추천한 입학 전 준비 학습이에요. ({p.source})</p>
+      <Seg label="준비 학습 과목" value={sub} onChange={setSub} items={PREP_TABS} />
+      <div style={{ marginTop: 14 }}>
+        {sub === "reading" ? <PrepReading r={p.reading} />
+          : sub === "korean" ? <PrepKorean k={p.korean} />
+            : sub === "english" ? <PrepEnglish e={p.english} /> : <PrepMath m={p.math} />}
+      </div>
+    </>
+  );
+}
+
 export default function Study() {
   const { user } = useAuth();
   const [major, setMajor] = useState(null);
   const [ckeyPick, setCkeyPick] = useState(null);
-  const [tab, setTab] = useState("words");
+  const [tabPick, setTab] = useState(null);
   const st = useLoad(() => api.get("/study", { major_id: major, content_key: ckeyPick }), [major, ckeyPick]);
   return (
     <>
-      <PageHead title="입학전 공부하기" lead="합격한 학과를 눌러 입학 전에 알아 두면 좋은 영어단어, 기초수학, 전공용어를 공부하고 관련 자격증과 직업을 확인하세요." />
+      <PageHead title="입학전 공부하기" lead="합격한 학과를 눌러 입학 전에 알아 두면 좋은 영어단어, 기초수학, 전공용어를 공부하고 관련 자격증과 직업을 확인하세요." help={HELP.study} />
       <Loading state={st}>{(d) => {
         const c = d.content;
+        const prep = d.school_prep;
+        // 학교추천 준비학습이 있으면 맨 왼쪽에 두고 처음에 연다(2026-12-03 강승구 "왼쪽으로")
+        const tab = tabPick || (prep ? "prep" : "words");
         const name = d.majors.find((m) => m.id === d.major_id)?.name || (c ? `${c.name} 계열` : "");
         const count = (lv) => lv.reduce((a, x) => a + x.length, 0);
         return (
@@ -275,18 +443,24 @@ export default function Study() {
               ))}
             </div>
             {!c ? (
-              <section className="panel"><h2>{name}</h2><Empty>이 학과의 영어단어, 기초수학, 전공용어, 자격증 콘텐츠는 준비 중이에요. 준비되면 여기에서 바로 공부할 수 있어요.</Empty></section>
+              <>
+                <section className="panel"><h2>{name}</h2><Empty>이 학과의 영어단어, 기초수학, 전공용어, 자격증 콘텐츠는 준비 중이에요. 준비되면 여기에서 바로 공부할 수 있어요.</Empty></section>
+                {prep ? <section className="panel"><div className="panel-head"><h2>{prep.title}</h2></div><SchoolPrep p={prep} /></section> : null}
+              </>
             ) : (
               <section className="panel">
                 <div className="panel-head"><h2>{name}</h2><span className="small muted">
                   {c.key ? `${c.name} 계열 콘텐츠` : "자격증·직업"}{c.school_edited ? " · 자격증·직업은 우리 학교 선생님이 정리했어요" : ""}</span></div>
                 {/* 계열을 아직 안 정한 학과는 학교가 적은 자격증·직업만 있다(2026-11-22) */}
-                <Tabs value={c.key || tab === "jobs" ? tab : "certs"} onChange={setTab} items={[
-                  ...(c.key ? [["words", lockMark(c, "words", `영어단어 ${count(c.words)}`)], ["math", lockMark(c, "math", `기초수학 ${MATH_TOTAL}`)],
+                <Tabs value={c.key || tab === "jobs" || tab === "prep" ? tab : "certs"} onChange={setTab} items={[
+                  ...(prep ? [["prep", prep.title]] : []),
+                  ...(c.key ? [["words", lockMark(c, "words", `영어단어 ${count(c.words)}`)]] : []),
+                  ...(c.key ? [["math", lockMark(c, "math", `기초수학 ${MATH_TOTAL}`)],
                     ["terms", lockMark(c, "terms", `전공용어 ${count(c.terms)}`)]] : []),
                   ["certs", lockMark(c, "certs", `자격증 ${Object.values(c.certs).reduce((a, x) => a + x.length, 0)}`)], ["jobs", lockMark(c, "jobs", "전공관련직업")],
                 ]} />
-                {!c.key && tab !== "jobs" ? ((c.locked || []).includes("study_certs") ? <NeedLicense what="자격증" /> : <Certs c={c} />)
+                {tab === "prep" && prep ? <SchoolPrep p={prep} />
+                  : !c.key && tab !== "jobs" ? ((c.locked || []).includes("study_certs") ? <NeedLicense what="자격증" /> : <Certs c={c} />)
                   : (c.locked || []).includes(TAB_FEATURE[tab]) ? <NeedLicense what={TAB_NAME[tab]} />
                   : tab === "words" ? <WordLevels key={c.key + "w"} levels={c.words} kind="words" />
                   : tab === "terms" ? <WordLevels key={c.key + "t"} levels={c.terms} kind="terms" />

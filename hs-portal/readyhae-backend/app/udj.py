@@ -97,6 +97,30 @@ def fetch_profile(udj_user_id: int) -> Optional[dict]:
         return None
 
 
+def ensure_teacher(udj_school_id: Optional[int], udj_user_id: int) -> str:
+    """준비해 선생님·총괄을 우리동네 직업계고에서도 그 학교 선생님으로 만든다(2026-12-03, 경북공업고 총괄이
+    우리동네 직업계고에 '학생'으로 로그인되던 문제). 준비해 등록은 막지 않으려고 실패해도 이유만 돌려준다.
+    돌려주는 값: "ok"(새로 줌) · "already"(이미 그 학교 선생님) · "skip:이유"
+    - 이미 학생이 아닌 계정(다른 학교 선생님·학교 계정·관리자)과 재학생 인증을 받은 학생은 건드리지 않는다.
+    - 플랜에 선생님 계정이 없는 학교면 UDJ 가 거절한다(그대로 skip)."""
+    if not udj_school_id or not partner_secret():
+        return "skip:연동 안 됨"
+    prof = fetch_profile(udj_user_id)
+    if prof is None:
+        return "skip:계정 조회 실패"
+    if prof.get("role") == "teacher" and prof.get("school_id") == udj_school_id:
+        return "already"
+    if prof.get("role") != "student":
+        return f"skip:{prof.get('role')} 계정"
+    if prof.get("verified"):
+        return "skip:재학생 인증 학생"
+    try:
+        _call("POST", f"/schools/{udj_school_id}/teachers/grant", json={"user_id": udj_user_id, "class_name": ""})
+    except HTTPException as e:
+        return f"skip:{e.detail}"
+    return "ok"
+
+
 def create_user(payload: dict) -> dict:
     return _call("POST", "/users", json=payload)
 

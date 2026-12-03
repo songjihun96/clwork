@@ -17,6 +17,7 @@ import sys
 import tempfile
 
 DB = os.path.join(tempfile.gettempdir(), "udj_universities_test.db")
+os.environ["UDJ_FREE_ALL_UNTIL"] = "off"   # 플랜별 동작 시험(2027-12-31까지 모두 무료는 preview.py (18)에서 따로)
 os.environ["DATABASE_URL"] = "sqlite:///" + DB.replace("\\", "/")
 os.environ["SECRET_KEY"] = "x"
 os.environ.setdefault("PARTNER_SECRET", "test-partner-secret")
@@ -58,7 +59,7 @@ def mk_school(name, plan):
     return s
 
 
-P, R = mk_school("가상플래티넘고", Plan.platinum), mk_school("가상다른고", Plan.platinum)
+P, R = mk_school("가상프리미엄고", Plan.premium), mk_school("가상다른고", Plan.premium)
 
 
 def mk_user(email, role, school_id=None):

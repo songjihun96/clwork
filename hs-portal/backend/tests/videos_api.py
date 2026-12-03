@@ -13,6 +13,7 @@ BackgroundTasks 는 TestClient 가 응답을 돌려주기 전에 동기로 실�
 import os
 import sys
 
+os.environ["UDJ_FREE_ALL_UNTIL"] = "off"   # 플랜별 동작 시험(2027-12-31까지 모두 무료는 preview.py (18)에서 따로)
 os.environ["DATABASE_URL"] = "sqlite:////tmp/videos_api.db"
 os.environ["SECRET_KEY"] = "x"
 os.environ["PARTNER_SECRET"] = "test-partner-secret"

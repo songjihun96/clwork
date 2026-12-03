@@ -48,7 +48,9 @@ export default function Sales() {
   return (
     <>
       <Top title="영업" sub={o.updated_at ? `UDJ·기록해·준비해 학교 단위 · ${ago(o.updated_at)} 집계` : 'UDJ·기록해·준비해 학교 단위'}
-        right={<a className="btn sm" href="/api/sales/export.csv" download>CSV</a>} />
+        right={<div className="btns" style={{ flexWrap: 'nowrap' }}>
+          <Link className="btn sm" to="/sales/docs">견적서·영수증</Link>
+          <a className="btn sm" href="/api/sales/export.csv" download>CSV</a></div>} />
       <div className="page">
         <SourceProblems sources={o.sources} />
         {empty && <div className="notice small">아직 영업 지표를 받지 못했습니다. 수집기가 10분 안에 보냅니다.</div>}

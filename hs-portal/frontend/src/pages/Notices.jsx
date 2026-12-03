@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { useSeo } from "../seo";
+import { EmptyGuide } from "../guide/Guide";
 
 /** 공지사항 — 목록(/notices)과 상세(/notices/:id).
  *  중요 공지가 위에, 그다음 최신순(서버가 정렬한다). 유형으로 거를 수 있다.
@@ -53,7 +54,12 @@ function NoticeList() {
       {!data ? (
         <div className="empty" style={{ marginTop: 20 }}><p>불러오는 중…</p></div>
       ) : data.items.length === 0 ? (
-        <div className="empty" style={{ marginTop: 20 }}><p>등록된 공지가 없습니다.</p></div>
+        // 다음에 누를 곳을 같이 준다(첫 이용자 UX 2026-12)
+        <div style={{ marginTop: 20 }}>
+          <EmptyGuide title={category ? "이 유형의 공지가 없어요" : "등록된 공지가 없어요"}
+            action={category ? { label: "전체 공지 보기", onClick: () => pick("") } : { to: "/search", label: "학교 검색" }}
+            secondary={category ? undefined : { to: "/events", label: "학교 일정" }} />
+        </div>
       ) : (
         <ul className="nt-list">
           {data.items.map((n) => (

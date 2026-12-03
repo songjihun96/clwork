@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import MyClassBar from "../components/MyClassBar";
+import { PageHelp } from "../guide/Guide";
+import { HELP, KINDS } from "../guide/content";
 
 const KIND_LABEL = { lesson: "수업일지", diary: "학교생활일지", activity: "외부활동/학습일지" };
 // 주소의 ?type= 값. 새로고침해도 고른 탭이 남는다.
@@ -17,6 +19,14 @@ export default function Journals() {
   const type = TYPE_KEYS.includes(search.get("type")) ? search.get("type") : "all";
   const [subject, setSubject] = useState("all");
   const [ncsKey, setNcsKey] = useState("");   // NCS 능력별로 좁혀 보기(2026-10-31)
+  // 다른 화면의 [일지 쓰기]가 ?new=1 로 오면 '무엇을 쓸까요?' 창을 바로 연다(첫 이용자 UX 2026-12)
+  useEffect(() => {
+    if (search.get("new") !== "1") return;
+    setPicking(true);
+    const next = new URLSearchParams(search);
+    next.delete("new");
+    setSearch(next, { replace: true });
+  }, [search, setSearch]);
 
   // 탭마다 서버에서 그 종류만 받아 온다(예전 글도 저장된 종류로 정확히 갈린다).
   useEffect(() => {
@@ -59,13 +69,14 @@ export default function Journals() {
       <div className="row" style={{ marginBottom: 6 }}>
         <div>
           <span className="label">내 기록</span>
-          <h1 style={{ marginTop: 4 }}>학교생활 · 수업 · 외부활동/학습 일지</h1>
+          <h1 style={{ marginTop: 4 }}>학교생활 · 수업 · 외부활동/학습 일지<PageHelp help={HELP.journals} /></h1>
         </div>
         <div className="spacer" />
         <button className="btn btn-primary" onClick={() => setPicking(true)}>새로 쓰기</button>
       </div>
       <p style={{ color: "var(--steel)", fontSize: 14, marginTop: 0 }}>
-        오늘 있었던 일, 수업에서 배운 것, 개인이 따로 했던 학습이나 학교 밖에서 했던 학습을 편하게 남겨보세요.
+        {/* 일지 3종 설명은 guide/content.js KINDS 한 곳의 문장과 뜻을 맞춘다(첫 이용자 UX 2026-12) */}
+        수업에서 막힌 것과 푼 과정, 학교에서 기억에 남은 일, 개인이 따로 한 공부나 학교 밖 활동을 편하게 남겨보세요.
       </p>
 
       <MyClassBar />
@@ -169,20 +180,21 @@ function KindPicker({ onPick, onClose }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const CHOICES = [
-    ["diary", "학교생활일지", "오늘 학교에서 있었던 일, 활동, 느낀 점을 남깁니다."],
-    ["lesson", "수업일지", "수업에서 어려웠던 것과 그것을 어떻게 풀었는지 남깁니다."],
-    ["activity", "외부활동/학습일지", "개인이 따로 했던 학습이나 학교 밖에서 했던 학습(대회·봉사·캠프·체험 활동 등)을 남깁니다."],
-  ];
+  // 설명은 guide/content.js KINDS 한 곳에서(첫 이용자 UX 2026-12). 순서는 서버 KIND_ORDER(학교생활·수업·외부활동)
+  const CHOICES = ["diary", "lesson", "activity"].map((k) => {
+    const x = KINDS.find((i) => i.kind === k);
+    return [k, x.label, x.desc];
+  });
 
   return (
     <div role="dialog" aria-modal="true" aria-label="무엇을 쓸까요"
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
       style={{
         position: "fixed", inset: 0, zIndex: 3000, background: "rgba(0,0,0,.5)",
-        display: "grid", placeItems: "center", padding: 16, overflowY: "auto",
+        // 가운데 정렬이면 휴대폰에서 창이 길 때 위(닫기)가 잘린다 → margin:auto 로 '짧으면 가운데, 길면 위부터'
+        display: "flex", padding: 16, overflowY: "auto", overscrollBehavior: "contain",
       }}>
-      <div className="panel" style={{ width: "100%", maxWidth: 420, margin: 0 }}>
+      <div className="panel" style={{ width: "100%", maxWidth: 420, margin: "auto" }}>
         <div className="row" style={{ marginBottom: 4 }}>
           <h3 style={{ margin: 0 }}>무엇을 쓸까요?</h3>
           <div className="spacer" />
@@ -202,6 +214,10 @@ function KindPicker({ onPick, onClose }) {
             </button>
           ))}
         </div>
+        {/* 첫 이용자 UX 2026-12: 쓰기 전에 꼭 알 것 두 가지 */}
+        <p className="meta" style={{ margin: "12px 0 0", lineHeight: 1.7 }}>
+          꼭 적어야 하는 칸은 제목 하나예요. 저장 전에 아래쪽 &lsquo;자기소개서 항목 카테고리&rsquo;를 고르면 그 일지가 자기소개서 재료가 돼요.
+        </p>
       </div>
     </div>
   );

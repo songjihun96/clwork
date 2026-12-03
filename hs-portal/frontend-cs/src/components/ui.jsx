@@ -118,7 +118,6 @@ export const PLAN_LABEL = {
   free: "무료",
   basic: "베이직",
   premium: "프리미엄",
-  platinum: "플래티넘",
 };
 
 export const ROLE_LABEL = {

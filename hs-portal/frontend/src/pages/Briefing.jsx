@@ -450,10 +450,8 @@ function Modal({ children, onClose }) {
   }, [onClose]);
 
   return (
-    <div onClick={onClose} style={{
-      position: "fixed", inset: 0, zIndex: 90, background: "rgba(0,0,0,.55)",
-      display: "grid", placeItems: "center", padding: 16, overflowY: "auto",
-    }}>
+    // 짧으면 가운데, 길면 위에서부터(.ui-modal-backdrop — 휴대폰에서 위가 잘리지 않게)
+    <div onClick={onClose} className="ui-modal-backdrop" style={{ zIndex: 90 }}>
       <div onClick={(e) => e.stopPropagation()} style={{
         background: "var(--surface)", borderRadius: "var(--radius)",
         padding: "22px 22px 20px", width: "100%", maxWidth: 460,

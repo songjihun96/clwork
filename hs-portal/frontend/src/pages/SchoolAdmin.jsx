@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
-import {
-  Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis,
-} from "recharts";
 import { api, PLAN_LABEL } from "../api";
 import { ddayClass, ddayText } from "../dday";
 import AdmissionManager from "../components/AdmissionManager";
+import PlanCompare from "../components/PlanCompare";
 import MiddleSchoolHome from "../components/MiddleSchoolHome";
 import NoticeSettings from "../components/NoticeSettings";
+import PreviewAdmin from "../components/preview/PreviewAdmin";
+import TeacherAccountsTab from "../components/TeacherAccountsTab";
 import { useAuth } from "../auth";
 import { errMsg, okMsg } from "../toast";
 
@@ -447,46 +447,6 @@ function ProfileTab({ profile, reload }) {
   );
 }
 
-function StatsTab({ stats }) {
-  const data = stats.daily_views.map((d) => ({ day: d.day.slice(5), 조회수: d.count }));
-  return (
-    <div style={{ display: "grid", gap: 16 }}>
-      <div className="stat-grid">
-        <div className="stat">
-          <span className="label">누적 조회수</span>
-          <div className="stat-value">{stats.view_count.toLocaleString()}</div>
-        </div>
-        <div className="stat">
-          <span className="label">즐겨찾기</span>
-          <div className="stat-value">{stats.favorite_count.toLocaleString()}<small> 명</small></div>
-        </div>
-        <div className="stat">
-          <span className="label">같은 지역·계열 내 노출 순서</span>
-          <div className="stat-value">{stats.search_rank_hint}<small> 번째</small></div>
-        </div>
-      </div>
-
-      <div className="panel">
-        <h3>최근 14일 조회수</h3>
-        <div style={{ height: 240 }}>
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={data} margin={{ top: 5, right: 5, bottom: 5, left: -20 }}>
-              <CartesianGrid strokeDasharray="2 4" stroke="#dbe1e6" vertical={false} />
-              <XAxis dataKey="day" tick={{ fontSize: 11, fill: "#8a99a6" }} tickLine={false} axisLine={{ stroke: "#dbe1e6" }} />
-              <YAxis tick={{ fontSize: 11, fill: "#8a99a6" }} tickLine={false} axisLine={false} allowDecimals={false} />
-              <Tooltip
-                contentStyle={{ border: "1px solid #dbe1e6", borderRadius: 4, fontSize: 13 }}
-                cursor={{ fill: "rgba(255,197,61,0.12)" }}
-              />
-              <Bar dataKey="조회수" fill="#ff7a59" radius={[2, 2, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 const EVENT_KIND_LABEL = { briefing: "학교 설명회", admission: "참가 행사" };
 
 // 한 번에 일정 하나씩만 등록한다. 예전에는 날짜를 여러 개 얹어 한꺼번에
@@ -657,7 +617,7 @@ function EventsTab({ plan, events, reload }) {
   );
 }
 
-function PlanTab({ profile, plans, orders, reload, initialPlan }) {
+function PlanTab({ profile, plans, orders, reload, initialPlan, catalog }) {
   const myPerks = profile.my_perks || [];
   const baseFeatures = profile.base_features || [];
   const [selected, setSelected] = useState(initialPlan || "premium");
@@ -751,34 +711,10 @@ function PlanTab({ profile, plans, orders, reload, initialPlan }) {
         )}
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px,1fr))", gap: 10 }}>
-        {plans.map((p) => (
-          <button
-            key={p.plan}
-            onClick={() => p.plan !== "free" && setSelected(p.plan)}
-            disabled={p.plan === "free"}
-            className="panel"
-            style={{
-              textAlign: "left", cursor: p.plan === "free" ? "default" : "pointer",
-              borderColor: selected === p.plan ? "var(--signal)" : "var(--line)",
-              borderWidth: selected === p.plan ? 2 : 1,
-              opacity: p.plan === "free" ? 0.6 : 1,
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8 }}>
-              <h3 style={{ border: "none", padding: 0, margin: 0, fontSize: 15 }}>{p.label}</h3>
-              {profile.plan === p.plan && <span className="badge badge-dorm">이용 중</span>}
-            </div>
-            <div style={{ fontFamily: "var(--font-display)", fontSize: 20, marginBottom: 10 }}>
-              {p.price_per_month === 0 ? "무료" : `${p.price_per_month.toLocaleString()}원`}
-              <span style={{ fontSize: 12, color: "var(--steel)" }}>{p.price_per_month > 0 && " / 월"}</span>
-            </div>
-            <ul style={{ margin: 0, paddingLeft: 16, fontSize: 12.5, color: "var(--steel)", lineHeight: 1.8 }}>
-              {p.perks.map((perk) => <li key={perk}>{perk}</li>)}
-            </ul>
-          </button>
-        ))}
-      </div>
+      {/* 세 플랜을 나란히 놓고, 기능마다 '설명'을 누르면 화면에 어떻게 보이는지 그림으로 보여 준다
+          (2026-11-29 강승구 선생님 요청: 글로만 적혀 있으면 차이를 알기 어렵다). */}
+      <PlanCompare plans={plans} catalog={catalog} currentPlan={profile.plan}
+        selected={selected} onSelect={setSelected} />
 
       <div className="panel">
         <h3>플랜 신청</h3>
@@ -1073,65 +1009,95 @@ export default function SchoolAdmin() {
 }
 
 function HighSchoolAdmin() {
-  const [tab, setTab] = useState("stats");
-  // 진학정보 안내에서 'Platinum 시작하기'를 누르면 플랜 신청에 플래티넘을 골라 둔다.
+  // 선생님(2026-11-30)도 이 화면을 쓴다. 노출 플랜(결제·견적·입금 계좌)은 학교 계정만 —
+  // 서버도 선생님의 플랜 API 를 막는다. 진학정보는 담당 학과만(AdmissionManager 가 서버 응답대로).
+  const { user } = useAuth();
+  const isTeacher = user?.role === "teacher";
+  // 메일 링크(/my-school?tab=preview&sub=inbox)로 들어오면 그 탭부터 연다.
+  // 옛 「통계」 탭은 학교 미리보기 운영 현황 하나로 합쳤다(대표 점검 3-2, 2026-12-02). ?tab=stats 로 와도 운영 현황으로.
+  const [rawTab, setTab] = useState(() => {
+    const t = new URLSearchParams(window.location.search).get("tab");
+    return !t || t === "stats" ? "preview" : t;
+  });
+  // 진학정보 안내에서 '프리미엄 시작하기'를 누르면 플랜 신청에 프리미엄을 골라 둔다.
   const [planPick, setPlanPick] = useState(null);
   const [profile, setProfile] = useState(null);
-  const [stats, setStats] = useState(null);
   const [events, setEvents] = useState([]);
   const [orders, setOrders] = useState([]);
   const [plans, setPlans] = useState([]);
+  const [planCatalog, setPlanCatalog] = useState({ perks: [], base: [] });
   const [inquiries, setInquiries] = useState([]);
 
   const load = () => {
     api.myProfile().then(setProfile);
-    api.myStats().then(setStats);
     api.myEvents().then(setEvents);
-    api.myOrders().then(setOrders);
-    api.meta().then((m) => setPlans(m.plans));
+    if (!isTeacher) api.myOrders().then(setOrders);
+    api.meta().then((m) => {
+      setPlans(m.plans);
+      setPlanCatalog({ perks: m.perk_catalog || [], base: m.base_feature_catalog || [] });
+    });
     api.myInquiries().then(setInquiries).catch(() => {});
   };
 
   useEffect(() => { load(); }, []);
 
-  if (!profile || !stats) return <div className="wrap" style={{ padding: 60 }}><div className="empty"><p>불러오는 중…</p></div></div>;
+  if (!profile) return <div className="wrap" style={{ padding: 60 }}><div className="empty"><p>불러오는 중…</p></div></div>;
 
   const unanswered = inquiries.filter((q) => q.status === "pending").length;
+  // 2027-12-31까지 모든 학교 무료(프리미엄 혜택 전부, 2026-12-03 사용자 결정): 노출 플랜(신청·가격) 탭을 숨긴다.
+  const freeUntil = profile.free_until;
+  const freeText = freeUntil ? (() => { const [y, m, d] = freeUntil.split("-").map(Number); return `${y}년 ${m}월 ${d}일`; })() : "";
+  const tab = rawTab === "plan" && freeUntil ? "preview" : rawTab;
 
   return (
     <div className="wrap" style={{ padding: "34px 0 60px" }}>
-      <span className="label">학교 관리</span>
+      <span className="label">학교 관리{isTeacher ? ` · ${user.name} 선생님` : ""}</span>
       <h1 style={{ fontSize: 26, margin: "8px 0 4px" }}>{profile.name}</h1>
       <p style={{ color: "var(--steel)", fontSize: 14, marginTop: 0 }}>
         {profile.region} · {profile.category} · {profile.coed}
       </p>
+      {freeUntil && !profile.plan_paused && (
+        <div className="panel" style={{ margin: "14px 0 0", padding: "12px 16px", borderLeft: "4px solid var(--color-accent)" }}>
+          <b>{freeText}까지 모든 학교가 무료예요.</b>{" "}
+          <span style={{ color: "var(--steel)", fontSize: 14 }}>
+            학교 미리보기·설명회 신청·진학정보·선배 이야기 등 프리미엄 혜택을 따로 신청하거나 결제하지 않고 모두 쓸 수 있어요.
+          </span>
+        </div>
+      )}
 
       <div className="tabs" style={{ marginTop: 20 }}>
-        <button className={`tab ${tab === "stats" ? "active" : ""}`} onClick={() => setTab("stats")}>통계</button>
+        <button className={`tab ${tab === "preview" ? "active" : ""}`} onClick={() => setTab("preview")}>학교 미리보기·운영 현황</button>
         <button className={`tab ${tab === "profile" ? "active" : ""}`} onClick={() => setTab("profile")}>학교 정보</button>
+        {/* 선생님 권한 주는 곳을 찾기 쉽게 따로 탭으로(2026-12-01 사용자 요청). 총괄(학교 계정)만 */}
+        {!isTeacher && (
+          <button className={`tab ${tab === "teachers" ? "active" : ""}`} onClick={() => setTab("teachers")}>선생님 계정</button>
+        )}
         <button className={`tab ${tab === "inquiries" ? "active" : ""}`} onClick={() => setTab("inquiries")}>
           문의 관리{unanswered > 0 ? ` (${unanswered})` : ""}
         </button>
         <button className={`tab ${tab === "materials" ? "active" : ""}`} onClick={() => setTab("materials")}>자료 발송</button>
         <button className={`tab ${tab === "events" ? "active" : ""}`} onClick={() => setTab("events")}>학교일정등록</button>
         <button className={`tab ${tab === "admission" ? "active" : ""}`} onClick={() => setTab("admission")}>취업/진학 정보</button>
-        <button className={`tab ${tab === "plan" ? "active" : ""}`} onClick={() => { setPlanPick(null); setTab("plan"); }}>노출 플랜</button>
+        {!isTeacher && !freeUntil && (
+          <button className={`tab ${tab === "plan" ? "active" : ""}`} onClick={() => { setPlanPick(null); setTab("plan"); }}>노출 플랜</button>
+        )}
         <button className={`tab ${tab === "notify" ? "active" : ""}`} onClick={() => setTab("notify")}>공지 알림 설정</button>
       </div>
 
       {tab === "notify" && <div style={{ marginTop: 16 }}><NoticeSettings /></div>}
 
-      {tab === "stats" && <StatsTab stats={stats} />}
       {tab === "profile" && <ProfileTab profile={profile} reload={load} />}
+      {tab === "preview" && <PreviewAdmin />}
+      {tab === "teachers" && !isTeacher && <TeacherAccountsTab />}
       {tab === "inquiries" && <InquiriesTab inquiries={inquiries} profile={profile} reload={load} />}
       {tab === "materials" && <MaterialsTab />}
       {tab === "events" && <EventsTab plan={profile.plan} events={events} reload={load} />}
       {tab === "admission" && (
-        <AdmissionManager onUpgrade={() => { setPlanPick("platinum"); setTab("plan"); }} />
+        <AdmissionManager onUpgrade={() => { setPlanPick("premium"); setTab("plan"); }} />
       )}
-      {tab === "plan" && (
+      {tab === "plan" && !isTeacher && !freeUntil && (
         <PlanTab key={planPick || "plan"} profile={profile} plans={plans} orders={orders}
-          reload={load} initialPlan={planPick} />
+          catalog={planCatalog} reload={load} initialPlan={planPick} />
       )}
     </div>
   );

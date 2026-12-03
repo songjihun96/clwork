@@ -4,6 +4,7 @@ import { api, ymd } from "../api";
 import { entryYearOf, studentStage, useAuth } from "../App";
 import { Chip, DocButton, Loading, PageHead, Seg, useLoad, useToast } from "../ui";
 import { can, NeedLicense } from "./Connect";
+import { HELP } from "../guide/content";
 
 export const DOW = ["일", "월", "화", "수", "목", "금", "토"];
 export const YEAR_HINT = {
@@ -156,12 +157,13 @@ export default function Plan() {
 
   return (
     <>
-      <PageHead title="3년 플랜" lead="3년 목표에서 학년 목표, 월 목표, 하루 일정까지 차례로 세워 보세요.">
+      <PageHead title="3년 플랜" lead="3년 목표에서 학년 목표, 월 목표, 하루 일정까지 차례로 세워 보세요." help={HELP.plan}>
         {can(user, "docx") ? <DocButton path="/lessons/my-docx" label="내 기록 Word로 내려받기" /> : null}
       </PageHead>
       {!can(user, "plan") ? <NeedLicense what="3년 플랜" /> : <Loading state={st}>{() => (
         <>
-          <section className="panel">
+          <PlanSteps P={P} />
+          <section className="panel" id="plan-goal3">
             <form className="form" onSubmit={(e) => { e.preventDefault(); save({ goal3 }, "3년 목표를 저장했어요."); }}>
               <label className="field" htmlFor="goal3">
                 <span className="row" style={{ justifyContent: "space-between" }}><b style={{ fontSize: 17 }}>3년 목표</b><span className="small muted">졸업할 때 이루고 싶은 모습</span></span>
@@ -172,7 +174,7 @@ export default function Plan() {
             </form>
           </section>
 
-          <section className="panel">
+          <section className="panel" id="plan-years">
             <div className="panel-head"><h2>학년별 목표</h2></div>
             <form className="form" onSubmit={(e) => { e.preventDefault(); save({ half }, "학년별 목표를 저장했어요."); }}>
               <div className="years">
@@ -194,7 +196,7 @@ export default function Plan() {
             </form>
           </section>
 
-          <section className="panel">
+          <section className="panel" id="plan-months">
             <div className="panel-head"><h2>월별 목표와 일정</h2>
               <Seg label="학년" value={year} onChange={setYear} items={[[1, "1학년"], [2, "2학년"], [3, "3학년"]]} />
             </div>
@@ -222,7 +224,8 @@ export default function Plan() {
               ))}
               <div className="row" style={{ marginTop: 6 }}><button className="btn primary sm" type="submit" disabled={closed}>주간 목표 저장</button></div>
             </form>
-            <div className="cal-layout">
+            <p className="small muted cal-tip">달력에서 날짜를 누르면 그날 일정이 아래에 보여요.</p>
+            <div className="cal-layout" id="plan-cal">
               <Calendar month={month} events={events} sel={date} onPick={setDate} />
               <div className="day-panel">
                 <div className="row" style={{ justifyContent: "space-between" }}><h3>{dayLabel(date)}</h3><Chip>일정 {dayEv.length}개</Chip></div>
@@ -258,5 +261,27 @@ export default function Plan() {
         </>
       )}</Loading>}
     </>
+  );
+}
+
+// 위에서 아래로 쓰는 순서와, 저장된 단계(첫 이용자 UX 2026-12). 누르면 그 칸으로 내려간다.
+function PlanSteps({ P }) {
+  if (!P) return null;
+  const filled = (o) => Object.values(o || {}).some((v) => String(v || "").trim());
+  const steps = [
+    ["plan-goal3", "3년 목표", !!(P.goal3 || "").trim()],
+    ["plan-years", "학년 목표", filled(P.half)],
+    ["plan-months", "월 목표", filled(P.months)],
+    ["plan-months", "주간 목표", filled(P.weeks)],
+    ["plan-cal", "달력 일정", (P.events || []).length > 0],
+  ];
+  return (
+    <ol className="plan-steps" aria-label="3년 플랜 쓰는 순서">
+      {steps.map(([id, label, ok], i) => (
+        <li key={label}>
+          <a href={`#${id}`} className={ok ? "ok" : ""}>{i + 1}. {label}{ok ? <span aria-label="저장됨"> ✓</span> : null}</a>
+        </li>
+      ))}
+    </ol>
   );
 }

@@ -1,6 +1,8 @@
 """학생 화면 API: 홈, 공지사항, 학교게시판, 차시 영상, 학교/학과영상, 입학전 공부하기, 3년 플랜, 질문."""
 
+import json
 from datetime import datetime
+from pathlib import Path
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -58,7 +60,7 @@ def lesson_video_stream(n: int, t: str = "", db: Session = Depends(get_db)):
     except (JWTError, TypeError, ValueError):
         raise HTTPException(status_code=401, detail="로그인이 필요합니다.")
     m = db.get(Member, member_id)
-    if not m or not m.is_active:
+    if not m or not m.is_active or m.dormant_at:
         raise HTTPException(status_code=401, detail="로그인이 필요합니다.")
     if not member_features(db, m).get("lessons_watch", False):
         raise HTTPException(status_code=403, detail="영상 시청은 이용권을 구매한 학교의 학생만 볼 수 있어요.")
@@ -269,6 +271,25 @@ def progress_of(db: Session, m: Member, key: str) -> StudyProgress:
     return p
 
 
+PREP_DIR = Path(__file__).resolve().parent / "data" / "school_prep"
+_PREP = {}
+
+
+def school_prep(db: Session, m: Member):
+    """학교가 추천한 입학 전 준비 학습(2026-12-03, 경북공고 '신입생 학교 안내' Ⅲ 준비 학습).
+    app/data/school_prep/<UDJ 학교 번호>.json 이 있는 학교 학생에게만 보인다. 다른 학교는 예전 그대로."""
+    if not m.school_id:
+        return None
+    school = db.get(School, m.school_id)
+    uid = school.udj_school_id if school else None
+    if not uid:
+        return None
+    if uid not in _PREP:
+        f = PREP_DIR / f"{int(uid)}.json"
+        _PREP[uid] = json.loads(f.read_text(encoding="utf-8")) if f.exists() else None
+    return _PREP[uid]
+
+
 def progress_out(p: StudyProgress) -> dict:
     return {"set": p.math_set, "solved": p.solved or [], "wrong": p.wrong or []}
 
@@ -278,6 +299,7 @@ def study(major_id: Optional[int] = None, content_key: Optional[str] = None,
           db: Session = Depends(get_db), m: Member = Depends(require_student)):
     """학교에 연결된 학생은 학교 학과로, 아직 안 된 학생은 계열(기계·전기…)을 골라 공부한다."""
     out = {"majors": [], "major_id": None, "sets": [], "content_key": None, "content": None, "progress": None}
+    out["school_prep"] = school_prep(db, m)
     cs = None
     major = None
     if m.school_id:

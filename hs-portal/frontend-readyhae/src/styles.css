@@ -355,6 +355,20 @@ code { font-size: 13px; background: var(--sunken); padding: 1px 6px; border-radi
 .auth-hero li { background: rgba(255,255,255,.08); border-radius: 10px; padding: 12px 14px; font-size: 14px; line-height: 1.45; }
 .auth-hero li b { display: block; color: var(--yellow); font-size: 15px; margin-bottom: 2px; }
 .auth-hero .family { font-size: 13px; opacity: .8; }
+/* 로그인 화면 오른쪽 위 사용법 영상(2026-11-29) */
+.auth-hero-top { display: flex; align-items: flex-start; gap: 24px; }
+.auth-hero-top > div { flex: 1 1 auto; min-width: 0; }
+.auth-howto { flex: 0 0 clamp(220px, 34%, 340px); margin: 76px 0 0; }
+.auth-howto video { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 14px; background: #0f1830; border: 2px solid rgba(255,255,255,.18); }
+.auth-howto figcaption { margin-top: 6px; font-size: 13px; opacity: .8; text-align: center; }
+/* 화면이 좁으면 제목이 눌리지 않게 영상을 글 아래로 내린다(휴대폰 860px 이하도 여기에 걸린다) */
+@media (max-width: 1700px) {
+  .auth-hero-top { flex-direction: column; }
+  .auth-howto { flex: none; width: 100%; max-width: 420px; margin: 0; }
+}
+/* 화면이 좁으면 제목이 눌리지 않게 영상을 글 아래로 내린다 */
+@media (max-width: 1700px) {
+}
 .auth-side { display: flex; align-items: center; justify-content: center; padding: 32px 16px; }
 .auth-card { width: 100%; max-width: 440px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 28px; display: flex; flex-direction: column; gap: 16px; }
 .auth-card h2 { font-size: 22px; margin: 0; }
@@ -751,3 +765,8 @@ a.cm-ch:hover b { text-decoration: underline; }
 .lock-title { display: flex; align-items: center; gap: 8px; }
 .tab-lock { margin-right: 4px; }
 .result .ico { color: var(--good); }
+
+/* 합격생 홈: 기록해 외부활동/학습일지 안내(2026-11-29) */
+.panel.preentry { background: var(--yellow-soft); border: 1px solid var(--line); }
+.preentry-list { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; line-height: 1.6; }
+.preentry-list b { margin-right: 6px; }

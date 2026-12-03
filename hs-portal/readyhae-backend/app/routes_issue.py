@@ -140,3 +140,24 @@ def provision(p: ProvisionIn, db: Session = Depends(get_db)):
     link_school_account(db, m, school)
     db.refresh(school)
     return {**_status(db, school), "created": created}
+
+
+# ── 기록해가 묻는 '준비해에서 이 사람의 권한' (2026-11-29) ──────────────
+# 준비해 최종관리자·총괄이 이메일로 넣은 선생님은 UDJ 에서는 학생 계정이라, 기록해가 UDJ 프로필만 보면
+# 학생 화면을 띄웠다. 사용자 결정(2026-11-29): 권한은 플랫폼마다 따라간다 —
+# 준비해 총괄 = 기록해 학교 관리자, 준비해 선생님 = 기록해 선생님.
+# 기록해가 로그인·내 정보 갱신 때 이 창구로 묻는다(UDJ role 은 그대로 둔다).
+chief_router = APIRouter(prefix="/api/internal", tags=["internal"], dependencies=[Depends(require_issuer)])
+
+
+@chief_router.get("/chief/{udj_user_id}")
+def chief_of(udj_user_id: int, db: Session = Depends(get_db)):
+    """이 UDJ 계정이 준비해 어느 학교의 총괄·선생님이면 그 학교의 UDJ 학교 ID.
+    chief=총괄, teacher=선생님(총괄 포함). 둘 다 아니면 chief=false, teacher=false."""
+    m = (db.query(Member).filter(Member.udj_user_id == udj_user_id, Member.role == "teacher",
+                                 Member.is_active.is_(True)).first())
+    school = db.get(School, m.school_id) if m and m.school_id else None
+    if not school or not school.udj_school_id:
+        return {"chief": False, "teacher": False}
+    return {"chief": bool(m.is_chief), "teacher": True, "udj_school_id": school.udj_school_id,
+            "school_name": school.name}

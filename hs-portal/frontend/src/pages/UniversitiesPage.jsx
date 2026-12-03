@@ -117,7 +117,7 @@ function Rankings() {
   }, [mid, JSON.stringify(f)]);
 
   if (!models) return <div className="empty"><p>불러오는 중…</p></div>;
-  if (models.items.length === 0) return <div className="empty"><p>순위 정보 없음 — 공개된 UDJ 평가 모델이 아직 없습니다.</p></div>;
+  if (models.items.length === 0) return <div className="empty"><p>대학 순위 정보를 준비하고 있어요. 잠시 뒤 다시 확인해 주세요.</p></div>;
   return (
     <>
       <div className="notice notice-info">{models.disclaimer}</div>

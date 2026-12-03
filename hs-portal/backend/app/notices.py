@@ -84,10 +84,12 @@ def visible_query(db: Session, user: Optional[User]):
     board = [and_(Notice.kind == "board", Notice.scope == "all")]
     if user is not None and user.role == Role.admin:
         return q
-    if user is not None and user.role == Role.school and user.school_id:
+    # 선생님 계정(2026-11-30 되살림)도 학교 계정과 같이 본다 — 학교별 공지·우리동네직업계고 공지는
+    # '학교·선생님 대상' 공지다(2026-12-03 사용자 "공지는 선생님, 학교 대상으로").
+    if user is not None and user.role in (Role.school, Role.teacher) and user.school_id:
         board.append(and_(Notice.kind == "board", Notice.scope == "school",
                           Notice.school_id == user.school_id))
-        # 우리동네직업계고 공지는 고등학교 학교 계정에게도 보인다(메일을 놓쳤을 때).
+        # 우리동네직업계고 공지는 고등학교 학교 계정·선생님에게도 보인다(메일을 놓쳤을 때).
         if school_level_of(user) == "high":
             board.append(Notice.kind == "vocational")
     return q.filter(or_(*board))
@@ -797,8 +799,17 @@ def _settings_out(db: Session, s: School) -> dict:
     return out
 
 
+def _school_or_teacher(user: User = Depends(get_current_user)) -> User:
+    """학교 계정(중·고) + 고등학교 선생님(2026-11-30, 선생님도 학교 관리 대부분을 쓴다)."""
+    if user.role == Role.school:
+        return require_school_any(user)
+    if user.role == Role.teacher and user.school_id and school_level_of(user) != "middle":
+        return user
+    raise HTTPException(status_code=403, detail="접근 권한이 없습니다.")
+
+
 @router.get("/school/notification-settings")
-def get_settings(db: Session = Depends(get_db), user: User = Depends(require_school_any)):
+def get_settings(db: Session = Depends(get_db), user: User = Depends(_school_or_teacher)):
     s = db.get(School, user.school_id) if user.school_id else None
     if s is None:
         raise HTTPException(status_code=400, detail="계정에 연결된 학교가 없습니다.")
@@ -807,7 +818,7 @@ def get_settings(db: Session = Depends(get_db), user: User = Depends(require_sch
 
 @router.put("/school/notification-settings")
 def put_settings(payload: SettingsIn, db: Session = Depends(get_db),
-                 user: User = Depends(require_school_any)):
+                 user: User = Depends(_school_or_teacher)):
     s = db.get(School, user.school_id) if user.school_id else None
     if s is None:
         raise HTTPException(status_code=400, detail="계정에 연결된 학교가 없습니다.")

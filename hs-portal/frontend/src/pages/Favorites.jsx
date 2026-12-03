@@ -1,19 +1,25 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { api } from "../api";
 import SchoolCard from "../components/SchoolCard";
-import SchoolDetailView from "../components/SchoolDetailView";
 import { ddayClass, ddayText } from "../dday";
 import { toast } from "../toast";
+import { EmptyGuide, PageHelp } from "../guide/Guide";
+import { HELP } from "../guide/content";
 
 export default function Favorites() {
   const [items, setItems] = useState([]);
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [openId, setOpenId] = useState(null);
+  const navigate = useNavigate();
   const [editing, setEditing] = useState(null);
   const [memo, setMemo] = useState("");
-  const [tab, setTab] = useState("list");
+  // 학교를 누르면 팝업 대신 학교 미리보기 페이지로(2026-11-30). 돌아오면 보던 탭(목록/일정) 그대로.
+  const [tab, setTab] = useState(() => window.sessionStorage.getItem("udj_fav_tab") || "list");
+  const openSchool = (id) => {
+    try { window.sessionStorage.setItem("udj_fav_tab", tab); } catch { /* 무시 */ }
+    navigate(`/schools/${id}?from=udj`);
+  };
 
   const load = () => {
     setLoading(true);
@@ -53,7 +59,7 @@ export default function Favorites() {
   return (
     <div className="wrap" style={{ padding: "34px 0 60px" }}>
       <span className="label">내 즐겨찾기</span>
-      <h1 style={{ fontSize: 26, margin: "8px 0 6px" }}>관심 있는 학교 {items.length}곳</h1>
+      <h1 style={{ fontSize: 26, margin: "8px 0 6px" }}>관심 있는 학교 {items.length}곳<PageHelp help={HELP.favorites} label="즐겨찾기 도움말" /></h1>
       <p style={{ color: "var(--steel)", fontSize: 14, marginTop: 0 }}>
         학교마다 메모를 붙여두면 나중에 왜 담았는지 기억하기 쉽습니다.
       </p>
@@ -69,18 +75,15 @@ export default function Favorites() {
 
       {tab === "list" ? (
         items.length === 0 ? (
-          <div className="empty">
-            <h3>아직 담은 학교가 없습니다</h3>
-            <p>
-              검색 결과에서 별 버튼을 누르면 여기 모입니다.{" "}
-              <Link to="/" style={{ fontWeight: 600 }}>학교 검색하러 가기</Link>
-            </p>
-          </div>
+          // 예전엔 '학교 검색하러 가기'가 홈("/")으로 갔다(첫 이용자 UX 2026-12)
+          <EmptyGuide title="아직 담은 학교가 없어요"
+            desc="학교 검색 목록이나 학교 페이지에서 별(즐겨찾기)을 누르면 여기 모여요."
+            action={{ to: "/search", label: "학교 검색하러 가기" }} />
         ) : (
           <div className="card-list">
             {items.map((f) => (
               <div key={f.school.id}>
-                <SchoolCard school={f.school} onOpen={setOpenId} onToggleFavorite={remove} showFavorite />
+                <SchoolCard school={f.school} onOpen={openSchool} onToggleFavorite={remove} showFavorite />
                 <div
                   style={{
                     background: "var(--surface)",
@@ -125,10 +128,9 @@ export default function Favorites() {
           </div>
         )
       ) : events.length === 0 ? (
-        <div className="empty">
-          <h3>다가오는 일정이 없습니다</h3>
-          <p>즐겨찾기한 학교가 학교 일정을 등록하면 여기에 D-day로 모입니다.</p>
-        </div>
+        <EmptyGuide title="다가오는 일정이 없어요"
+          desc="즐겨찾기한 학교가 학교 일정을 등록하면 여기에 D-day로 모여요."
+          action={{ to: "/events", label: "학교 일정 전체 보기" }} />
       ) : (
         <div className="panel">
           {events.map((e) => (
@@ -144,7 +146,7 @@ export default function Favorites() {
                   {e.start_time ? ` · ${e.start_time}${e.end_time ? `~${e.end_time}` : ""}` : ""}
                 </div>
               </div>
-              <button className="btn btn-ghost btn-sm" onClick={() => setOpenId(e.school_id)}>
+              <button className="btn btn-ghost btn-sm" onClick={() => openSchool(e.school_id)}>
                 학교 보기
               </button>
             </div>
@@ -152,16 +154,6 @@ export default function Favorites() {
         </div>
       )}
 
-      {openId && (
-        <div className="modal-backdrop" onClick={() => setOpenId(null)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <SchoolDetailView schoolId={openId} embedded />
-            <div style={{ padding: "0 28px 24px" }}>
-              <button className="btn btn-ghost" onClick={() => { setOpenId(null); load(); }}>닫기</button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

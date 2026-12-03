@@ -4,6 +4,7 @@ import { api } from "../api";
 import { useAuth } from "../auth";
 import { useSeo } from "../seo";
 import InquiryModal from "../components/InquiryModal";
+import { EmptyGuide } from "../guide/Guide";
 
 /** 학교 홍보 인터뷰 — 학교에 직접 찾아가 찍은 영상 모음.
  *
@@ -120,8 +121,11 @@ export default function Interviews() {
       )}
 
       {items && total === 0 && (!region || regions.length === 0) && (
-        <div className="empty" style={{ marginTop: 20 }}>
-          <p>첫 번째 학교 인터뷰를 준비하고 있어요.</p>
+        // 다음에 누를 곳을 같이 준다(첫 이용자 UX 2026-12)
+        <div style={{ marginTop: 20 }}>
+          <EmptyGuide title="첫 번째 학교 인터뷰를 준비하고 있어요"
+            desc="그동안 학교 검색에서 학교 정보와 학교 영상을 먼저 볼 수 있어요."
+            action={{ to: "/search", label: "학교 검색" }} />
         </div>
       )}
       {items && total > 0 && shown.length === 0 && (

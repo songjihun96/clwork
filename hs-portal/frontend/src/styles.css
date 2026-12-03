@@ -51,8 +51,8 @@
 
   --plan-free: #6b6b6b;
   --plan-basic: #636467;
-  --plan-premium: var(--color-secondary-accent);
-  --plan-platinum: var(--color-text);
+  /* 2026-11-29 예전 플래티넘이 프리미엄이 되어 그 색을 쓴다. */
+  --plan-premium: var(--color-text);
 
   /* Plus Jakarta Sans 에는 한글 글자가 없어서, 숫자·영문만 이 서체로
      그려지고 한글은 자동으로 다음 순번인 Pretendard로 넘어간다(폴백 폰트
@@ -231,7 +231,8 @@ a {
   text-decoration: none;
   font-size: 14px;
   font-weight: 500;
-  padding: 8px 12px;
+  /* 좌우 12→10px(2026-11-30): 학교 계정 메뉴가 넓은 화면에서도 3px 넘쳐 두 줄로 꺾였다 */
+  padding: 8px 10px;
   border: none;
   background: none;
   border-radius: var(--radius-sm);
@@ -256,6 +257,33 @@ a {
   border-right: 1px solid var(--line);
   margin-right: 8px;
 }
+
+/* 메뉴 글자는 두 줄로 꺾지 않는다. 한 줄에 안 들어가면 App.jsx 가 .header.compact 를 붙여
+   ☰ 메뉴로 접는다(2026-11-30 — 학교 계정처럼 메뉴가 많을 때 '학교 검\색'처럼 꺾였다). */
+.nav a, .nav button, .brand { white-space: nowrap; }
+.header.compact .nav-toggle { display: block; order: 2; }
+.header.compact .header-right { gap: 6px; }
+.header.compact .nav {
+  display: none;
+  position: absolute;
+  top: 100%; left: 0; right: 0;
+  z-index: 60;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: 8px max(8px, calc((100% - 1200px) / 2));
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  max-height: calc(100vh - 62px);
+  overflow-y: auto;
+}
+.header.compact .nav.open { display: flex; }
+.header.compact .nav a, .header.compact .nav button {
+  display: block; width: 100%; text-align: left; padding: 12px 14px; font-size: 15px;
+}
+.header.compact .nav .who { display: block; color: var(--steel); border-right: none; margin-right: 0; border-top: 1px solid var(--line); margin-top: 4px; }
+.header.compact .nav-backdrop { display: block; position: fixed; inset: 62px 0 0 0; background: rgba(24, 24, 24, 0.25); z-index: 50; }
 
 /* ---------- 버튼 ---------- */
 .btn {
@@ -388,7 +416,7 @@ a.btn {
 }
 
 .school-card:hover { border-color: var(--steel-light); transform: translateY(-3px); box-shadow: var(--shadow-lift); }
-.school-card.plan-platinum { border-color: var(--color-accent); }
+.school-card.plan-premium { border-color: var(--color-accent); }
 
 /* 사진 영역 — 폭을 명시한다. 사진만 있고 글자가 없는 카드에서 일부 크롬이 버튼(flex 세로) 안의
    aspect-ratio 상자 폭을 0 으로 접어, 배지가 세로로 늘어서고 학교 이름을 가리던 문제(2026-10-24). */
@@ -591,6 +619,7 @@ a.btn {
   border-radius: var(--radius-lg);
   width: min(880px, 100%);
   max-height: 90vh;
+  max-height: 90dvh;   /* 아이폰 주소창 높이를 뺀 높이(2026-11-29) */
   overflow-y: auto;
 }
 
@@ -965,7 +994,7 @@ a.btn {
   .card-list { grid-template-columns: 1fr; }
 
   .modal-backdrop { padding: 0; align-items: flex-end; }
-  .modal { width: 100%; max-height: 94vh; border-radius: 12px 12px 0 0; }
+  .modal { width: 100%; max-height: 94vh; max-height: 94dvh; border-radius: 12px 12px 0 0; }
   .detail-hero { padding: 20px; }
   .detail-hero h2 { font-size: 20px; }
   .detail-body { padding: 16px 18px 22px; gap: 14px; }
@@ -1096,6 +1125,7 @@ a.btn {
   max-width: 520px;
   width: 100%;
   max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);   /* 아이폰 주소창 높이를 뺀 높이(2026-11-29) */
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1439,13 +1469,17 @@ p, li, td, th, dd, .card-slogan, .notice-item-body { overflow-wrap: anywhere; }
 .career-msg.is-error { border-color: #e6cfcc; color: var(--color-danger); }
 .career-msg.is-typing { color: var(--steel); font-style: italic; }
 
-/* ── 진학정보 (플래티넘) ─────────────────────────────────────── */
+/* ── 진학정보 (프리미엄) ─────────────────────────────────────── */
 .adm-jump { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 6px; }
 .adm-jump a {
   font-size: 13px; padding: 5px 12px; border-radius: 999px; text-decoration: none;
   border: 1px solid var(--line); color: var(--ink); background: var(--surface);
 }
 .adm-jump a:hover { border-color: var(--signal); color: var(--signal-deep); }
+/* 학과별 진학·취업(2026-11-30) */
+.adm-dept-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0 4px; }
+.adm-dept-name { color: var(--signal-deep); }
+.adm-scope { border-left: 3px solid var(--signal); }
 .adm-section-title {
   font-size: 19px; margin: 26px 0 10px; padding-left: 10px;
   border-left: 4px solid var(--signal); scroll-margin-top: 80px;
@@ -1975,3 +2009,61 @@ p, li, td, th, dd, .card-slogan, .notice-item-body { overflow-wrap: anywhere; }
 .inquiry-title { flex: 1 1 200px; min-width: 0; }
 .inquiry-body { padding: 0 12px 12px; line-height: 1.75; }
 .inquiry-reply { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--raised); border-left: 3px solid var(--signal-deep, #c2410c); }
+
+/* ── 화면 위에 띄우는 창 공통(2026-11-29) ─────────────────────────
+   가운데 정렬(place-items:center)은 창이 화면보다 길면 위쪽이 잘려 스크롤로도
+   못 올라간다(휴대폰에서 닫기 버튼을 못 누름). 바깥은 스크롤되는 상자, 창은
+   margin:auto — 짧으면 가운데, 길면 위에서부터 보인다. */
+.ui-modal-backdrop {
+  position: fixed; inset: 0; z-index: 100; background: rgba(0, 0, 0, .55);
+  display: flex; padding: 16px; padding-top: max(16px, env(safe-area-inset-top, 0px));
+  padding-bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+}
+.ui-modal-backdrop > * { margin: auto; flex: 0 1 auto; width: 100%; min-width: 0; }
+.panel.ui-modal { overflow: visible; box-shadow: 0 12px 40px rgba(0, 0, 0, .35); }
+/* 제목줄(닫기 버튼)은 길게 스크롤해도 위에 붙어 있다. */
+.ui-modal-head {
+  position: sticky; top: calc(-1 * max(16px, env(safe-area-inset-top, 0px))); z-index: 3;  /* 바깥 상자 안쪽 여백만큼 올려 맨 위에 딱 붙인다 */
+  display: flex; align-items: center; gap: 8px;
+  margin: -22px -22px 0; padding: 14px 22px 10px;
+  background: var(--surface); border-radius: var(--radius) var(--radius) 0 0;
+}
+@media (max-width: 720px) {
+  .ui-modal-head { margin: -15px -15px 0; padding: 12px 15px 8px; }
+}
+
+/* 학교 상세 '페이지': 정보 상자를 위 사진 상자 폭에 맞춘다(2026-11-29). */
+.detail-body.detail-body-page { padding: 0 0 28px; }
+
+/* 학교 사진이 없을 때 계열별 기본 그림(대표 점검 3-7, 2026-12-02) — heroArt.js */
+.detail-hero-art {
+  position: relative;
+  min-height: 260px;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+}
+.detail-hero-art .art {
+  position: absolute; inset: 0; pointer-events: none;
+}
+.detail-hero-art .art .msi {
+  position: absolute; color: rgba(255, 255, 255, 0.13); line-height: 1;
+  font-variation-settings: "wght" 300;
+}
+.detail-hero-art .art .a1 { right: 4%; top: 8%; font-size: 190px; color: rgba(255, 255, 255, 0.16); }
+.detail-hero-art .art .a2 { right: 30%; top: -14px; font-size: 92px; }
+.detail-hero-art .art .a3 { right: 22%; bottom: 10px; font-size: 70px; }
+.detail-hero-art::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(to top, rgba(0,0,0,.45) 0%, rgba(0,0,0,.08) 60%, transparent 100%);
+}
+.detail-hero-art h2 { color: #fff; font-size: 28px; margin: 8px 0 4px; }
+.detail-hero-art p { color: rgba(255,255,255,0.85); margin: 0; font-size: 14.5px; }
+@media (max-width: 640px) {
+  .detail-hero-art { min-height: 220px; }
+  .detail-hero-art .art .a1 { font-size: 130px; right: -10px; }
+  .detail-hero-art .art .a2 { right: 38%; font-size: 64px; }
+  .detail-hero-art .art .a3 { display: none; }
+}

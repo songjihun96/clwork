@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import SeatCodeBox from "../components/SeatCodeBox";
+import { EmptyGuide, PageHelp } from "../guide/Guide";
+import { HELP } from "../guide/content";
 
 export default function CoverLetters() {
   const navigate = useNavigate();
@@ -42,7 +44,7 @@ export default function CoverLetters() {
         )}
         <h1>내 기록으로 자기소개서를 씁니다</h1>
         <p style={{ color: "var(--steel)", lineHeight: 1.8 }}>
-          그동안 남긴 학교생활일지와 수업일지를 자기소개서 항목에 맞게 정리할 수 있습니다.
+          그동안 남긴 일지(수업·학교생활·외부활동/학습)를 자기소개서 항목에 맞게 정리할 수 있습니다.
           일지와 자기소개서 모두 <b>이용권</b>이 있어야 쓸 수 있습니다.
         </p>
 
@@ -72,7 +74,7 @@ export default function CoverLetters() {
       <div className="row">
         <div>
           <span className="label">자기소개서</span>
-          <h1 style={{ marginTop: 4 }}>내 자기소개서</h1>
+          <h1 style={{ marginTop: 4 }}>내 자기소개서<PageHelp help={HELP.coverLetters} /></h1>
         </div>
         <div className="spacer" />
         <Link to="/cover-letters/new" className="btn btn-primary">새로 쓰기</Link>
@@ -84,10 +86,10 @@ export default function CoverLetters() {
 
       <div style={{ marginTop: 20 }}>
         {items.length === 0 ? (
-          <div className="empty">
-            <h3>아직 작성한 자기소개서가 없습니다</h3>
-            <p>일지에 남긴 경험을 항목별로 정리해보세요.</p>
-          </div>
+          // 빈 목록에 다음 할 일 하나(첫 이용자 UX 2026-12)
+          <EmptyGuide title="아직 작성한 자기소개서가 없습니다"
+            desc="일지에 남긴 경험을 항목별로 정리해보세요. 항목을 고르면 그 카테고리를 단 내 일지가 재료로 먼저 나와요."
+            action={{ to: "/cover-letters/new", label: "첫 자기소개서 쓰기" }} />
         ) : (
           items.map((it) => (
             <Link key={it.id} to={`/cover-letters/${it.id}`} className="entry">

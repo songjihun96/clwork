@@ -89,10 +89,10 @@ function logout() {
 const MENU = {
   admin: [
     ['home', '한눈에'], ['tasks', '업무'], ['requests', '요청사항'],
-    ['attendance', '출근'], ['payroll', '급여'], ['visits', '방문 통계'], ['sales', '매출 통계'], ['settlement', '정산'], ['schoolissue', '학교 계정 발급'], ['users', '계정'],
+    ['attendance', '출근'], ['payroll', '급여'], ['visits', '방문 통계'], ['sales', '매출 통계'], ['settlement', '정산'], ['schoolissue', '학교 계정 발급'], ['billing', '견적서·영수증'], ['users', '계정'],
   ],
   staff: [['home', '한눈에'], ['tasks', '내 할 일'], ['myatt', '내 출근'], ['payroll', '급여명세서']],
-  partner: [['home', '한눈에'], ['visits', '방문 통계'], ['sales', '매출 통계'], ['settlement', '정산'], ['schoolissue', '학교 계정 발급'], ['requests', '요청사항']],
+  partner: [['home', '한눈에'], ['visits', '방문 통계'], ['sales', '매출 통계'], ['settlement', '정산'], ['schoolissue', '학교 계정 발급'], ['billing', '견적서·영수증'], ['requests', '요청사항']],
 };
 
 function drawNav() {
@@ -101,7 +101,9 @@ function drawNav() {
     !(k === 'settlement' && state.me.role === 'partner' && !state.canSettle)
     && !(k === 'sales' && state.me.role === 'partner' && !state.canSales)
     // 학교 계정 발급은 관리자와 지정된 협업기업(특성화고신문)만(서버도 막는다).
-    && !(k === 'schoolissue' && !state.canIssue));
+    && !(k === 'schoolissue' && !state.canIssue)
+    // 견적서·영수증도 같은 사람들만(2026-12-03).
+    && !(k === 'billing' && !state.canBill));
   $('nav').innerHTML = items.map(([k, label]) =>
     `<button data-page="${k}" class="${state.page === k ? 'on' : ''}">${label}</button>`).join('');
   $('nav').querySelectorAll('button').forEach((b) => {
@@ -125,7 +127,7 @@ async function go(page) {
       home: pageHome, tasks: pageTasks, requests: pageRequests,
       attendance: pageAttendance, users: pageUsers, myatt: pageMyAttendance,
       visits: pageVisits, settlement: pageSettlement, payroll: pagePayroll, sales: pageSales,
-      schoolissue: pageSchoolIssue,
+      schoolissue: pageSchoolIssue, billing: pageBilling,
     }[page];
     await render();
   } catch (e) {
@@ -778,8 +780,10 @@ async function enter() {
   state.canSettle = false;
   state.canSales = false;
   state.canIssue = false;
+  state.canBill = false;
   if (state.me.role !== 'staff') {
     try { state.canIssue = !!(await api('/school-issue/access')).ok; } catch (_) { /* 발급 권한 없음 */ }
+    try { state.canBill = !!(await api('/billing/access')).ok; } catch (_) { /* 발행 권한 없음 */ }
   }
   if (state.me.role === 'partner') {
     try { await api('/settlement/months?count=1'); state.canSettle = true; } catch (_) { /* 정산 대상 아님 */ }

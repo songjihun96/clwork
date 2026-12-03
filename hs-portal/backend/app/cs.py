@@ -56,6 +56,10 @@ PENDING_DEVICE_TTL_DAYS = 14
 
 
 # ── 공통 ──────────────────────────────────────────────────────
+def _eff_plan(s) -> str:
+    """화면에 보일 플랜: 2027-12-31까지 모든 학교 프리미엄(기간 정지는 무료). 저장된 값은 stored_plan."""
+    from .main import effective_plan
+    return effective_plan(s).value
 
 
 def client_ip(request: Optional[Request]) -> str:
@@ -569,7 +573,7 @@ def cs_schools(
         query = query.filter(School.name.ilike(f"%{q.strip()}%"))
     if region:
         query = query.filter(School.region == region)
-    if plan in ("free", "basic", "premium", "platinum"):
+    if plan in ("free", "basic", "premium"):
         query = query.filter(School.plan == Plan(plan))
 
     total = query.count()
@@ -583,7 +587,8 @@ def cs_schools(
                 "category": s.category,
                 "region": s.region,
                 "phone": s.phone or "",
-                "plan": s.plan.value if s.plan else "free",
+                "plan": _eff_plan(s),
+                "stored_plan": s.plan.value if s.plan else "free",
                 "plan_expires_at": s.plan_expires_at.isoformat() if s.plan_expires_at else None,
                 "plan_paused": bool(s.plan_paused),
                 "is_visible": bool(s.is_visible),
@@ -623,7 +628,8 @@ def cs_school_detail(
         "category": s.category,
         "region": s.region,
         "address": s.address,
-        "plan": s.plan.value if s.plan else "free",
+        "plan": _eff_plan(s),
+        "stored_plan": s.plan.value if s.plan else "free",
         "plan_expires_at": s.plan_expires_at.isoformat() if s.plan_expires_at else None,
         "plan_paused": bool(s.plan_paused),
         "plan_is_free_trial": bool(s.plan_is_free_trial),

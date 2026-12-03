@@ -4,6 +4,7 @@
 특정 학과로 정하면 시청 현황·작성 내용·3년 플랜·질문 모두 그 학과 학생만 보인다.
 """
 
+import logging
 from datetime import date, datetime
 from typing import List, Optional
 
@@ -25,7 +26,7 @@ from .crypto import lookup_hash
 from .database import get_db
 from .docs import docx_response, lessons_docx
 from .models import (
-    ContentSet, JoinCode, Lesson, MailLog, Major, Member, Post, PushDevice, Question, School,
+    ContentSet, DevInquiry, JoinCode, Lesson, MailLog, Major, Member, Post, PushDevice, Question, School,
     SchoolEvent, VideoLink, WatchRecord,
 )
 from .public_data import fetch_school
@@ -829,23 +830,37 @@ class TeacherIn(BaseModel):
     scope_major_id: Optional[int] = None
 
 
-def _spare(m) -> bool:
-    """학교에 연결되지 않은 학생 회원 — 우리동네 직업계고 계정으로 한 번 들어와 본 것뿐이라 선생님으로 바꿔도 된다."""
-    return bool(m and m.role == "student" and not m.school_id)
+def _spare(m, school_id: Optional[int] = None) -> bool:
+    """선생님으로 바꿔도 되는 학생 회원.
+    학교에 연결되지 않은 학생(우리동네 직업계고 계정으로 한 번 들어와 본 것뿐)과,
+    2026-12-03 사용자 요청("학생 계정도 선생님으로 등록 가능하게")으로 같은 학교 학생도 바꿀 수 있다.
+    다른 학교 학생은 그 학교 회원을 빼앗게 되므로 막는다."""
+    return bool(m and m.role == "student" and (not m.school_id or (school_id and m.school_id == school_id)))
 
 
-def link_account(db: Session, email: str, name: str, phone: str) -> tuple:
+def _taken_reason(m, school_id: Optional[int]) -> str:
+    """선생님으로 바꿀 수 없는 회원일 때 학교 담당자가 알아볼 이유."""
+    if m.role == "teacher":
+        if school_id and m.school_id == school_id:
+            return "이미 우리 학교 선생님으로 등록된 이메일입니다."
+        return "다른 학교 선생님으로 등록된 이메일입니다. 다른 이메일을 넣어주세요."
+    if m.role == "student":
+        return "다른 학교 학생으로 등록된 이메일입니다. 다른 이메일을 넣거나 준비해 운영팀에 문의해주세요."
+    return "이미 준비해에서 쓰는 이메일입니다. 다른 이메일을 넣어주세요."
+
+
+def link_account(db: Session, email: str, name: str, phone: str, school_id: Optional[int] = None) -> tuple:
     """선생님 이메일에 맞는 UDJ 계정을 찾거나 새로 만든다. (profile, 원래 있던 계정인지, 바꿔 쓸 회원)"""
     spare = db.query(Member).filter(Member.email_hash == lookup_hash(email)).first()
-    if spare and not _spare(spare):
-        raise HTTPException(status_code=400, detail="이미 준비해에서 쓰는 이메일입니다. 다른 이메일을 넣어주세요.")
+    if spare and not _spare(spare, school_id):
+        raise HTTPException(status_code=400, detail=_taken_reason(spare, school_id))
     found = udj.lookup(email)
     if found.get("exists"):
         prof = found["profile"]
         other = db.query(Member).filter(Member.udj_user_id == prof["udj_user_id"]).first()
         if other and other is not spare:
-            if not _spare(other):
-                raise HTTPException(status_code=400, detail="이미 준비해에서 쓰는 계정입니다.")
+            if not _spare(other, school_id):
+                raise HTTPException(status_code=400, detail=_taken_reason(other, school_id))
             spare = other
         return prof, True, spare
     import secrets
@@ -856,22 +871,37 @@ def link_account(db: Session, email: str, name: str, phone: str) -> tuple:
     return result["profile"], False, spare
 
 
+def give_udj_teacher(school: School, t: Member) -> str:
+    """준비해 선생님·총괄을 우리동네 직업계고에서도 그 학교 선생님으로(2026-12-03). 안 돼도 준비해 등록은 그대로."""
+    try:
+        res = udj.ensure_teacher(school.udj_school_id, t.udj_user_id)
+    except Exception as e:  # noqa: BLE001 — UDJ 가 잠깐 안 돼도 선생님 등록은 끝나야 한다
+        res = f"skip:{e}"
+    if res.startswith("skip:"):
+        logging.getLogger("readyhae").warning("UDJ 선생님 권한 못 줌 member=%s udj=%s school=%s: %s",
+                                              t.id, t.udj_user_id, school.udj_school_id, res)
+    return res
+
+
 def create_teacher(db: Session, school: School, p: TeacherIn, is_chief: bool) -> Member:
     name = need_text(p.name, "이름", 60)
     email = need_email(p.email)
     phone = need_phone(p.phone) if (p.phone or is_chief) else ""
-    profile, existed, spare = link_account(db, email, name, phone)
+    profile, existed, spare = link_account(db, email, name, phone, school.id)
     t = spare or Member(udj_user_id=profile["udj_user_id"], email_hash="")
     if not spare:
         db.add(t)
     t.email = profile.get("email") or email
     t.email_hash = lookup_hash(t.email)
     t.name, t.phone, t.role, t.school_id, t.major_id = name, phone, "teacher", school.id, None
+    # 학생이던 계정이면 학생 전용 값(가입 코드·입학 연도)을 비운다. 학생 때 남긴 기록은 지우지 않는다.
+    t.join_code, t.entry_year = "", None
     t.is_chief = is_chief
     t.dept = (p.dept or "").strip()[:60]
     t.scope_major_id = None if is_chief else p.scope_major_id
     db.commit()
     db.refresh(t)
+    give_udj_teacher(school, t)
     issue_invite(db, t, school.name, existed)
     return t
 
@@ -910,13 +940,14 @@ def edit_teacher_record(db: Session, t: Member, p: TeacherEdit, school: School, 
     if p.email is not None and lookup_hash(p.email) != t.email_hash:
         # 로그인 아이디가 바뀐다 → 새 이메일의 계정으로 잇고 비밀번호 설정(로그인 안내) 메일을 보낸다
         email = need_email(p.email)
-        profile, existed, spare = link_account(db, email, t.name, t.phone)
+        profile, existed, spare = link_account(db, email, t.name, t.phone, school.id)
         if spare:
             purge_student(db, spare)
         t.udj_user_id = profile["udj_user_id"]
         t.email = profile.get("email") or email
         t.email_hash = lookup_hash(t.email)
         db.commit()
+        give_udj_teacher(school, t)
         issue_invite(db, t, school.name, existed)
     db.commit()
 
@@ -949,7 +980,10 @@ def delete_teacher(teacher_id: int, db: Session = Depends(get_db), m: Member = D
     if t.is_chief:
         raise HTTPException(status_code=400, detail="총괄 선생님은 지울 수 없습니다. 담당자가 바뀌면 최종관리자에게 총괄 지정을 요청해주세요.")
     # 준비해 권한만 없앤다. 우리동네 직업계고 계정은 다른 서비스도 쓰므로 남긴다.
-    db.query(PushDevice).filter(PushDevice.member_id == t.id).delete(synchronize_session=False)
-    db.delete(t)
-    db.commit()
+    # 2026-12-01: 학생으로 먼저 들어왔다가 선생님이 된 계정은 시청·학습 기록 등이 남아 있어
+    # 회원 행만 지우면 외래 키(study_progress 등) 때문에 500 이 났다(운영실 오류). 그 계정의
+    # 준비해 자료를 함께 지운다. 개발자에게 보낸 문의는 운영 기록이라 남기고 보낸 사람 연결만 끊는다.
+    db.query(DevInquiry).filter(DevInquiry.member_id == t.id).update(
+        {DevInquiry.member_id: None}, synchronize_session=False)
+    purge_student(db, t)    # 게시판·시청·학습·플랜·질문·푸시 기기를 지우고 회원 행 삭제(커밋 포함)
     return teachers(db, m)

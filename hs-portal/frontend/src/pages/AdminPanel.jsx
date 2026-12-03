@@ -9,8 +9,11 @@ import { ApplicationsPanel } from "./AdminApplications";
 import { api, PLAN_LABEL, ROLE_LABEL } from "../api";
 import { errMsg, okMsg, toast } from "../toast";
 import AdminDevInquiries from "../components/AdminDevInquiries";
+import AdminBoard from "../components/AdminBoard";
+import OpPreviewToggle from "../components/preview/OpPreviewToggle";
+import PlanCompare, { FeatureExplainModal, hasFeatureInfo } from "../components/PlanCompare";
 
-const PLAN_COLORS = { 무료: "#b6c0c8", 베이직: "#6ba3d6", 프리미엄: "#7b61c7", 플래티넘: "#ffc53d" };
+const PLAN_COLORS = { 무료: "#b6c0c8", 베이직: "#6ba3d6", 프리미엄: "#7b61c7" };
 
 function OrdersTab({ orders, reload }) {
   const [msg, setMsg] = useState(null);
@@ -404,6 +407,12 @@ function PlanManageTab() {
     }
   };
 
+  // 학교가 보는 비교표·설명 그림을 관리자도 같이 본다(2026-11-29 사용자 요청).
+  // 토글 상태(perkKeys)를 그대로 쓰므로 켜고 끄면 미리보기에도 바로 반영된다.
+  const [explain, setExplain] = useState(null);
+  const previewPlans = prices.map((p) => ({ ...p, perk_keys: perkKeys[p.plan] || [] }));
+  const previewCatalog = { perks: catalog, base: baseFeatures };
+
   const resetPerks = async (plan, label) => {
     if (!window.confirm(`${label} 혜택을 기본값으로 되돌릴까요?`)) return;
     setBusy(true);
@@ -462,6 +471,11 @@ function PlanManageTab() {
       </div>
     </div>
 
+    <PlanCompare plans={previewPlans} catalog={previewCatalog} selectable={false}
+      title="학교가 보는 플랜 비교표 (미리보기)"
+      lead={<>학교 관리 → 노출 플랜에 이대로 보입니다. 아래 <b>플랜 혜택 설정</b>을 바꾸면 바로 반영되고,
+        기능 이름 옆 <b>설명</b>을 누르면 그 기능이 사이트에 어떻게 보이는지 세 플랜을 나란히 그림으로 볼 수 있습니다.</>} />
+
     <div className="panel">
       <h3>플랜 혜택 설정</h3>
       <p style={{ fontSize: 13, color: "var(--steel)", margin: "0 0 12px", lineHeight: 1.6 }}>
@@ -494,8 +508,16 @@ function PlanManageTab() {
                     style={{ display: "flex", alignItems: "center", justifyContent: "space-between",
                              gap: 8, padding: "5px 8px", borderRadius: 8,
                              background: on ? "var(--surface)" : "transparent" }}>
-                    <span style={{ fontSize: 13.5, color: on ? "var(--ink)" : "var(--steel-light)" }}>
+                    <span style={{ fontSize: 13.5, color: on ? "var(--ink)" : "var(--steel-light)",
+                                   display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                       {item.label}
+                      {hasFeatureInfo(item.key) && (
+                        <button type="button" className="pc-explain"
+                          onClick={() => setExplain({ ...item, base: false })}
+                          aria-label={`${item.label} 설명 보기`}>
+                          <span className="msi" aria-hidden="true">image</span>설명
+                        </button>
+                      )}
                     </span>
                     <label className="toggle-switch">
                       <input
@@ -513,18 +535,28 @@ function PlanManageTab() {
         ))}
       </div>
     </div>
+    {explain && (
+      <FeatureExplainModal feature={explain} plans={previewPlans} onClose={() => setExplain(null)} />
+    )}
     </div>
   );
 }
 
 function ArticleManageTab() {
-  const [articles, setArticles] = useState([]);
+  // 전체 기사를 최신순으로 30건씩(대표 점검 4-2, 2026-12-02). 예전엔 메인용 목록(학교마다 1건·무작위 30건)을
+  // 빌려 써서 「등록된 기사 30건」처럼 보였다.
+  const [list, setList] = useState({ total: 0, all: 0, linked: 0, page: 1, pages: 1, items: [] });
+  const [q, setQ] = useState("");
+  const [linked, setLinked] = useState("");
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({ url: "", title: "", summary: "", thumbnail: "", school_id: "" });
+  const articles = list.items;
 
-  const load = () => api.articles(30).then(setArticles).catch(() => {});
-  useEffect(() => { load(); }, []);
+  const fetchPage = (page, keep = []) => api.adminArticles({ page, per: 30, q: q.trim(), linked })
+    .then((r) => setList({ ...r, items: [...keep, ...r.items] })).catch((e) => setMsg(errMsg(e.message)));
+  const load = () => fetchPage(1);
+  useEffect(() => { load(); }, [linked]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const runCrawl = async () => {
     setBusy(true); setMsg(null);
@@ -648,9 +680,18 @@ function ArticleManageTab() {
       {msg && <div className={`notice notice-${msg.type}`}>{msg.text}</div>}
 
       <div className="panel">
-        <h3>등록된 기사 ({articles.length})</h3>
+        <h3>등록된 기사 {list.all.toLocaleString()}건 <small style={{ fontWeight: 400, color: "var(--steel)", fontSize: 13 }}>학교 연결 {list.linked.toLocaleString()}건 · 미연결 {(list.all - list.linked).toLocaleString()}건</small></h3>
+        <form style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "4px 0 12px" }}
+          onSubmit={(e) => { e.preventDefault(); load(); }}>
+          <input className="input" style={{ flex: "1 1 220px" }} placeholder="제목·학교 이름으로 찾기" value={q} onChange={(e) => setQ(e.target.value)} />
+          <select className="input" style={{ flex: "0 0 auto", width: "auto" }} value={linked} onChange={(e) => setLinked(e.target.value)} aria-label="학교 연결">
+            <option value="">전체</option><option value="yes">학교 연결됨</option><option value="no">미연결</option>
+          </select>
+          <button className="btn btn-ghost btn-sm">찾기</button>
+        </form>
+        {(q.trim() || linked) && <p style={{ margin: "0 0 8px", fontSize: 13, color: "var(--steel)" }}>찾은 기사 {list.total.toLocaleString()}건</p>}
         {articles.length === 0 ? (
-          <div className="empty"><p>아직 수집된 기사가 없습니다.</p></div>
+          <div className="empty"><p>{q.trim() || linked ? "조건에 맞는 기사가 없습니다." : "아직 수집된 기사가 없습니다."}</p></div>
         ) : (
           <div style={{ display: "grid", gap: 8 }}>
             {articles.map((a) => (
@@ -660,12 +701,19 @@ function ArticleManageTab() {
                   <div style={{ fontSize: 13.5, fontWeight: 600, overflowWrap: "anywhere" }}>{a.title}</div>
                   <div style={{ fontSize: 12, color: "var(--steel-light)", overflowWrap: "anywhere" }}>
                     {a.school_name ? <><span className="msi" aria-hidden="true" style={{ fontSize: 14, verticalAlign: "-2px", marginRight: 2 }}>school</span>{a.school_name}</> : "미연결"} · {a.source === "manual" ? "직접등록" : "자동수집"}
-                    {a.published_at ? ` · ${a.published_at}` : ""}
+                    {a.published_at ? ` · ${String(a.published_at).slice(0, 10)}` : ""}
                   </div>
                 </div>
                 <button className="btn btn-ghost btn-sm" onClick={() => remove(a.id)} style={{ flexShrink: 0 }}>삭제</button>
               </div>
             ))}
+          </div>
+        )}
+        {list.page < list.pages && (
+          <div style={{ textAlign: "center", marginTop: 12 }}>
+            <button className="btn btn-ghost btn-sm" onClick={() => fetchPage(list.page + 1, articles)}>
+              더 보기 ({articles.length.toLocaleString()} / {list.total.toLocaleString()})
+            </button>
           </div>
         )}
       </div>
@@ -974,6 +1022,7 @@ function SchoolManageTab() {
           <div style={{ display: "grid", gap: 12 }}>
             <SchoolRegionEmployers key={detail.id} detail={detail} onSaved={refresh} setMsg={setMsg} />
             <SchoolLevelContact key={`lc-${detail.id}`} detail={detail} onSaved={refresh} setMsg={setMsg} />
+            <OpPreviewToggle key={`pv-${detail.id}`} schoolId={detail.id} />
 
             <div style={{ border: "1px solid var(--line)", borderRadius: "var(--radius)", padding: 14 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
@@ -1640,9 +1689,12 @@ function StatsTab({ stats }) {
       </div>
 
       <div className="panel">
-        <h3>조회수 상위 학교</h3>
+        <h3>방문 상위 학교 <small style={{ fontWeight: 400, color: "var(--steel)", fontSize: 13 }}>최근 30일</small></h3>
+        <p style={{ margin: "-4px 0 10px", fontSize: 13, color: "var(--steel)" }}>
+          학교 미리보기 운영 현황과 같은 기준이에요. 같은 사람은 하루 한 번, 그 학교 선생님·운영자·검색 로봇은 빼고 세요(2026-12-01부터).
+        </p>
         <table className="table">
-          <thead><tr><th>순위</th><th>학교</th><th>플랜</th><th style={{ textAlign: "right" }}>조회수</th></tr></thead>
+          <thead><tr><th>순위</th><th>학교</th><th>플랜</th><th style={{ textAlign: "right" }}>방문(명)</th></tr></thead>
           <tbody>
             {stats.top_viewed.map((s, i) => (
               <tr key={s.name}>
@@ -1652,9 +1704,60 @@ function StatsTab({ stats }) {
                 <td style={{ textAlign: "right", fontFamily: "var(--font-mono)" }}>{s.views.toLocaleString()}</td>
               </tr>
             ))}
+            {stats.top_viewed.length === 0 && (
+              <tr><td colSpan={4} style={{ color: "var(--steel)", fontSize: 13 }}>최근 30일 방문 기록이 아직 없어요.</td></tr>
+            )}
           </tbody>
         </table>
       </div>
+
+      <PreviewJobLogPanel />
+    </div>
+  );
+}
+
+/** 학교 미리보기 자동 작업 기록(대표 점검 4-4, 2026-12-02).
+ *  서버가 한 시간마다 돌며 30일 지난 설명회 신청자 정보·자료 요청 파일을 지우고, 재알림·안내 메일을 보낸다.
+ *  한 일이 있을 때만 한 줄 남고, 마지막으로 돈 시각은 따로 보인다. */
+function PreviewJobLogPanel() {
+  const [d, setD] = useState(null);
+  const [err, setErr] = useState("");
+  useEffect(() => { api.previewJobLogs().then(setD).catch((e) => setErr(e.message)); }, []);
+  const when = (iso) => {
+    if (!iso) return "-";
+    const t = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(iso) ? iso : `${iso}Z`);
+    return t.toLocaleString("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "medium", timeStyle: "short" });
+  };
+  return (
+    <div className="panel">
+      <h3>학교 미리보기 자동 작업 기록</h3>
+      {err && <div className="notice notice-error">{err}</div>}
+      {d && (
+        <>
+          <p style={{ margin: "-4px 0 10px", fontSize: 13, color: "var(--steel)", lineHeight: 1.6 }}>
+            {d.every_minutes > 0
+              ? <>서버가 {d.every_minutes >= 60 ? `${Math.round(d.every_minutes / 60)}시간` : `${d.every_minutes}분`}마다 돌아요</>
+              : <>이 서버는 자동 작업이 꺼져 있어요</>} · 마지막으로 돈 시각 <b>{when(d.last_run)}</b><br />
+            설명회 신청자 이름·연락처·이메일·궁금한 점은 설명회 날 + {d.keep.apps_days}일, 자료 요청 파일은 보낸 날 + {d.keep.apps_days}일이 지나면 지워요.
+            한 일이 있을 때만 아래에 한 줄씩 남아요.
+          </p>
+          {d.items.length === 0 ? (
+            <div className="empty"><p>아직 남은 기록이 없어요(지울 대상·보낼 메일이 없었어요).</p></div>
+          ) : (
+            <table className="table">
+              <thead><tr><th style={{ width: 170 }}>시각</th><th>한 일</th></tr></thead>
+              <tbody>
+                {d.items.map((r, i) => (
+                  <tr key={i}>
+                    <td style={{ fontSize: 13, whiteSpace: "nowrap" }}>{when(r.at)}</td>
+                    <td style={{ fontSize: 13 }}>{r.items.length > 0 ? r.items.map((x) => `${x.name} ${x.count}건`).join(" · ") : r.detail}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </>
+      )}
     </div>
   );
 }
@@ -1887,6 +1990,7 @@ export default function AdminPanel() {
   const [tab, setTab] = useState("stats");
   const [subPending, setSubPending] = useState(0);
   const [reqPending, setReqPending] = useState(0);
+  const [boardPending, setBoardPending] = useState(0);
   const [stats, setStats] = useState(null);
   const [orders, setOrders] = useState([]);
   const [users, setUsers] = useState([]);
@@ -1895,6 +1999,7 @@ export default function AdminPanel() {
     api.adminStats().then(setStats);
     api.adminOrders().then(setOrders);
     api.adminUsers().then(setUsers);
+    api.adminBoardBoards().then((r) => setBoardPending(r.pending)).catch(() => {});
   };
 
   useEffect(() => { load(); }, []);
@@ -1927,6 +2032,9 @@ export default function AdminPanel() {
         <button className={`tab ${tab === "notices" ? "active" : ""}`} onClick={() => setTab("notices")}>공지 관리</button>
         <button className={`tab ${tab === "vocnotices" ? "active" : ""}`} onClick={() => setTab("vocnotices")}>우리동네직업계고 공지</button>
         <button className={`tab ${tab === "devinq" ? "active" : ""}`} onClick={() => setTab("devinq")}>개발자에게 보내기</button>
+        <button className={`tab ${tab === "board" ? "active" : ""}`} onClick={() => setTab("board")}>
+          게시판 관리 {boardPending > 0 && <span className="badge" style={{ background: "var(--alert)", color: "#fff", borderColor: "var(--alert)", marginLeft: 4 }}>{boardPending}</span>}
+        </button>
         <button className={`tab ${tab === "apply" ? "active" : ""}`} onClick={() => setTab("apply")}>신청 관리</button>
         <button className={`tab ${tab === "special" ? "active" : ""}`} onClick={() => setTab("special")}>특강 관리</button>
         {/* 대학·순위·진학 실적 검토는 화면이 커서 따로 둔다(주소로 바로 열 수 있게). */}
@@ -1958,6 +2066,7 @@ export default function AdminPanel() {
       )}
       {tab === "vocnotices" && <NoticeManager kind="vocational" />}
       {tab === "devinq" && <AdminDevInquiries />}
+      {tab === "board" && <AdminBoard onPending={setBoardPending} />}
       {tab === "scaccounts" && <SchoolAccountsTab />}
     </div>
   );
@@ -2012,8 +2121,8 @@ function PlanGrantPanel() {
   }, [target]);
 
   // 결제 중이면 그 등급 이하만 고를 수 있다.
-  const PLAN_RANK = { basic: 1, premium: 2, platinum: 3 };
-  const allowed = ["basic", "premium", "platinum"].filter(
+  const PLAN_RANK = { basic: 1, premium: 2 };
+  const allowed = ["basic", "premium"].filter(
     (p) => !status || PLAN_RANK[p] <= status.max_rank
   );
 

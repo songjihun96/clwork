@@ -246,7 +246,9 @@ def _read_source(db_key: str, sql: str, a: datetime, b: datetime,
     return out
 
 
-PLAN_LABEL = {"free": "무료", "basic": "베이직", "premium": "프리미엄", "platinum": "플래티넘"}
+PLAN_LABEL = {"free": "무료", "basic": "베이직", "premium": "프리미엄",
+              # 2026-11-29 플래티넘이 프리미엄으로 이름을 바꿨다(UDJ 가 옛 값을 옮긴다).
+              "platinum": "프리미엄"}
 PRODUCT_LABEL = {"essay": "자기소개서", "research": "연구·논문"}
 
 

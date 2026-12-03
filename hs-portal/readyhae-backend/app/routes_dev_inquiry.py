@@ -18,7 +18,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from . import mailer
+from . import mailer, ops_bridge
 from .auth import require_staff, require_super
 from .database import SessionLocal, get_db
 from .models import DevInquiry, Member, School, Setting
@@ -215,3 +215,43 @@ def admin_inquiry_settings(payload: NotifyIn, db: Session = Depends(get_db),
         db.add(Setting(key=SETTING_KEY, value={"emails": value}))
     db.commit()
     return {"ok": True, "notify_emails": value}
+
+
+# ── 운영실(ops.ggm.kr)에서 처리(2026-11-30) ─────────────────────
+# 같은 서버의 운영실만 토큰으로 부른다(ops_bridge.require_ops). 최종관리자 화면의 답변·상태 변경과 같은 일을 한다.
+
+class OpsReplyIn(BaseModel):
+    reply: str = Field(min_length=1, max_length=5000)
+    by: str = Field(default="", max_length=40)      # 운영실에서 답한 사람(기록용)
+
+
+@router.get("/ops-bridge/inquiries/{inquiry_id}", dependencies=[Depends(ops_bridge.require_ops)])
+def ops_inquiry(inquiry_id: int, db: Session = Depends(get_db)):
+    q = db.get(DevInquiry, inquiry_id)
+    if not q:
+        raise HTTPException(status_code=404, detail="문의를 찾을 수 없습니다.")
+    return {**out(q, admin=True), "public": False, "mail_ready": mailer.is_ready()}
+
+
+@router.post("/ops-bridge/inquiries/{inquiry_id}/reply", dependencies=[Depends(ops_bridge.require_ops)])
+def ops_reply(inquiry_id: int, payload: OpsReplyIn, background: BackgroundTasks, db: Session = Depends(get_db)):
+    q = db.get(DevInquiry, inquiry_id)
+    if not q:
+        raise HTTPException(status_code=404, detail="문의를 찾을 수 없습니다.")
+    reply = payload.reply.strip()
+    if not reply:
+        raise HTTPException(status_code=400, detail="답변을 적어 주세요.")
+    q.reply, q.replied_at, q.status, q.reply_mail_status = reply[:5000], datetime.utcnow(), "answered", ""
+    db.commit()
+    background.add_task(_send_reply, q.id)
+    return {**out(q, admin=True), "mail_will_send": bool(EMAIL_RE.match(q.reply_email or ""))}
+
+
+@router.patch("/ops-bridge/inquiries/{inquiry_id}", dependencies=[Depends(ops_bridge.require_ops)])
+def ops_set_status(inquiry_id: int, payload: StatusIn, db: Session = Depends(get_db)):
+    q = db.get(DevInquiry, inquiry_id)
+    if not q:
+        raise HTTPException(status_code=404, detail="문의를 찾을 수 없습니다.")
+    q.status = payload.status
+    db.commit()
+    return out(q, admin=True)

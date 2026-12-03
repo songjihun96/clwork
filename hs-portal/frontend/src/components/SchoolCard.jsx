@@ -6,14 +6,14 @@ export function PlanBadge({ plan, visible = true }) {
   // 플랜 마크는 내부용(관리자·학교계정)에게만 노출한다.
   // 학생·비로그인에게 보이면 광고처럼 인식될 수 있어 숨긴다.
   if (!visible) return null;
-  if (plan === "platinum") {
+  if (plan === "premium") {
     return (
-      <span className="badge badge-top" title="플래티넘 플랜">
+      <span className="badge badge-top" title="프리미엄 플랜">
         <span>추천</span>
       </span>
     );
   }
-  if (plan === "premium" || plan === "basic") {
+  if (plan === "basic") {
     return <span className="badge">{PLAN_LABEL[plan]}</span>;
   }
   return null;

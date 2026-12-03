@@ -115,6 +115,30 @@ r = c.patch(f"/api/super/dev-inquiries/{Q1}", json={"status": "closed"}, headers
 chk("처리 완료 표시", r.status_code == 200 and r.json()["status"] == "closed", r.text)
 chk("상태 거르기", [x["id"] for x in c.get("/api/super/dev-inquiries?status=closed", headers=AH).json()["items"]] == [Q1])
 
+print("[6-2] 운영실 창구(2026-11-30)")
+from app import ops_bridge  # noqa: E402
+BT = "b" * 32
+OB = {"Authorization": f"Bearer {BT}"}
+os.environ.pop("OPS_BRIDGE_TOKEN", None)
+chk("토큰 설정 없으면 창구 닫힘(404)", c.get(f"/api/ops-bridge/inquiries/{Q1}", headers=OB).status_code == 404)
+os.environ["OPS_BRIDGE_TOKEN"] = BT
+chk("서버 밖은 404", c.get(f"/api/ops-bridge/inquiries/{Q1}", headers=OB).status_code == 404)
+ops_bridge._LOCAL.add("testclient")       # 시험에서만 이 주소를 서버 안으로 본다
+chk("nginx 를 거친 요청은 404",
+    c.get(f"/api/ops-bridge/inquiries/{Q1}", headers={**OB, "X-Forwarded-For": "1.2.3.4"}).status_code == 404)
+chk("토큰 틀리면 401", c.get(f"/api/ops-bridge/inquiries/{Q1}", headers={"Authorization": "Bearer " + "x" * 32}).status_code == 401)
+r = c.get(f"/api/ops-bridge/inquiries/{Q1}", headers=OB)
+chk("운영실이 문의 읽기", r.status_code == 200 and r.json()["id"] == Q1, r.text[:200])
+SENT.clear()
+r = c.post(f"/api/ops-bridge/inquiries/{Q1}/reply", json={"reply": "운영실에서 답합니다", "by": "송지훈"}, headers=OB)
+chk("운영실 답변 → 답변 완료·메일", r.status_code == 200 and r.json()["status"] == "answered" and r.json()["mail_will_send"]
+    and SENT and "운영실에서 답합니다" in SENT[0][2], r.text[:200] + str(SENT)[:100])
+r = c.patch(f"/api/ops-bridge/inquiries/{Q1}", json={"status": "closed"}, headers=OB)
+chk("운영실 처리 완료", r.status_code == 200 and r.json()["status"] == "closed")
+chk("없는 문의 404", c.get("/api/ops-bridge/inquiries/999", headers=OB).status_code == 404)
+ops_bridge._LOCAL.discard("testclient")
+os.environ.pop("OPS_BRIDGE_TOKEN", None)
+
 print("[7] 하루 제한")
 for i in range(inquiries.DAILY_LIMIT - 1):
     c.post("/api/dev-inquiries", json=body, headers=TH)

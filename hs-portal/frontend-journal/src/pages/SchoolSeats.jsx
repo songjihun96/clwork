@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
+import { PageHelp } from "../guide/Guide";
+import { HELP } from "../guide/content";
 
 // 연구는 별도 서비스로 옮겨 갔다. 여기 남은 상품은 자기소개서뿐이다.
 const PRODUCTS = [["essay", "자기소개서"]];
@@ -36,13 +38,13 @@ export default function SchoolSeats() {
   return (
     <div className="wrap page" style={{ maxWidth: 860 }}>
       <span className="label">{isSchool ? "학교 관리" : "학급 관리"}</span>
-      <h1>{productLabel} 이용권</h1>
+      <h1>{productLabel} 이용권<PageHelp help={HELP.schoolSeats} /></h1>
       <p style={{ color: "var(--steel)", lineHeight: 1.8, marginTop: 0 }}>
         {isSchool
           ? "학교가 인원수만큼 이용권을 사고, 학생에게 나눠줍니다."
           : "학교가 산 이용권을 우리 반 학생들에게 나눠줄 수 있습니다."}
         {" "}일지와 자기소개서 모두 이용권이 있어야 쓸 수 있습니다.
-        {isSchool && <> 학생 명단이나 선생님 담당 과목은 <Link to="/school/classes">학급·과목 관리</Link>에서 다룹니다.</>}
+        {isSchool && <> 선생님 권한·담당 과목은 <Link to="/school/teachers">선생님 권한</Link>, 학생 명단은 <Link to="/school/classes">학생 명단</Link>에서 다룹니다.</>}
       </p>
 
       <div className="row" style={{ gap: 6, marginTop: 14 }}>
@@ -519,7 +521,8 @@ function CodesTab({ product }) {
         <h3 style={{ marginTop: 0 }}>코드 만들기</h3>
         <p className="meta" style={{ marginTop: 0, lineHeight: 1.7 }}>
           코드를 만들어 학생들에게 알려주면, 학생이{" "}
-          <b>자기소개서 화면에서 직접 입력</b>해
+          {/* 코드 칸은 내 정보에 늘 있다(자기소개서 화면 칸은 이용권이 없을 때만 보임) — 첫 이용자 UX 2026-12 */}
+          <b>내 정보 → [학교에서 받은 코드 입력]에 넣어</b>
           이용권을 받습니다. <b>학년·반·학과를 적어 두면 학생이 코드를 넣을 때 그대로
           배정</b>되고, 학생이 직접 고르지 않아도 됩니다.
         </p>

@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { ddayClass, ddayText } from "../dday";
 import { useSeo } from "../seo";
+import { EmptyGuide, PageHelp } from "../guide/Guide";
+import { HELP } from "../guide/content";
 
 const KIND_LABEL = { briefing: "학교 설명회", admission: "참가 행사" };
 
@@ -37,7 +39,7 @@ export default function Events() {
   return (
     <div className="wrap" style={{ padding: "34px 0 60px" }}>
       <span className="label">전체 일정</span>
-      <h1 style={{ fontSize: 26, margin: "8px 0 4px" }}>학교 일정 모아보기</h1>
+      <h1 style={{ fontSize: 26, margin: "8px 0 4px" }}>학교 일정 모아보기<PageHelp help={HELP.events} label="학교 일정 도움말" /></h1>
       <p style={{ color: "var(--steel)", fontSize: 14, marginTop: 0 }}>
         전국 직업계고의 학교 설명회와 참가 행사를 한곳에서 확인하세요.
       </p>
@@ -95,7 +97,15 @@ export default function Events() {
       {loading ? (
         <div className="empty"><p>불러오는 중…</p></div>
       ) : events.length === 0 ? (
-        <div className="empty"><p>조건에 맞는 일정이 없습니다.</p></div>
+        // 다음에 누를 곳을 같이 준다(첫 이용자 UX 2026-12)
+        <EmptyGuide title="조건에 맞는 일정이 없어요"
+          desc={region || kind || scope === "upcoming"
+            ? "지역·종류를 풀거나 지난 일정까지 보면 더 많이 나와요."
+            : "학교 검색에서 관심 학교를 찾아 학교 페이지를 둘러보세요."}
+          action={region || kind || scope === "upcoming"
+            ? { label: "모든 일정 보기", onClick: () => { setRegion(""); setKind(""); setScope("all"); } }
+            : { to: "/search", label: "학교 검색" }}
+          secondary={region || kind || scope === "upcoming" ? { to: "/search", label: "학교 검색" } : undefined} />
       ) : (
         <>
           <p className="label" style={{ marginBottom: 10 }}>총 {events.length}건</p>

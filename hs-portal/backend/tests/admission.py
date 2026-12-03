@@ -1,13 +1,13 @@
-"""진학정보(플래티넘) 검사.
+"""진학정보(프리미엄) 검사.
 
 확인할 것:
-  (1) 플래티넘이 아니면 관리 API 가 전부 403 이고 공개 페이지도 없다
+  (1) 프리미엄이 아니면 관리 API 가 전부 403 이고 공개 페이지도 없다
   (2) 다른 학교 계정은 남의 행을 못 고치고 못 지운다
   (3) 공개 범위(전체/로그인/학생만/비공개)와 행별 공개 여부를 서버가 지킨다
   (4) 검증: 음수, 합계 초과, 연도 형식, 필수값 누락
   (5) 엑셀·CSV 업로드: 검사 → 확정, 오류 행 제외, 연도 교체
   (6) 집계: 비율 계산, 주요 대학 정렬, 필터, 최근 3년, 없는 연도는 채우지 않음
-  (7) 이미 혜택 설정을 저장해 둔 운영 DB 에서도 새 혜택이 플래티넘에 켜진다
+  (7) 이미 혜택 설정을 저장해 둔 운영 DB 에서도 새 혜택이 프리미엄에 켜진다
 실행:  cd backend && python tests/admission.py
 """
 import io
@@ -16,6 +16,7 @@ import sys
 import tempfile
 
 DB = os.path.join(tempfile.gettempdir(), "udj_admission_test.db")
+os.environ["UDJ_FREE_ALL_UNTIL"] = "off"   # 플랜별 동작 시험(2027-12-31까지 모두 무료는 preview.py (18)에서 따로)
 os.environ["DATABASE_URL"] = "sqlite:///" + DB.replace("\\", "/")
 os.environ["SECRET_KEY"] = "x"
 os.environ.setdefault("PARTNER_SECRET", "test-partner-secret")
@@ -55,9 +56,9 @@ def mk_school(name, plan, category="특성화고"):
     return s
 
 
-P = mk_school("플래티넘고", Plan.platinum)
-Q = mk_school("프리미엄고", Plan.premium)
-G = mk_school("일반플래티넘고", Plan.platinum, category="일반고")
+P = mk_school("프리미엄고", Plan.premium)
+Q = mk_school("베이직고", Plan.basic)
+G = mk_school("일반프리미엄고", Plan.premium, category="일반고")
 
 
 def mk_user(email, role, school_id=None):
@@ -82,7 +83,7 @@ PID, QID, GID = P.id, Q.id, G.id
 db.close()
 c = TestClient(app)
 
-print("=== 1. 플래티넘 아님 → 관리 API 거부 ===")
+print("=== 1. 프리미엄 아님 → 관리 API 거부 ===")
 r = c.get("/api/school-admin/admission/access", headers=HQ)
 chk("access: allowed=False", r.status_code == 200 and r.json()["allowed"] is False, r.text)
 for m, url, body in [
@@ -94,18 +95,18 @@ for m, url, body in [
     ("get", "/api/school-admin/admission/template", None),
 ]:
     r = getattr(c, m)(url, headers=HQ, **({"json": body} if body is not None else {}))
-    chk(f"프리미엄 {m.upper()} {url.split('/admission')[-1] or '/'} → 403", r.status_code == 403,
+    chk(f"베이직 {m.upper()} {url.split('/admission')[-1] or '/'} → 403", r.status_code == 403,
         str(r.status_code))
 r = c.get(f"/api/schools/{QID}/admission")
-chk("프리미엄 학교 공개 페이지 → 404", r.status_code == 404, str(r.status_code))
+chk("베이직 학교 공개 페이지 → 404", r.status_code == 404, str(r.status_code))
 r = c.get("/api/school-admin/admission", headers=HS_IN)
 chk("학생 토큰으로 관리 API → 403", r.status_code == 403)
 r = c.get("/api/school-admin/admission")
 chk("비로그인 관리 API → 401", r.status_code == 401)
 
-print("=== 2. 플래티넘 기본 통계 입력·검증 ===")
+print("=== 2. 프리미엄 기본 통계 입력·검증 ===")
 r = c.get("/api/school-admin/admission/access", headers=HP)
-chk("플래티넘 access: allowed=True", r.json()["allowed"] is True)
+chk("프리미엄 access: allowed=True", r.json()["allowed"] is True)
 good = {"total_graduates": 120, "four_year_count": 45, "junior_college_count": 27,
         "other_higher_count": 0, "employment_count": 42, "other_count": 6,
         "same_field_count": 40, "diff_field_count": 32}
@@ -185,9 +186,9 @@ chk("이미 입력한 대학별 합계(24) > 새 졸업생 수(20) → 거부", 
 
 print("=== 4. 다른 학교는 못 고친다 ===")
 r = c.put(f"/api/school-admin/admission/records/{rec_ids[0]}", headers=HG, json={"student_count": 99})
-chk("다른 플래티넘 학교 수정 → 404", r.status_code == 404, str(r.status_code))
+chk("다른 프리미엄 학교 수정 → 404", r.status_code == 404, str(r.status_code))
 r = c.delete(f"/api/school-admin/admission/records/{rec_ids[0]}", headers=HG)
-chk("다른 플래티넘 학교 삭제 → 404", r.status_code == 404)
+chk("다른 프리미엄 학교 삭제 → 404", r.status_code == 404)
 r = c.get("/api/school-admin/admission/records", headers=HG)
 chk("다른 학교 목록에 우리 행이 안 보임", r.status_code == 200 and r.json() == [])
 r = c.put(f"/api/school-admin/admission/records/{rec_ids[0]}", headers=HP, json={"student_count": 9})
@@ -346,7 +347,7 @@ r = c.post("/api/school-admin/admission/import", headers=HP,
            files={"file": ("x.xlsx", b"not a zip", "x")})
 chk("깨진 xlsx 거부", r.status_code == 422)
 r = c.post("/api/school-admin/admission/import", headers=HQ, files=files)
-chk("프리미엄 학교 업로드 → 403", r.status_code == 403)
+chk("베이직 학교 업로드 → 403", r.status_code == 403)
 
 c.post("/api/school-admin/admission/records", headers=HP, json={"rows": [
     {"year": Y - 1, "university_name": "=HYPERLINK(\"x\")", "university_type": "기타",
@@ -365,7 +366,7 @@ chk("최종 수정일 있음", bool(r.json()["last_updated"]))
 r = c.get("/api/admission/compare", params={"ids": f"{PID},{QID},{GID}"})
 cmp = {x["school"]["id"]: x for x in r.json()}
 chk("비교: 공개 학교는 지표 포함", cmp[PID]["available"] and cmp[PID]["recent3"]["available"])
-chk("비교: 플래티넘 아닌 학교는 볼 수 없음 표시", cmp[QID]["available"] is False)
+chk("비교: 프리미엄 아닌 학교는 볼 수 없음 표시", cmp[QID]["available"] is False)
 chk("비교: 기준 연도 포함", bool(cmp[PID]["recent3"]["years"]))
 r = c.get("/api/admission/interest", params={"category": "IT_SOFTWARE", "ids": f"{PID},{QID}"})
 chk("관심 계열: 볼 수 있는 학교만, IT 9명", len(r.json()) == 1 and r.json()[0]["count"] == 9, r.text)
@@ -387,20 +388,20 @@ chk("일시정지 → 공개 페이지 404", c.get(f"/api/schools/{PID}/admissio
 db.get(School, PID).plan_paused = False
 db.commit()
 
-print("=== 12. 저장된 혜택 설정이 있어도 새 혜택은 플래티넘 기본으로 켜진다 ===")
+print("=== 12. 저장된 혜택 설정이 있어도 새 혜택은 프리미엄 기본으로 켜진다 ===")
 # 이 기능 이전에 관리자가 혜택을 저장한 운영 DB 흉내: 옛 키만 들어 있음
 import json  # noqa: E402
-db.add(Setting(key="plan_perks_platinum", value=json.dumps(sorted(
+db.add(Setting(key="plan_perks_premium", value=json.dumps(sorted(
     ["search_upper", "search_pin", "search_top", "stats_views"]))))
 db.commit()
 db.close()
-chk("옛 설정만 있어도 플래티넘 접근 가능",
+chk("옛 설정만 있어도 프리미엄 접근 가능",
     c.get("/api/school-admin/admission/access", headers=HP).json()["allowed"] is True)
-r = c.patch("/api/admin/plan-perks/platinum", headers=HA, json={"keys": ["search_top"]})
+r = c.patch("/api/admin/plan-perks/premium", headers=HA, json={"keys": ["search_top"]})
 chk("관리자가 새 목록으로 저장(진학정보 끔)", r.status_code == 200, r.text)
 chk("관리자가 끈 뒤에는 꺼짐",
     c.get("/api/school-admin/admission/access", headers=HP).json()["allowed"] is False)
-c.patch("/api/admin/plan-perks/platinum", headers=HA, json={"reset": True})
+c.patch("/api/admin/plan-perks/premium", headers=HA, json={"reset": True})
 chk("기본값 복원하면 다시 켜짐",
     c.get("/api/school-admin/admission/access", headers=HP).json()["allowed"] is True)
 r = c.get("/api/admin/perk-catalog", headers=HA)

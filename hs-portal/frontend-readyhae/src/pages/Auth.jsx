@@ -9,10 +9,18 @@ import { Icon, useToast } from "../ui";
 function Hero() {
   return (
     <section className="auth-hero">
-      <div>
-        <span className="logo">준비해 <em>ㅈㅂ</em></span>
-        <h1 style={{ marginTop: 28 }}>&lsquo;준비해&rsquo;를 통해 입학을 준비하고<br />3년간의 학교생활도 계획해요!</h1>
-        <p>특성화고·마이스터고 합격생이 입학 전에 우리 학교를 알고, 전공 기초를 공부하고, 3년 학교생활을 미리 그려 보는 곳이에요.</p>
+      <div className="auth-hero-top">
+        <div>
+          <span className="logo">준비해 <em>ㅈㅂ</em></span>
+          <h1 style={{ marginTop: 28 }}>&lsquo;준비해&rsquo;를 통해 입학을 준비하고<br />3년간의 학교생활도 계획해요!</h1>
+          <p>특성화고·마이스터고 합격생이 입학 전에 우리 학교를 알고, 전공 기초를 공부하고, 3년 학교생활을 미리 그려 보는 곳이에요.</p>
+        </div>
+        {/* 학생 사용법 영상(2026-11-29 사용자 요청). 누르기 전엔 받지 않는다(preload=none). */}
+        <figure className="auth-howto">
+          <video src="/video/readyhae_howto.mp4" poster="/video/readyhae_howto.jpg" controls preload="none" playsInline
+            aria-label="준비해 사용법 영상" />
+          <figcaption>준비해 사용법 영상 · 4분</figcaption>
+        </figure>
       </div>
       <ul>
         <li><b>우리학교활용능력1급</b>1~4차시 영상을 보고 배운 점을 정리해요</li>

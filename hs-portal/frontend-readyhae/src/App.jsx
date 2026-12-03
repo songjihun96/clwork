@@ -10,7 +10,9 @@ import Lessons from "./pages/Lessons";
 import Study from "./pages/Study";
 import Plan from "./pages/Plan";
 import Qna from "./pages/Qna";
-import Connect from "./pages/Connect";
+import Connect, { can } from "./pages/Connect";
+import GuidePage from "./guide/GuidePage";
+import "./guide/guide.css";
 import Community, { CommunityBoard, CommunityPost } from "./pages/Community";
 import { AdminCareer, AdminCommunity, SuperCommunity } from "./pages/AdminCommunity";
 import Apply from "./pages/Apply";
@@ -38,6 +40,8 @@ export const ADMIN_MENU = [
   ["/admin/school", "학교 정보"], ["/admin/career", "학과 자격증·취업처"],
   ["/admin/teachers", "선생님 계정"], ["/dev-inquiries", "개발자에게 보내기"],
 ];
+// 선생님 권한 주는 곳은 찾기 쉽게 메뉴 맨 위에 따로 묶는다(2026-12-01 사용자 요청)
+const STAFF_MENU = ["/admin/teachers", "선생님 계정·권한"];
 export const SUPER_MENU = [
   ["/super/dashboard", "전체 현황"], ["/super/lessons", "차시 콘텐츠 관리"], ["/super/study", "학과 학습 콘텐츠"],
   ["/super/schools", "학교·관리자 계정"], ["/super/applications", "이용권 신청"], ["/super/license", "이용권·기능 설정"],
@@ -45,6 +49,14 @@ export const SUPER_MENU = [
   ["/super/consult", "컨설팅 신청"], ["/super/dev-inquiries", "개발자에게 보내기"],
 ];
 const MENUS = { student: STUDENT_MENU, teacher: ADMIN_MENU, super: SUPER_MENU };
+// 학생 메뉴 중 학교 연결·이용권이 있어야 열리는 것(들어가기 전에 자물쇠로 미리 알린다, 실제로 막는 것은 서버)
+const MENU_FEATURE = { "/notice": "notice", "/board": "notice", "/videos": "videos", "/qna": "qna", "/lessons": "lessons_watch", "/plan": "plan" };
+const SCHOOL_ONLY = ["/notice", "/board", "/videos", "/qna"];
+function menuLocked(user, to) {
+  if (user.role !== "student") return false;
+  if (!user.connected && SCHOOL_ONLY.includes(to)) return true;
+  return MENU_FEATURE[to] ? !can(user, MENU_FEATURE[to]) : false;
+}
 const ROLE_LABEL = { student: "예비 신입생", teacher: "학교 관리자", super: "최종관리자" };
 
 // 입학하는 해. 이용 기간은 입학 전 겨울에 시작하므로 시작일로 정한다(12월 시작 → 다음 해 3월 입학,
@@ -116,16 +128,30 @@ function AuthProvider({ children }) {
 }
 
 function Banners() {
+  const { user } = useAuth();
+  // 학교에 연결된 입학 전 합격생에게는 '입학 전부터 외부활동/학습일지'를 권한다(2026-11-29 사용자 요청).
+  const preEntry = user?.connected && studentStage(user).grade === 0;
   return (
     <>
-      <a className="banner diary compact" href={LINKS.diary} target="_blank" rel="noopener noreferrer">
-        <div>
-          <span className="tag">기록해</span>
-          <h2>입학 후 학교생활과 수업내용을 기록하세요</h2>
-          <p>매일 작성한 학교생활일지와 수업일지는 자기소개서의 재료와 면접을 대비할 수 있는 자료가 될 수 있습니다. 준비해 계정으로 바로 로그인할 수 있어요.</p>
-        </div>
-        <span className="btn primary">기록해 바로가기 <Icon name="external" size={15} /><span className="sr-only">(새 창)</span></span>
-      </a>
+      {preEntry ? (
+        <a className="banner diary compact" href={LINKS.diaryActivity} target="_blank" rel="noopener noreferrer">
+          <div>
+            <span className="tag">기록해</span>
+            <h2>입학 전부터 외부활동/학습일지를 써 보세요</h2>
+            <p>혼자 한 공부나 학교 밖 활동을 지금부터 기록해 두면 입학 뒤 자기소개서와 면접 준비 자료가 돼요. 준비해 계정으로 바로 로그인할 수 있어요.</p>
+          </div>
+          <span className="btn primary">일지 쓰러 가기 <Icon name="external" size={15} /><span className="sr-only">(새 창)</span></span>
+        </a>
+      ) : (
+        <a className="banner diary compact" href={LINKS.diary} target="_blank" rel="noopener noreferrer">
+          <div>
+            <span className="tag">기록해</span>
+            <h2>입학 후 학교생활과 수업내용을 기록하세요</h2>
+            <p>매일 작성한 학교생활일지와 수업일지는 자기소개서의 재료와 면접을 대비할 수 있는 자료가 될 수 있습니다. 준비해 계정으로 바로 로그인할 수 있어요.</p>
+          </div>
+          <span className="btn primary">기록해 바로가기 <Icon name="external" size={15} /><span className="sr-only">(새 창)</span></span>
+        </a>
+      )}
       <a className="banner consult compact" href={LINKS.consult} target="_blank" rel="noopener noreferrer">
         <div>
           <span className="tag">진로·취업 컨설팅</span>
@@ -159,6 +185,7 @@ function Shell({ children }) {
             <span>{who}</span>
           </div>
           <div className="spacer" />
+          {user.role !== "super" ? <Link className="btn sm ghost guide-link" to="/guide" aria-label="이용 안내"><span className="guide-q" aria-hidden="true">?</span><span className="guide-t">이용 안내</span></Link> : null}
           <Link className="btn sm ghost" to="/account">내 정보</Link>
           <button className="btn sm" type="button" onClick={logout}>로그아웃</button>
         </div>
@@ -169,14 +196,24 @@ function Shell({ children }) {
       <div className="shell">
         <aside className="side">
           <nav className="nav" aria-label="메뉴">
-            <div className="nav-label">{user.role === "student" ? stage.label : ROLE_LABEL[user.role]}</div>
-            {menu.map(([to, label]) => {
+            {user.role === "teacher" ? (
+              <>
+                <div className="nav-label">선생님 권한</div>
+                <NavLink to={STAFF_MENU[0]} className={({ isActive }) => (isActive ? "on" : "")}>
+                  <span>{STAFF_MENU[1]}</span>
+                </NavLink>
+              </>
+            ) : null}
+            <div className="nav-label" style={user.role === "teacher" ? { marginTop: 10 } : undefined}>{user.role === "student" ? stage.label : ROLE_LABEL[user.role]}</div>
+            {menu.filter(([to]) => user.role !== "teacher" || to !== STAFF_MENU[0]).map(([to, label]) => {
               // 우리 기수 게시판(/community)도 '게시판' 메뉴 안이다
               const here = loc.pathname.startsWith(to) || (to === "/board" && loc.pathname.startsWith("/community"));
               return (
               <NavLink key={to} to={to} className={({ isActive }) => (isActive || here ? "on" : "")}
                 aria-current={here ? "page" : undefined}>
                 <span>{label}</span>
+                {menuLocked(user, to) ? <span className="nav-lock" title={user.connected ? "이용권 회원 기능" : "학교 코드를 등록하면 열려요"}>
+                  <Icon name="lock" size={14} /><span className="g-sr">{user.connected ? "(이용권 회원 기능)" : "(학교 연결 뒤 열림)"}</span></span> : null}
                 {badges[to] ? <span className="count">{badges[to]}</span> : null}
               </NavLink>
               );
@@ -272,6 +309,7 @@ export default function App() {
             <Route path="/terms" element={<Terms />} />
             <Route path="/privacy" element={<Privacy />} />
             <Route path="/account" element={<Guard><Account /></Guard>} />
+            <Route path="/guide" element={<Guard><GuidePage /></Guard>} />
 
             <Route path="/home" element={S(<Home />)} />
             <Route path="/notice" element={S(<Notices />)} />

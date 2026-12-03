@@ -166,7 +166,8 @@ export default function HelpAssistant() {
           <div className="ha-body" ref={listRef} aria-live="polite">
             {msgs.length === 0 && (
               <div className="ha-intro">
-                <p>기록해 이용 방법, 수업일지·학교생활일지·자기소개서 쓰는 방법을 물어보세요.</p>
+                {/* 일지 3종을 모두 적는다(첫 이용자 UX 2026-12) */}
+                <p>기록해 이용 방법, 수업일지·학교생활일지·외부활동/학습일지·자기소개서 쓰는 방법을 물어보세요.</p>
                 {context?.label && <p className="meta">지금 보고 있는 칸: <b>{context.label}</b></p>}
               </div>
             )}

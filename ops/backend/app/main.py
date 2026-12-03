@@ -748,6 +748,56 @@ def summary_yesterday(u: dict = Depends(auth.current_user)):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
+# 견적서·영수증(2026-12-03 사용자 "UDJ처럼 기록해 준비해에서도 견적서, 영수증을 운영실이랑 우리업무에서도")
+# 번호·기록·PDF 는 우리업무 서버가 만든다. 여기서는 그 창구(work)를 부르기만 한다.
+# ─────────────────────────────────────────────────────────────────────────────
+
+@app.get("/api/billing/access")
+def billing_access(u: dict = Depends(auth.current_user)):
+    return {"ok": bridge.enabled("work")}
+
+
+@app.get("/api/billing/docs")
+def billing_docs(kind: str = "", search: str = "", u: dict = Depends(auth.current_user)):
+    from urllib.parse import urlencode
+    qs = urlencode({"kind": kind if kind in ("quote", "receipt") else "", "q": search[:60]})
+    return _bridge(lambda: bridge.call("work", "GET", f"/billing/docs?{qs}", who=u["name"]))
+
+
+@app.post("/api/billing/docs")
+def billing_create(data: dict = Body(...), u: dict = Depends(auth.current_user)):
+    return _bridge(lambda: bridge.call("work", "POST", "/billing/docs", data, who=u["name"]))
+
+
+@app.get("/api/billing/docs/{did}/pdf")
+def billing_pdf(did: int, u: dict = Depends(auth.current_user)):
+    raw, h = _bridge(lambda: bridge.call_raw("work", "GET", f"/billing/docs/{did}/pdf", who=u["name"]))
+    cd = next((v for k, v in h.items() if k.lower() == "content-disposition"), "inline; filename=\"billing.pdf\"")
+    return Response(raw, media_type="application/pdf", headers={"Content-Disposition": cd, "Cache-Control": "no-store"})
+
+
+@app.post("/api/billing/docs/{did}/cancel")
+def billing_cancel(did: int, data: dict = Body(...), u: dict = Depends(auth.current_user)):
+    reason = str(data.get("reason") or "").strip()
+    if len(reason) < 2:
+        raise HTTPException(400, "취소 사유를 두 글자 이상 적어 주세요")
+    return _bridge(lambda: bridge.call("work", "POST", f"/billing/docs/{did}/cancel", {"reason": reason[:200]},
+                                       who=u["name"]))
+
+
+@app.get("/api/billing/sources")
+def billing_sources(search: str = "", u: dict = Depends(auth.current_user)):
+    from urllib.parse import quote
+    return _bridge(lambda: bridge.call("work", "GET", f"/billing/sources?q={quote(search[:60])}", who=u["name"]))
+
+
+@app.get("/api/billing/schools")
+def billing_schools(search: str = "", u: dict = Depends(auth.current_user)):
+    from urllib.parse import quote
+    return _bridge(lambda: bridge.call("work", "GET", f"/billing/schools?q={quote(search[:60])}", who=u["name"]))
+
+
+# ─────────────────────────────────────────────────────────────────────────────
 # 화면 파일
 # ─────────────────────────────────────────────────────────────────────────────
 DIST = env("OPS_DIST", os.path.join(os.path.dirname(BASE_DIR), "frontend", "dist"))

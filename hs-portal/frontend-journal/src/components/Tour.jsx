@@ -51,8 +51,9 @@ const STEPS = [
   {
     selector: "[data-tour='ai']",
     title: "AI로 정리할 수도 있습니다",
-    body: "일지를 자소서에 쓸 수 있는 문장으로 다듬고, 초안을 만들어 줍니다. " +
-          "쓰려면 먼저 동의가 필요합니다.",
+    // 첫 이용자 UX 2026-12: 버튼 옆 한 줄(guide/content.js AI_DRAFT_NOTE)과 같은 뜻으로 맞춤
+    body: "내 일지에 있는 내용으로 초안을 만들어 줍니다. 없는 경험은 쓰지 않아 기록이 적으면 " +
+          "초안도 짧습니다. 꼭 읽고 고친 뒤 저장하세요. 쓰려면 먼저 AI 사용 동의가 필요합니다.",
     place: "left",
     optional: true,
   },

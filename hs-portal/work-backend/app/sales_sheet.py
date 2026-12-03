@@ -171,3 +171,44 @@ def read_lines(a: datetime, b: datetime) -> Tuple[List[dict], List[str], List[st
                       "amount": x["amount"], "day": x["day"].isoformat(),
                       "ref": f"시트 {x['row']}행 {x['school']}"})
     return lines, warnings, notes
+
+
+def contract_rows() -> List[dict]:
+    """견적서·영수증 채우기용(2026-12-03, billing_docs.py). 무료·0원 줄을 뺀 계약 줄 전부 — 입금일이 아직 없는
+    줄(견적 단계)도 넣는다. 정산용 parse() 와 달리 서비스별 금액은 합이 안 맞아도 그대로 돌려준다.
+    줄마다 {row, school, day(date|None), amount, split:[(사이트, 금액)]}. 시트를 못 읽으면 빈 목록."""
+    url = sheet_url()
+    if not url:
+        return []
+    try:
+        rows = list(csv.reader(io.StringIO(_fetch(url))))
+    except Exception as e:
+        print(f"[우리업무] 매출표 시트 읽기 실패(견적·영수): {e!r}", file=sys.stderr, flush=True)
+        return []
+    head = next((i for i, r in enumerate(rows) if any(_norm(c) == "학교명" for c in r)), None)
+    if head is None:
+        return []
+    h = [_norm(c) for c in rows[head]]
+    sub = [_norm(c) for c in rows[head + 1]] if head + 1 < len(rows) else []
+
+    def col(*names) -> Optional[int]:
+        return next((i for i, c in enumerate(h) if any(c.startswith(n) for n in names)), None)
+
+    c_school, c_day, c_free, c_amount = col("학교명"), col("입금일"), col("무료/유료", "무료"), col("계약금액")
+    if c_amount is None:
+        return []
+    services = [(i, SERVICE_SITES[c]) for i, c in enumerate(sub) if c in SERVICE_SITES]
+    out = []
+    for n, r in enumerate(rows[head + 2:], start=head + 3):
+        cell = lambda i: r[i].strip() if i is not None and i < len(r) else ""  # noqa: E731
+        school, amount = cell(c_school), _money(cell(c_amount))
+        if not school or amount <= 0 or _norm(cell(c_free)) == "무료":
+            continue
+        try:
+            day = parse_day(cell(c_day))
+        except ValueError:
+            day = None
+        split = [(site, _money(cell(i))) for i, site in services]
+        out.append({"row": n, "school": school, "day": day, "amount": amount,
+                    "split": [(s, v) for s, v in split if v > 0]})
+    return out

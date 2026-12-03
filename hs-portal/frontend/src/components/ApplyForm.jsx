@@ -87,15 +87,10 @@ export default function ApplyForm({ kind, title, intro, applicantLabels,
   // 반드시 눈에 걸려야 한다.
   if (done) {
     return (
-      <div onClick={(e) => { if (e.target === e.currentTarget) close(); }}
-        style={{
-          position: "fixed", inset: 0, zIndex: 90, background: "rgba(0,0,0,.55)",
-          display: "grid", placeItems: "center", padding: 16, overflowY: "auto",
-        }}>
-      <div className="panel" style={{
-        textAlign: "center", width: "100%", maxWidth: 420, margin: 0,
-        boxShadow: "0 12px 40px rgba(0,0,0,.35)",
-      }}>
+      <div className="ui-modal-backdrop" style={{ zIndex: 90 }}
+        onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
+      {/* 짧으면 가운데, 길면 위에서부터(.ui-modal-backdrop — 휴대폰에서 위가 잘리지 않게) */}
+      <div className="panel ui-modal" style={{ textAlign: "center", maxWidth: 420 }}>
         <h3 style={{ border: "none", padding: 0 }}>신청이 접수되었습니다</h3>
         {done.amount > 0 ? (
           <>

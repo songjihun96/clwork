@@ -43,7 +43,7 @@ from sqlalchemy.orm import Session
 
 from . import admission as adm
 from .university_regions import CAMPUS_TYPES, comparison_block, sido_of
-from .auth import get_current_user_optional, require_admin, require_school
+from .auth import get_current_user_optional, require_admin, require_school, require_school_staff
 from .database import get_db
 from .models import (
     AdmissionRecord,
@@ -590,7 +590,7 @@ def school_search_universities(
     university_type: str = Query("", max_length=20),
     region: str = Query("", max_length=20),
     db: Session = Depends(get_db),
-    user: User = Depends(require_school),
+    user: User = Depends(require_school_staff),
 ):
     """진학 행에 붙일 대학 찾기. 비슷한 이름이 여럿이면 주소·유형으로 가를 수 있게 함께 준다."""
     adm.manage_school(db, user)
@@ -620,7 +620,7 @@ def request_out(r: UniversityRequest, school_name: str = "") -> dict:
 
 @router.post("/school-admin/university-requests")
 def school_request_university(payload: UnivRequestIn, db: Session = Depends(get_db),
-                              user: User = Depends(require_school)):
+                              user: User = Depends(require_school_staff)):
     school = adm.manage_school(db, user)
     name = clean_name(payload.name)
     exist = db.query(University).filter(University.name_key == name_key(name),
@@ -642,7 +642,7 @@ def school_request_university(payload: UnivRequestIn, db: Session = Depends(get_
 
 
 @router.get("/school-admin/university-requests")
-def school_my_requests(db: Session = Depends(get_db), user: User = Depends(require_school)):
+def school_my_requests(db: Session = Depends(get_db), user: User = Depends(require_school_staff)):
     school = adm.manage_school(db, user)
     rows = (db.query(UniversityRequest).filter(UniversityRequest.school_id == school.id)
             .order_by(UniversityRequest.created_at.desc()).limit(50).all())

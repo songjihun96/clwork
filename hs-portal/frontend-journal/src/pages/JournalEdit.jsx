@@ -4,6 +4,8 @@ import { api } from "../api";
 import JournalLock, { useJournalAccess } from "../components/JournalLock";
 import FieldHelp, { RequiredTag } from "../components/FieldHelp";
 import { loadGuides, setHelpContext } from "../components/HelpAssistant";
+import { PageHelp } from "../guide/Guide";
+import { HELP } from "../guide/content";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const DAYS = ["일", "월", "화", "수", "목", "금", "토"];
@@ -253,7 +255,8 @@ export default function JournalEdit() {
       const r = isNew ? await api.createJournal(body) : await api.updateJournal(id, body);
       navigate("/", {
         replace: isNew,
-        state: { saved: { count: (r?.resume_tags || resumeTags).length, id: isNew ? r.id : Number(id) } },
+        // sent: 이미 제출한 일지인지 — 저장 완료 창이 [선생님께 제출]을 띄울지 정한다(첫 이용자 UX 2026-12)
+        state: { saved: { count: (r?.resume_tags || resumeTags).length, id: isNew ? r.id : Number(id), sent: !!sentAt } },
       });
     } catch (e) {
       setMsg({ type: "error", text: `저장하지 못했습니다. ${e.message}` });
@@ -298,7 +301,7 @@ export default function JournalEdit() {
   if (locked && isNew) {
     return (
       <div className="wrap page" style={{ maxWidth: 720 }}>
-        <h1 style={{ margin: "0 0 12px", fontSize: 20 }}>{kindLabel}</h1>
+        <h1 style={{ margin: "0 0 12px", fontSize: 20 }}>{kindLabel}<PageHelp help={HELP.journalEdit} /></h1>
         <JournalLock access={access} />
       </div>
     );
@@ -308,7 +311,7 @@ export default function JournalEdit() {
     <div className="wrap page" style={{ maxWidth: 720 }}>
       {locked && <JournalLock access={access} editing style={{ marginBottom: 12 }} />}
       <div className="row">
-        <h1 style={{ margin: 0, fontSize: 20 }}>{kindLabel}</h1>
+        <h1 style={{ margin: 0, fontSize: 20 }}>{kindLabel}<PageHelp help={HELP.journalEdit} /></h1>
         <div className="spacer" />
         {sentAt && <span className="badge badge-done">제출함</span>}
       </div>
@@ -604,6 +607,8 @@ function ResumeCategoryPicker({ categories, selected, onToggle }) {
       <p className="resume-cats-desc">
         나중에 자기소개서를 작성할 때 오늘 작성한 내용이 어느 항목에서 사용되면 좋을지
         선택하여 저장합니다. 여러 개를 고를 수 있습니다.
+        {/* 왜 고르는지(첫 이용자 UX 2026-12) */}
+        {" "}고른 일지는 <b>자기소개서 재료</b>가 되어, 자기소개서에서 그 항목을 쓸 때 &lsquo;이 항목에 쓸 만한 내 기록&rsquo;에 먼저 나옵니다.
       </p>
       <div className="resume-cats-list">
         {categories.map((c, i) => (

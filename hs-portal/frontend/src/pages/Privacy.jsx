@@ -8,6 +8,11 @@ const cell = { border: "1px solid var(--line)", padding: "8px 10px", verticalAli
 // 개발자 문의 정보와 보관 기간, 위탁(메일 직접 발송·토스페이먼츠·Apple), 보호책임자.
 // 시행일 전에는 지금 방침 위에 '바뀌는 방침 보기'가 나오고, 시행일이 되면 저절로 새 방침이 나간다.
 const NEXT_DATE = "2026-12-28";
+// 학교 미리보기 개정(2026-12-01 대표 결정 4: 12-28 개정과 따로, 오픈 7일 전 공지).
+// 오픈일이 정해지면 여기에 넣는다 → 그날 7일 전부터 '바뀌는 방침' 안내가 뜨고, 그날부터 저절로 적용된다.
+// 2026-12-01 사용자: "오픈일은 오늘이야" → 오늘 바로 적용(7일 전 공지 없이). 12-28 개정(v2)과는 따로 켜진다.
+// 비워 두면 화면에 아무것도 안 보인다. 검토용으로는 /privacy?draft=preview 로 개정안을 볼 수 있다.
+const PV_DATE = "2026-12-01";
 function kstToday() {
   return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
 }
@@ -17,16 +22,37 @@ function kstToday() {
 export default function Privacy() {
   const live = kstToday() >= NEXT_DATE;
   const [preview, setPreview] = useState(false);
+  const draft = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("draft") === "preview";
+  const pvLive = !!PV_DATE && kstToday() >= PV_DATE;
+  const [preview3, setPreview3] = useState(draft);
+  const v3 = pvLive || preview3;
   const v2 = live || preview;
-  const effective = v2 ? NEXT_DATE : ORG.privacyEffectiveDate;
+  // 두 개정은 따로 켜진다: 학교 미리보기(v3) 내용은 지금 방침에도, 12-28 개정에도 덧붙는다.
+  const v3Date = PV_DATE || "미정(학교 미리보기 오픈일)";
+  const effective = v2 && v3 ? (PV_DATE && PV_DATE > NEXT_DATE ? PV_DATE : NEXT_DATE) : v3 ? v3Date : v2 ? NEXT_DATE : ORG.privacyEffectiveDate;
+  // 바로 앞 방침이 시작된 날(맨 아래 '이전 방침' 문구용)
+  const prevStart = v2 && v3 ? (PV_DATE && PV_DATE <= NEXT_DATE ? PV_DATE : NEXT_DATE) : ORG.privacyEffectiveDate;
   const officer = v2 ? ORG.privacyOfficer2 : null;
   return (
     <div className="wrap" style={{ maxWidth: 820, padding: "40px 0 70px" }}>
       <span className="label" style={{ color: "var(--signal-deep)" }}>개인정보처리방침</span>
       <h1 style={{ fontSize: 28, margin: "8px 0 6px" }}>{ORG.serviceName} 개인정보처리방침</h1>
       <p style={{ color: "var(--steel)", fontSize: 14, marginTop: 0 }}>
-        시행일: {effective}{preview && !live ? " (시행 예정)" : ""} · 운영: {ORG.operator}
+        시행일: {effective}{(preview && !live) || (preview3 && !pvLive) ? " (시행 예정)" : ""} · 운영: {ORG.operator}
       </p>
+
+      {!pvLive && (PV_DATE || draft) && (
+        <div style={{ marginTop: 18, padding: "14px 16px", border: "1px solid var(--signal-deep)", borderRadius: 10, fontSize: 14.5, lineHeight: 1.7 }}>
+          <b>개인정보처리방침이 {PV_DATE || "학교 미리보기 오픈일"}부터 바뀝니다(학교 미리보기).</b>
+          <p style={{ margin: "4px 0 10px" }}>
+            학교 미리보기의 학교·학과 문의, 학교 설명회 신청(비회원·만 14세 미만 보호자 휴대폰 인증 포함), 선배 이야기,
+            방문 통계에서 다루는 개인정보와 학교 제공·보관 기간을 추가합니다. 시행일 전까지는 지금 방침이 적용됩니다.
+          </p>
+          <button type="button" className="btn btn-sm" onClick={() => setPreview3((v) => !v)}>
+            {preview3 ? "지금 방침 보기" : "바뀌는 방침 보기"}
+          </button>
+        </div>
+      )}
 
       {!live && (
         <div style={{ marginTop: 18, padding: "14px 16px", border: "1px solid var(--signal-deep)", borderRadius: 10, fontSize: 14.5, lineHeight: 1.7 }}>
@@ -84,6 +110,26 @@ export default function Privacy() {
                 </li>
               </>
             )}
+            {v3 && (
+              <>
+                <li>
+                  <b>학교 미리보기 학교·학과 문의(만 14세 이상 회원):</b> 이름, 이메일(우동직 계정), 문의 내용,
+                  문의할 곳(학교·학과)과 유형, 민감한 내용인지 여부
+                </li>
+                <li>
+                  <b>학교 미리보기 설명회 신청:</b> (계정 신청) 이름, 이메일 / (비회원 신청) 신청자 이름, 보호자 휴대폰번호,
+                  이메일 · 공통으로 구분(중학생·학부모)·학년·참석 인원·관심 학과·궁금한 점 · 신청하는 학생이 만 14세
+                  미만이면 보호자 휴대폰 인증 일시
+                </li>
+                <li>
+                  <b>학교 미리보기 선배 이야기(재학생·졸업생):</b> 작성자 이름, 연도·학년(또는 졸업 연도)·학과·성별(선택),
+                  글 내용, 글 비밀번호(암호화해 저장)
+                </li>
+                <li>
+                  <b>학교 선생님 계정(학교 미리보기 담당):</b> 이름, 학교 이메일, 담당(입학·학과)
+                </li>
+              </>
+            )}
             <li>
               <b>본인확인(SMS·이메일 인증):</b> 휴대폰번호, 인증번호 발급·확인 일시,
               요청 IP 주소를 수집합니다.
@@ -92,6 +138,11 @@ export default function Privacy() {
               <b>자동 수집:</b> 서비스 이용 과정에서 접속 로그와 학교 조회 기록이 생성됩니다.
               또한 관리자 계정이 개인정보를 처리한 경우, 「개인정보의 안전성 확보조치 기준」
               제8조에 따라 처리자의 계정·IP 주소·브라우저 정보·처리 일시가 기록됩니다.
+              {v3 && (
+                <> 학교 미리보기 방문 통계를 위해 브라우저에 저장한 임의 식별값(없으면 IP 주소·브라우저 정보)을
+                  학교·날짜와 함께 <b>되돌릴 수 없게 바꾼 값</b>과 들어온 경로(배너·QR 등)를 기록하며, 원래 값은
+                  저장하지 않습니다. 민감한 문의를 선생님이 열어 본 경우 열어 본 사람과 일시를 기록합니다.</>
+              )}
             </li>
           </ul>
           <p>
@@ -129,6 +180,12 @@ export default function Privacy() {
               기록해 전국·지역 게시판 운영(다른 학생에게 익명 표시, 같은 시·도 학생만 지역 게시판 보기,
               신고 처리, 내 글에 달린 댓글 알림)
             </li>
+            {v3 && (
+              <li>
+                학교 미리보기: 학교·학과 문의 답변과 요청 자료 전달, 학교 설명회 신청 관리·안내, 선배 이야기 게시,
+                방문 통계
+              </li>
+            )}
             <li>서비스 운영·개선 및 통계</li>
           </ul>
         </Section>
@@ -182,6 +239,28 @@ export default function Privacy() {
                 </li>
               </>
             )}
+            {v3 && (
+              <>
+                <li>
+                  <b>학교 미리보기 설명회 신청:</b> 설명회 날로부터 30일 뒤 이름·연락처·이메일·궁금한 점·보호자
+                  인증 일시를 자동으로 파기합니다(신청 인원 등 통계만 남김).
+                </li>
+                <li>
+                  <b>학교 미리보기 자료 요청으로 받은 파일:</b> 보낸 날로부터 30일 뒤 자동으로 파기합니다.
+                </li>
+                <li>
+                  <b>선배 이야기:</b> 글이 게시되어 있는 동안 보관하고, 작성자나 학교가 글을 지우면 작성자 이름을
+                  함께 파기합니다.
+                </li>
+                <li>
+                  <b>민감한 문의 열람 기록:</b> 「개인정보의 안전성 확보조치 기준」 제8조에 따라 2년 보관 후 파기하며,
+                  문의를 지우면 함께 파기합니다.
+                </li>
+                <li>
+                  <b>학교 미리보기 방문 통계:</b> 13개월 보관 후 파기합니다.
+                </li>
+              </>
+            )}
           </ul>
           <p>
             파기 시 전자적 파일은 복구할 수 없는 방법으로 삭제합니다.
@@ -195,6 +274,39 @@ export default function Privacy() {
             <b> 문의 대상 학교(학교 계정)</b>에 제공됩니다. 이는 이용자가 문의를 남길 때
             별도로 동의한 범위에서만 이루어지며, 답변 발송 외의 목적으로 이용되지 않습니다.
           </p>
+          {v3 && (
+            <>
+              <p style={{ marginTop: 10 }}>
+                학교 미리보기에서는 이용자가 문의·신청할 때 따로 동의한 경우에만 아래와 같이 해당 학교에 제공합니다.
+              </p>
+              <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 10, fontSize: 14 }}>
+                <thead>
+                  <tr style={{ background: "var(--surface)" }}>
+                    <th style={cellHead}>받는 자</th>
+                    <th style={cellHead}>목적</th>
+                    <th style={cellHead}>항목</th>
+                    <th style={cellHead}>보유·이용 기간</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td style={cell}>문의한 학교(담당 선생님)</td>
+                    <td style={cell}>학교·학과 문의 답변, 요청 자료 보내기</td>
+                    <td style={cell}>이름, 문의 내용(이메일은 제공하지 않음)</td>
+                    <td style={cell}>접수일로부터 1년</td>
+                  </tr>
+                  <tr>
+                    <td style={cell}>신청한 설명회를 여는 학교</td>
+                    <td style={cell}>설명회 운영(명단 확인, 당일 안내)</td>
+                    <td style={cell}>
+                      (계정) 이름, 이메일 / (비회원) 신청자 이름, 보호자 휴대폰번호, 이메일 · 구분·학년·인원·관심 학과·궁금한 점
+                    </td>
+                    <td style={cell}>설명회 날로부터 30일</td>
+                  </tr>
+                </tbody>
+              </table>
+            </>
+          )}
         </Section>
 
         <Section title="6. 개인정보 처리업무의 위탁">
@@ -431,6 +543,19 @@ export default function Privacy() {
             서비스의 학교 문의하기 기능은 만 14세 이상만 이용할 수 있습니다.
             만 14세 미만 아동으로부터는 문의 목적의 개인정보를 수집하지 않습니다.
           </p>
+          {v3 && (
+            <ul>
+              <li>
+                학교 미리보기의 학교·학과 문의와 계정 설명회 신청도 만 14세 이상만 이용할 수 있습니다. 만 14세 미만
+                학생은 보호자 계정으로 문의하거나, 보호자가 비회원으로 설명회를 신청할 수 있습니다.
+              </li>
+              <li>
+                비회원 설명회 신청에서 신청하는 학생이 만 14세 미만이면, 「개인정보 보호법 시행령」 제17조의2에 따라
+                보호자 휴대폰으로 인증번호 문자를 보내 보호자의 동의를 확인한 뒤에만 접수합니다. 인증 일시는 신청 정보와
+                함께 설명회 날로부터 30일 뒤 파기합니다.
+              </li>
+            </ul>
+          )}
         </Section>
 
         <Section title="10. 이용자와 법정대리인의 권리와 행사 방법">
@@ -493,7 +618,7 @@ export default function Privacy() {
         </Section>
 
         <p style={{ color: "var(--steel-light)", fontSize: 13, marginTop: 10 }}>
-          시행일: {effective}{v2 ? ` (이전 방침: ${ORG.privacyEffectiveDate}부터 ${NEXT_DATE} 전날까지)` : ""}
+          시행일: {effective}{v2 || v3 ? ` (이전 방침: ${prevStart}부터 ${PV_DATE || v2 ? `${effective} 전날` : "이 개정 시행일 전날"}까지)` : ""}
         </p>
       </div>
     </div>

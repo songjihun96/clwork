@@ -66,6 +66,9 @@ def udj_block_check(db: Session, person) -> str:
     person.udj_checked_at = now
     if prof is not None:
         person.udj_block = (prof.get("blocked_message") or "정지된 계정입니다.") if prof.get("blocked") else ""
+        # 로그인 중에 우리동네 직업계고·기록해에서 선생님이 됐으면 준비해도 따라간다(2026-12-03)
+        from .teacher_sync import adopt_udj_teacher
+        adopt_udj_teacher(db, person, prof)
     db.commit()
     return person.udj_block or ""
 
@@ -82,7 +85,8 @@ def current_member(
     except (JWTError, TypeError, ValueError):
         raise HTTPException(status_code=401, detail="로그인이 만료되었습니다. 다시 로그인해주세요.")
     m = db.get(Member, member_id)
-    if m is None or not m.is_active:
+    if m is None or not m.is_active or m.dormant_at:
+        # 휴면 회원은 휴면이 될 때 로그인이 끊긴다. 다시 로그인하면 깨어난다(app/dormant.py)
         raise HTTPException(status_code=401, detail="로그인이 만료되었습니다. 다시 로그인해주세요.")
     # 비밀번호를 바꾸거나 '모든 기기에서 로그아웃'을 하면 그 전에 발급된 로그인은 쓸 수 없다(2026-11-18)
     if m.tokens_after and int(payload.get("iat") or 0) < revoke_stamp(m.tokens_after):
@@ -91,7 +95,15 @@ def current_member(
     if msg:
         # UDJ 운영자가 정지한 계정(2026-11-24): 로그인을 끊고 이유를 보여 준다
         raise HTTPException(status_code=401, detail=msg)
+    # 마지막 이용일(휴면 판정용, 2026-11-30): 하루 한 번만 적는다
+    now = datetime.utcnow()
+    if not m.last_seen_at or now - m.last_seen_at > SEEN_EVERY:
+        m.last_seen_at = now
+        db.commit()
     return m
+
+
+SEEN_EVERY = timedelta(hours=20)
 
 
 def revoke_stamp(at: datetime) -> int:
