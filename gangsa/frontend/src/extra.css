@@ -1,0 +1,29 @@
+/* 프로토타입 CSS 에 없는 것만 */
+.foot{border-top:1px solid var(--line);margin-top:30px;background:#efede6}
+.foot-in{max-width:1240px;margin:0 auto;padding:18px 20px 28px;display:grid;gap:4px;font-size:13px;color:var(--sub)}
+.foot a{color:var(--sub)}
+.legal h1{font-size:24px}.legal h3{margin-top:20px;font-size:16px}.legal p{font-size:14.5px}
+.btn{text-decoration:none;display:inline-block}
+a.btn{color:inherit}
+.lg-btn:disabled,.btn:disabled{opacity:.5;cursor:not-allowed}
+@media (max-width:560px){.top-who{display:none}.top-in{gap:8px}.page-title h1{font-size:20px}}
+@media (max-width:560px){.card>.row.between>.scorebox{width:100%;min-width:0!important}.card>.row.between>.row{flex:1 1 100%!important}}
+/* 멤버십 기간 줄: 눌러서 신청 — 바깥 테두리(.plan-list) 안에서는 구분선만(교육계획서 .plan-row 의 칸 모양을 덮어씀) */
+.plan-list .plan-row{border:0;border-radius:0;margin:0;border-bottom:1px solid var(--line);background:#fff;flex-wrap:nowrap}
+.plan-list .plan-row:last-child{border-bottom:0}
+.plan-list .plan-row.best{background:var(--accL)}
+button.plan-row.pick{width:100%;font:inherit;color:inherit;text-align:left;cursor:pointer;transition:background .12s}
+button.plan-row.pick:hover{background:var(--priL)}
+button.plan-row.pick.best:hover{background:#fbe6bf}
+button.plan-row.pick:focus-visible{outline:2px solid var(--pri);outline-offset:-2px}
+button.plan-row.pick>span:first-child{flex:1}
+.pick-go{font-size:12.5px;font-weight:700;color:var(--pri);white-space:nowrap;margin-left:4px}
+.plan-hint{margin:6px 0 10px}
+.plan-list .plan-row>span:nth-child(2){white-space:nowrap;flex:none}
+.plan-list .plan-row>span:first-child{min-width:0}
+.plan-list .plan-row>span:first-child{overflow:hidden}
+.plan-list .plan-row .badge{white-space:normal;max-width:100%;line-height:1.35}
+/* 학교 찾기 목록 */
+.school-pop{position:absolute;left:0;right:0;top:100%;z-index:30;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 26px rgba(0,0,0,.12);max-height:280px;overflow:auto;margin-top:4px}
+.school-pop button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:#fff;padding:9px 12px;font:inherit;cursor:pointer}
+.school-pop button:last-child{border-bottom:0}.school-pop button:hover{background:var(--priL)}

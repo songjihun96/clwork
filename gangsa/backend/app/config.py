@@ -1,0 +1,56 @@
+"""환경변수 설정. 비밀값은 backend/.env 에만 둔다(저장소에 넣지 않는다)."""
+import os
+import re
+import secrets
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BACKEND_DIR / ".env")
+
+_COMMENT = re.compile(r"(?:^|\s)#")
+
+
+def env(name: str, default: str = "") -> str:
+    # "값  # 설명" 의 설명, "KEY=   # 설명"(값 없음)의 # 도 버린다.
+    return _COMMENT.split(os.getenv(name, default) or "", maxsplit=1)[0].strip()
+
+
+def env_int(name: str, default: int) -> int:
+    try:
+        return int(env(name, str(default)))
+    except ValueError:
+        return default
+
+
+APP_ENV = env("APP_ENV", "development")
+IS_PRODUCTION = APP_ENV == "production"
+IS_TEST = APP_ENV == "test"
+
+_dev_secret = BACKEND_DIR / ".dev-secret"
+SECRET_KEY = env("SECRET_KEY")
+if not SECRET_KEY:
+    if IS_PRODUCTION:
+        raise RuntimeError("운영 서버에는 backend/.env 에 SECRET_KEY 가 있어야 합니다.")
+    if not _dev_secret.exists():
+        _dev_secret.write_text(secrets.token_urlsafe(48), encoding="utf-8")
+    SECRET_KEY = _dev_secret.read_text(encoding="utf-8").strip()
+
+DATABASE_URL = env("DATABASE_URL", f"sqlite:///{(BACKEND_DIR / 'gangsa.db').as_posix()}")
+PUBLIC_BASE_URL = env("PUBLIC_BASE_URL", "http://localhost:5300").rstrip("/")
+STORAGE_DIR = Path(env("STORAGE_DIR", str(BACKEND_DIR / "storage")))
+COOKIE_SECURE = IS_PRODUCTION or env("COOKIE_SECURE") == "1"
+SERVICE_NAME = "강사잇다"
+
+# 메일: SMTP_HOST 가 비어 있으면 실제로 보내지 않고 mail_log 표와 서버 로그에만 남긴다.
+SMTP_HOST = env("SMTP_HOST")
+SMTP_PORT = env_int("SMTP_PORT", 587)
+SMTP_USER = env("SMTP_USER")
+SMTP_PASSWORD = env("SMTP_PASSWORD")
+SMTP_STARTTLS = env("SMTP_STARTTLS", "1") != "0"
+MAIL_FROM = env("MAIL_FROM", SMTP_USER or "no-reply@localhost")
+# 개발에서만: 메일을 못 보낼 때 가입 확인 링크·인증코드를 화면에 보여 준다.
+MAIL_DEV_ECHO = (not IS_PRODUCTION) and env("MAIL_DEV_ECHO", "1") == "1"
+
+TIMEZONE = env("TZ_NAME", "Asia/Seoul")

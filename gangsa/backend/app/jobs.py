@@ -1,0 +1,142 @@
+"""매일 도는 일(명세서 9장 운영). 운영 서버에서는 systemd 타이머가 매일 아침 `python -m app.manage daily` 로 부른다.
+
+1) 마감일 지난 공고 마감  2) 프로 기간 다시 계산·만료 7일 전·당일 안내  3) 보류 7일째 재도전 안내
+4) 강의 다음 날 후기 부탁  5) 관리자 하루 요약  6) 월요일: 무료 강사 주간 공고 모음  7) 오래된 교사 서류 지우기
+"""
+import logging
+from datetime import datetime, time, timedelta
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from . import mailer
+from .config import PUBLIC_BASE_URL
+from .models import (Application, Cert, Instructor, Posting, Review, Teacher, User)
+from .security import prune_rate_events
+from .services import fields_map, get_setting, inst_fields, is_pro, recompute_pro, rule
+from .storage import delete_file
+from .util import ds, now, today
+
+log = logging.getLogger("gangsa.jobs")
+
+
+def run_daily(db: Session) -> dict:
+    t0 = today()
+    out = {}
+    # 1) 공고 자동 마감
+    n = 0
+    for x in db.scalars(select(Posting).where(Posting.status == "open", Posting.deadline < t0)):
+        x.status, x.auto_closed = "closed", True
+        n += 1
+    db.commit()
+    out["closed"] = n
+
+    # 2) 프로 기간
+    n7 = n0 = 0
+    for p in db.scalars(select(Instructor).join(User, User.id == Instructor.user_id).where(User.deleted.is_(False))):
+        before = p.pro_until
+        recompute_pro(db, p)
+        db.commit()
+        if p.pro_until == t0 + timedelta(days=7):
+            mailer.to_user(db, p.user, "프로 멤버십이 7일 뒤 끝나요",
+                           f"{p.name} 강사님, 프로 멤버십이 {ds(p.pro_until)}에 끝나요.\n끝나면 인증 표시·전화번호·현장 영상·교육계획서가 "
+                           f"선생님 화면에서 숨겨져요(지우지는 않아요). 연장: {PUBLIC_BASE_URL}/i/plan", "pro_expiring")
+            n7 += 1
+        if before and before == t0 - timedelta(days=1) and not is_pro(p):
+            mailer.to_user(db, p.user, "프로 멤버십이 끝났어요",
+                           f"{p.name} 강사님, 프로 멤버십이 어제 끝나 무료로 바뀌었어요. 올려 두신 자료는 그대로 있고, "
+                           f"다시 프로가 되면 바로 보여요. {PUBLIC_BASE_URL}/i/plan", "pro_expired")
+            n0 += 1
+    out["proMail"] = [n7, n0]
+
+    # 3) 보류 7일째
+    r = rule(db)
+    fm = fields_map(db)
+    n = 0
+    for c in db.scalars(select(Cert).where(Cert.status == "held", Cert.retry_mailed.is_(False))):
+        if c.decided_at and c.decided_at.date() + timedelta(days=int(r["cooldown"])) <= t0:
+            p = db.get(Instructor, c.instructor_id)
+            mailer.to_user(db, p.user, "시강 영상을 다시 올릴 수 있어요",
+                           f"{p.name} 강사님, '{fm[c.field_id].name}' 분야 시강을 새 영상으로 다시 올릴 수 있어요.\n{PUBLIC_BASE_URL}/i/cert",
+                           "cert_retry")
+            c.retry_mailed = True
+            n += 1
+    db.commit()
+    out["retry"] = n
+
+    # 4) 강의 다음 날 후기 부탁(강의일이 지났고 아직 후기가 없는 건, 한 번만)
+    n = 0
+    rows = db.scalars(select(Application).join(Posting, Posting.id == Application.posting_id)
+                      .outerjoin(Review, Review.application_id == Application.id)
+                      .where(Application.status == "selected", Application.review_mail_sent.is_(False),
+                             Review.id.is_(None), Posting.date < t0)).all()
+    for a in rows:
+        x = db.get(Posting, a.posting_id)
+        t = db.get(Teacher, x.teacher_id)
+        p = db.get(Instructor, a.instructor_id)
+        if t:
+            mailer.to_user(db, t.user, "강의는 어떠셨나요? 후기를 부탁드려요",
+                           f"{t.name} 선생님, {ds(x.date)} '{x.title}' 강의를 맡은 {p.name} 강사님 후기를 남겨주세요.\n"
+                           f"10점 만점 후기는 강사 본인에게 공개되지 않고, 인증된 선생님들만 봐요.\n\n{PUBLIC_BASE_URL}/t/review/{a.id}",
+                           "review_request")
+        a.review_mail_sent = True
+        n += 1
+    db.commit()
+    out["reviewMail"] = n
+
+    # 5) 관리자 하루 요약
+    from .routers.admin import todo_items
+    items = [x for x in todo_items(db) if x["n"]]
+    if items:
+        body = "오늘 처리할 일이에요.\n\n" + "\n".join(f"· {x['t']}: {x['n']}건" for x in items) + f"\n\n{PUBLIC_BASE_URL}/a/home"
+        for a in db.scalars(select(User).where(User.role == "admin", User.suspended.is_(False))):
+            if a.pw_hash:
+                mailer.to_user(db, a, f"오늘 할 일 {sum(x['n'] for x in items)}건", body, "admin_daily")
+    out["adminTodo"] = sum(x["n"] for x in items)
+
+    # 6) 월요일: 무료 강사 주간 공고 모음
+    if t0.weekday() == 0:
+        out["weekly"] = weekly_digest(db)
+
+    # 7) 승인된 교사 서류는 보관 기간 뒤 지운다(명세서 8-3)
+    keep = int(get_setting(db, "doc_keep_days") or 90)
+    n = 0
+    for t in db.scalars(select(Teacher).where(Teacher.verify == "approved", Teacher.doc_file_id.is_not(None))):
+        if t.verified_at and t.verified_at < now() - timedelta(days=keep):
+            delete_file(db, t.doc_file_id)
+            t.doc_file_id = None
+            n += 1
+    db.commit()
+    out["docsDeleted"] = n
+    # 8) 오래된 기록 정리: 메일 기록 본문 30일, 접속 기록(방문자) 400일, 해결한 오류 90일
+    from .models import ErrorLog, MailLog, VisitorDaily
+    db.query(MailLog).filter(MailLog.created_at < now() - timedelta(days=30), MailLog.body != "").update({"body": ""})
+    db.query(VisitorDaily).filter(VisitorDaily.day < t0 - timedelta(days=400)).delete()
+    db.query(ErrorLog).filter(ErrorLog.resolved.is_(True), ErrorLog.last_at < now() - timedelta(days=90)).delete()
+    db.commit()
+    prune_rate_events(db)
+    log.info("daily %s", out)
+    return out
+
+
+def weekly_digest(db: Session) -> int:
+    since = datetime.combine(today() - timedelta(days=7), time())
+    fm = fields_map(db)
+    posts = db.scalars(select(Posting).where(Posting.status == "open", Posting.created_at >= since,
+                                             Posting.deadline >= today())).all()
+    if not posts:
+        return 0
+    n = 0
+    for p in db.scalars(select(Instructor).join(User, User.id == Instructor.user_id)
+                        .where(User.deleted.is_(False), User.email_verified.is_(True))):
+        if is_pro(p):
+            continue
+        mine = set(inst_fields(p))
+        lines = [f"· {x.title} ({fm[x.field_id].name} · {x.region} · 마감 {ds(x.deadline)})" for x in posts if x.field_id in mine]
+        if not lines:
+            continue
+        mailer.to_user(db, p.user, f"이번 주 새 공고 {len(lines)}건",
+                       f"{p.name} 강사님 분야의 새 공고예요.\n\n" + "\n".join(lines) + f"\n\n지원하기: {PUBLIC_BASE_URL}/i/jobs",
+                       "weekly_digest")
+        n += 1
+    return n

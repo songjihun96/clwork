@@ -1,0 +1,413 @@
+"""명세서 10장 '검수 시나리오(최소)' 8개를 실제 API 로 확인한다.
+
+실행: cd backend && .venv/Scripts/python -m pytest -q
+"""
+import os
+import tempfile
+from datetime import date, timedelta
+
+_tmp = tempfile.mkdtemp()
+os.environ["APP_ENV"] = "test"
+os.environ["DATABASE_URL"] = f"sqlite:///{_tmp}/t.db"
+os.environ["STORAGE_DIR"] = f"{_tmp}/storage"
+os.environ["SMTP_HOST"] = ""
+
+import pyotp  # noqa: E402
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app.db import Base, SessionLocal, engine  # noqa: E402
+from app.main import app  # noqa: E402
+from app.models import MailLog, Posting, RateEvent, Settlement, Teacher  # noqa: E402
+from app.seed import ADMIN_OTP, seed  # noqa: E402
+from app.services import ensure_fields  # noqa: E402
+
+PW = "demo1234"
+
+
+@pytest.fixture(scope="module", autouse=True)
+def data():
+    Base.metadata.create_all(engine)
+    db = SessionLocal()
+    ensure_fields(db)
+    seed(db)
+    db.close()
+    yield
+
+
+def client(role=None, email=None):
+    # 시험은 한 IP 에서 수십 번 로그인하므로 로그인 횟수 제한 기록을 비운다(제한 자체는 test_rate_limit 에서 확인)
+    db = SessionLocal()
+    db.query(RateEvent).delete()
+    db.commit()
+    db.close()
+    c = TestClient(app)
+    if role == "admin":
+        r = c.post("/api/auth/admin-login", json={"email": "admin@example.com", "password": PW, "otp": pyotp.TOTP(ADMIN_OTP).now()})
+    elif role:
+        r = c.post("/api/auth/login", json={"role": role, "email": email, "password": PW})
+    if role:
+        assert r.status_code == 200, r.text
+    return c
+
+
+T1 = ("teacher", "jh.park@goe.go.kr")      # 직업계고 인증 교사
+T2 = ("teacher", "sm.lee@sen.go.kr")       # 중학교 인증 교사
+T3 = ("teacher", "yh.choi@gmail.com")      # 인증 대기
+I1 = ("instructor", "i1@example.com")      # 프로
+I3 = ("instructor", "i3@example.com")      # 무료(예시 데이터에서 이번 달 1건 이미 지원)
+I5 = ("instructor", "i5@example.com")      # 무료, 이번 달 지원 없음
+
+
+def fields(c):
+    return {f["id"]: f for f in c.get("/api/boot").json()["fields"]}
+
+
+# 1) 학교급 구분
+def test_track_separation():
+    for who, tr in ((T1, "voc"), (T2, "mid")):
+        c = client(*who)
+        fm = fields(c)
+        items = c.get("/api/teacher/instructors").json()["items"]
+        assert items
+        for p in items:
+            assert all(f["tr"] == tr for f in p["fields"]), p
+        # 다른 학교급 분야로 찾으면 무시되고, 다른 학교급 강사 프로필은 404
+        other = next(fid for fid, f in fm.items() if f["tr"] != tr)
+        assert all(all(f["tr"] == tr for f in p["fields"]) for p in c.get(f"/api/teacher/instructors?field={other}").json()["items"])
+    # i1(김도윤)은 직업계고만 → 중학교 선생님은 못 본다
+    c2 = client(*T2)
+    i1 = client(*I1).get("/api/instructor/profile").json()["id"]
+    assert c2.get(f"/api/teacher/instructors/{i1}").status_code == 404
+
+
+# 2) 공고 · 무료 월 1회 · 프로 파일 첨부
+def test_posting_and_free_limit():
+    t = client(*T1)
+    fm = fields(t)
+    voc = next(fid for fid, f in fm.items() if f["tr"] == "voc")
+    today = date.today()
+    body = {"title": "시험 공고", "fieldId": voc, "target": "고2 30명", "hours": 2, "date": str(today + timedelta(days=10)),
+            "region": "경기", "budget": "총 30만원", "deadline": str(today + timedelta(days=5)), "headcount": 1, "desc": "설명"}
+    # 마감이 강의일보다 늦으면 거부
+    bad = dict(body, deadline=str(today + timedelta(days=11)))
+    assert t.post("/api/teacher/postings", json=bad).status_code == 400
+    pid1 = t.post("/api/teacher/postings", json=body).json()["id"]
+    pid2 = t.post("/api/teacher/postings", json=dict(body, title="시험 공고 2")).json()["id"]
+    # 인증 대기 선생님은 공고 못 올림
+    assert client(*T3).post("/api/teacher/postings", json=body).status_code == 403
+
+    assert client(*I3).post("/api/instructor/apply", data={"postingId": pid1, "title": "계획", "plan": "1교시"}).status_code == 402
+    free = client(*I5)
+    ok = free.post("/api/instructor/apply", data={"postingId": pid1, "title": "계획", "plan": "1교시"})
+    assert ok.status_code == 200, ok.text
+    # 같은 달 두 번째 지원은 막힘
+    second = free.post("/api/instructor/apply", data={"postingId": pid2, "title": "계획", "plan": "1교시"})
+    assert second.status_code == 402
+    # 무료는 파일 첨부 불가(한도 전이라도) — 새 무료 강사로 확인
+    pro = client(*I1)
+    r = pro.post("/api/instructor/apply", data={"postingId": pid1, "title": "계획", "plan": "1교시"},
+                 files={"file": ("plan.pdf", b"%PDF-1.4 test", "application/pdf")})
+    assert r.status_code == 200, r.text
+    r = pro.post("/api/instructor/apply", data={"postingId": pid2, "title": "계획", "plan": "1교시"})
+    assert r.status_code == 200
+    # 중복 지원 차단
+    assert pro.post("/api/instructor/apply", data={"postingId": pid1, "title": "x", "plan": "y"}).status_code == 400
+
+
+# 3) 선정 → 연락처 공개 · 정산 · 강의 다음 날 후기 요청 메일
+def test_select_contacts_settle_review_mail():
+    t = client(*T1)
+    posts = t.get("/api/teacher/postings").json()["items"]
+    p = next(x for x in posts if x["title"] == "시험 공고")
+    d = t.get(f"/api/teacher/postings/{p['id']}").json()
+    app_pro = next(a for a in d["apps"] if a["instructor"]["name"] == "김도윤")
+    assert "contact" not in app_pro
+    # 동의 없이 선정 불가
+    assert t.post(f"/api/teacher/applications/{app_pro['id']}/decide", json={"status": "selected"}).status_code == 400
+    assert t.post(f"/api/teacher/applications/{app_pro['id']}/decide", json={"status": "selected", "consent": True}).status_code == 200
+    d = t.get(f"/api/teacher/postings/{p['id']}").json()
+    sel = next(a for a in d["apps"] if a["id"] == app_pro["id"])
+    assert sel["contact"]["email"]
+    # 강사 쪽에도 선생님 연락처
+    apps = client(*I1).get("/api/instructor/apps").json()["items"]
+    mine = next(a for a in apps if a["id"] == app_pro["id"])
+    assert mine["contact"]["phone"] and mine["contact"]["email"] == "jh.park@goe.go.kr"
+    db = SessionLocal()
+    assert db.query(Settlement).filter_by(kind="posting", ref_id=app_pro["id"]).count() == 1
+    # 강의일을 어제로 당기고 매일 작업 → 후기 요청 메일
+    x = db.get(Posting, p["id"])
+    x.date = date.today() - timedelta(days=1)
+    x.deadline = date.today() - timedelta(days=3)
+    db.commit()
+    from app.jobs import run_daily
+    run_daily(db)
+    assert db.query(MailLog).filter(MailLog.kind == "review_request", MailLog.to == "jh.park@goe.go.kr").count() >= 1
+    assert db.get(Posting, p["id"]).status == "closed"  # 마감일 지난 공고 자동 마감
+    db.close()
+    assert any(a["appId"] == app_pro["id"] for a in t.get("/api/teacher/reviews").json()["pending"])
+
+
+# 4) 시강 20명 추천 → 후보 · 대표만 승인 · 강사는 점수 못 봄
+def _new_cert(fname="커뮤니케이션·팀빌딩"):
+    pro = client(*I1)
+    prof = pro.get("/api/instructor/profile").json()
+    fm = fields(pro)
+    fid = next(i for i, f in fm.items() if f["name"] == fname)
+    body = {**prof, "fields": prof["fields"] + [fid]}
+    assert pro.put("/api/instructor/profile", json=body).status_code == 200
+    r = pro.post("/api/instructor/certs", json={"fieldId": fid, "title": "시험 시강", "url": "https://youtu.be/abc", "checked": True})
+    assert r.status_code == 200, r.text
+    cid = max(c["id"] for c in pro.get("/api/instructor/certs").json()["items"])
+    return pro, cid
+
+
+def test_cert_flow():
+    pro, cid = _new_cert()
+    a = client("admin")
+    assert a.post(f"/api/admin/certs/{cid}/screen", json={"action": "pass"}).status_code == 200
+    # 중학교 선생님은 직업계고 시강 추천 불가
+    mid = client(*T2)
+    r = mid.post(f"/api/teacher/certs/{cid}/recommend", json={"score": 10, "opinion": "가" * 30, "watched": True, "conflict": "none"})
+    assert r.status_code == 403
+    # 직업계고 추천 선생님 20명(학교당 3명 제한 때문에 22명 중 반영되는 만큼)
+    n_ok = 0
+    db = SessionLocal()
+    from app.models import User
+    users = [u.email for u in db.query(User).filter(User.email.like("evvoc%")).all()]
+    db.close()
+    full = False
+    for em in users:
+        c = client("teacher", em)
+        r = c.post(f"/api/teacher/certs/{cid}/recommend", json={"score": 10, "opinion": "도입부터 학생 시선을 잡아요. 꼭 모시고 싶어요.", "watched": True, "conflict": "none"})
+        if r.status_code == 200:
+            n_ok += 1
+            full = r.json()["full"]
+            if full:
+                break
+        else:
+            assert "마감" in r.text or "추천" in r.text, r.text
+    assert full, n_ok
+    # 강사 응답에는 점수·의견 없음
+    mine = pro.get("/api/instructor/certs").json()
+    txt = str(mine)
+    assert "opinion" not in txt and "score" not in txt
+    item = next(c for c in mine["items"] if c["id"] == cid)
+    assert item["status"] == "ready"
+    # 대표가 아닌 관리자는 승인 불가
+    from app.models import User
+    db = SessionLocal()
+    sub = User(role="admin", email="sub@example.com", pw_hash=__import__("app.security", fromlist=["hash_pw"]).hash_pw(PW),
+               email_verified=True, admin_name="부관리자", is_ceo=False, otp_secret=pyotp.random_base32())
+    db.add(sub)
+    db.commit()
+    sec = sub.otp_secret
+    db.close()
+    c2 = TestClient(app)
+    assert c2.post("/api/auth/admin-login", json={"email": "sub@example.com", "password": PW, "otp": pyotp.TOTP(sec).now()}).status_code == 200
+    assert c2.post(f"/api/admin/certs/{cid}/decide", json={"status": "certified"}).status_code == 403
+    certs = c2.get("/api/admin/certs?tab=ready").json()
+    assert certs["isCeo"] is False
+    assert a.post(f"/api/admin/certs/{cid}/decide", json={"status": "certified"}).status_code == 200
+
+
+# 5) 같은 학교 4번째 추천은 점수에 반영되지 않는다
+def test_school_cap():
+    from app.models import Cert, CertRecommendation
+    from app.services import cert_calc
+    db = SessionLocal()
+    c = db.query(Cert).filter(Cert.status == "certified").first()
+    recs = db.query(CertRecommendation).filter_by(cert_id=c.id).all()
+    k = cert_calc(db, c)
+    by_school = {}
+    for e in k["counted"]:
+        by_school[e.school] = by_school.get(e.school, 0) + 1
+    assert max(by_school.values()) <= 3
+    # 같은 학교 4명을 만들어 계산해 보기
+    from app.models import CertRecommendation as CR
+    fake = [CR(id=10000 + i, cert_id=c.id, teacher_id=1, school="같은학교", score=1, opinion="x") for i in range(4)]
+    k2 = cert_calc(db, c, recs=fake)
+    assert len(k2["counted"]) == 3 and len(k2["capped"]) == 1
+    db.close()
+
+
+# 6) 프로가 끝나면 인증 표시·전화·영상·계획서 숨김, 다시 프로면 복구
+def test_pro_expiry_hides_and_restores():
+    a = client("admin")
+    t = client(*T1)
+    i4 = next(p for p in t.get("/api/teacher/instructors").json()["items"] if p["name"] == "최하은")
+    before = t.get(f"/api/teacher/instructors/{i4['id']}").json()
+    assert before["pro"] and before["phone"]
+    assert a.post(f"/api/admin/instructors/{i4['id']}/pro", json={"off": True}).status_code == 200
+    off = t.get(f"/api/teacher/instructors/{i4['id']}").json()
+    assert not off["pro"] and off["phone"] is None and off["videos"] == [] and off["plans"] == [] and off["certFields"] == []
+    assert a.post(f"/api/admin/instructors/{i4['id']}/pro", json={"months": 3}).status_code == 200
+    on = t.get(f"/api/teacher/instructors/{i4['id']}").json()
+    assert on["pro"] and on["phone"]
+
+
+# 7) 중학교 강의는 기사 신청 불가, 직업계고 강의는 보도자료와 함께 도착
+def test_article_rules():
+    pro = client(*I1)
+    d = pro.get("/api/instructor/articles").json()
+    base = {"school": "서울○○중학교", "instName": "김도윤", "date": str(date.today() - timedelta(days=1)), "topic": "진로",
+            "target": "중학교 2학년 30명", "hours": 2, "acts": ["강의"], "captions": ["학생들이 발표하는 모습"]}
+    import json as _j
+    img = _png()
+    r = pro.post("/api/instructor/articles", data={"data": _j.dumps(base)}, files=[("photos", ("a.png", img, "image/png"))])
+    assert r.status_code == 400 and "직업계고" in r.text
+    pick = next(x for x in d["picks"] if x["done"])
+    ok = dict(base, appId=pick["appId"], school=pick["school"], target="고등학교 1학년 80명", topic=pick["topic"])
+    r = pro.post("/api/instructor/articles", data={"data": _j.dumps(ok)}, files=[("photos", ("a.png", img, "image/png"))])
+    assert r.status_code == 200, r.text
+    arts = client("admin").get("/api/admin/articles").json()["items"]
+    new = next(x for x in arts if x["status"] == "요청")
+    assert "[보도자료]" in new["press"]
+    # 섭외한 선생님께도 도착
+    assert client(*T1).get("/api/teacher/postings").json()["press"]
+
+
+def _png():
+    import io
+    from PIL import Image
+    b = io.BytesIO()
+    Image.new("RGB", (40, 30), (20, 107, 84)).save(b, "PNG")
+    return b.getvalue()
+
+
+# 8) 다른 사람 계정으로 API 를 불러도 연락처·추천 점수·서류를 받을 수 없다
+def test_no_leaks():
+    anon = TestClient(app)
+    assert anon.get("/api/teacher/instructors/2").status_code == 401
+    assert anon.get("/api/admin/certs").status_code == 401
+    # 미인증 선생님: 이메일·전화·평점 없음
+    t3 = client(*T3)
+    p = t3.get("/api/teacher/instructors").json()["items"][0]
+    assert p["score"] is None
+    prof = t3.get(f"/api/teacher/instructors/{p['id']}").json()
+    assert prof["email"] is None and prof["phone"] is None and prof["reviews"] is None
+    # 강사는 다른 강사 프로필·관리자 API·서류를 못 본다
+    i3 = client(*I3)
+    assert i3.get("/api/admin/certs").status_code == 403
+    assert i3.get("/api/teacher/instructors/2").status_code == 403
+    db = SessionLocal()
+    t = db.query(Teacher).filter(Teacher.verify == "pending").first()
+    tid = t.user_id
+    db.close()
+    assert i3.get(f"/api/files/link/doc/{tid}").status_code == 403
+    assert client(*T1).get(f"/api/files/link/doc/{tid}").status_code == 403
+    # 강사 본인 프로필 미리보기에도 평점·후기 없음
+    me = client(*I1).get("/api/instructor/preview").json()
+    assert me["reviews"] is None and me["canScore"] is False
+    # 다른 선생님 공고·지원서는 못 본다
+    t2 = client(*T2)
+    pid = client(*T1).get("/api/teacher/postings").json()["items"][0]["id"]
+    assert t2.get(f"/api/teacher/postings/{pid}").status_code == 404
+
+
+def test_rate_limit_and_lock():
+    db = SessionLocal()
+    db.query(RateEvent).delete()
+    db.commit()
+    db.close()
+    c = TestClient(app)
+    for i in range(5):
+        r = c.post("/api/auth/login", json={"role": "teacher", "email": "sm.lee@sen.go.kr", "password": "wrong-pw1"})
+    assert r.status_code == 401
+    r = c.post("/api/auth/login", json={"role": "teacher", "email": "sm.lee@sen.go.kr", "password": PW})
+    assert r.status_code == 423  # 5번 틀리면 잠깐 잠김
+    codes = [c.post("/api/auth/login", json={"role": "teacher", "email": "x@x.kr", "password": "a"}).status_code for _ in range(30)]
+    assert 429 in codes
+
+
+def test_signup_flows():
+    import re
+    from app.models import User
+    db = SessionLocal()
+    db.query(RateEvent).delete()
+    db.commit()
+    db.close()
+    c = TestClient(app)
+    # 교육청 메일 코드 인증 → 바로 인증 교사
+    assert c.post("/api/auth/teacher/send-code", json={"email": "new.t@gmail.com"}).status_code == 400  # 교육청 아님
+    r = c.post("/api/auth/teacher/send-code", json={"email": "new.t@cne.go.kr"})
+    assert r.status_code == 200
+    db = SessionLocal()
+    body = db.query(MailLog).filter(MailLog.to == "new.t@cne.go.kr").order_by(MailLog.id.desc()).first().body
+    db.close()
+    code = re.search(r"(\d{6})", body).group(1)
+    assert "http" not in body and "ggm.kr" not in body  # 인증코드 메일에는 링크가 하나도 없다
+    form = {"name": "새선생", "school": "충남○○공업고등학교", "track": "voc", "level": "특성화고", "region": "충남",
+            "email": "new.t@cne.go.kr", "password": "abcd1234", "method": "email", "code": "000000",
+            "agree_terms": "1", "agree_privacy": "1"}
+    assert c.post("/api/auth/signup/teacher", data=form).status_code == 400  # 틀린 코드
+    r = c.post("/api/auth/signup/teacher", data={**form, "code": code})
+    assert r.status_code == 200 and r.json()["verified"] is True
+    assert c.get("/api/boot").json()["me"]["teacher"]["verify"] == "approved"
+    # 강사 가입 → 메일 확인 전에는 로그인 불가 → 링크 누르면 로그인
+    c2 = TestClient(app)
+    assert c2.post("/api/auth/signup/instructor", json={"name": "새강사", "email": "new.i@example.com", "password": "abcd1234",
+                                                         "agreeTerms": True, "agreePrivacy": True}).status_code == 200
+    r = c2.post("/api/auth/login", json={"role": "instructor", "email": "new.i@example.com", "password": "abcd1234"})
+    assert r.status_code == 403 and "need_email" in r.text
+    db = SessionLocal()
+    body = db.query(MailLog).filter(MailLog.to == "new.i@example.com").order_by(MailLog.id.desc()).first().body
+    db.close()
+    tok = re.search(r"token=([\w\.\-]+)", body).group(1)
+    assert c2.post("/api/auth/verify-email", json={"token": tok}).json()["role"] == "instructor"
+    assert c2.get("/api/instructor/profile").status_code == 200
+    # 같은 이메일로 두 번 가입 불가
+    assert TestClient(app).post("/api/auth/signup/instructor", json={"name": "x", "email": "new.i@example.com", "password": "abcd1234",
+                                                                     "agreeTerms": True, "agreePrivacy": True}).status_code == 409
+
+
+def test_ops_pageview_errors_mail():
+    from app.models import ErrorLog
+    from app.ops import record_error
+    c = TestClient(app)
+    for p in ("/", "/t/post/12", "/t/post/13"):
+        assert c.post("/api/pv", json={"path": p, "vid": "abc"}).status_code == 200
+    assert c.post("/api/client-error", json={"message": "TypeError: x is undefined", "path": "/t/home"}).status_code == 200
+    try:
+        raise ValueError("시험 오류")
+    except ValueError as e:
+        import traceback
+        record_error("server", f"ValueError: {e}", "".join(traceback.format_exception(e)), "GET", "/api/x")
+        record_error("server", f"ValueError: {e}", "".join(traceback.format_exception(e)), "GET", "/api/x")
+    db = SessionLocal()
+    row = db.query(ErrorLog).filter(ErrorLog.kind == "server").first()
+    assert row.count == 2  # 같은 오류는 한 줄로 묶임
+    from app.models import User
+    admins = db.query(User).filter(User.role == "admin", User.pw_hash != "").count()
+    # 같은 오류를 두 번 기록해도 관리자마다 메일은 한 번만
+    assert db.query(MailLog).filter(MailLog.kind == "error_alert", MailLog.subject.like("%시험 오류%")).count() == admins
+    db.close()
+    a = client("admin")
+    d = a.get("/api/admin/ops").json()
+    paths = [x["path"] for x in d["traffic"]["top"]]
+    assert "/t/post/:id" in paths and d["traffic"]["days"][-1]["visitors"] >= 1
+    assert any(e["kind"] == "client" for e in d["errors"])
+    assert client(*T1).get("/api/admin/ops").status_code == 403
+    # 메일 서버 없는 시험 환경에서는 시험 발송이 막힌다
+    assert a.post("/api/admin/mail-test", json={"to": "x@goe.go.kr"}).status_code == 400
+
+
+def test_chulgeun_bridge():
+    """출근해 강사 로그인 확인 창구(2026-12-03): 비밀값 없으면 닫힘, 강사만, 틀린 비밀번호 거절, 이름·인증 여부만."""
+    import app.config as cfg
+    c = TestClient(app)
+    body = {"email": "i1@example.com", "password": PW}
+    os.environ.pop("CHULGEUN_BRIDGE_SECRET", None)
+    assert c.post("/api/bridge/chulgeun/login", json=body, headers={"X-Bridge-Secret": "x"}).status_code == 403
+    os.environ["CHULGEUN_BRIDGE_SECRET"] = "bridge-secret"
+    assert cfg.env("CHULGEUN_BRIDGE_SECRET") == "bridge-secret"
+    h = {"X-Bridge-Secret": "bridge-secret"}
+    assert c.post("/api/bridge/chulgeun/login", json=body, headers={"X-Bridge-Secret": "nope"}).status_code == 403
+    r = c.post("/api/bridge/chulgeun/login", json=body, headers=h)
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert set(d) == {"gangsa_user_id", "name", "email", "certified", "active"} and d["name"] and d["active"]
+    assert c.post("/api/bridge/chulgeun/login", json={**body, "password": "wrong"}, headers=h).status_code == 401
+    assert c.post("/api/bridge/chulgeun/login", json={"email": "t1@example.com", "password": PW}, headers=h).status_code == 401
+    assert c.get(f"/api/bridge/chulgeun/instructors/{d['gangsa_user_id']}", headers=h).json()["email"] == "i1@example.com"
+    os.environ.pop("CHULGEUN_BRIDGE_SECRET", None)
