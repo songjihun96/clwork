@@ -384,6 +384,124 @@
         "C:/Users/user/AppData/Local/Temp/claude/cd00d6aae89bb101/c7984569-007a-4836-9ee4-695a9d7439dd/scratchpad/issue/run_work.py"
       ],
       "port": 8332
+    },
+    {
+      "name": "udj-board-api",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-3.14",
+        "-X",
+        "utf8",
+        "C:/Users/user/AppData/Local/Temp/claude/32f02719f5c8034c/5ddb100e-b529-494b-b061-39d56b54edef/scratchpad/udj_board_dev.py"
+      ],
+      "port": 8061
+    },
+    {
+      "name": "udj-board-web",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "--prefix",
+        "hs-portal/frontend",
+        "vite",
+        "hs-portal/frontend",
+        "--config",
+        "C:/Users/user/AppData/Local/Temp/claude/32f02719f5c8034c/5ddb100e-b529-494b-b061-39d56b54edef/scratchpad/vite.board.mjs"
+      ],
+      "port": 5196
+    },
+    {
+      "name": "gangsa-backend",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "cd /d C:\\Users\\user\\clwork\\gangsa\\backend && .venv\\Scripts\\python.exe -m uvicorn app.main:app --reload --port 8400"
+      ],
+      "port": 8400
+    },
+    {
+      "name": "gangsa-frontend",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "cd /d C:\\Users\\user\\clwork\\gangsa\\frontend && npm run dev"
+      ],
+      "port": 5300
+    },
+    {
+      "name": "ops-dev",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "C:\\Users\\user\\clwork\\ops\\backend\\dev\\run_dev.bat"
+      ],
+      "port": 8600
+    },
+    {
+      "name": "udj-preview-api",
+      "runtimeExecutable": "C:/Python314/python.exe",
+      "runtimeArgs": [
+        "-X",
+        "utf8",
+        "C:/Users/user/AppData/Local/Temp/claude/5882aaa64f94ed14/e7d0e132-5ac5-4968-8e73-e0917075b51a/scratchpad/preview_dev.py"
+      ],
+      "port": 8071
+    },
+    {
+      "name": "udj-preview-web",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "--prefix",
+        "hs-portal/frontend",
+        "vite",
+        "hs-portal/frontend",
+        "--config",
+        "C:/Users/user/AppData/Local/Temp/claude/5882aaa64f94ed14/e7d0e132-5ac5-4968-8e73-e0917075b51a/scratchpad/vite.preview.mjs"
+      ],
+      "port": 5197
+    },
+    {
+      "name": "guardian-api",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "cd /d C:/Users/user/clwork/uds-ai-guardian/backend && set PYTHONUTF8=1&& .venv\\Scripts\\python -m uvicorn app.main:app --host 127.0.0.1 --port 8710"
+      ],
+      "port": 8710
+    },
+    {
+      "name": "guardian-web",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "cd /d C:/Users/user/clwork/uds-ai-guardian/frontend && npm run preview"
+      ],
+      "port": 5181
+    },
+    {
+      "name": "readyhae-testbed-web",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "cd /d C:/Users/user/clwork/uds-ai-guardian/.local/testbed/frontend-readyhae && npx vite preview --port 5190 --strictPort"
+      ],
+      "port": 5190
+    },
+    {
+      "name": "chulgeun-backend",
+      "runtimeExecutable": "hs-portal/chulgeun-backend/.venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "hs-portal/chulgeun-backend/dev/run_dev.py"
+      ],
+      "port": 8620
+    },
+    {
+      "name": "chulgeun-web",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "cd /d C:/Users/user/clwork/hs-portal/frontend-chulgeun && npm run dev"
+      ],
+      "port": 5198
     }
   ]
 }
