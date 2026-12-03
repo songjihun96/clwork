@@ -1,0 +1,30 @@
+{
+  "_note": "가림 규칙 공통 시험 자료. 서버(backend/app/collect/privacy.py)·Python SDK·JS SDK 시험이 모두 이 파일로 확인한다. must_not_contain 의 값이 결과에 남으면 실패. 모든 값은 가상 데이터다.",
+  "cases": [
+    {"name": "email", "input": "user kim.minsu@example.com not found", "must_not_contain": ["kim.minsu@example.com"], "must_contain": ["[이메일]"]},
+    {"name": "mobile_dash", "input": "phone 010-1234-5678 invalid", "must_not_contain": ["010-1234-5678", "1234-5678"], "must_contain": ["[전화번호]"]},
+    {"name": "mobile_plain", "input": "send to 01098765432 failed", "must_not_contain": ["01098765432"], "must_contain": ["[전화번호]"]},
+    {"name": "landline", "input": "school 02-123-4567 busy", "must_not_contain": ["02-123-4567"], "must_contain": ["[전화번호]"]},
+    {"name": "rrn", "input": "rrn 900101-1234567 rejected", "must_not_contain": ["900101-1234567", "1234567"], "must_contain": ["[주민번호]"]},
+    {"name": "card", "input": "card 4111 1111 1111 1111 declined", "must_not_contain": ["4111 1111 1111 1111"], "must_contain": ["[카드번호]"]},
+    {"name": "jwt", "input": "token eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.abcdefghijklmnop expired", "must_not_contain": ["eyJhbGciOiJIUzI1NiJ9"], "must_contain": ["[토큰]"]},
+    {"name": "bearer", "input": "Authorization: Bearer abcdef0123456789abcdef", "must_not_contain": ["abcdef0123456789abcdef"]},
+    {"name": "kv_password", "input": "login failed password=Secr3t!pass&next=/home", "must_not_contain": ["Secr3t!pass"]},
+    {"name": "json_password", "input": "{\"email\": \"a@b.co\", \"password\": \"hunter2hunter2\"}", "must_not_contain": ["hunter2hunter2", "a@b.co"]},
+    {"name": "cookie", "input": "cookie: sessionid=9f8e7d6c5b4a3210", "must_not_contain": ["9f8e7d6c5b4a3210"]},
+    {"name": "api_key", "input": "api_key=sk-live-0123456789abcdefABCDEF", "must_not_contain": ["sk-live-0123456789abcdefABCDEF"]},
+    {"name": "db_dsn", "input": "postgresql://readyhae:p4ssw0rd@127.0.0.1/readyhae", "must_not_contain": ["p4ssw0rd"]},
+    {"name": "query_string", "input": "GET https://readyhae.ggm.kr/api/x?email=a@b.co&code=123456 failed", "must_not_contain": ["a@b.co", "123456"]},
+    {"name": "korean_labeled_name", "input": "이름=홍길동 전화=010-2222-3333", "must_not_contain": ["홍길동", "010-2222-3333"]},
+    {"name": "ip", "input": "connect from 203.0.113.45 refused", "must_not_contain": ["203.0.113.45"], "must_contain": ["[IP]"]},
+    {"name": "long_token", "input": "reset link a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7 used", "must_not_contain": ["a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7"]},
+    {"name": "keeps_code_location", "input": "KeyError: 'school_id' at app/routes_student.py:120 in get_home", "must_contain": ["KeyError", "school_id", "routes_student.py:120", "get_home"]},
+    {"name": "keeps_loopback", "input": "connection to 127.0.0.1:5432 refused", "must_contain": ["127.0.0.1"]}
+  ],
+  "paths": [
+    {"input": "/api/students/12345/records?token=abc", "expect": "/api/students/{id}/records"},
+    {"input": "/api/files/3f2b8c1e-1d2a-4b5c-9e8f-0a1b2c3d4e5f", "expect": "/api/files/{uuid}"},
+    {"input": "/reset/a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5", "expect": "/reset/{token}"},
+    {"input": "https://readyhae.ggm.kr/api/lessons/7#top", "expect": "/api/lessons/{id}"}
+  ]
+}

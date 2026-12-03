@@ -1,0 +1,11 @@
+# 로컬 시험 데이터(PostgreSQL 데이터, 비밀번호, 로그)
+.local/
+backend/.venv/
+backend/.env
+backend/.env.*
+!backend/.env.example
+deploy/.env
+frontend/node_modules/
+frontend/dist/
+__pycache__/
+*.pyc

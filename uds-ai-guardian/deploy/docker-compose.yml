@@ -1,0 +1,136 @@
+# UDS AI Guardian — 독립 배포(권장 위치: 새 서버 C. 1단계 조사 IMPLEMENTATION_PLAN.md §2.1)
+#
+#   cd deploy && cp .env.example .env && chmod 600 .env   (값 만들기는 .env.example 맨 위 안내)
+#   docker compose up -d --build
+#   docker compose exec backend python -m app.cli create-owner --email 대표@도메인 --name 대표
+#
+# 바깥으로 여는 포트는 web 하나뿐이며 127.0.0.1 에만 묶는다. 외부 공개는 호스트 nginx(별도 사이트 파일)로,
+# 관리자 확인 뒤에 한다(deploy/nginx/guardian.host.conf.example).
+# PostgreSQL·Redis 는 호스트 포트를 열지 않는다 → 서버의 기존 PostgreSQL(5432)·Redis(6379)와 충돌하지 않음.
+
+name: uds-ai-guardian
+
+x-backend-env: &backend-env
+  GUARDIAN_ENV: production
+  GUARDIAN_DATABASE_URL: postgresql+asyncpg://guardian:${POSTGRES_PASSWORD:?}@postgres:5432/guardian
+  GUARDIAN_REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379/0
+  GUARDIAN_JWT_SECRET: ${GUARDIAN_JWT_SECRET:?}
+  GUARDIAN_DATA_ENCRYPTION_KEYS: ${GUARDIAN_DATA_ENCRYPTION_KEYS:?}
+  GUARDIAN_PUBLIC_BASE_URL: ${GUARDIAN_PUBLIC_BASE_URL:?}
+  GUARDIAN_COOKIE_SECURE: "true"
+  GUARDIAN_TRUSTED_PROXIES: 172.30.70.10
+  GUARDIAN_OPS_ROOM_MODE: ${GUARDIAN_OPS_ROOM_MODE:-mock}
+  GUARDIAN_OPS_ROOM_BASE_URL: ${GUARDIAN_OPS_ROOM_BASE_URL:-}
+  GUARDIAN_OPS_ROOM_TOKEN: ${GUARDIAN_OPS_ROOM_TOKEN:-}
+  GUARDIAN_OPS_ROOM_SIGNING_SECRET: ${GUARDIAN_OPS_ROOM_SIGNING_SECRET:-}
+  GUARDIAN_OPS_ROOM_INBOUND_TOKEN: ${GUARDIAN_OPS_ROOM_INBOUND_TOKEN:-}
+  GUARDIAN_OPS_ROOM_INBOUND_SECRET: ${GUARDIAN_OPS_ROOM_INBOUND_SECRET:-}
+  GUARDIAN_OPS_ROOM_ALLOWED_IPS: ${GUARDIAN_OPS_ROOM_ALLOWED_IPS:-}
+  GUARDIAN_INGEST_MODE: queue   # PHASE 3 수집: Celery 큐로 처리
+
+x-hardening: &hardening
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+  logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    <<: *hardening
+    cap_add: ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"]
+    environment:
+      POSTGRES_DB: guardian
+      POSTGRES_USER: guardian
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    networks: [internal]
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U guardian -d guardian"]
+      interval: 10s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    <<: *hardening
+    cap_add: ["CHOWN", "SETGID", "SETUID"]
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?}", "--appendonly", "yes", "--maxmemory", "96mb",
+              "--maxmemory-policy", "noeviction", "--save", "60", "100"]
+    volumes: ["redisdata:/data"]
+    networks: [internal]
+    mem_limit: 128m
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep PONG"]
+      interval: 10s
+      retries: 10
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+
+  migrate:
+    # 시작할 때 한 번: DB 마이그레이션 + 역할·권한·기본 설정. 관리자 계정은 만들지 않는다.
+    build: ../backend
+    image: uds-ai-guardian-backend:${GUARDIAN_VERSION:-0.3.0}
+    <<: *hardening
+    restart: "no"
+    command: ["sh", "-c", "alembic upgrade head && python -m app.cli init"]
+    environment: *backend-env
+    networks: [internal]
+    depends_on: { postgres: { condition: service_healthy } }
+
+  backend:
+    build: ../backend
+    image: uds-ai-guardian-backend:${GUARDIAN_VERSION:-0.3.0}
+    <<: *hardening
+    read_only: true
+    tmpfs: ["/tmp"]
+    environment: *backend-env
+    networks: [internal]
+    mem_limit: 512m
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health',timeout=3).status==200 else 1)"]
+      interval: 15s
+      retries: 5
+
+  worker:
+    # -B: 주기 작업(대기 알림 다시 보내기, 60초)을 같은 프로세스에서. worker 를 늘릴 때는 beat 를 따로 떼야 한다.
+    build: ../backend
+    image: uds-ai-guardian-backend:${GUARDIAN_VERSION:-0.3.0}
+    <<: *hardening
+    read_only: true
+    tmpfs: ["/tmp"]
+    command: ["celery", "-A", "app.tasks", "worker", "-B", "-s", "/tmp/celerybeat-schedule", "-l", "info", "--concurrency", "2"]
+    environment: *backend-env
+    networks: [internal]
+    mem_limit: 384m
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  web:
+    build: ../frontend
+    image: uds-ai-guardian-web:${GUARDIAN_VERSION:-0.3.0}
+    <<: *hardening
+    read_only: true
+    tmpfs: ["/tmp", "/var/cache/nginx"]
+    ports: ["127.0.0.1:${GUARDIAN_WEB_PORT:-8700}:8080"]
+    networks:
+      internal:
+        ipv4_address: 172.30.70.10
+    mem_limit: 64m
+    depends_on:
+      backend: { condition: service_healthy }
+
+networks:
+  internal:
+    driver: bridge
+    ipam:
+      config: [{ subnet: 172.30.70.0/24 }]
+
+volumes:
+  pgdata:
+  redisdata:

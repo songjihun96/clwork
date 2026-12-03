@@ -1,0 +1,125 @@
+{
+  "service": {
+    "key": "diary",
+    "name": "기록해",
+    "data_sensitivity": "very_high",
+    "is_pilot": false,
+    "description": "학생 일지·자소서·세특 초안(가장 민감) + 유료 결제"
+  },
+  "environments": [
+    {
+      "name": "production",
+      "base_url": "https://diary.ggm.kr",
+      "health_url": "",
+      "server_label": "서버 A",
+      "notes": "헬스체크 주소는 운영 연결 때 채움"
+    }
+  ],
+  "repo": {
+    "default_branch": "main",
+    "allowed_fix_paths": [
+      "diary-backend/app/*"
+    ],
+    "protected_paths": [
+      "*toss*",
+      "*pay*",
+      "*billing*",
+      "*refund*",
+      "*llm.py",
+      "*privacy.py",
+      "*consent*",
+      "*journal*",
+      "*cover_letter*",
+      "*interview*",
+      "*auth*",
+      "*partner*"
+    ],
+    "exclude_paths": [
+      "*/data/*",
+      "*.docx",
+      "*.pdf"
+    ]
+  },
+  "test_profile": {
+    "python": "{venv}",
+    "backend_dir": "diary-backend",
+    "app_module": "app.main:app",
+    "env": {
+      "DATABASE_URL": "sqlite:///{tmp}/diary.db",
+      "SECRET_KEY": "sandbox"
+    },
+    "tests": [
+      {
+        "name": "regress",
+        "cmd": [
+          "{python}",
+          "tests/regress.py"
+        ],
+        "cwd": "diary-backend",
+        "timeout": 900,
+        "category": "unit"
+      },
+      {
+        "name": "priv",
+        "cmd": [
+          "{python}",
+          "tests/priv.py"
+        ],
+        "cwd": "diary-backend",
+        "timeout": 600,
+        "category": "security"
+      },
+      {
+        "name": "personal_purchase",
+        "cmd": [
+          "{python}",
+          "tests/personal_purchase.py"
+        ],
+        "cwd": "diary-backend",
+        "timeout": 600,
+        "category": "unit"
+      }
+    ],
+    "smoke": [
+      {
+        "name": "health",
+        "path": "/api/health",
+        "expect": 200
+      }
+    ],
+    "features": {
+      "로그인": [],
+      "일지": [
+        "regress"
+      ],
+      "결제": [
+        "personal_purchase"
+      ],
+      "개인정보 보호": [
+        "priv"
+      ]
+    }
+  },
+  "deploy": {
+    "deploy_paths": [
+      "diary-backend/app/*"
+    ],
+    "auto_rollback_allowed": false,
+    "enabled": false
+  },
+  "ai_policy": {
+    "auto_analyze": false,
+    "fix_enabled": false,
+    "notes": "PHASE 1: 준비해에서 가림·승인 절차를 검증한 뒤 붙임. 결제 경로는 P3(자동 배포) 제외. 일지·자소서 문장 가림 강화 필요",
+    "ai_allowed": false
+  },
+  "sdk": {
+    "backend": "diary-backend/app/main.py 맨 끝에 setup_guardian(app, engine=engine)",
+    "frontend": "frontend-journal/src/main.jsx·api.js (준비해와 같은 자리)"
+  },
+  "notes": "시험 51개 파일(chk 방식) — test_profile.tests 는 저장소 복사본을 만든 뒤 baseline 이 통과하는 것만 고른다",
+  "collect_policy": {
+    "mask_words": [],
+    "drop_metadata_keys": []
+  }
+}

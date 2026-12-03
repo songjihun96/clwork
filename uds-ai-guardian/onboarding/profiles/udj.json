@@ -1,0 +1,96 @@
+{
+  "service": {
+    "key": "udj",
+    "name": "우리동네 직업계고",
+    "data_sensitivity": "high",
+    "is_pilot": false,
+    "description": "세 서비스 계정의 원본(UDJ). 잘못 배포하면 기록해·준비해 로그인까지 멈춘다 — AI 는 분석·제안만"
+  },
+  "environments": [
+    {
+      "name": "production",
+      "base_url": "https://udjschool.ggm.kr",
+      "health_url": "",
+      "server_label": "서버 A",
+      "notes": "헬스체크 주소는 운영 연결 때 채움(바깥 확인은 승인 뒤)"
+    }
+  ],
+  "repo": {
+    "default_branch": "main",
+    "allowed_fix_paths": [
+      "backend/app/*"
+    ],
+    "protected_paths": [
+      "*partner.py",
+      "*auth.py",
+      "*users*",
+      "*guardian*",
+      "*consent*",
+      "*privacy*",
+      "*cs_*",
+      "*phone*",
+      "*payment*",
+      "*plan*",
+      "*admission*"
+    ],
+    "exclude_paths": [
+      "*/data/*",
+      "*.xlsx",
+      "*.csv"
+    ]
+  },
+  "test_profile": {
+    "python": "{venv}",
+    "backend_dir": "backend",
+    "app_module": "app.main:app",
+    "env": {
+      "DATABASE_URL": "sqlite:///{tmp}/udj.db",
+      "SECRET_KEY": "sandbox",
+      "PARTNER_SECRET": "sandbox"
+    },
+    "tests": [
+      {
+        "name": "regress",
+        "cmd": [
+          "{python}",
+          "tests/regress.py"
+        ],
+        "cwd": "backend",
+        "timeout": 900,
+        "category": "unit"
+      }
+    ],
+    "smoke": [
+      {
+        "name": "health",
+        "path": "/api/health",
+        "expect": 200
+      }
+    ],
+    "features": {
+      "로그인": [
+        "regress"
+      ],
+      "회원가입": [],
+      "결제": null
+    }
+  },
+  "deploy": {
+    "deploy_paths": [
+      "backend/app/*"
+    ],
+    "auto_rollback_allowed": false,
+    "enabled": false
+  },
+  "ai_policy": {
+    "auto_analyze": true,
+    "fix_enabled": false,
+    "notes": "PHASE 1 결정: UDJ 는 마지막 순서, P1·P2(분석·제안)만. 자동 배포 대상 아님",
+    "ai_allowed": true
+  },
+  "sdk": {
+    "backend": "backend/app/main.py 맨 끝: from .guardian_monitor import setup_guardian; setup_guardian(app, engine=engine)",
+    "frontend": "frontend/src/main.jsx 에 init + ErrorBoundary, api 호출 실패에 reportApiFailure"
+  },
+  "notes": "main.py 6,700줄 — 수정안 검토가 어렵다. 실제 저장소 복사본은 대표 승인 뒤 만든다"
+}
