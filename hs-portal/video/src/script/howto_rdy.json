@@ -1,0 +1,541 @@
+{
+ "_comment": "준비해 사용법 영상 원고. text=자막, tts=발음만 고친 나레이션, do=왼쪽 할 일 목록에 보일 짧은 말, beat=그 문장 동안 보여 줄 화면(shot)·확대할 곳(focus)·강조(hl)·누를 곳(click)·말풍선(tip). 키는 remotion/howto/meta.json 의 '<shot>.<키>'.",
+ "voice": "ko-KR-SunHiNeural",
+ "rate": "+0%",
+ "brand": "rdy",
+ "scenes": [
+  {
+   "id": "intro",
+   "kind": "intro",
+   "title": "준비해 사용법",
+   "lines": [
+    {
+     "text": "준비해 사용법을 처음부터 쉽게 알려 드릴게요."
+    },
+    {
+     "text": "준비해는 직업계고에 합격한 예비 신입생이 입학 전에 공부하고, 3년 계획을 세우는 곳이에요.",
+     "tts": "준비해는 직업계고에 합격한 예비 신입생이 입학 전에 공부하고, 삼 년 계획을 세우는 곳이에요."
+    }
+   ]
+  },
+  {
+   "id": "login",
+   "title": "로그인하기",
+   "lines": [
+    {
+     "text": "준비해 사이트(readyhae.ggm.kr)에 들어가면 로그인 화면이 나와요.",
+     "tts": "준비해 사이트에 들어가면 로그인 화면이 나와요.",
+     "do": "사이트 열기",
+     "beat": {
+      "shot": "rdy_login",
+      "focus": "card",
+      "hl": "card",
+      "tip": "readyhae.ggm.kr"
+     }
+    },
+    {
+     "text": "우리동네 직업계고나 기록해 계정이 있다면, 같은 이메일과 비밀번호로 바로 로그인해요.",
+     "do": "이메일·비밀번호로 로그인",
+     "beat": {
+      "shot": "rdy_login_filled",
+      "focus": "card",
+      "hl": [
+       "email",
+       "pw"
+      ],
+      "click": "submit",
+      "tip": "같은 계정 그대로"
+     }
+    },
+    {
+     "text": "계정이 없다면 '가입하기'를 눌러요.",
+     "do": "처음이면 가입하기",
+     "beat": {
+      "shot": "rdy_login",
+      "focus": "card",
+      "hl": "join",
+      "click": "join",
+      "tip": "처음이라면 여기"
+     }
+    }
+   ]
+  },
+  {
+   "id": "join",
+   "title": "처음이면 가입하기",
+   "lines": [
+    {
+     "text": "학교에서 받은 학교 코드를 넣고, 내 학과와 학년을 골라요. 합격생은 '예비 신입생'을 고르면 돼요. 코드는 나중에 넣어도 괜찮아요.",
+     "do": "학교 코드 넣고 학과·학년 고르기",
+     "beat": {
+      "shot": "rdy_join",
+      "focus": [
+       "code",
+       "pick"
+      ],
+      "hl": [
+       "code",
+       "pick"
+      ],
+      "tip": "학교 코드 → 학과·학년"
+     }
+    },
+    {
+     "text": "이름과 생년월일, 이메일, 비밀번호를 차례로 적어요.",
+     "do": "내 정보 적기",
+     "beat": {
+      "shot": "rdy_join",
+      "focus": [
+       "name",
+       "phone"
+      ],
+      "hl": [
+       "name",
+       "phone"
+      ]
+     }
+    },
+    {
+     "text": "휴대폰 인증을 마치고 약관에 동의한 뒤 '가입하기'를 누르면 끝!",
+     "do": "인증하고 가입하기",
+     "beat": {
+      "shot": "rdy_join",
+      "focus": [
+       "phone",
+       "submit"
+      ],
+      "hl": "submit",
+      "click": "submit",
+      "tip": "가입하기"
+     }
+    }
+   ]
+  },
+  {
+   "id": "home",
+   "title": "홈 화면 둘러보기",
+   "lines": [
+    {
+     "text": "로그인하면 홈 화면이 나와요. 맨 위에서 내 학교와 합격한 학과를 확인할 수 있어요.",
+     "do": "내 학교·학과 확인",
+     "beat": {
+      "shot": "rdy_home",
+      "focus": "banner",
+      "hl": "banner"
+     }
+    },
+    {
+     "text": "입학 전 합격생이라면 홈에 기록해 안내가 보여요. 혼자 한 공부나 학교 밖 활동을 지금부터 '외부활동/학습일지'로 써 둘 수 있어요.",
+     "tts": "입학 전 합격생이라면 홈에 기록해 안내가 보여요. 혼자 한 공부나 학교 밖 활동을 지금부터 외부활동 학습일지로 써 둘 수 있어요.",
+     "do": "입학 전부터 일지 쓰기",
+     "beat": {
+      "shot": "rdy_home",
+      "focus": "preentry",
+      "hl": "preentry",
+      "click": "preentryBtn"
+     }
+    },
+    {
+     "text": "지금 쓴 일지는 입학한 뒤에도 그대로 남아서, 자기소개서와 면접 준비 자료가 돼요.",
+     "beat": {
+      "shot": "rdy_home",
+      "focus": "preentry",
+      "hl": "preentry"
+     }
+    },
+    {
+     "text": "왼쪽 메뉴를 누르면 공지사항, 게시판, 영상, 공부, 3년 플랜, 질문하기로 바로 갈 수 있어요.",
+     "tts": "왼쪽 메뉴를 누르면 공지사항, 게시판, 영상, 공부, 삼 년 플랜, 질문하기로 바로 갈 수 있어요.",
+     "do": "왼쪽 메뉴 보기",
+     "beat": {
+      "shot": "rdy_home",
+      "focus": [
+       "menuNotice",
+       "menuQna",
+       "banner"
+      ],
+      "hl": [
+       "menuNotice",
+       "menuQna"
+      ],
+      "tip": "메뉴"
+     }
+    },
+    {
+     "text": "가운데에서는 영상을 얼마나 봤는지와 공부할 거리를 한눈에 볼 수 있어요.",
+     "do": "진행 상황 보기",
+     "beat": {
+      "shot": "rdy_home",
+      "focus": [
+       "progress",
+       "study"
+      ],
+      "hl": "progress"
+     }
+    }
+   ]
+  },
+  {
+   "id": "notice",
+   "title": "공지사항·게시판",
+   "lines": [
+    {
+     "text": "공지사항에는 학교에서 알리는 소식이 올라와요. 첨부 파일은 '내려받기'로 받을 수 있어요.",
+     "do": "공지사항 읽기",
+     "beat": {
+      "shot": "rdy_notice",
+      "focus": "item",
+      "hl": "item",
+      "click": "file",
+      "tip": "첨부 파일 받기"
+     }
+    },
+    {
+     "text": "'게시판'의 학교정보게시판과 학과별 게시판에서는 선생님이 올린 학교 시설이나 준비물 같은 정보를 볼 수 있어요.",
+     "do": "게시판 보기",
+     "beat": {
+      "shot": "rdy_board",
+      "focus": [
+       "tabs",
+       "item"
+      ],
+      "hl": "tabs",
+      "tip": "학교정보 · 학과별"
+     }
+    }
+   ]
+  },
+  {
+   "id": "community",
+   "title": "우리 기수 게시판",
+   "lines": [
+    {
+     "text": "'게시판'에서 '우리 기수 게시판' 탭을 누르면, 같은 해에 입학하는 우리 학교 친구들과 이야기할 수 있어요.",
+     "do": "우리 기수 게시판 탭",
+     "beat": {
+      "shot": "rdy_comm",
+      "focus": [
+       "tabs",
+       "cohort"
+      ],
+      "hl": "cohortTab",
+      "click": "cohortTab",
+      "tip": "우리 기수 게시판"
+     }
+    },
+    {
+     "text": "우리 기수 전체 게시판과 우리 과 게시판이 따로 있어요.",
+     "do": "게시판 고르기",
+     "beat": {
+      "shot": "rdy_comm",
+      "focus": [
+       "cohort",
+       "major"
+      ],
+      "hl": [
+       "cohort",
+       "major"
+      ],
+      "tip": "우리 기수 · 우리 과"
+     }
+    },
+    {
+     "text": "게시판에서 '새 글을 써 보세요'를 누르고, 말머리와 제목, 내용을 적어 '올리기'를 눌러요.",
+     "do": "글 쓰고 올리기",
+     "beat": {
+      "shot": "rdy_comm_write",
+      "focus": "form",
+      "hl": "form",
+      "click": "submit",
+      "tip": "올리기"
+     }
+    },
+    {
+     "text": "글은 다른 학생에게 익명으로 보여요. 다만 우리 학교 선생님은 게시판 관리를 위해 작성자를 볼 수 있어요.",
+     "do": "익명 규칙 알기",
+     "beat": {
+      "shot": "rdy_comm_write",
+      "focus": "form",
+      "z": 1.6,
+      "hl": "anon",
+      "tip": "선생님은 작성자를 볼 수 있어요"
+     }
+    },
+    {
+     "text": "친구 글에는 댓글과 공감을 남길 수 있고, 내 글에 댓글이 달리면 알림으로 알려 줘요.",
+     "do": "댓글·공감 남기기",
+     "beat": {
+      "shot": "rdy_comm_post",
+      "focus": [
+       "article",
+       "cmts"
+      ],
+      "hl": "cmts",
+      "tip": "댓글 · 공감"
+     }
+    }
+   ]
+  },
+  {
+   "id": "lessons",
+   "title": "영상 보고 요약 쓰기",
+   "lines": [
+    {
+     "text": "'우리학교활용능력 영상 시청'에서 1차시부터 차례로 영상을 봐요.",
+     "tts": "우리학교활용능력 영상 시청에서 일 차시부터 차례로 영상을 봐요.",
+     "do": "1차시부터 영상 보기",
+     "beat": {
+      "shot": "rdy_lessons",
+      "focus": [
+       "list",
+       "video"
+      ],
+      "hl": "list",
+      "tip": "차시를 골라요"
+     }
+    },
+    {
+     "text": "실제로 본 만큼만 시청률이 올라가요. 건너뛴 부분은 들어가지 않아요.",
+     "do": "끝까지 보기",
+     "beat": {
+      "shot": "rdy_lessons",
+      "focus": [
+       "video",
+       "rate"
+      ],
+      "hl": "rate",
+      "tip": "시청률"
+     }
+    },
+    {
+     "text": "영상을 끝까지 보면, 아래에 내용 요약과 느낀 점을 쓸 수 있어요.",
+     "do": "요약·느낀 점 쓰기",
+     "beat": {
+      "shot": "rdy_lessons_filled",
+      "focus": "form",
+      "hl": "form"
+     }
+    },
+    {
+     "text": "다 쓰고 '제출하기'를 누르면 학교 선생님이 확인할 수 있어요.",
+     "do": "제출하기",
+     "beat": {
+      "shot": "rdy_lessons_filled",
+      "focus": "form",
+      "hl": "submit",
+      "click": "submit",
+      "tip": "제출하기"
+     }
+    },
+    {
+     "text": "제출한 차시는 '작성 완료'로 바뀌어요.",
+     "do": "작성 완료 확인",
+     "beat": {
+      "shot": "rdy_lessons_done",
+      "focus": "list",
+      "hl": "list1",
+      "tip": "작성 완료"
+     }
+    }
+   ]
+  },
+  {
+   "id": "videos",
+   "title": "학교·학과 영상 보기",
+   "lines": [
+    {
+     "text": "'학교/학과영상'에는 선생님이 추천하는 학교 소개 영상과 학과 영상이 모여 있어요.",
+     "do": "추천 영상 보기",
+     "beat": {
+      "shot": "rdy_videos",
+      "focus": [
+       "school",
+       "major"
+      ],
+      "hl": "school"
+     }
+    }
+   ]
+  },
+  {
+   "id": "study",
+   "title": "입학 전 공부하기",
+   "lines": [
+    {
+     "text": "'입학전 공부하기'에서 내 학과를 누르면, 학과에 맞는 공부 거리가 나와요.",
+     "do": "내 학과 고르기",
+     "beat": {
+      "shot": "rdy_study",
+      "focus": [
+       "majors",
+       "tabs"
+      ],
+      "hl": "majors",
+      "tip": "내 학과"
+     }
+    },
+    {
+     "text": "영어단어는 '뜻 가리고 외우기'를 켜면, 단어만 보고 뜻을 떠올려 볼 수 있어요.",
+     "do": "영어단어 외우기",
+     "beat": {
+      "shot": "rdy_study_hide",
+      "focus": [
+       "tabs",
+       "hide"
+      ],
+      "z": 1.5,
+      "hl": "hide",
+      "click": "hide",
+      "tip": "뜻 가리기"
+     }
+    },
+    {
+     "text": "기초수학은 답을 적고 '채점'을 누르면 바로 맞았는지 알려 줘요.",
+     "do": "기초수학 풀기",
+     "beat": {
+      "shot": "rdy_study_math",
+      "focus": "grade",
+      "z": 1.6,
+      "hl": "grade",
+      "click": "grade",
+      "tip": "답 쓰고 채점"
+     }
+    },
+    {
+     "text": "전공용어와 자격증, 관련 직업까지 미리 알아볼 수 있어요.",
+     "do": "용어·자격증 보기",
+     "beat": {
+      "shot": "rdy_study_cert",
+      "focus": [
+       "tabs",
+       "ladder"
+      ],
+      "hl": "ladder"
+     }
+    }
+   ]
+  },
+  {
+   "id": "plan",
+   "title": "3년 플랜 세우기",
+   "lines": [
+    {
+     "text": "'3년 플랜'에서 먼저 졸업할 때 이루고 싶은 3년 목표를 적고 저장해요.",
+     "tts": "삼 년 플랜에서 먼저 졸업할 때 이루고 싶은 삼 년 목표를 적고 저장해요.",
+     "do": "3년 목표 적기",
+     "beat": {
+      "shot": "rdy_plan",
+      "focus": "goal",
+      "hl": "goal",
+      "click": "goalSave",
+      "tip": "저장"
+     }
+    },
+    {
+     "text": "그다음 1학년부터 3학년까지 학년별 목표를 채워요.",
+     "tts": "그다음 일 학년부터 삼 학년까지 학년별 목표를 채워요.",
+     "do": "학년별 목표 채우기",
+     "beat": {
+      "shot": "rdy_plan",
+      "focus": "years",
+      "hl": "years",
+      "click": "yearsSave"
+     }
+    },
+    {
+     "text": "달력에서 날짜를 누르고 할 일을 적은 뒤 '일정 추가'를 누르면 달력에 표시돼요.",
+     "do": "달력에 일정 넣기",
+     "beat": {
+      "shot": "rdy_plan_event",
+      "focus": [
+       "cal",
+       "addForm"
+      ],
+      "hl": "addForm",
+      "tip": "일정 추가"
+     }
+    }
+   ]
+  },
+  {
+   "id": "qna",
+   "title": "학교에 질문하기",
+   "lines": [
+    {
+     "text": "궁금한 점은 '학교에 질문하기'에서 물어봐요. 학교 전체나 내 학과 선생님께 보낼 수 있어요.",
+     "do": "받는 곳 고르기",
+     "beat": {
+      "shot": "rdy_qna",
+      "focus": "form",
+      "hl": "tabs",
+      "tip": "학교 / 내 학과"
+     }
+    },
+    {
+     "text": "제목과 내용을 적고 '질문 올리기'를 누르면 끝!",
+     "do": "질문 올리기",
+     "beat": {
+      "shot": "rdy_qna",
+      "focus": "form",
+      "hl": "form",
+      "click": "submit",
+      "tip": "질문 올리기"
+     }
+    },
+    {
+     "text": "선생님이 답을 달면 메일로 알려 주고, '내 질문'에서 답변을 볼 수 있어요.",
+     "do": "답변 확인",
+     "beat": {
+      "shot": "rdy_qna_answered",
+      "focus": "mine",
+      "hl": "mine",
+      "tip": "선생님 답변"
+     }
+    }
+   ]
+  },
+  {
+   "id": "more",
+   "title": "내 기록 받기·내 정보",
+   "lines": [
+    {
+     "text": "내가 쓴 내용은 'Word로 내려받기'를 누르면 언제든 파일로 받을 수 있어요.",
+     "tts": "내가 쓴 내용은 워드로 내려받기를 누르면 언제든 파일로 받을 수 있어요.",
+     "do": "Word로 내려받기",
+     "beat": {
+      "shot": "rdy_plan",
+      "focus": [
+       "word",
+       "goal"
+      ],
+      "hl": "word",
+      "click": "word",
+      "tip": "Word로 내려받기"
+     }
+    },
+    {
+     "text": "이름이나 비밀번호는 오른쪽 위 '내 정보'에서 바꿀 수 있어요.",
+     "do": "내 정보 고치기",
+     "beat": {
+      "shot": "rdy_account",
+      "focus": [
+       "basic",
+       "pw"
+      ],
+      "hl": "basic"
+     }
+    }
+   ]
+  },
+  {
+   "id": "outro",
+   "kind": "outro",
+   "title": "이제 시작해 보세요",
+   "lines": [
+    {
+     "text": "어때요, 쉽죠? 이제 준비해로 입학 준비를 시작해 보세요!"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,790 @@
+{
+ "version": "rh",
+ "brand": "rh",
+ "fps": 60,
+ "frames": 16441,
+ "seconds": 274.02,
+ "scenes": [
+  {
+   "id": "intro",
+   "kind": "intro",
+   "title": "기록해 사용법",
+   "lines": [
+    {
+     "text": "기록해 사용법을 처음부터 쉽게 알려 드릴게요.",
+     "src": "audio/howto_rh/intro_0.wav",
+     "dur": 3.191,
+     "do": "",
+     "beat": null,
+     "at": 54,
+     "frames": 191
+    },
+    {
+     "text": "기록해는 수업과 학교생활을 기록해 두고, 그 기록으로 자기소개서와 면접까지 준비하는 곳이에요.",
+     "src": "audio/howto_rh/intro_1.wav",
+     "dur": 6.387,
+     "do": "",
+     "beat": null,
+     "at": 290,
+     "frames": 383
+    }
+   ],
+   "brand": "rh",
+   "from": 0,
+   "frames": 728
+  },
+  {
+   "id": "login",
+   "kind": "step",
+   "title": "로그인하기",
+   "lines": [
+    {
+     "text": "기록해 사이트(diary.ggm.kr)에 들어가면 로그인 화면이 나와요.",
+     "src": "audio/howto_rh/login_0.wav",
+     "dur": 3.032,
+     "do": "사이트 열기",
+     "beat": {
+      "shot": "rh_login",
+      "focus": "form",
+      "hl": "form",
+      "tip": "diary.ggm.kr"
+     },
+     "at": 54,
+     "frames": 182
+    },
+    {
+     "text": "우리동네 직업계고나 준비해 계정이 있다면, 같은 이메일과 비밀번호로 로그인하면 돼요.",
+     "src": "audio/howto_rh/login_1.wav",
+     "dur": 5.731,
+     "do": "이메일·비밀번호로 로그인",
+     "beat": {
+      "shot": "rh_login_filled",
+      "focus": "form",
+      "hl": [
+       "email",
+       "pw"
+      ],
+      "click": "submit",
+      "tip": "같은 계정 그대로"
+     },
+     "at": 281,
+     "frames": 344
+    }
+   ],
+   "brand": "rh",
+   "from": 728,
+   "frames": 679
+  },
+  {
+   "id": "solo",
+   "kind": "step",
+   "title": "개인으로 가입하기",
+   "lines": [
+    {
+     "text": "계정이 없다면 오른쪽 위 '시작하기'를 눌러요. 학교 코드가 없어도 혼자 가입해서 쓸 수 있어요.",
+     "src": "audio/howto_rh/solo_0.wav",
+     "dur": 7.296,
+     "do": "시작하기 누르기",
+     "beat": {
+      "shot": "rh_login",
+      "focus": "start",
+      "z": 1.6,
+      "hl": "start",
+      "click": "start",
+      "tip": "시작하기"
+     },
+     "at": 54,
+     "frames": 438
+    },
+    {
+     "text": "이메일, 이름, 생년월일, 비밀번호를 적고 휴대폰 인증을 마친 뒤 '가입하기'를 누르면 끝!",
+     "src": "audio/howto_rh/solo_1.wav",
+     "dur": 6.573,
+     "do": "정보 적고 가입하기",
+     "beat": {
+      "shot": "rh_signup",
+      "focus": "form",
+      "hl": "form",
+      "click": "submit",
+      "tip": "가입하기",
+      "z": 1.3
+     },
+     "at": 537,
+     "frames": 394
+    },
+    {
+     "text": "처음 가입하면 첫 달은 무료예요. 홈 오른쪽 위에서 남은 날짜를 확인할 수 있어요.",
+     "src": "audio/howto_rh/solo_2.wav",
+     "dur": 6.319,
+     "do": "첫 달 무료 확인",
+     "beat": {
+      "shot": "rh_solo_home",
+      "focus": "dday",
+      "z": 1.7,
+      "hl": "dday",
+      "tip": "무료 기간 D-day"
+     },
+     "at": 976,
+     "frames": 379
+    },
+    {
+     "text": "계속 쓰려면 '유료 신청'에서 이용권을 골라요. 1학년은 3년, 2학년은 2년, 3학년은 1년 이용권이에요.",
+     "src": "audio/howto_rh/solo_3.wav",
+     "dur": 8.853,
+     "do": "학년에 맞는 이용권",
+     "beat": {
+      "shot": "rh_pricing",
+      "focus": [
+       "table",
+       "trial"
+      ],
+      "hl": "table",
+      "tip": "졸업까지 쓰는 이용권"
+     },
+     "at": 1400,
+     "frames": 531
+    },
+    {
+     "text": "이용권을 고르고 이름과 전화번호, 입금자명을 적은 뒤, 보호자 동의에 체크하고 신청해요.",
+     "src": "audio/howto_rh/solo_4.wav",
+     "dur": 6.726,
+     "do": "신청서 쓰기",
+     "beat": {
+      "shot": "rh_solo_sub",
+      "focus": "form",
+      "hl": "form",
+      "click": "button",
+      "tip": "입금 신청하기"
+     },
+     "at": 1976,
+     "frames": 404
+    },
+    {
+     "text": "안내된 계좌로 입금하면, 확인한 뒤 이용권이 열려요.",
+     "src": "audio/howto_rh/solo_5.wav",
+     "dur": 3.775,
+     "do": "입금하면 열림",
+     "beat": {
+      "shot": "rh_solo_bank",
+      "focus": "bank",
+      "hl": "bank",
+      "tip": "입금 안내"
+     },
+     "at": 2425,
+     "frames": 226
+    },
+    {
+     "text": "무료 기간이 끝나도 쓴 기록은 지워지지 않고, 언제든 보고 내려받을 수 있어요.",
+     "src": "audio/howto_rh/solo_6.wav",
+     "dur": 5.226,
+     "do": "기록은 그대로",
+     "beat": {
+      "shot": "rh_pricing",
+      "focus": "kept",
+      "z": 1.6,
+      "hl": "kept"
+     },
+     "at": 2697,
+     "frames": 314
+    }
+   ],
+   "brand": "rh",
+   "from": 1407,
+   "frames": 3064
+  },
+  {
+   "id": "code",
+   "kind": "step",
+   "title": "학교 코드가 있다면",
+   "lines": [
+    {
+     "text": "학교에서 받은 코드가 있다면, '내 정보'에서 '학교에서 받은 코드 입력'을 눌러 넣어 주세요.",
+     "src": "audio/howto_rh/code_0.wav",
+     "dur": 5.669,
+     "do": "내 정보 열기",
+     "beat": {
+      "shot": "rh_account",
+      "focus": "code",
+      "z": 1.5,
+      "hl": "code",
+      "click": "code",
+      "tip": "학교 코드 입력"
+     },
+     "at": 54,
+     "frames": 340
+    },
+    {
+     "text": "코드를 넣으면 학교 이용권으로 모든 기능을 쓸 수 있어요.",
+     "src": "audio/howto_rh/code_1.wav",
+     "dur": 3.852,
+     "do": "학교 이용권 쓰기",
+     "beat": {
+      "shot": "rh_account",
+      "focus": [
+       "school",
+       "code"
+      ],
+      "hl": "school"
+     },
+     "at": 439,
+     "frames": 231
+    }
+   ],
+   "brand": "rh",
+   "from": 4471,
+   "frames": 724
+  },
+  {
+   "id": "home",
+   "kind": "step",
+   "title": "홈 화면 둘러보기",
+   "lines": [
+    {
+     "text": "홈 화면 위쪽 버튼으로 수업일지, 학교생활일지, 외부활동·학습일지를 바로 쓸 수 있어요.",
+     "src": "audio/howto_rh/home_0.wav",
+     "dur": 6.552,
+     "do": "바로 쓰기 버튼",
+     "beat": {
+      "shot": "rh_home",
+      "focus": "quick",
+      "z": 1.5,
+      "hl": "quick",
+      "tip": "바로 쓰기"
+     },
+     "at": 54,
+     "frames": 393
+    },
+    {
+     "text": "아래에는 자기소개서 문항마다 쓸 만한 내 기록이 미리 모여 있어요.",
+     "src": "audio/howto_rh/home_1.wav",
+     "dur": 4.168,
+     "do": "자소서 재료 보기",
+     "beat": {
+      "shot": "rh_home",
+      "focus": "mat",
+      "hl": "mat"
+     },
+     "at": 492,
+     "frames": 250
+    }
+   ],
+   "brand": "rh",
+   "from": 5195,
+   "frames": 796
+  },
+  {
+   "id": "journal",
+   "kind": "step",
+   "title": "일지 쓰기",
+   "lines": [
+    {
+     "text": "'내 기록'에서 '새로 쓰기'를 누르고, 쓸 일지 종류를 골라요.",
+     "src": "audio/howto_rh/journal_0.wav",
+     "dur": 4.012,
+     "do": "새로 쓰기 → 종류 고르기",
+     "beat": {
+      "shot": "rh_picker",
+      "focus": [
+       "diary",
+       "activity"
+      ],
+      "hl": [
+       "diary",
+       "activity"
+      ],
+      "click": "lesson",
+      "tip": "일지 종류"
+     },
+     "at": 54,
+     "frames": 241
+    },
+    {
+     "text": "학교생활일지는 그날 있었던 일, 수업일지는 수업에서 배운 것, 외부활동·학습일지는 개인이 따로 했던 학습이나 학교 밖에서 했던 학습을 남겨요.",
+     "src": "audio/howto_rh/journal_1.wav",
+     "dur": 9.844,
+     "do": "세 가지 일지",
+     "beat": {
+      "shot": "rh_picker",
+      "focus": [
+       "diary",
+       "activity"
+      ],
+      "z": 1.8,
+      "hl": [
+       "diary",
+       "activity"
+      ]
+     },
+     "at": 340,
+     "frames": 591
+    },
+    {
+     "text": "칸마다 안내가 있으니 그대로 따라 쓰면 돼요.",
+     "src": "audio/howto_rh/journal_2.wav",
+     "dur": 2.676,
+     "do": "칸 채우기",
+     "beat": {
+      "shot": "rh_lesson_filled",
+      "focus": [
+       "title",
+       "fields"
+      ],
+      "hl": [
+       "ta1",
+       "fields"
+      ]
+     },
+     "at": 975,
+     "frames": 161
+    },
+    {
+     "text": "아래에서 이 기록을 쓸 자기소개서 항목을 골라 두면, 자소서 쓸 때 재료로 나와요.",
+     "src": "audio/howto_rh/journal_3.wav",
+     "dur": 5.474,
+     "do": "자소서 항목 고르기",
+     "beat": {
+      "shot": "rh_lesson_filled",
+      "focus": "cats",
+      "hl": "cats",
+      "tip": "나중에 재료가 돼요"
+     },
+     "at": 1181,
+     "frames": 328
+    },
+    {
+     "text": "다 쓰면 '저장'을 눌러요.",
+     "src": "audio/howto_rh/journal_4.wav",
+     "dur": 1.679,
+     "do": "저장",
+     "beat": {
+      "shot": "rh_lesson_filled",
+      "focus": [
+       "cats",
+       "save"
+      ],
+      "hl": "save",
+      "click": "save",
+      "tip": "저장"
+     },
+     "at": 1554,
+     "frames": 101
+    }
+   ],
+   "brand": "rh",
+   "from": 5991,
+   "frames": 1709
+  },
+  {
+   "id": "submit",
+   "kind": "step",
+   "title": "선생님께 제출하기",
+   "lines": [
+    {
+     "text": "저장하면 완료 창이 떠요. '방금 쓴 일지 보기'를 눌러요.",
+     "src": "audio/howto_rh/submit_0.wav",
+     "dur": 4.68,
+     "do": "방금 쓴 일지 보기",
+     "beat": {
+      "shot": "rh_lesson_saved",
+      "focus": "modal",
+      "z": 1.6,
+      "hl": "modal",
+      "click": "see"
+     },
+     "at": 54,
+     "frames": 281
+    },
+    {
+     "text": "'선생님께 제출'을 누르면 선생님이 내 일지를 볼 수 있어요.",
+     "src": "audio/howto_rh/submit_1.wav",
+     "dur": 4.093,
+     "do": "선생님께 제출",
+     "beat": {
+      "shot": "rh_lesson_open",
+      "focus": "buttons",
+      "z": 1.5,
+      "hl": "submit",
+      "click": "submit",
+      "tip": "선생님께 제출"
+     },
+     "at": 380,
+     "frames": 246
+    },
+    {
+     "text": "선생님이 한마디를 남기면, 목록에 '선생님 한마디 도착'이 떠요.",
+     "src": "audio/howto_rh/submit_2.wav",
+     "dur": 4.404,
+     "do": "한마디 도착 확인",
+     "beat": {
+      "shot": "rh_journals",
+      "focus": "fb",
+      "hl": "fb",
+      "click": "fb",
+      "tip": "선생님 한마디 도착"
+     },
+     "at": 670,
+     "frames": 264
+    },
+    {
+     "text": "일지를 열면 맨 위에서 선생님 한마디를 읽을 수 있어요.",
+     "src": "audio/howto_rh/submit_3.wav",
+     "dur": 3.804,
+     "do": "한마디 읽기",
+     "beat": {
+      "shot": "rh_journal_fb",
+      "focus": "fb",
+      "hl": "fb"
+     },
+     "at": 980,
+     "frames": 228
+    }
+   ],
+   "brand": "rh",
+   "from": 7700,
+   "frames": 1262
+  },
+  {
+   "id": "diary",
+   "kind": "step",
+   "title": "하루 일기 만들기",
+   "lines": [
+    {
+     "text": "'하루 일기'에서는 그날 쓴 일지로 AI가 하루를 돌아보는 일기를 만들어 줘요.",
+     "src": "audio/howto_rh/diary_0.wav",
+     "dur": 5.25,
+     "do": "하루 일기 열기",
+     "beat": {
+      "shot": "rh_diary",
+      "focus": "area",
+      "hl": "area"
+     },
+     "at": 54,
+     "frames": 315
+    },
+    {
+     "text": "날짜를 고르고 '이 날 일기 만들기'를 누르면 끝!",
+     "src": "audio/howto_rh/diary_1.wav",
+     "dur": 3.148,
+     "do": "이 날 일기 만들기",
+     "beat": {
+      "shot": "rh_diary",
+      "focus": "area",
+      "hl": "make",
+      "click": "make",
+      "tip": "이 날 일기 만들기"
+     },
+     "at": 414,
+     "frames": 189
+    },
+    {
+     "text": "이렇게 그날의 일기와 핵심 사건이 정리돼요.",
+     "src": "audio/howto_rh/diary_2.wav",
+     "dur": 2.86,
+     "do": "일기 확인",
+     "beat": {
+      "shot": "rh_diary_made",
+      "focus": "diary",
+      "hl": "diary"
+     },
+     "at": 648,
+     "frames": 172
+    }
+   ],
+   "brand": "rh",
+   "from": 8962,
+   "frames": 873
+  },
+  {
+   "id": "cl",
+   "kind": "step",
+   "title": "자기소개서 쓰기",
+   "lines": [
+    {
+     "text": "'자기소개서'에서 '새로 쓰기'를 눌러요.",
+     "src": "audio/howto_rh/cl_0.wav",
+     "dur": 2.366,
+     "do": "새로 쓰기",
+     "beat": {
+      "shot": "rh_cl_list",
+      "focus": "top",
+      "hl": "newBtn",
+      "click": "newBtn",
+      "tip": "새로 쓰기"
+     },
+     "at": 54,
+     "frames": 142
+    },
+    {
+     "text": "희망 직무를 고르면, 그 직무에 맞는 내 기록을 먼저 보여 줘요.",
+     "src": "audio/howto_rh/cl_1.wav",
+     "dur": 4.049,
+     "do": "희망 직무 고르기",
+     "beat": {
+      "shot": "rh_cl_new",
+      "focus": "job",
+      "hl": "job"
+     },
+     "at": 241,
+     "frames": 243
+    },
+    {
+     "text": "문항마다 '재료 보기'를 누르면, 오른쪽에 이 문항에 쓸 만한 내 기록이 나와요.",
+     "src": "audio/howto_rh/cl_2.wav",
+     "dur": 5.014,
+     "do": "재료 보기",
+     "beat": {
+      "shot": "rh_cl_materials",
+      "focus": [
+       "item",
+       "aside"
+      ],
+      "hl": "aside",
+      "tip": "쓸 만한 내 기록"
+     },
+     "at": 529,
+     "frames": 301
+    },
+    {
+     "text": "'AI가 재료 골라 바로 쓰기'를 누르면, 내 기록만 근거로 초안을 써 줘요.",
+     "src": "audio/howto_rh/cl_3.wav",
+     "dur": 5.194,
+     "do": "AI로 초안 받기",
+     "beat": {
+      "shot": "rh_cl_materials",
+      "focus": "aside",
+      "hl": "quick",
+      "click": "quick",
+      "tip": "AI가 바로 쓰기"
+     },
+     "at": 875,
+     "frames": 312
+    },
+    {
+     "text": "초안을 '본문에 넣기'로 옮긴 뒤, 내 말로 고쳐 쓰면 돼요.",
+     "src": "audio/howto_rh/cl_4.wav",
+     "dur": 3.941,
+     "do": "본문에 넣고 고치기",
+     "beat": {
+      "shot": "rh_cl_essay",
+      "focus": "essay",
+      "hl": "essay",
+      "click": "insert",
+      "tip": "본문에 넣기"
+     },
+     "at": 1231,
+     "frames": 236
+    },
+    {
+     "text": "여러 문항을 한꺼번에 쓰고 싶다면, 문항을 체크한 뒤 AI로 한 번에 쓸 수도 있어요.",
+     "src": "audio/howto_rh/cl_5.wav",
+     "dur": 5.763,
+     "do": "여러 문항 한번에",
+     "beat": {
+      "shot": "rh_cl_new",
+      "focus": "batch",
+      "hl": "batch"
+     },
+     "at": 1513,
+     "frames": 346
+    },
+    {
+     "text": "다 쓰면 꼭 '저장'을 눌러 주세요. '파일로 받기'로 워드나 PDF 파일도 받을 수 있어요.",
+     "src": "audio/howto_rh/cl_6.wav",
+     "dur": 6.555,
+     "do": "저장·파일로 받기",
+     "beat": {
+      "shot": "rh_cl_actions",
+      "focus": "bar",
+      "hl": "bar",
+      "click": "save",
+      "tip": "저장"
+     },
+     "at": 1904,
+     "frames": 393
+    }
+   ],
+   "brand": "rh",
+   "from": 9835,
+   "frames": 2351
+  },
+  {
+   "id": "iq",
+   "kind": "step",
+   "title": "면접 질문 만들기",
+   "lines": [
+    {
+     "text": "저장한 다음 '면접질문생성'을 누르면,",
+     "src": "audio/howto_rh/iq_0.wav",
+     "dur": 2.667,
+     "do": "면접질문생성",
+     "beat": {
+      "shot": "rh_cl_actions",
+      "focus": "bar",
+      "hl": "iq",
+      "click": "iq",
+      "tip": "면접질문생성"
+     },
+     "at": 54,
+     "frames": 160
+    },
+    {
+     "text": "내 자기소개서를 읽고 예상 면접 질문 30개를 만들어 줘요. 질문마다 왜 묻는지도 알려 줘요.",
+     "src": "audio/howto_rh/iq_1.wav",
+     "dur": 7.277,
+     "do": "질문 30개 확인",
+     "beat": {
+      "shot": "rh_iq",
+      "focus": [
+       "filter",
+       "q1"
+      ],
+      "hl": "q1",
+      "tip": "질문 의도까지"
+     },
+     "at": 259,
+     "frames": 437
+    }
+   ],
+   "brand": "rh",
+   "from": 12186,
+   "frames": 750
+  },
+  {
+   "id": "community",
+   "kind": "step",
+   "title": "소통게시판에서 이야기하기",
+   "lines": [
+    {
+     "text": "'소통게시판'에서는 전국의 직업계고 학생, 그리고 같은 시·도 학생들과 익명으로 이야기할 수 있어요.",
+     "src": "audio/howto_rh/community_0.wav",
+     "dur": 6.797,
+     "do": "게시판 고르기",
+     "beat": {
+      "shot": "rh_comm",
+      "focus": [
+       "nation",
+       "region"
+      ],
+      "hl": [
+       "nation",
+       "region"
+      ],
+      "tip": "전국 · 우리 지역"
+     },
+     "at": 54,
+     "frames": 408
+    },
+    {
+     "text": "자격증, 취업·진학, 정보 게시판 중에 골라 '새 글'을 누르고, 제목과 내용을 적어 '올리기'를 눌러요.",
+     "src": "audio/howto_rh/community_1.wav",
+     "dur": 7.136,
+     "do": "글 쓰고 올리기",
+     "beat": {
+      "shot": "rh_comm_write",
+      "focus": "form",
+      "hl": "form",
+      "click": "submit",
+      "tip": "올리기"
+     },
+     "at": 507,
+     "frames": 428
+    },
+    {
+     "text": "다른 학생에게는 익명으로 보여요. 다만 신고가 들어오면 운영자가 작성자를 확인할 수 있으니, 서로 배려하며 써 주세요.",
+     "src": "audio/howto_rh/community_2.wav",
+     "dur": 8.885,
+     "do": "익명 규칙 알기",
+     "beat": {
+      "shot": "rh_comm_write",
+      "focus": "form",
+      "z": 1.6,
+      "hl": "anon",
+      "tip": "익명으로 보여요"
+     },
+     "at": 980,
+     "frames": 533
+    },
+    {
+     "text": "다른 학생이 댓글과 공감을 남기면, 알림으로 바로 알려 줘요.",
+     "src": "audio/howto_rh/community_3.wav",
+     "dur": 4.221,
+     "do": "댓글·공감 주고받기",
+     "beat": {
+      "shot": "rh_comm_post",
+      "focus": [
+       "article",
+       "cmts"
+      ],
+      "hl": "cmts",
+      "tip": "댓글 · 공감"
+     },
+     "at": 1558,
+     "frames": 253
+    }
+   ],
+   "brand": "rh",
+   "from": 12936,
+   "frames": 1865
+  },
+  {
+   "id": "records",
+   "kind": "step",
+   "title": "내 기록 내려받기",
+   "lines": [
+    {
+     "text": "'내 기록 내려받기'에서는 지금까지 쓴 일지와 자기소개서를 PDF나 워드 파일로 받을 수 있어요.",
+     "src": "audio/howto_rh/records_0.wav",
+     "dur": 6.415,
+     "do": "PDF·Word로 받기",
+     "beat": {
+      "shot": "rh_my_records",
+      "focus": [
+       "journals",
+       "cl"
+      ],
+      "hl": "journals"
+     },
+     "at": 54,
+     "frames": 385
+    },
+    {
+     "text": "졸업하기 전에는 '모두 한꺼번에 받기'를 눌러 두세요. 일지, 하루 일기, 자기소개서, 면접 질문을 zip 파일 하나로 받을 수 있어요.",
+     "src": "audio/howto_rh/records_1.wav",
+     "dur": 10.375,
+     "do": "졸업 전에 한꺼번에 받기",
+     "beat": {
+      "shot": "rh_my_records",
+      "focus": "all",
+      "hl": "all",
+      "click": "allBtn",
+      "tip": "졸업 전에 꼭"
+     },
+     "at": 484,
+     "frames": 622
+    }
+   ],
+   "brand": "rh",
+   "from": 14801,
+   "frames": 1160
+  },
+  {
+   "id": "outro",
+   "kind": "outro",
+   "title": "이제 시작해 보세요",
+   "lines": [
+    {
+     "text": "오늘의 기록이 내일의 자기소개서가 됩니다. 지금 기록해를 시작해 보세요!",
+     "src": "audio/howto_rh/outro_0.wav",
+     "dur": 5.592,
+     "do": "",
+     "beat": null,
+     "at": 54,
+     "frames": 336
+    }
+   ],
+   "brand": "rh",
+   "from": 15961,
+   "frames": 480
+  }
+ ]
+}

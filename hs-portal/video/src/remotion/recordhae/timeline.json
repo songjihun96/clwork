@@ -1,0 +1,1127 @@
+{
+  "full": {
+    "version": "full",
+    "fps": 60,
+    "frames": 30576,
+    "seconds": 509.6,
+    "chapterBar": true,
+    "out": "recordhae_school_teacher_intro.mp4",
+    "chapters": {
+      "c1": "기록해 소개",
+      "c2": "학생의 기록 활동",
+      "c3": "자기소개서 작성",
+      "c4": "선생님의 활용",
+      "c5": "학교 도입·이용권",
+      "c6": "결과물·마무리"
+    },
+    "scenes": [
+      {
+        "id": "intro",
+        "chapter": "c1",
+        "gap": 0.45,
+        "lines": [
+          {
+            "text": "기록해는 직업계고 학생을 위한 수업·학교생활 기록 서비스입니다.",
+            "src": "audio/rh/intro_0.wav",
+            "dur": 3.953,
+            "at": 30,
+            "frames": 237
+          },
+          {
+            "text": "학생은 수업일지와 학교생활일지를 쓰고, 쌓인 기록을 자기소개서 재료로 꺼내 씁니다.",
+            "src": "audio/rh/intro_1.wav",
+            "dur": 5.657,
+            "at": 294,
+            "frames": 339
+          },
+          {
+            "text": "이 영상은 학교 관리자와 선생님께 기록해의 실제 화면과 사용 방법을 안내합니다.",
+            "src": "audio/rh/intro_2.wav",
+            "dur": 5.482,
+            "at": 661,
+            "frames": 329
+          },
+          {
+            "text": "화면 속 학교·인물·기록은 모두 시연용 가상 데이터입니다.",
+            "src": "audio/rh/intro_3.wav",
+            "dur": 3.639,
+            "at": 1017,
+            "frames": 218
+          }
+        ],
+        "sec": 21.281000000000002,
+        "from": 0,
+        "frames": 1277
+      },
+      {
+        "id": "landing",
+        "chapter": "c1",
+        "gap": 1.1166666666666667,
+        "lines": [
+          {
+            "text": "기록해의 주소는 diary.ggm.kr입니다.",
+            "src": "audio/rh/landing_0.wav",
+            "dur": 3.316,
+            "at": 30,
+            "frames": 199
+          },
+          {
+            "text": "계정은 우리동네 직업계고 계정을 함께 쓰기 때문에, 이미 가입한 학생과 선생님은 같은 계정으로 로그인합니다.",
+            "src": "audio/rh/landing_1.wav",
+            "dur": 6.911,
+            "at": 296,
+            "frames": 415
+          },
+          {
+            "text": "일지 작성과 선생님께 제출은 무료이고, 자기소개서는 이용권이 필요합니다. 이용권은 학교가 신청해 나눠 주거나, 학생이 개인으로 구매합니다.",
+            "src": "audio/rh/landing_2.wav",
+            "dur": 9.917,
+            "at": 778,
+            "frames": 595
+          }
+        ],
+        "sec": 24.244,
+        "from": 1277,
+        "frames": 1455
+      },
+      {
+        "id": "roles",
+        "chapter": "c1",
+        "gap": 0.45,
+        "lines": [
+          {
+            "text": "기록해를 쓰는 계정은 세 가지입니다.",
+            "src": "audio/rh/roles_0.wav",
+            "dur": 2.196,
+            "at": 30,
+            "frames": 132
+          },
+          {
+            "text": "학생은 일지를 쓰고 선생님께 제출하며, 학교 이용권이나 개인 이용권이 있으면 자기소개서를 씁니다.",
+            "src": "audio/rh/roles_1.wav",
+            "dur": 6.606,
+            "at": 189,
+            "frames": 396
+          },
+          {
+            "text": "선생님은 학생을 재학생으로 인증하고, 제출된 일지를 읽고 한마디를 남깁니다.",
+            "src": "audio/rh/roles_2.wav",
+            "dur": 5.296,
+            "at": 612,
+            "frames": 318
+          },
+          {
+            "text": "학교 계정은 이용권을 신청하고, 선생님 계정과 담당 과목을 관리합니다.",
+            "src": "audio/rh/roles_3.wav",
+            "dur": 4.903,
+            "at": 957,
+            "frames": 294
+          }
+        ],
+        "sec": 21.551000000000002,
+        "from": 2732,
+        "frames": 1293
+      },
+      {
+        "id": "s_home",
+        "chapter": "c2",
+        "gap": 0.45,
+        "lines": [
+          {
+            "text": "학생이 로그인하면 홈 화면에서 수업일지와 학교생활일지를 바로 쓸 수 있습니다.",
+            "src": "audio/rh/s_home_0.wav",
+            "dur": 5.221,
+            "at": 30,
+            "frames": 313
+          },
+          {
+            "text": "지금까지 쓴 기록 수와 연속 기록 일수, 선생님이 남긴 한마디 알림도 여기서 확인합니다.",
+            "src": "audio/rh/s_home_1.wav",
+            "dur": 5.785,
+            "at": 370,
+            "frames": 347
+          },
+          {
+            "text": "아래에는 자기소개서 문항별로, 학생이 연결해 둔 기록이 모여 있습니다.",
+            "src": "audio/rh/s_home_2.wav",
+            "dur": 4.473,
+            "at": 744,
+            "frames": 268
+          }
+        ],
+        "sec": 17.578999999999997,
+        "from": 4025,
+        "frames": 1055
+      },
+      {
+        "id": "s_lesson",
+        "chapter": "c2",
+        "gap": 1.7833333333333332,
+        "lines": [
+          {
+            "text": "수업일지는 교과를 고르고, 수업 내용과 느낀 점을 적습니다.",
+            "src": "audio/rh/s_lesson_0.wav",
+            "dur": 4.19,
+            "at": 30,
+            "frames": 251
+          },
+          {
+            "text": "어려웠던 부분은 해결하지 못한 내용과 해결한 내용으로 나눠, 어떻게 풀었는지 과정을 남깁니다.",
+            "src": "audio/rh/s_lesson_1.wav",
+            "dur": 5.997,
+            "at": 388,
+            "frames": 360
+          },
+          {
+            "text": "저장하기 전에, 이 기록이 자기소개서의 어느 항목에 쓰이면 좋을지 학생이 직접 고릅니다.",
+            "src": "audio/rh/s_lesson_2.wav",
+            "dur": 5.79,
+            "at": 855,
+            "frames": 347
+          }
+        ],
+        "sec": 22.076999999999998,
+        "from": 5080,
+        "frames": 1325
+      },
+      {
+        "id": "s_diary",
+        "chapter": "c2",
+        "gap": 0.95,
+        "lines": [
+          {
+            "text": "학교생활일지는 기억에 남는 활동과 그 이유, 얻은 교훈, 앞으로 실천할 점을 적습니다.",
+            "src": "audio/rh/s_diary_0.wav",
+            "dur": 5.956,
+            "at": 30,
+            "frames": 357
+          },
+          {
+            "text": "질문에 답하듯 쓰기 때문에 길게 쓰지 않아도 경험이 정리됩니다.",
+            "src": "audio/rh/s_diary_1.wav",
+            "dur": 3.908,
+            "at": 444,
+            "frames": 234
+          }
+        ],
+        "sec": 12.514,
+        "from": 6405,
+        "frames": 751
+      },
+      {
+        "id": "s_submit",
+        "chapter": "c2",
+        "gap": 1.45,
+        "lines": [
+          {
+            "text": "저장한 일지는 내 기록에서 다시 열어 고칠 수 있고, 맞춤법도 살펴볼 수 있습니다.",
+            "src": "audio/rh/s_submit_0.wav",
+            "dur": 5.414,
+            "at": 30,
+            "frames": 325
+          },
+          {
+            "text": "선생님께 제출을 누르면 담당 선생님이 읽을 수 있게 됩니다. 제출은 재학생 인증을 받은 학생만 할 수 있습니다.",
+            "src": "audio/rh/s_submit_1.wav",
+            "dur": 7.942,
+            "at": 442,
+            "frames": 477
+          },
+          {
+            "text": "필요하면 로그인 없이 읽을 수 있는 공유 링크도 만들 수 있습니다.",
+            "src": "audio/rh/s_submit_2.wav",
+            "dur": 3.995,
+            "at": 1005,
+            "frames": 240
+          }
+        ],
+        "sec": 22.450999999999997,
+        "from": 7156,
+        "frames": 1347
+      },
+      {
+        "id": "s_feedback",
+        "chapter": "c2",
+        "gap": 0.45,
+        "lines": [
+          {
+            "text": "선생님이 한마디를 남기면, 학생은 그 일지에서 바로 확인합니다.",
+            "src": "audio/rh/s_feedback_0.wav",
+            "dur": 4.522,
+            "at": 30,
+            "frames": 271
+          }
+        ],
+        "sec": 5.722,
+        "from": 8503,
+        "frames": 343
+      },
+      {
+        "id": "cl_lock",
+        "chapter": "c3",
+        "gap": 1.45,
+        "lines": [
+          {
+            "text": "자기소개서는 이용권이 있어야 쓸 수 있습니다.",
+            "src": "audio/rh/cl_lock_0.wav",
+            "dur": 2.825,
+            "at": 30,
+            "frames": 170
+          },
+          {
+            "text": "이용권이 없으면 이 화면이 나오고, 학교에서 받은 등록 코드를 넣으면 바로 열립니다.",
+            "src": "audio/rh/cl_lock_1.wav",
+            "dur": 5.276,
+            "at": 286,
+            "frames": 317
+          },
+          {
+            "text": "코드에 담긴 학년과 반으로 학생이 자동으로 배정됩니다.",
+            "src": "audio/rh/cl_lock_2.wav",
+            "dur": 3.585,
+            "at": 690,
+            "frames": 215
+          }
+        ],
+        "sec": 16.786,
+        "from": 8846,
+        "frames": 1007
+      },
+      {
+        "id": "cl_personal",
+        "chapter": "c3",
+        "gap": 1.2,
+        "lines": [
+          {
+            "text": "학교 코드가 없는 학생은 개인 이용권을 구매해 바로 쓸 수 있습니다.",
+            "src": "audio/rh/cl_personal_0.wav",
+            "dur": 4.282,
+            "at": 30,
+            "frames": 257
+          },
+          {
+            "text": "기간은 1개월, 6개월, 12개월 중에서 고르고, 운영 설정에 따라 카드 결제나 계좌 입금으로 결제합니다.",
+            "src": "audio/rh/cl_personal_1.wav",
+            "dur": 7.739,
+            "at": 359,
+            "frames": 464
+          },
+          {
+            "text": "카드 결제는 바로 열리고, 계좌 입금은 입금이 확인된 뒤 열립니다. 구매할 때는 보호자 동의와 보호자 연락처가 필요합니다.",
+            "src": "audio/rh/cl_personal_2.wav",
+            "dur": 9.2,
+            "at": 895,
+            "frames": 552
+          },
+          {
+            "text": "금액은 이용권 화면에 표시되며, 이 영상에서는 가렸습니다.",
+            "src": "audio/rh/cl_personal_3.wav",
+            "dur": 3.885,
+            "at": 1519,
+            "frames": 233
+          }
+        ],
+        "sec": 30.655999999999995,
+        "from": 9853,
+        "frames": 1839
+      },
+      {
+        "id": "cl_edit",
+        "chapter": "c3",
+        "gap": 1.7833333333333332,
+        "lines": [
+          {
+            "text": "자기소개서에는 자주 쓰는 열세 개 항목이 준비되어 있습니다.",
+            "src": "audio/rh/cl_edit_0.wav",
+            "dur": 3.856,
+            "at": 30,
+            "frames": 231
+          },
+          {
+            "text": "항목을 고르면 오른쪽에 그 항목에 쓸 만한 내 기록이 나옵니다. 일지를 쓸 때 학생이 이 항목에 연결한 기록이 먼저 보입니다.",
+            "src": "audio/rh/cl_edit_1.wav",
+            "dur": 8.964,
+            "at": 368,
+            "frames": 538
+          },
+          {
+            "text": "기록 보기로 원문을 확인하고, 본문에 넣기를 누르면 내용이 항목에 들어가고 알림이 뜹니다.",
+            "src": "audio/rh/cl_edit_2.wav",
+            "dur": 5.641,
+            "at": 1013,
+            "frames": 338
+          }
+        ],
+        "sec": 24.560999999999996,
+        "from": 11692,
+        "frames": 1474
+      },
+      {
+        "id": "cl_ai",
+        "chapter": "c3",
+        "gap": 1.45,
+        "lines": [
+          {
+            "text": "AI 기능은 이용권과 함께, 학생이 AI 이용에 동의해야 쓸 수 있습니다.",
+            "src": "audio/rh/cl_ai_0.wav",
+            "dur": 4.981,
+            "at": 30,
+            "frames": 299
+          },
+          {
+            "text": "AI로 경험 분석을 누르면 일지를 상황, 문제, 한 일, 결과, 배운 점으로 정리합니다.",
+            "src": "audio/rh/cl_ai_1.wav",
+            "dur": 7.1,
+            "at": 416,
+            "frames": 426
+          },
+          {
+            "text": "학생이 고른 기록만 근거로 초안을 만들고, 원문에 없는 내용이 들어갔는지 한 번 더 확인합니다.",
+            "src": "audio/rh/cl_ai_2.wav",
+            "dur": 5.951,
+            "at": 929,
+            "frames": 357
+          },
+          {
+            "text": "AI 초안은 참고용입니다. 학생이 자기 말로 고쳐 써야 하며, 화면의 AI 응답은 시연용 예시입니다.",
+            "src": "audio/rh/cl_ai_3.wav",
+            "dur": 7.679,
+            "at": 1373,
+            "frames": 461
+          }
+        ],
+        "sec": 32.260999999999996,
+        "from": 13166,
+        "frames": 1936
+      },
+      {
+        "id": "cl_finish",
+        "chapter": "c3",
+        "gap": 1.1166666666666667,
+        "lines": [
+          {
+            "text": "말투 다듬기는 일지의 구어체를 서류 말투로 바꾸고, 어울리지 않는 표현을 알려 줍니다.",
+            "src": "audio/rh/cl_finish_0.wav",
+            "dur": 5.44,
+            "at": 30,
+            "frames": 326
+          },
+          {
+            "text": "전체 검토는 항목마다 빠진 내용과 글자 수, 고칠 부분을 알려 줄 뿐, 문장을 대신 쓰지 않습니다.",
+            "src": "audio/rh/cl_finish_1.wav",
+            "dur": 6.648,
+            "at": 423,
+            "frames": 399
+          },
+          {
+            "text": "완성한 자기소개서는 저장하고, 전체 복사나 이미지 저장, PDF·워드·한글·텍스트 파일로 받을 수 있습니다.",
+            "src": "audio/rh/cl_finish_2.wav",
+            "dur": 8.294,
+            "at": 889,
+            "frames": 498
+          }
+        ],
+        "sec": 24.482000000000003,
+        "from": 15102,
+        "frames": 1469
+      },
+      {
+        "id": "t_guide",
+        "chapter": "c4",
+        "gap": 0.45,
+        "lines": [
+          {
+            "text": "선생님은 이런 순서로 학생에게 기록해를 안내할 수 있습니다.",
+            "src": "audio/rh/t_guide_0.wav",
+            "dur": 3.925,
+            "at": 30,
+            "frames": 236
+          },
+          {
+            "text": "먼저 학생이 회원가입을 하면, 선생님이 재학생 인증을 합니다.",
+            "src": "audio/rh/t_guide_1.wav",
+            "dur": 4.063,
+            "at": 292,
+            "frames": 244
+          },
+          {
+            "text": "자기소개서를 쓸 학생에게는 이용권 등록 코드를 나눠 줍니다.",
+            "src": "audio/rh/t_guide_2.wav",
+            "dur": 3.779,
+            "at": 563,
+            "frames": 227
+          },
+          {
+            "text": "학생이 일지를 제출하면, 선생님은 읽고 한마디를 남깁니다.",
+            "src": "audio/rh/t_guide_3.wav",
+            "dur": 4.047,
+            "at": 817,
+            "frames": 243
+          }
+        ],
+        "sec": 18.364,
+        "from": 16571,
+        "frames": 1102
+      },
+      {
+        "id": "t_home",
+        "chapter": "c4",
+        "gap": 1.1166666666666667,
+        "lines": [
+          {
+            "text": "선생님이 로그인하면 선생님 홈이 먼저 나옵니다.",
+            "src": "audio/rh/t_home_0.wav",
+            "dur": 3.212,
+            "at": 30,
+            "frames": 193
+          },
+          {
+            "text": "인증 신청, 한마디를 기다리는 일지, 아직 일지를 내지 않은 학생처럼 지금 챙길 일을 먼저 보여 줍니다.",
+            "src": "audio/rh/t_home_1.wav",
+            "dur": 6.878,
+            "at": 290,
+            "frames": 413
+          },
+          {
+            "text": "내 학급 학생 수와 최근 제출된 일지, 학교 이용권 좌석도 여기서 확인합니다.",
+            "src": "audio/rh/t_home_2.wav",
+            "dur": 5.269,
+            "at": 769,
+            "frames": 316
+          }
+        ],
+        "sec": 19.459,
+        "from": 17673,
+        "frames": 1168
+      },
+      {
+        "id": "t_verify",
+        "chapter": "c4",
+        "gap": 1.7833333333333332,
+        "lines": [
+          {
+            "text": "재학생 인증 메뉴에서 우리 학교 학생을 이름이나 이메일로 찾아 인증합니다.",
+            "src": "audio/rh/t_verify_0.wav",
+            "dur": 4.699,
+            "at": 30,
+            "frames": 282
+          },
+          {
+            "text": "인증한 학생은 선생님의 학급 학생이 되고, 그때부터 일지를 제출할 수 있습니다.",
+            "src": "audio/rh/t_verify_1.wav",
+            "dur": 5.258,
+            "at": 419,
+            "frames": 315
+          },
+          {
+            "text": "학생이 보낸 인증 신청이 있으면 여기서 승인하거나 거절합니다. 휴대폰 번호는 가려서 보여 줍니다.",
+            "src": "audio/rh/t_verify_2.wav",
+            "dur": 7.089,
+            "at": 841,
+            "frames": 425
+          }
+        ],
+        "sec": 23.145999999999997,
+        "from": 18841,
+        "frames": 1389
+      },
+      {
+        "id": "t_records",
+        "chapter": "c4",
+        "gap": 1.7833333333333332,
+        "lines": [
+          {
+            "text": "학생 기록 메뉴에는 내 학급 학생이 카드로 나오고, 제출 수와 답변을 기다리는 일지 수가 함께 보입니다.",
+            "src": "audio/rh/t_records_0.wav",
+            "dur": 6.496,
+            "at": 30,
+            "frames": 390
+          },
+          {
+            "text": "학생을 고르면 제출된 수업일지와 학교생활일지를 원문 그대로 읽을 수 있습니다.",
+            "src": "audio/rh/t_records_1.wav",
+            "dur": 5.097,
+            "at": 527,
+            "frames": 306
+          },
+          {
+            "text": "학생에게 한마디를 남기면, 학생 화면에 바로 알림이 갑니다.",
+            "src": "audio/rh/t_records_2.wav",
+            "dur": 3.978,
+            "at": 940,
+            "frames": 239
+          }
+        ],
+        "sec": 21.671,
+        "from": 20230,
+        "frames": 1300
+      },
+      {
+        "id": "t_scope",
+        "chapter": "c4",
+        "gap": 0.45,
+        "lines": [
+          {
+            "text": "선생님이 볼 수 있는 범위는 정해져 있습니다.",
+            "src": "audio/rh/t_scope_0.wav",
+            "dur": 2.62,
+            "at": 30,
+            "frames": 157
+          },
+          {
+            "text": "같은 학교의 재학생 인증을 받은 학생이, 선생님께 제출한 일지만 보입니다. 제출하지 않은 기록은 볼 수 없습니다.",
+            "src": "audio/rh/t_scope_1.wav",
+            "dur": 8.033,
+            "at": 214,
+            "frames": 482
+          },
+          {
+            "text": "기본은 내 학급 학생과 담당 과목의 수업일지이고, 필요하면 우리 학교 전체로 넓혀 볼 수 있습니다.",
+            "src": "audio/rh/t_scope_2.wav",
+            "dur": 6.49,
+            "at": 723,
+            "frames": 389
+          }
+        ],
+        "sec": 19.243,
+        "from": 21530,
+        "frames": 1155
+      },
+      {
+        "id": "school_home",
+        "chapter": "c5",
+        "gap": 0.95,
+        "lines": [
+          {
+            "text": "학교 계정은 우리동네 직업계고의 학교 계정과 같은 계정입니다. 로그인하면 우리 학교 현황이 먼저 나옵니다.",
+            "src": "audio/rh/school_home_0.wav",
+            "dur": 7.741,
+            "at": 30,
+            "frames": 464
+          },
+          {
+            "text": "구입한 좌석과 나눠 준 좌석, 재학생 인증 수, 최근 일지와 제출 수를 한눈에 봅니다.",
+            "src": "audio/rh/school_home_1.wav",
+            "dur": 6.124,
+            "at": 551,
+            "frames": 367
+          }
+        ],
+        "sec": 16.514999999999997,
+        "from": 22685,
+        "frames": 991
+      },
+      {
+        "id": "seats_order",
+        "chapter": "c5",
+        "gap": 1.45,
+        "lines": [
+          {
+            "text": "이용권은 학교 계정에서 신청합니다. 이용할 학생 수를 적고 신청하면 입금 계좌가 안내됩니다.",
+            "src": "audio/rh/seats_order_0.wav",
+            "dur": 7.039,
+            "at": 30,
+            "frames": 422
+          },
+          {
+            "text": "입금 뒤 운영진이 인원을 확인해 승인하면, 학교에 1년 이용 좌석이 생깁니다.",
+            "src": "audio/rh/seats_order_1.wav",
+            "dur": 4.915,
+            "at": 539,
+            "frames": 295
+          },
+          {
+            "text": "금액은 신청 화면에서 계산되며, 이 영상에서는 가렸습니다.",
+            "src": "audio/rh/seats_order_2.wav",
+            "dur": 3.993,
+            "at": 921,
+            "frames": 240
+          }
+        ],
+        "sec": 21.046999999999997,
+        "from": 23676,
+        "frames": 1263
+      },
+      {
+        "id": "seats_codes",
+        "chapter": "c5",
+        "gap": 1.7833333333333332,
+        "lines": [
+          {
+            "text": "좌석은 등록 코드로 나눠 주거나, 학교 계정에서 학생에게 직접 배정합니다.",
+            "src": "audio/rh/seats_codes_0.wav",
+            "dur": 5.033,
+            "at": 30,
+            "frames": 302
+          },
+          {
+            "text": "등록 코드는 선생님도 만들 수 있습니다. 학년과 반, 학과를 정해 두면, 코드로 등록한 학생이 그 반으로 배정됩니다.",
+            "src": "audio/rh/seats_codes_1.wav",
+            "dur": 8.691,
+            "at": 439,
+            "frames": 521
+          },
+          {
+            "text": "학생은 자기소개서 화면에서 코드를 넣어 이용을 시작합니다.",
+            "src": "audio/rh/seats_codes_2.wav",
+            "dur": 3.579,
+            "at": 1067,
+            "frames": 215
+          }
+        ],
+        "sec": 23.403,
+        "from": 24939,
+        "frames": 1404
+      },
+      {
+        "id": "classes",
+        "chapter": "c5",
+        "gap": 1.45,
+        "lines": [
+          {
+            "text": "학급·과목 메뉴에서는 선생님 계정을 관리합니다. 선생님이 먼저 가입하면, 학교 계정이 찾아서 선생님 권한과 담당 학급을 줍니다.",
+            "src": "audio/rh/classes_0.wav",
+            "dur": 9.527,
+            "at": 30,
+            "frames": 572
+          },
+          {
+            "text": "학생 명단에서 재학생 인증과 이용권 상태를 확인하고, 선생님별 담당 과목을 정합니다.",
+            "src": "audio/rh/classes_1.wav",
+            "dur": 5.66,
+            "at": 689,
+            "frames": 340
+          }
+        ],
+        "sec": 18.837,
+        "from": 26343,
+        "frames": 1130
+      },
+      {
+        "id": "flow",
+        "chapter": "c5",
+        "gap": 0.45,
+        "lines": [
+          {
+            "text": "학교 도입은 이런 순서로 진행합니다.",
+            "src": "audio/rh/flow_0.wav",
+            "dur": 2.322,
+            "at": 30,
+            "frames": 139
+          },
+          {
+            "text": "학교 계정으로 이용권을 신청하고 입금하면, 운영진 확인 뒤 좌석이 열립니다.",
+            "src": "audio/rh/flow_1.wav",
+            "dur": 5.023,
+            "at": 196,
+            "frames": 301
+          },
+          {
+            "text": "선생님 계정을 정하고, 선생님은 학생을 재학생으로 인증한 뒤 등록 코드를 나눠 줍니다.",
+            "src": "audio/rh/flow_2.wav",
+            "dur": 5.818,
+            "at": 525,
+            "frames": 349
+          },
+          {
+            "text": "학생은 일지를 쓰고 제출하며, 자기소개서를 완성합니다.",
+            "src": "audio/rh/flow_3.wav",
+            "dur": 3.905,
+            "at": 901,
+            "frames": 234
+          }
+        ],
+        "sec": 19.618,
+        "from": 27473,
+        "frames": 1177
+      },
+      {
+        "id": "outputs",
+        "chapter": "c6",
+        "gap": 0.45,
+        "lines": [
+          {
+            "text": "기록해를 쓰고 나면 이런 결과물이 남습니다.",
+            "src": "audio/rh/outputs_0.wav",
+            "dur": 2.839,
+            "at": 30,
+            "frames": 170
+          },
+          {
+            "text": "학생에게는 날짜별로 쌓인 수업일지와 학교생활일지, 그리고 파일로 받을 수 있는 자기소개서가 남습니다.",
+            "src": "audio/rh/outputs_1.wav",
+            "dur": 6.852,
+            "at": 227,
+            "frames": 411
+          },
+          {
+            "text": "선생님이 남긴 한마디는 학생 일지에 함께 남아, 학생이 언제든 다시 봅니다.",
+            "src": "audio/rh/outputs_2.wav",
+            "dur": 5.005,
+            "at": 665,
+            "frames": 300
+          },
+          {
+            "text": "글은 학생이 직접 쓰고, 선생님은 읽고 답하며, AI는 학생이 고른 기록을 정리하는 것까지만 돕습니다.",
+            "src": "audio/rh/outputs_3.wav",
+            "dur": 6.947,
+            "at": 993,
+            "frames": 417
+          }
+        ],
+        "sec": 24.193,
+        "from": 28650,
+        "frames": 1452
+      },
+      {
+        "id": "outro",
+        "chapter": "c6",
+        "gap": 0.45,
+        "lines": [
+          {
+            "text": "오늘의 수업이 내일의 자기소개서가 됩니다.",
+            "src": "audio/rh/outro_0.wav",
+            "dur": 2.756,
+            "at": 30,
+            "frames": 165
+          },
+          {
+            "text": "기록해, diary.ggm.kr에서 시작하세요.",
+            "src": "audio/rh/outro_1.wav",
+            "dur": 3.5,
+            "at": 222,
+            "frames": 210
+          }
+        ],
+        "sec": 7.906000000000001,
+        "from": 30102,
+        "frames": 474
+      }
+    ]
+  },
+  "solo": {
+    "version": "solo",
+    "fps": 60,
+    "frames": 12144,
+    "seconds": 202.4,
+    "chapterBar": true,
+    "out": "recordhae_personal_guide.mp4",
+    "chapters": {
+      "p1": "시작하기",
+      "p2": "기록하기",
+      "p3": "자기소개서",
+      "p4": "이용권 관리"
+    },
+    "scenes": [
+      {
+        "id": "p_intro",
+        "chapter": "p1",
+        "gap": 0.45,
+        "lines": [
+          {
+            "text": "기록해는 학교 계정이 없어도 학생 혼자 쓸 수 있습니다.",
+            "src": "audio/rh/p_intro_0.wav",
+            "dur": 3.672,
+            "at": 30,
+            "frames": 220
+          },
+          {
+            "text": "이 영상은 학교나 선생님 없이, 개인 계정으로 기록해를 쓰는 방법을 안내합니다.",
+            "src": "audio/rh/p_intro_1.wav",
+            "dur": 5.469,
+            "at": 277,
+            "frames": 328
+          },
+          {
+            "text": "화면 속 인물과 기록은 모두 시연용 가상 데이터입니다.",
+            "src": "audio/rh/p_intro_2.wav",
+            "dur": 3.46,
+            "at": 632,
+            "frames": 208
+          }
+        ],
+        "sec": 14.701,
+        "from": 0,
+        "frames": 882
+      },
+      {
+        "id": "p_signup",
+        "chapter": "p1",
+        "gap": 1.1166666666666667,
+        "lines": [
+          {
+            "text": "기록해 첫 화면에서 시작하기를 누르면 회원가입 화면이 나옵니다.",
+            "src": "audio/rh/p_signup_0.wav",
+            "dur": 4.058,
+            "at": 30,
+            "frames": 243
+          },
+          {
+            "text": "이메일과 이름, 생년월일, 비밀번호를 적고 휴대폰 인증을 마치면 가입됩니다. 만 14세 미만은 보호자 이메일이 필요합니다.",
+            "src": "audio/rh/p_signup_1.wav",
+            "dur": 9.079,
+            "at": 340,
+            "frames": 545
+          },
+          {
+            "text": "가입한 계정은 우리동네 직업계고 계정과 같아서, 두 사이트를 한 계정으로 씁니다.",
+            "src": "audio/rh/p_signup_2.wav",
+            "dur": 5.474,
+            "at": 952,
+            "frames": 328
+          }
+        ],
+        "sec": 22.711000000000002,
+        "from": 882,
+        "frames": 1363
+      },
+      {
+        "id": "p_grade",
+        "chapter": "p1",
+        "gap": 0.95,
+        "lines": [
+          {
+            "text": "학교에 소속되지 않은 학생은 내 학년을 직접 정합니다.",
+            "src": "audio/rh/p_grade_0.wav",
+            "dur": 3.607,
+            "at": 30,
+            "frames": 216
+          },
+          {
+            "text": "한 번 정하면 매년 3월 새 학년도에 저절로 한 학년씩 올라갑니다.",
+            "src": "audio/rh/p_grade_1.wav",
+            "dur": 4.407,
+            "at": 303,
+            "frames": 264
+          }
+        ],
+        "sec": 10.663999999999998,
+        "from": 2245,
+        "frames": 640
+      },
+      {
+        "id": "p_write",
+        "chapter": "p2",
+        "gap": 1.45,
+        "lines": [
+          {
+            "text": "일지 쓰기는 무료입니다. 수업일지와 학교생활일지를 쓰고, 자기소개서의 어느 항목에 쓰일지 골라 저장합니다.",
+            "src": "audio/rh/p_write_0.wav",
+            "dur": 7.939,
+            "at": 30,
+            "frames": 476
+          },
+          {
+            "text": "저장한 일지는 내 기록에서 다시 열어 고치고, 맞춤법도 살펴볼 수 있습니다.",
+            "src": "audio/rh/p_write_1.wav",
+            "dur": 5.14,
+            "at": 593,
+            "frames": 308
+          }
+        ],
+        "sec": 16.729,
+        "from": 2885,
+        "frames": 1004
+      },
+      {
+        "id": "p_share",
+        "chapter": "p2",
+        "gap": 1.95,
+        "lines": [
+          {
+            "text": "학교에 소속되지 않으면 선생님께 제출하는 기능은 쓸 수 없습니다. 제출은 학교의 재학생 인증을 받은 학생만 할 수 있습니다.",
+            "src": "audio/rh/p_share_0.wav",
+            "dur": 8.709,
+            "at": 30,
+            "frames": 523
+          },
+          {
+            "text": "대신 로그인 없이 읽을 수 있는 공유 링크를 만들어, 보여 주고 싶은 사람에게 보낼 수 있습니다.",
+            "src": "audio/rh/p_share_1.wav",
+            "dur": 5.819,
+            "at": 670,
+            "frames": 349
+          }
+        ],
+        "sec": 19.177999999999997,
+        "from": 3889,
+        "frames": 1151
+      },
+      {
+        "id": "p_buy",
+        "chapter": "p3",
+        "gap": 1.45,
+        "lines": [
+          {
+            "text": "자기소개서는 이용권이 필요합니다. 학교 코드가 없으면 이용권 화면에서 개인 이용권을 구매합니다.",
+            "src": "audio/rh/p_buy_0.wav",
+            "dur": 6.809,
+            "at": 30,
+            "frames": 409
+          },
+          {
+            "text": "기간은 1개월, 6개월, 12개월 중에서 고르고, 운영 설정에 따라 카드 결제나 계좌 입금으로 결제합니다.",
+            "src": "audio/rh/p_buy_1.wav",
+            "dur": 7.739,
+            "at": 526,
+            "frames": 464
+          },
+          {
+            "text": "구매할 때는 보호자 동의와 보호자 연락처를 적습니다. 금액은 화면에 표시되며, 이 영상에서는 가렸습니다.",
+            "src": "audio/rh/p_buy_2.wav",
+            "dur": 7.943,
+            "at": 1077,
+            "frames": 477
+          }
+        ],
+        "sec": 27.590999999999998,
+        "from": 5040,
+        "frames": 1655
+      },
+      {
+        "id": "p_start",
+        "chapter": "p3",
+        "gap": 0.95,
+        "lines": [
+          {
+            "text": "카드 결제는 바로, 계좌 입금은 입금이 확인되면 이용권이 열립니다.",
+            "src": "audio/rh/p_start_0.wav",
+            "dur": 4.533,
+            "at": 30,
+            "frames": 272
+          },
+          {
+            "text": "내 이용권에 이용 기간이 표시되고, 자기소개서를 바로 쓸 수 있습니다.",
+            "src": "audio/rh/p_start_1.wav",
+            "dur": 4.328,
+            "at": 359,
+            "frames": 260
+          }
+        ],
+        "sec": 11.511,
+        "from": 6695,
+        "frames": 691
+      },
+      {
+        "id": "p_cl",
+        "chapter": "p3",
+        "gap": 1.95,
+        "lines": [
+          {
+            "text": "자기소개서는 열세 개 항목 중 쓸 항목을 고르면, 그 항목에 연결해 둔 내 일지가 옆에 나옵니다.",
+            "src": "audio/rh/p_cl_0.wav",
+            "dur": 6.194,
+            "at": 30,
+            "frames": 372
+          },
+          {
+            "text": "본문에 넣기를 누르면 내용이 들어가고 알림이 뜹니다. 넣은 내용은 내 말로 고쳐 씁니다.",
+            "src": "audio/rh/p_cl_1.wav",
+            "dur": 6.393,
+            "at": 519,
+            "frames": 384
+          }
+        ],
+        "sec": 17.237,
+        "from": 7386,
+        "frames": 1034
+      },
+      {
+        "id": "p_ai",
+        "chapter": "p3",
+        "gap": 1.95,
+        "lines": [
+          {
+            "text": "AI 이용에 동의하면, 일지를 경험 단위로 정리하고 고른 기록만 근거로 초안을 받아 볼 수 있습니다.",
+            "src": "audio/rh/p_ai_0.wav",
+            "dur": 6.355,
+            "at": 30,
+            "frames": 381
+          },
+          {
+            "text": "AI 초안은 참고용입니다. 원문에 없는 내용이 들어갔는지 한 번 더 확인하며, 화면의 AI 응답은 시연용 예시입니다.",
+            "src": "audio/rh/p_ai_1.wav",
+            "dur": 8.446,
+            "at": 528,
+            "frames": 507
+          }
+        ],
+        "sec": 19.451,
+        "from": 8420,
+        "frames": 1167
+      },
+      {
+        "id": "p_finish",
+        "chapter": "p3",
+        "gap": 2.45,
+        "lines": [
+          {
+            "text": "말투 다듬기와 전체 검토로 문장을 점검한 뒤, PDF·워드·한글·텍스트 파일로 받을 수 있습니다.",
+            "src": "audio/rh/p_finish_0.wav",
+            "dur": 7.587,
+            "at": 30,
+            "frames": 455
+          }
+        ],
+        "sec": 10.786999999999999,
+        "from": 9587,
+        "frames": 647
+      },
+      {
+        "id": "p_manage",
+        "chapter": "p4",
+        "gap": 0.7833333333333333,
+        "lines": [
+          {
+            "text": "이용권 화면에서 남은 기간과 구매 내역을 확인합니다. 결제 전 신청은 여기서 바로 취소할 수 있습니다.",
+            "src": "audio/rh/p_manage_0.wav",
+            "dur": 7.333,
+            "at": 30,
+            "frames": 440
+          },
+          {
+            "text": "결제한 뒤 환불이 필요하면 화면 아래의 이메일이나 전화로 문의합니다.",
+            "src": "audio/rh/p_manage_1.wav",
+            "dur": 4.439,
+            "at": 517,
+            "frames": 266
+          },
+          {
+            "text": "나중에 학교에서 등록 코드를 받으면 이 화면에서 바로 넣을 수 있고, 개인 이용권과 함께 쓸 수 있습니다.",
+            "src": "audio/rh/p_manage_2.wav",
+            "dur": 6.613,
+            "at": 830,
+            "frames": 397
+          }
+        ],
+        "sec": 21.485,
+        "from": 10234,
+        "frames": 1289
+      },
+      {
+        "id": "p_outro",
+        "chapter": "p4",
+        "gap": 0.45,
+        "lines": [
+          {
+            "text": "가입하고, 일지를 쌓고, 필요할 때 개인 이용권으로 자기소개서를 씁니다.",
+            "src": "audio/rh/p_outro_0.wav",
+            "dur": 5.201,
+            "at": 30,
+            "frames": 312
+          },
+          {
+            "text": "기록해, diary.ggm.kr에서 시작하세요.",
+            "src": "audio/rh/p_outro_1.wav",
+            "dur": 3.5,
+            "at": 369,
+            "frames": 210
+          }
+        ],
+        "sec": 10.350999999999999,
+        "from": 11523,
+        "frames": 621
+      }
+    ]
+  }
+}

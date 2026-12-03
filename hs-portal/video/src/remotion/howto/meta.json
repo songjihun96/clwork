@@ -1,0 +1,1574 @@
+{
+ "shots": {
+  "rdy_login": {
+   "h": 1125,
+   "url": "readyhae.ggm.kr/login"
+  },
+  "rdy_login_filled": {
+   "h": 1125,
+   "url": "readyhae.ggm.kr/login"
+  },
+  "rdy_join": {
+   "h": 1766,
+   "url": "readyhae.ggm.kr/join"
+  },
+  "rdy_home": {
+   "h": 1455,
+   "url": "readyhae.ggm.kr/home"
+  },
+  "rdy_notice": {
+   "h": 1169,
+   "url": "readyhae.ggm.kr/notice"
+  },
+  "rdy_board": {
+   "h": 1169,
+   "url": "readyhae.ggm.kr/board"
+  },
+  "rdy_lessons": {
+   "h": 1338,
+   "url": "readyhae.ggm.kr/lessons"
+  },
+  "rdy_videos": {
+   "h": 1169,
+   "url": "readyhae.ggm.kr/videos"
+  },
+  "rdy_study": {
+   "h": 5419,
+   "url": "readyhae.ggm.kr/study"
+  },
+  "rdy_study_hide": {
+   "h": 5419,
+   "url": "readyhae.ggm.kr/study"
+  },
+  "rdy_study_math": {
+   "h": 1872,
+   "url": "readyhae.ggm.kr/study"
+  },
+  "rdy_study_cert": {
+   "h": 1169,
+   "url": "readyhae.ggm.kr/study"
+  },
+  "rdy_plan": {
+   "h": 2305,
+   "url": "readyhae.ggm.kr/plan"
+  },
+  "rdy_plan_event": {
+   "h": 2305,
+   "url": "readyhae.ggm.kr/plan"
+  },
+  "rdy_qna": {
+   "h": 1169,
+   "url": "readyhae.ggm.kr/qna"
+  },
+  "rdy_qna_answered": {
+   "h": 1169,
+   "url": "readyhae.ggm.kr/qna"
+  },
+  "rdy_account": {
+   "h": 1679,
+   "url": "readyhae.ggm.kr/account"
+  },
+  "rdy_lessons_filled": {
+   "h": 1603,
+   "url": "readyhae.ggm.kr/lessons"
+  },
+  "rdy_lessons_done": {
+   "h": 1603,
+   "url": "readyhae.ggm.kr/lessons"
+  },
+  "rh_login": {
+   "h": 900,
+   "url": "diary.ggm.kr/login"
+  },
+  "rh_login_filled": {
+   "h": 900,
+   "url": "diary.ggm.kr/login"
+  },
+  "rh_home": {
+   "h": 2379,
+   "url": "diary.ggm.kr/"
+  },
+  "rh_account": {
+   "h": 1670,
+   "url": "diary.ggm.kr/account"
+  },
+  "rh_picker": {
+   "h": 1919,
+   "url": "diary.ggm.kr/journals"
+  },
+  "rh_lesson_filled": {
+   "h": 3509,
+   "url": "diary.ggm.kr/journals/new?kind=lesson"
+  },
+  "rh_lesson_sent": {
+   "h": 3794,
+   "url": "/journals/22"
+  },
+  "rh_journals": {
+   "h": 2063,
+   "url": "diary.ggm.kr/journals"
+  },
+  "rh_journal_fb": {
+   "h": 2683,
+   "url": "/journals/2"
+  },
+  "rh_diary": {
+   "h": 1080,
+   "url": "diary.ggm.kr/my-diary"
+  },
+  "rh_cl_list": {
+   "h": 900,
+   "url": "diary.ggm.kr/cover-letters"
+  },
+  "rh_cl_new": {
+   "h": 3908,
+   "url": "diary.ggm.kr/cover-letters/new"
+  },
+  "rh_cl_materials": {
+   "h": 900,
+   "url": "diary.ggm.kr/cover-letters/1"
+  },
+  "rh_my_records": {
+   "h": 1373,
+   "url": "diary.ggm.kr/my-records"
+  },
+  "rh_cl_essay": {
+   "h": 900,
+   "url": "diary.ggm.kr/cover-letters/1"
+  },
+  "rh_lesson_saved": {
+   "h": 2379,
+   "url": "diary.ggm.kr/"
+  },
+  "rh_diary_made": {
+   "h": 1291,
+   "url": "diary.ggm.kr/my-diary"
+  },
+  "rh_cl_actions": {
+   "h": 900,
+   "url": "diary.ggm.kr/cover-letters/1"
+  },
+  "rh_iq": {
+   "h": 3829,
+   "url": "diary.ggm.kr/cover-letters/1/interview"
+  },
+  "rh_lesson_open": {
+   "h": 3561,
+   "url": "/journals/22"
+  },
+  "rh_signup": {
+   "h": 1375,
+   "url": "diary.ggm.kr/signup"
+  },
+  "rh_solo_home": {
+   "h": 2211,
+   "url": "diary.ggm.kr/"
+  },
+  "rh_pricing": {
+   "h": 1579,
+   "url": "diary.ggm.kr/pricing"
+  },
+  "rh_solo_sub": {
+   "h": 1811,
+   "url": "diary.ggm.kr/subscribe"
+  },
+  "rh_solo_bank": {
+   "h": 1624,
+   "url": "diary.ggm.kr/subscribe"
+  },
+  "rdy_comm": {
+   "h": 1170,
+   "url": "readyhae.ggm.kr/community"
+  },
+  "rdy_comm_write": {
+   "h": 1169,
+   "url": "readyhae.ggm.kr/community/b/cohort-free"
+  },
+  "rdy_comm_post": {
+   "h": 1169,
+   "url": "readyhae.ggm.kr/community/6"
+  },
+  "rh_comm": {
+   "h": 1355,
+   "url": "diary.ggm.kr/community"
+  },
+  "rh_comm_write": {
+   "h": 1073,
+   "url": "diary.ggm.kr/community/b/nation-cert"
+  },
+  "rh_comm_post": {
+   "h": 1099,
+   "url": "diary.ggm.kr/community/5"
+  }
+ },
+ "rects": {
+  "rdy_login.card": {
+   "x": 873,
+   "y": 271,
+   "w": 440,
+   "h": 599
+  },
+  "rdy_login.email": {
+   "x": 902,
+   "y": 458,
+   "w": 382,
+   "h": 43
+  },
+  "rdy_login.pw": {
+   "x": 902,
+   "y": 545,
+   "w": 382,
+   "h": 43
+  },
+  "rdy_login.submit": {
+   "x": 902,
+   "y": 604,
+   "w": 382,
+   "h": 40
+  },
+  "rdy_login.join": {
+   "x": 902,
+   "y": 661,
+   "w": 148,
+   "h": 22
+  },
+  "rdy_login.apply": {
+   "x": 902,
+   "y": 757,
+   "w": 382,
+   "h": 84
+  },
+  "rdy_login_filled.card": {
+   "x": 873,
+   "y": 271,
+   "w": 440,
+   "h": 599
+  },
+  "rdy_login_filled.email": {
+   "x": 902,
+   "y": 458,
+   "w": 382,
+   "h": 43
+  },
+  "rdy_login_filled.pw": {
+   "x": 902,
+   "y": 545,
+   "w": 382,
+   "h": 43
+  },
+  "rdy_login_filled.submit": {
+   "x": 902,
+   "y": 604,
+   "w": 382,
+   "h": 40
+  },
+  "rdy_login_filled.join": {
+   "x": 902,
+   "y": 661,
+   "w": 148,
+   "h": 22
+  },
+  "rdy_login_filled.apply": {
+   "x": 902,
+   "y": 757,
+   "w": 382,
+   "h": 84
+  },
+  "rdy_join.form": {
+   "x": 480,
+   "y": 48,
+   "w": 480,
+   "h": 1460
+  },
+  "rdy_join.code": {
+   "x": 509,
+   "y": 288,
+   "w": 422,
+   "h": 124
+  },
+  "rdy_join.name": {
+   "x": 509,
+   "y": 542,
+   "w": 422,
+   "h": 98
+  },
+  "rdy_join.phone": {
+   "x": 509,
+   "y": 1085,
+   "w": 422,
+   "h": 98
+  },
+  "rdy_join.submit": {
+   "x": 509,
+   "y": 1381,
+   "w": 82,
+   "h": 40
+  },
+  "rdy_join.checks": {
+   "x": 509,
+   "y": 1260,
+   "w": 422,
+   "h": 22
+  },
+  "rdy_home.banner": {
+   "x": 394,
+   "y": 90,
+   "w": 900,
+   "h": 109
+  },
+  "rdy_home.head": {
+   "x": 8,
+   "y": 8,
+   "w": 1424,
+   "h": 58
+  },
+  "rdy_home.side": {
+   "x": 146,
+   "y": 90,
+   "w": 220,
+   "h": 353
+  },
+  "rdy_home.progress": {
+   "x": 394,
+   "y": 536,
+   "w": 900,
+   "h": 236
+  },
+  "rdy_home.study": {
+   "x": 394,
+   "y": 791,
+   "w": 900,
+   "h": 272
+  },
+  "rdy_home.menuLessons": {
+   "x": 146,
+   "y": 243,
+   "w": 220,
+   "h": 38
+  },
+  "rdy_home.menuStudy": {
+   "x": 146,
+   "y": 324,
+   "w": 220,
+   "h": 38
+  },
+  "rdy_home.menuPlan": {
+   "x": 146,
+   "y": 364,
+   "w": 220,
+   "h": 38
+  },
+  "rdy_home.menuQna": {
+   "x": 146,
+   "y": 404,
+   "w": 220,
+   "h": 38
+  },
+  "rdy_home.menuNotice": {
+   "x": 146,
+   "y": 163,
+   "w": 220,
+   "h": 38
+  },
+  "rdy_home.menuBoard": {
+   "x": 146,
+   "y": 203,
+   "w": 220,
+   "h": 38
+  },
+  "rdy_home.menuVideos": {
+   "x": 146,
+   "y": 284,
+   "w": 220,
+   "h": 38
+  },
+  "rdy_home.account": {
+   "x": 1163,
+   "y": 20,
+   "w": 62,
+   "h": 33
+  },
+  "rdy_notice.file": {
+   "x": 1207,
+   "y": 315,
+   "w": 70,
+   "h": 33
+  },
+  "rdy_lessons.list": {
+   "x": 394,
+   "y": 169,
+   "w": 260,
+   "h": 428
+  },
+  "rdy_lessons.video": {
+   "x": 670,
+   "y": 169,
+   "w": 624,
+   "h": 351
+  },
+  "rdy_lessons.rate": {
+   "x": 670,
+   "y": 530,
+   "w": 624,
+   "h": 21
+  },
+  "rdy_lessons.task": {
+   "x": 670,
+   "y": 909,
+   "w": 624,
+   "h": 131
+  },
+  "rdy_videos.school": {
+   "x": 394,
+   "y": 169,
+   "w": 900,
+   "h": 136
+  },
+  "rdy_videos.major": {
+   "x": 394,
+   "y": 325,
+   "w": 900,
+   "h": 163
+  },
+  "rdy_study.majors": {
+   "x": 394,
+   "y": 169,
+   "w": 900,
+   "h": 111
+  },
+  "rdy_study.tabs": {
+   "x": 415,
+   "y": 364,
+   "w": 858,
+   "h": 46
+  },
+  "rdy_study.hide": {
+   "x": 1152,
+   "y": 426,
+   "w": 121,
+   "h": 21
+  },
+  "rdy_study.table": {
+   "x": 415,
+   "y": 506,
+   "w": 858,
+   "h": 4541
+  },
+  "rdy_study_hide.majors": {
+   "x": 394,
+   "y": 169,
+   "w": 900,
+   "h": 111
+  },
+  "rdy_study_hide.tabs": {
+   "x": 415,
+   "y": 364,
+   "w": 858,
+   "h": 46
+  },
+  "rdy_study_hide.hide": {
+   "x": 1152,
+   "y": 426,
+   "w": 121,
+   "h": 21
+  },
+  "rdy_study_hide.table": {
+   "x": 415,
+   "y": 506,
+   "w": 858,
+   "h": 4541
+  },
+  "rdy_study_math.majors": {
+   "x": 394,
+   "y": 169,
+   "w": 900,
+   "h": 111
+  },
+  "rdy_study_math.tabs": {
+   "x": 415,
+   "y": 364,
+   "w": 858,
+   "h": 46
+  },
+  "rdy_study_math.q": {
+   "x": 415,
+   "y": 538,
+   "w": 858,
+   "h": 968
+  },
+  "rdy_study_math.grade": {
+   "x": 630,
+   "y": 755,
+   "w": 46,
+   "h": 33
+  },
+  "rdy_study_cert.majors": {
+   "x": 394,
+   "y": 169,
+   "w": 900,
+   "h": 111
+  },
+  "rdy_study_cert.tabs": {
+   "x": 415,
+   "y": 364,
+   "w": 858,
+   "h": 46
+  },
+  "rdy_study_cert.ladder": {
+   "x": 394,
+   "y": 300,
+   "w": 900,
+   "h": 401
+  },
+  "rdy_plan.goalSave": {
+   "x": 415,
+   "y": 307,
+   "w": 97,
+   "h": 33
+  },
+  "rdy_plan.years": {
+   "x": 394,
+   "y": 381,
+   "w": 900,
+   "h": 542
+  },
+  "rdy_plan.yearsSave": {
+   "x": 415,
+   "y": 869,
+   "w": 113,
+   "h": 33
+  },
+  "rdy_plan.month": {
+   "x": 394,
+   "y": 943,
+   "w": 900,
+   "h": 1065
+  },
+  "rdy_plan.cal": {
+   "x": 415,
+   "y": 1540,
+   "w": 530,
+   "h": 446
+  },
+  "rdy_plan.addForm": {
+   "x": 976,
+   "y": 1692,
+   "w": 282,
+   "h": 248
+  },
+  "rdy_plan.word": {
+   "x": 1115,
+   "y": 109,
+   "w": 180,
+   "h": 40
+  },
+  "rdy_plan_event.goalSave": {
+   "x": 415,
+   "y": 307,
+   "w": 97,
+   "h": 33
+  },
+  "rdy_plan_event.years": {
+   "x": 394,
+   "y": 381,
+   "w": 900,
+   "h": 542
+  },
+  "rdy_plan_event.yearsSave": {
+   "x": 415,
+   "y": 869,
+   "w": 113,
+   "h": 33
+  },
+  "rdy_plan_event.month": {
+   "x": 394,
+   "y": 943,
+   "w": 900,
+   "h": 1065
+  },
+  "rdy_plan_event.cal": {
+   "x": 415,
+   "y": 1540,
+   "w": 530,
+   "h": 446
+  },
+  "rdy_plan_event.addForm": {
+   "x": 976,
+   "y": 1692,
+   "w": 282,
+   "h": 248
+  },
+  "rdy_plan_event.word": {
+   "x": 1115,
+   "y": 109,
+   "w": 180,
+   "h": 40
+  },
+  "rdy_qna.tabs": {
+   "x": 415,
+   "y": 190,
+   "w": 858,
+   "h": 46
+  },
+  "rdy_qna.form": {
+   "x": 415,
+   "y": 252,
+   "w": 858,
+   "h": 259
+  },
+  "rdy_qna.submit": {
+   "x": 1175,
+   "y": 471,
+   "w": 98,
+   "h": 40
+  },
+  "rdy_qna.mine": {
+   "x": 394,
+   "y": 552,
+   "w": 900,
+   "h": 149
+  },
+  "rdy_qna_answered.tabs": {
+   "x": 415,
+   "y": 190,
+   "w": 858,
+   "h": 46
+  },
+  "rdy_qna_answered.form": {
+   "x": 415,
+   "y": 252,
+   "w": 858,
+   "h": 259
+  },
+  "rdy_qna_answered.submit": {
+   "x": 1175,
+   "y": 471,
+   "w": 98,
+   "h": 40
+  },
+  "rdy_qna_answered.mine": {
+   "x": 394,
+   "y": 552,
+   "w": 900,
+   "h": 274
+  },
+  "rdy_qna_answered.q1": {
+   "x": 415,
+   "y": 616,
+   "w": 858,
+   "h": 190
+  },
+  "rdy_account.basic": {
+   "x": 394,
+   "y": 169,
+   "w": 900,
+   "h": 343
+  },
+  "rdy_account.pw": {
+   "x": 394,
+   "y": 532,
+   "w": 900,
+   "h": 293
+  },
+  "rdy_notice.item": {
+   "x": 394,
+   "y": 169,
+   "w": 900,
+   "h": 196
+  },
+  "rdy_board.tabs": {
+   "x": 394,
+   "y": 169,
+   "w": 900,
+   "h": 46
+  },
+  "rdy_board.item": {
+   "x": 394,
+   "y": 251,
+   "w": 900,
+   "h": 94
+  },
+  "rdy_plan.goal": {
+   "x": 394,
+   "y": 169,
+   "w": 900,
+   "h": 192
+  },
+  "rdy_plan_event.goal": {
+   "x": 394,
+   "y": 169,
+   "w": 900,
+   "h": 192
+  },
+  "rdy_lessons_filled.list": {
+   "x": 394,
+   "y": 169,
+   "w": 260,
+   "h": 428
+  },
+  "rdy_lessons_filled.video": {
+   "x": 670,
+   "y": 169,
+   "w": 624,
+   "h": 351
+  },
+  "rdy_lessons_filled.rate": {
+   "x": 670,
+   "y": 530,
+   "w": 624,
+   "h": 21
+  },
+  "rdy_lessons_filled.task": {
+   "x": 670,
+   "y": 909,
+   "w": 624,
+   "h": 397
+  },
+  "rdy_lessons_filled.form": {
+   "x": 691,
+   "y": 973,
+   "w": 582,
+   "h": 312
+  },
+  "rdy_lessons_filled.submit": {
+   "x": 691,
+   "y": 1244,
+   "w": 82,
+   "h": 40
+  },
+  "rdy_lessons_done.list": {
+   "x": 394,
+   "y": 169,
+   "w": 260,
+   "h": 428
+  },
+  "rdy_lessons_done.video": {
+   "x": 670,
+   "y": 169,
+   "w": 624,
+   "h": 351
+  },
+  "rdy_lessons_done.rate": {
+   "x": 670,
+   "y": 530,
+   "w": 624,
+   "h": 21
+  },
+  "rdy_lessons_done.task": {
+   "x": 670,
+   "y": 909,
+   "w": 624,
+   "h": 397
+  },
+  "rdy_lessons_done.list1": {
+   "x": 394,
+   "y": 169,
+   "w": 260,
+   "h": 106
+  },
+  "rh_login.form": {
+   "x": 510,
+   "y": 211,
+   "w": 420,
+   "h": 275
+  },
+  "rh_login.email": {
+   "x": 535,
+   "y": 261,
+   "w": 370,
+   "h": 48
+  },
+  "rh_login.pw": {
+   "x": 535,
+   "y": 350,
+   "w": 370,
+   "h": 48
+  },
+  "rh_login.start": {
+   "x": 1242,
+   "y": 11,
+   "w": 78,
+   "h": 38
+  },
+  "rh_login.signup": {
+   "x": 613,
+   "y": 506,
+   "w": 45,
+   "h": 15
+  },
+  "rh_login_filled.form": {
+   "x": 510,
+   "y": 211,
+   "w": 420,
+   "h": 275
+  },
+  "rh_login_filled.email": {
+   "x": 535,
+   "y": 261,
+   "w": 370,
+   "h": 48
+  },
+  "rh_login_filled.pw": {
+   "x": 535,
+   "y": 350,
+   "w": 370,
+   "h": 48
+  },
+  "rh_login_filled.start": {
+   "x": 1242,
+   "y": 11,
+   "w": 78,
+   "h": 38
+  },
+  "rh_login_filled.signup": {
+   "x": 613,
+   "y": 506,
+   "w": 45,
+   "h": 15
+  },
+  "rh_home.quick": {
+   "x": 120,
+   "y": 354,
+   "w": 590,
+   "h": 108
+  },
+  "rh_home.nav": {
+   "x": 753,
+   "y": 11,
+   "w": 567,
+   "h": 38
+  },
+  "rh_home.records": {
+   "x": 0,
+   "y": 1468,
+   "w": 1440,
+   "h": 636
+  },
+  "rh_account.code": {
+   "x": 650,
+   "y": 1028,
+   "w": 140,
+   "h": 24
+  },
+  "rh_account.school": {
+   "x": 410,
+   "y": 577,
+   "w": 620,
+   "h": 281
+  },
+  "rh_account.dl": {
+   "x": 435,
+   "y": 1248,
+   "w": 138,
+   "h": 43
+  },
+  "rh_picker.newBtn": {
+   "x": 1227,
+   "y": 107,
+   "w": 93,
+   "h": 48
+  },
+  "rh_picker.dlg": {
+   "x": 510,
+   "y": 764,
+   "w": 420,
+   "h": 391
+  },
+  "rh_picker.diary": {
+   "x": 535,
+   "y": 836,
+   "w": 370,
+   "h": 84
+  },
+  "rh_picker.lesson": {
+   "x": 535,
+   "y": 930,
+   "w": 370,
+   "h": 84
+  },
+  "rh_picker.activity": {
+   "x": 535,
+   "y": 1025,
+   "w": 370,
+   "h": 105
+  },
+  "rh_lesson_filled.ta1": {
+   "x": 385,
+   "y": 491,
+   "w": 670,
+   "h": 120
+  },
+  "rh_lesson_filled.save": {
+   "x": 503,
+   "y": 3107,
+   "w": 62,
+   "h": 48
+  },
+  "rh_lesson_filled.buttons": {
+   "x": 360,
+   "y": 3107,
+   "w": 720,
+   "h": 48
+  },
+  "rh_lesson_filled.help": {
+   "x": 398,
+   "y": 271,
+   "w": 644,
+   "h": 22
+  },
+  "rh_lesson_sent.ta1": {
+   "x": 385,
+   "y": 553,
+   "w": 670,
+   "h": 120
+  },
+  "rh_lesson_sent.save": {
+   "x": 503,
+   "y": 3168,
+   "w": 62,
+   "h": 48
+  },
+  "rh_lesson_sent.buttons": {
+   "x": 360,
+   "y": 3168,
+   "w": 720,
+   "h": 48
+  },
+  "rh_lesson_sent.help": {
+   "x": 398,
+   "y": 333,
+   "w": 644,
+   "h": 22
+  },
+  "rh_lesson_sent.notice": {
+   "x": 360,
+   "y": 137,
+   "w": 720,
+   "h": 50
+  },
+  "rh_lesson_sent.top": {
+   "x": 120,
+   "y": 172,
+   "w": 590,
+   "h": 110
+  },
+  "rh_journals.fb": {
+   "x": 120,
+   "y": 1375,
+   "w": 1200,
+   "h": 157
+  },
+  "rh_journals.first": {
+   "x": 120,
+   "y": 399,
+   "w": 1200,
+   "h": 133
+  },
+  "rh_journals.tabs": {
+   "x": 120,
+   "y": 312,
+   "w": 1200,
+   "h": 35
+  },
+  "rh_journal_fb.fb": {
+   "x": 360,
+   "y": 141,
+   "w": 720,
+   "h": 117
+  },
+  "rh_journal_fb.ncs": {
+   "x": 377,
+   "y": 1455,
+   "w": 686,
+   "h": 26
+  },
+  "rh_diary.guide": {
+   "x": 290,
+   "y": 209,
+   "w": 860,
+   "h": 234
+  },
+  "rh_cl_list.newBtn": {
+   "x": 1227,
+   "y": 109,
+   "w": 93,
+   "h": 43
+  },
+  "rh_cl_list.item": {
+   "x": 1227,
+   "y": 109,
+   "w": 93,
+   "h": 43
+  },
+  "rh_cl_new.job": {
+   "x": 220,
+   "y": 344,
+   "w": 1000,
+   "h": 304
+  },
+  "rh_cl_new.batch": {
+   "x": 258,
+   "y": 698,
+   "w": 336,
+   "h": 64
+  },
+  "rh_cl_new.item1": {
+   "x": 245,
+   "y": 790,
+   "w": 614,
+   "h": 201
+  },
+  "rh_cl_materials.item": {
+   "x": 245,
+   "y": 110,
+   "w": 614,
+   "h": 201
+  },
+  "rh_cl_materials.aside": {
+   "x": 900,
+   "y": 75,
+   "w": 320,
+   "h": 602
+  },
+  "rh_my_records.journals": {
+   "x": 360,
+   "y": 591,
+   "w": 720,
+   "h": 203
+  },
+  "rh_my_records.cl": {
+   "x": 360,
+   "y": 806,
+   "w": 720,
+   "h": 211
+  },
+  "rh_lesson_filled.title": {
+   "x": 385,
+   "y": 374,
+   "w": 259,
+   "h": 37
+  },
+  "rh_diary.make": {
+   "x": 545,
+   "y": 629,
+   "w": 142,
+   "h": 48
+  },
+  "rh_diary.area": {
+   "x": 526,
+   "y": 519,
+   "w": 624,
+   "h": 206
+  },
+  "rh_cl_materials.quick": {
+   "x": 936,
+   "y": 204,
+   "w": 248,
+   "h": 48
+  },
+  "rh_cl_materials.view": {
+   "x": 925,
+   "y": 467,
+   "w": 74,
+   "h": 35
+  },
+  "rh_cl_materials.rec": {
+   "x": 925,
+   "y": 467,
+   "w": 270,
+   "h": 35
+  },
+  "rh_cl_essay.essay": {
+   "x": 936,
+   "y": 229,
+   "w": 248,
+   "h": 503
+  },
+  "rh_cl_essay.insert": {
+   "x": 947,
+   "y": 626,
+   "w": 85,
+   "h": 35
+  },
+  "rh_lesson_saved.ok": {
+   "x": 585,
+   "y": 1232,
+   "w": 120,
+   "h": 48
+  },
+  "rh_diary_made.diary": {
+   "x": 526,
+   "y": 574,
+   "w": 624,
+   "h": 361
+  },
+  "rh_cl_actions.save": {
+   "x": 492,
+   "y": 426,
+   "w": 121,
+   "h": 48
+  },
+  "rh_cl_actions.iq": {
+   "x": 887,
+   "y": 426,
+   "w": 117,
+   "h": 48
+  },
+  "rh_cl_actions.file": {
+   "x": 754,
+   "y": 426,
+   "w": 125,
+   "h": 48
+  },
+  "rh_cl_actions.review": {
+   "x": 290,
+   "y": 426,
+   "w": 93,
+   "h": 48
+  },
+  "rh_cl_actions.bar": {
+   "x": 220,
+   "y": 426,
+   "w": 1000,
+   "h": 48
+  },
+  "rh_iq.filter": {
+   "x": 290,
+   "y": 509,
+   "w": 860,
+   "h": 33
+  },
+  "rh_iq.toolbar": {
+   "x": 290,
+   "y": 447,
+   "w": 860,
+   "h": 48
+  },
+  "rh_iq.q1": {
+   "x": 290,
+   "y": 554,
+   "w": 860,
+   "h": 110
+  },
+  "rh_login.submit": {
+   "x": 535,
+   "y": 413,
+   "w": 370,
+   "h": 48
+  },
+  "rh_login_filled.submit": {
+   "x": 535,
+   "y": 413,
+   "w": 370,
+   "h": 48
+  },
+  "rh_home.mat": {
+   "x": 0,
+   "y": 560,
+   "w": 1440,
+   "h": 908
+  },
+  "rh_lesson_filled.fields": {
+   "x": 385,
+   "y": 699,
+   "w": 670,
+   "h": 120
+  },
+  "rh_lesson_filled.cats": {
+   "x": 360,
+   "y": 2442,
+   "w": 720,
+   "h": 649
+  },
+  "rh_lesson_saved.modal": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 2379
+  },
+  "rh_lesson_saved.see": {
+   "x": 713,
+   "y": 1234,
+   "w": 142,
+   "h": 43
+  },
+  "rh_lesson_open.submit": {
+   "x": 572,
+   "y": 3107,
+   "w": 121,
+   "h": 48
+  },
+  "rh_lesson_open.buttons": {
+   "x": 360,
+   "y": 3107,
+   "w": 720,
+   "h": 48
+  },
+  "rh_lesson_sent.submit": {
+   "x": 572,
+   "y": 3168,
+   "w": 93,
+   "h": 48
+  },
+  "rh_signup.form": {
+   "x": 500,
+   "y": 211,
+   "w": 440,
+   "h": 831
+  },
+  "rh_signup.email": {
+   "x": 525,
+   "y": 262,
+   "w": 390,
+   "h": 48
+  },
+  "rh_signup.name": {
+   "x": 525,
+   "y": 350,
+   "w": 390,
+   "h": 48
+  },
+  "rh_signup.phone": {
+   "x": 525,
+   "y": 530,
+   "w": 390,
+   "h": 73
+  },
+  "rh_signup.submit": {
+   "x": 525,
+   "y": 969,
+   "w": 390,
+   "h": 48
+  },
+  "rh_signup.agree": {
+   "x": 525,
+   "y": 797,
+   "w": 390,
+   "h": 163
+  },
+  "rh_solo_home.dday": {
+   "x": 636,
+   "y": 109,
+   "w": 74,
+   "h": 45
+  },
+  "rh_solo_home.quick": {
+   "x": 120,
+   "y": 354,
+   "w": 590,
+   "h": 108
+  },
+  "rh_pricing.table": {
+   "x": 340,
+   "y": 247,
+   "w": 760,
+   "h": 245
+  },
+  "rh_pricing.trial": {
+   "x": 340,
+   "y": 520,
+   "w": 760,
+   "h": 85
+  },
+  "rh_pricing.kept": {
+   "x": 340,
+   "y": 627,
+   "w": 760,
+   "h": 166
+  },
+  "rh_pricing.apply": {
+   "x": 340,
+   "y": 922,
+   "w": 121,
+   "h": 43
+  },
+  "rh_pricing.how": {
+   "x": 340,
+   "y": 815,
+   "w": 760,
+   "h": 85
+  },
+  "rh_solo_sub.form": {
+   "x": 360,
+   "y": 481,
+   "w": 720,
+   "h": 776
+  },
+  "rh_solo_sub.plans": {
+   "x": 385,
+   "y": 612,
+   "w": 670,
+   "h": 92
+  },
+  "rh_solo_sub.consent": {
+   "x": 385,
+   "y": 1088,
+   "w": 670,
+   "h": 20
+  },
+  "rh_solo_sub.button": {
+   "x": 385,
+   "y": 1184,
+   "w": 670,
+   "h": 48
+  },
+  "rh_solo_sub.fields": {
+   "x": 385,
+   "y": 782,
+   "w": 670,
+   "h": 89
+  },
+  "rh_solo_bank.bank": {
+   "x": 385,
+   "y": 612,
+   "w": 670,
+   "h": 285
+  },
+  "rdy_join.pick": {
+   "x": 509,
+   "y": 429,
+   "w": 422,
+   "h": 97
+  },
+  "rdy_join.major": {
+   "x": 509,
+   "y": 429,
+   "w": 203,
+   "h": 97
+  },
+  "rdy_join.grade": {
+   "x": 728,
+   "y": 429,
+   "w": 203,
+   "h": 97
+  },
+  "rdy_comm.top": {
+   "x": 394,
+   "y": 152,
+   "w": 900,
+   "h": 53
+  },
+  "rdy_comm.quick": {
+   "x": 394,
+   "y": 279,
+   "w": 900,
+   "h": 91
+  },
+  "rdy_comm.main": {
+   "x": 394,
+   "y": 390,
+   "w": 560,
+   "h": 438
+  },
+  "rdy_comm.cohort": {
+   "x": 394,
+   "y": 390,
+   "w": 560,
+   "h": 153
+  },
+  "rdy_comm.major": {
+   "x": 394,
+   "y": 562,
+   "w": 560,
+   "h": 179
+  },
+  "rdy_comm.side": {
+   "x": 974,
+   "y": 390,
+   "w": 320,
+   "h": 483
+  },
+  "rdy_comm.bell": {
+   "x": 1212,
+   "y": 159,
+   "w": 40,
+   "h": 40
+  },
+  "rdy_comm_write.form": {
+   "x": 395,
+   "y": 158,
+   "w": 758,
+   "h": 357
+  },
+  "rdy_comm_write.anon": {
+   "x": 411,
+   "y": 472,
+   "w": 184,
+   "h": 26
+  },
+  "rdy_comm_write.submit": {
+   "x": 1079,
+   "y": 468,
+   "w": 58,
+   "h": 33
+  },
+  "rdy_comm_write.list": {
+   "x": 394,
+   "y": 569,
+   "w": 760,
+   "h": 106
+  },
+  "rdy_comm_post.article": {
+   "x": 394,
+   "y": 157,
+   "w": 760,
+   "h": 244
+  },
+  "rdy_comm_post.actions": {
+   "x": 413,
+   "y": 349,
+   "w": 722,
+   "h": 35
+  },
+  "rdy_comm_post.cmts": {
+   "x": 394,
+   "y": 413,
+   "w": 760,
+   "h": 218
+  },
+  "rdy_comm_post.input": {
+   "x": 394,
+   "y": 643,
+   "w": 760,
+   "h": 99
+  },
+  "rdy_comm_post.note": {
+   "x": 394,
+   "y": 709,
+   "w": 760,
+   "h": 21
+  },
+  "rh_comm.top": {
+   "x": 180,
+   "y": 93,
+   "w": 1080,
+   "h": 53
+  },
+  "rh_comm.quick": {
+   "x": 180,
+   "y": 220,
+   "w": 1080,
+   "h": 91
+  },
+  "rh_comm.main": {
+   "x": 180,
+   "y": 331,
+   "w": 740,
+   "h": 669
+  },
+  "rh_comm.nation": {
+   "x": 180,
+   "y": 331,
+   "w": 740,
+   "h": 282
+  },
+  "rh_comm.region": {
+   "x": 180,
+   "y": 632,
+   "w": 740,
+   "h": 282
+  },
+  "rh_comm.side": {
+   "x": 940,
+   "y": 331,
+   "w": 320,
+   "h": 446
+  },
+  "rh_comm_write.form": {
+   "x": 341,
+   "y": 161,
+   "w": 758,
+   "h": 365
+  },
+  "rh_comm_write.anon": {
+   "x": 357,
+   "y": 481,
+   "w": 130,
+   "h": 26
+  },
+  "rh_comm_write.submit": {
+   "x": 1023,
+   "y": 477,
+   "w": 60,
+   "h": 35
+  },
+  "rh_comm_write.list": {
+   "x": 340,
+   "y": 580,
+   "w": 760,
+   "h": 106
+  },
+  "rh_comm_write.note": {
+   "x": 340,
+   "y": 697,
+   "w": 760,
+   "h": 21
+  },
+  "rh_comm_post.article": {
+   "x": 340,
+   "y": 160,
+   "w": 760,
+   "h": 244
+  },
+  "rh_comm_post.actions": {
+   "x": 359,
+   "y": 352,
+   "w": 722,
+   "h": 35
+  },
+  "rh_comm_post.cmts": {
+   "x": 340,
+   "y": 416,
+   "w": 760,
+   "h": 218
+  },
+  "rh_comm_post.input": {
+   "x": 340,
+   "y": 646,
+   "w": 760,
+   "h": 99
+  },
+  "rh_comm_post.note": {
+   "x": 340,
+   "y": 712,
+   "w": 760,
+   "h": 21
+  },
+  "rdy_comm.tabs": {
+   "x": 394,
+   "y": 90,
+   "w": 900,
+   "h": 46
+  },
+  "rdy_comm.cohortTab": {
+   "x": 636,
+   "y": 90,
+   "w": 130,
+   "h": 46
+  },
+  "rdy_home.preentry": {
+   "x": 394,
+   "y": 219,
+   "w": 900,
+   "h": 193
+  },
+  "rdy_home.preentryBtn": {
+   "x": 1152,
+   "y": 240,
+   "w": 121,
+   "h": 33
+  },
+  "rh_my_records.all": {
+   "x": 360,
+   "y": 382,
+   "w": 720,
+   "h": 193
+  },
+  "rh_my_records.allBtn": {
+   "x": 385,
+   "y": 502,
+   "w": 190,
+   "h": 48
+  }
+ }
+}

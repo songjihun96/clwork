@@ -1,0 +1,278 @@
+{
+ "shots": {
+  "rh_home": {
+   "h": 2308,
+   "url": "diary.ggm.kr/",
+   "scrollY": 0
+  },
+  "rh_journals": {
+   "h": 1926,
+   "url": "diary.ggm.kr/journals",
+   "scrollY": 0
+  },
+  "rh_journal_detail": {
+   "h": 2559,
+   "url": "diary.ggm.kr/journals/2",
+   "scrollY": 0
+  },
+  "rh_cl_edit": {
+   "h": 3786,
+   "url": "diary.ggm.kr/cover-letters/1",
+   "scrollY": 0
+  },
+  "rh_cl_materials": {
+   "h": 900,
+   "url": "diary.ggm.kr/cover-letters/1",
+   "scrollY": 1154
+  },
+  "rh_cl_analysis": {
+   "h": 900,
+   "url": "diary.ggm.kr/cover-letters/1",
+   "scrollY": 1154
+  },
+  "rh_cl_essay": {
+   "h": 900,
+   "url": "diary.ggm.kr/cover-letters/1",
+   "scrollY": 2561
+  },
+  "rh_iq_empty": {
+   "h": 900,
+   "url": "diary.ggm.kr/cover-letters/1/interview",
+   "scrollY": 0
+  },
+  "rh_iq_done": {
+   "h": 3829,
+   "url": "diary.ggm.kr/cover-letters/1/interview",
+   "scrollY": 0
+  },
+  "rdy_login": {
+   "h": 900,
+   "url": "readyhae.ggm.kr/login",
+   "scrollY": 0
+  },
+  "rdy_home": {
+   "h": 1243,
+   "url": "/home",
+   "scrollY": 0
+  },
+  "rdy_lessons": {
+   "h": 900,
+   "url": "/lessons",
+   "scrollY": 0
+  },
+  "rdy_study": {
+   "h": 900,
+   "url": "/study",
+   "scrollY": 0
+  },
+  "rdy_plan": {
+   "h": 2305,
+   "url": "/plan",
+   "scrollY": 0
+  },
+  "rdy_qna_typed": {
+   "h": 900,
+   "url": "/qna",
+   "scrollY": 0
+  },
+  "udj_home": {
+   "h": 900,
+   "url": "/",
+   "scrollY": 0
+  },
+  "udj_search_select": {
+   "h": 900,
+   "url": "/search",
+   "scrollY": 0
+  },
+  "udj_search_result": {
+   "h": 2612,
+   "url": "/search",
+   "scrollY": 0
+  },
+  "udj_quiz_question": {
+   "h": 900,
+   "url": "/quiz",
+   "scrollY": 0
+  },
+  "udj_quiz_result": {
+   "h": 4151,
+   "url": "/quiz",
+   "scrollY": 0
+  },
+  "udj_school": {
+   "h": 1768,
+   "url": "/schools/25",
+   "scrollY": 0
+  },
+  "rdy_study_terms": {
+   "h": 900,
+   "url": "/study",
+   "scrollY": 0
+  },
+  "rdy_study_cert": {
+   "h": 1169,
+   "url": "/study",
+   "scrollY": 0
+  }
+ },
+ "rects": {
+  "rh.journal_first": {
+   "x": 120,
+   "y": 405,
+   "w": 1200,
+   "h": 157
+  },
+  "rh.feedback": {
+   "x": 360,
+   "y": 141,
+   "w": 720,
+   "h": 117
+  },
+  "rh.cl_item": {
+   "x": 245,
+   "y": 110,
+   "w": 614,
+   "h": 199
+  },
+  "rh.cl_aside": {
+   "x": 900,
+   "y": 74,
+   "w": 320,
+   "h": 519
+  },
+  "rh.cl_essay": {
+   "x": 925,
+   "y": 211,
+   "w": 270,
+   "h": 478
+  },
+  "rh.iq_make": {
+   "x": 949,
+   "y": 293,
+   "w": 176,
+   "h": 48
+  },
+  "rh.iq_filter": {
+   "x": 290,
+   "y": 509,
+   "w": 860,
+   "h": 33
+  },
+  "rh.iq_toolbar": {
+   "x": 290,
+   "y": 447,
+   "w": 860,
+   "h": 48
+  },
+  "rdy.banner": {
+   "x": 394,
+   "y": 90,
+   "w": 900,
+   "h": 109
+  },
+  "rdy.progress": {
+   "x": 394,
+   "y": 323,
+   "w": 900,
+   "h": 236
+  },
+  "rdy.study_box": {
+   "x": 394,
+   "y": 579,
+   "w": 900,
+   "h": 272
+  },
+  "rdy.goal": {
+   "x": 394,
+   "y": 870,
+   "w": 900,
+   "h": 75
+  },
+  "rdy.side_diary": {
+   "x": 146,
+   "y": 459,
+   "w": 220,
+   "h": 412
+  },
+  "rdy.study_tabs": {
+   "x": 394,
+   "y": 90,
+   "w": 752,
+   "h": 59
+  },
+  "rdy.qna_title": {
+   "x": 415,
+   "y": 280,
+   "w": 858,
+   "h": 43
+  },
+  "rdy.qna_body": {
+   "x": 415,
+   "y": 363,
+   "w": 858,
+   "h": 96
+  },
+  "rdy.qna_submit": {
+   "x": 1175,
+   "y": 471,
+   "w": 98,
+   "h": 40
+  },
+  "udj.form": {
+   "x": 120,
+   "y": 292,
+   "w": 1200,
+   "h": 147
+  },
+  "udj.region": {
+   "x": 335,
+   "y": 330,
+   "w": 184,
+   "h": 38
+  },
+  "udj.dept": {
+   "x": 922,
+   "y": 330,
+   "w": 184,
+   "h": 38
+  },
+  "udj.submit": {
+   "x": 1209,
+   "y": 382,
+   "w": 92,
+   "h": 38
+  },
+  "udj.result_label": {
+   "x": 120,
+   "y": 475,
+   "w": 71,
+   "h": 13
+  },
+  "udj.first_card": {
+   "x": 120,
+   "y": 531,
+   "w": 287,
+   "h": 320
+  },
+  "udj.result_text": "검색 결과 38개",
+  "udj.depts": {
+   "x": 148,
+   "y": 661,
+   "w": 792,
+   "h": 153
+  },
+  "udj.inquiry": {
+   "x": 148,
+   "y": 846,
+   "w": 792,
+   "h": 523
+  },
+  "udj.contact": {
+   "x": 972,
+   "y": 504,
+   "w": 320,
+   "h": 291
+  }
+ }
+}
