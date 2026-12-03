@@ -1,0 +1,1252 @@
+diff --git a/frontend-readyhae/src/App.jsx b/frontend-readyhae/src/App.jsx
+index ad035b2..58df686 100644
+--- a/frontend-readyhae/src/App.jsx
++++ b/frontend-readyhae/src/App.jsx
+@@ -10,7 +10,9 @@ import Lessons from "./pages/Lessons";
+ import Study from "./pages/Study";
+ import Plan from "./pages/Plan";
+ import Qna from "./pages/Qna";
+-import Connect from "./pages/Connect";
++import Connect, { can } from "./pages/Connect";
++import GuidePage from "./guide/GuidePage";
++import "./guide/guide.css";
+ import Community, { CommunityBoard, CommunityPost } from "./pages/Community";
+ import { AdminCareer, AdminCommunity, SuperCommunity } from "./pages/AdminCommunity";
+ import Apply from "./pages/Apply";
+@@ -47,6 +49,14 @@ export const SUPER_MENU = [
+   ["/super/consult", "컨설팅 신청"], ["/super/dev-inquiries", "개발자에게 보내기"],
+ ];
+ const MENUS = { student: STUDENT_MENU, teacher: ADMIN_MENU, super: SUPER_MENU };
++// 학생 메뉴 중 학교 연결·이용권이 있어야 열리는 것(들어가기 전에 자물쇠로 미리 알린다, 실제로 막는 것은 서버)
++const MENU_FEATURE = { "/notice": "notice", "/board": "notice", "/videos": "videos", "/qna": "qna", "/lessons": "lessons_watch", "/plan": "plan" };
++const SCHOOL_ONLY = ["/notice", "/board", "/videos", "/qna"];
++function menuLocked(user, to) {
++  if (user.role !== "student") return false;
++  if (!user.connected && SCHOOL_ONLY.includes(to)) return true;
++  return MENU_FEATURE[to] ? !can(user, MENU_FEATURE[to]) : false;
++}
+ const ROLE_LABEL = { student: "예비 신입생", teacher: "학교 관리자", super: "최종관리자" };
+ 
+ // 입학하는 해. 이용 기간은 입학 전 겨울에 시작하므로 시작일로 정한다(12월 시작 → 다음 해 3월 입학,
+@@ -175,6 +185,7 @@ function Shell({ children }) {
+             <span>{who}</span>
+           </div>
+           <div className="spacer" />
++          {user.role !== "super" ? <Link className="btn sm ghost guide-link" to="/guide" aria-label="이용 안내"><span className="guide-q" aria-hidden="true">?</span><span className="guide-t">이용 안내</span></Link> : null}
+           <Link className="btn sm ghost" to="/account">내 정보</Link>
+           <button className="btn sm" type="button" onClick={logout}>로그아웃</button>
+         </div>
+@@ -201,6 +212,8 @@ function Shell({ children }) {
+               <NavLink key={to} to={to} className={({ isActive }) => (isActive || here ? "on" : "")}
+                 aria-current={here ? "page" : undefined}>
+                 <span>{label}</span>
++                {menuLocked(user, to) ? <span className="nav-lock" title={user.connected ? "이용권 회원 기능" : "학교 코드를 등록하면 열려요"}>
++                  <Icon name="lock" size={14} /><span className="g-sr">{user.connected ? "(이용권 회원 기능)" : "(학교 연결 뒤 열림)"}</span></span> : null}
+                 {badges[to] ? <span className="count">{badges[to]}</span> : null}
+               </NavLink>
+               );
+@@ -296,6 +309,7 @@ export default function App() {
+             <Route path="/terms" element={<Terms />} />
+             <Route path="/privacy" element={<Privacy />} />
+             <Route path="/account" element={<Guard><Account /></Guard>} />
++            <Route path="/guide" element={<Guard><GuidePage /></Guard>} />
+ 
+             <Route path="/home" element={S(<Home />)} />
+             <Route path="/notice" element={S(<Notices />)} />
+diff --git a/frontend-readyhae/src/guide/Guide.jsx b/frontend-readyhae/src/guide/Guide.jsx
+new file mode 100644
+index 0000000..260de2e
+--- /dev/null
++++ b/frontend-readyhae/src/guide/Guide.jsx
+@@ -0,0 +1,262 @@
++// 처음 쓰는 사람을 위한 안내 조각(2026-12 첫 이용자 UX).
++// 세 사이트(우리동네 직업계고·기록해·준비해)에 같은 구조로 들어간다. 색·글꼴은 각 사이트 guide.css 가 맞춘다.
++// 안내를 봤는지·숨겼는지는 이 브라우저에만 저장한다(localStorage, 사용자별·버전별). 서버·DB 는 쓰지 않는다.
++import { useCallback, useEffect, useRef, useState } from "react";
++import { Link } from "react-router-dom";
++
++const VER = 1;
++const keyOf = (svc, uid, name) => `${svc}_guide_v${VER}_${uid ?? "guest"}_${name}`;
++
++export function readFlag(svc, uid, name) {
++  try { return localStorage.getItem(keyOf(svc, uid, name)); } catch { return null; }
++}
++export function writeFlag(svc, uid, name, value) {
++  try {
++    if (value == null) localStorage.removeItem(keyOf(svc, uid, name));
++    else localStorage.setItem(keyOf(svc, uid, name), String(value));
++  } catch { /* 저장이 막힌 브라우저면 다음에 다시 보일 뿐이다 */ }
++}
++
++export function useGuideFlag(svc, uid, name) {
++  const [value, setValue] = useState(() => readFlag(svc, uid, name));
++  useEffect(() => {
++    setValue(readFlag(svc, uid, name));
++    const sync = () => setValue(readFlag(svc, uid, name));
++    window.addEventListener("guide:changed", sync);
++    return () => window.removeEventListener("guide:changed", sync);
++  }, [svc, uid, name]);
++  const set = useCallback((v) => {
++    writeFlag(svc, uid, name, v);
++    setValue(v == null ? null : String(v));
++    window.dispatchEvent(new Event("guide:changed"));
++  }, [svc, uid, name]);
++  return [value, set];
++}
++
++/** 이용 안내 화면의 '처음 안내 다시 보기': 저장한 표시를 지우고 첫 안내를 다시 연다. */
++export function replayGuide(svc, uid) {
++  ["welcome", "checklist_hidden"].forEach((n) => writeFlag(svc, uid, n, null));
++  // 첫 안내가 있는 화면(홈)으로 옮겨 가도 한 번은 꼭 뜨게 표시해 둔다
++  writeFlag(svc, uid, "replay", "1");
++  window.dispatchEvent(new Event("guide:changed"));
++}
++
++// ── 흐름 한 줄(가 → 나 → 다) ──
++export function Flow({ items, label = "이용 순서" }) {
++  return (
++    <ol className="g-flow" aria-label={label}>
++      {items.map((it, i) => (
++        <li key={it.label}>
++          {it.to ? <Link to={it.to}><b>{it.label}</b>{it.note ? <small>{it.note}</small> : null}</Link>
++            : <span><b>{it.label}</b>{it.note ? <small>{it.note}</small> : null}</span>}
++          {i < items.length - 1 ? <span className="g-arrow" aria-hidden="true">→</span> : null}
++        </li>
++      ))}
++    </ol>
++  );
++}
++
++// ── 첫 로그인 안내(카드 몇 장) ──
++export function WelcomeGuide({ steps, onClose }) {
++  const [i, setI] = useState(0);
++  const head = useRef(null);
++  const s = steps[i];
++  const last = i === steps.length - 1;
++  useEffect(() => {
++    const onKey = (e) => {
++      if (e.key === "Escape") onClose("skip");
++      if (e.key === "ArrowRight" && !last) setI((x) => x + 1);
++      if (e.key === "ArrowLeft") setI((x) => Math.max(0, x - 1));
++    };
++    window.addEventListener("keydown", onKey);
++    return () => window.removeEventListener("keydown", onKey);
++  }, [onClose, last]);
++  useEffect(() => { head.current?.focus(); }, [i]);
++  useEffect(() => {
++    const prev = document.body.style.overflow;
++    document.body.style.overflow = "hidden";
++    return () => { document.body.style.overflow = prev; };
++  }, []);
++  return (
++    <div className="g-veil" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose("skip"); }}>
++      <div className="g-sheet" role="dialog" aria-modal="true" aria-labelledby="g-sheet-title">
++        <div className="g-sheet-top">
++          <span className="g-count">{i + 1} / {steps.length}</span>
++          <button type="button" className="g-text-btn" onClick={() => onClose("skip")}>건너뛰기</button>
++        </div>
++        {s.kicker ? <div className="g-kicker">{s.kicker}</div> : null}
++        <h2 id="g-sheet-title" tabIndex={-1} ref={head}>{s.title}</h2>
++        {s.body ? <p className="g-body">{s.body}</p> : null}
++        {s.flow ? <Flow items={s.flow} /> : null}
++        {s.points ? (
++          <ul className="g-points">
++            {s.points.map((p) => <li key={typeof p === "string" ? p : p.b}>{typeof p === "string" ? p : <><b>{p.b}</b> {p.t}</>}</li>)}
++          </ul>
++        ) : null}
++        {s.note ? <p className="g-note">{s.note}</p> : null}
++        <div className="g-dots" aria-hidden="true">
++          {steps.map((x, k) => <span key={x.title} className={k === i ? "on" : ""} />)}
++        </div>
++        <div className="g-sheet-actions">
++          {i > 0 ? <button type="button" className="g-btn" onClick={() => setI(i - 1)}>이전</button> : <span />}
++          <button type="button" className="g-btn g-primary" onClick={() => (last ? onClose("done") : setI(i + 1))}>
++            {last ? (s.cta || "시작하기") : "다음"}
++          </button>
++        </div>
++        <p className="g-foot">이 안내는 언제든 [이용 안내]에서 다시 볼 수 있어요.</p>
++      </div>
++    </div>
++  );
++}
++
++/** 첫 안내를 띄우는 자리(홈에 둔다).
++ *  enabled 가 참이고(처음 쓰는 사람으로 보일 때) 아직 안 봤으면 한 번 뜬다.
++ *  [처음 안내 다시 보기]를 누른 뒤에는 enabled 와 상관없이 한 번 뜬다. */
++export function GuideHost({ svc, uid, steps, enabled }) {
++  const [seen, setSeen] = useGuideFlag(svc, uid, "welcome");
++  const [replay, setReplay] = useGuideFlag(svc, uid, "replay");
++  if (uid == null || !steps?.length) return null;
++  if (!replay && (seen || !enabled)) return null;
++  return <WelcomeGuide steps={steps} onClose={(how) => { setSeen(how); setReplay(null); }} />;
++}
++
++// ── 시작하기 목록(이미 있는 데이터로 자동 체크) ──
++export function StartChecklist({ svc, uid, title = "처음 시작하기", items, doneText = "모두 마쳤어요!" }) {
++  const [hidden, setHidden] = useGuideFlag(svc, uid, "checklist_hidden");
++  const n = items.filter((x) => x.done).length;
++  const all = n === items.length;
++  // 다 마친 사람(반복 이용자)에게는 다시 보이지 않는다
++  if (hidden || all) return null;
++  const nextIdx = items.findIndex((x) => !x.done);
++  return (
++    <section className="g-check" aria-label={title}>
++      <div className="g-check-head">
++        <div>
++          <h2>{title}</h2>
++          <p>{all ? doneText : `${items.length}단계 중 ${n}단계를 마쳤어요. 아래 순서대로 해 보세요.`}</p>
++        </div>
++        <button type="button" className="g-text-btn" onClick={() => setHidden("1")}>숨기기</button>
++      </div>
++      <div className="g-progress" role="progressbar" aria-valuemin={0} aria-valuemax={items.length} aria-valuenow={n}>
++        <span style={{ width: `${Math.round((n / items.length) * 100)}%` }} />
++      </div>
++      <ol className="g-check-list">
++        {items.map((x, k) => (
++          <li key={x.key} className={x.done ? "done" : k === nextIdx ? "now" : ""}>
++            <span className="g-mark" aria-hidden="true">{x.done ? "✓" : k + 1}</span>
++            <div className="g-check-text">
++              <b>{x.label}{x.done ? <span className="g-sr"> (완료)</span> : k === nextIdx ? <em className="g-now">지금 할 일</em> : null}</b>
++              {x.hint ? <small>{x.hint}</small> : null}
++            </div>
++            {!x.done && x.to ? <Link className="g-go" to={x.to}>{x.cta || "하러 가기"}</Link> : null}
++            {!x.done && !x.to && x.onClick ? <button type="button" className="g-go" onClick={x.onClick}>{x.cta || "하러 가기"}</button> : null}
++          </li>
++        ))}
++      </ol>
++      <p className="g-check-foot">숨긴 목록은 [이용 안내]에서 다시 켤 수 있어요.</p>
++    </section>
++  );
++}
++
++// ── 화면 도움말 [?] ──
++export function PageHelp({ help, label = "이 화면 도움말" }) {
++  const [open, setOpen] = useState(false);
++  const box = useRef(null);
++  useEffect(() => {
++    if (!open) return undefined;
++    const out = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false); };
++    const esc = (e) => { if (e.key === "Escape") setOpen(false); };
++    document.addEventListener("mousedown", out);
++    document.addEventListener("keydown", esc);
++    return () => { document.removeEventListener("mousedown", out); document.removeEventListener("keydown", esc); };
++  }, [open]);
++  if (!help) return null;
++  return (
++    <span className="g-help" ref={box}>
++      <button type="button" className="g-help-btn" aria-expanded={open} aria-label={label} title={label}
++        onClick={() => setOpen((o) => !o)}>?</button>
++      {open ? (
++        <div className="g-help-pop" role="note">
++          <b>{help.title || "이 화면에서 하는 일"}</b>
++          <ul>{help.lines.map((l) => <li key={l}>{l}</li>)}</ul>
++          {help.next ? <Link className="g-help-next" to={help.next.to} onClick={() => setOpen(false)}>{help.next.label} →</Link> : null}
++        </div>
++      ) : null}
++    </span>
++  );
++}
++
++// ── 빈 화면 안내(왜 비었는지 + 누를 버튼 하나) ──
++export function EmptyGuide({ title, desc, action, secondary }) {
++  return (
++    <div className="g-empty">
++      <b>{title}</b>
++      {desc ? <p>{desc}</p> : null}
++      {action || secondary ? (
++        <div className="g-empty-actions">
++          {action ? (action.to ? <Link className="g-btn g-primary" to={action.to}>{action.label}</Link>
++            : <button type="button" className="g-btn g-primary" onClick={action.onClick}>{action.label}</button>) : null}
++          {secondary ? (secondary.to ? <Link className="g-btn" to={secondary.to}>{secondary.label}</Link>
++            : <button type="button" className="g-btn" onClick={secondary.onClick}>{secondary.label}</button>) : null}
++        </div>
++      ) : null}
++    </div>
++  );
++}
++
++// ── 완료 뒤 다음 할 일(사라지지 않는 상자) ──
++export function NextStep({ tone = "good", title, desc, actions = [] }) {
++  return (
++    <div className={`g-next g-next-${tone}`} role="status">
++      <div>
++        <b>{title}</b>
++        {desc ? <p>{desc}</p> : null}
++      </div>
++      {actions.length ? (
++        <div className="g-next-actions">
++          {actions.map((a) => (a.to
++            ? <Link key={a.label} className={"g-btn" + (a.primary ? " g-primary" : "")} to={a.to}>{a.label}</Link>
++            : a.href ? <a key={a.label} className={"g-btn" + (a.primary ? " g-primary" : "")} href={a.href} target="_blank" rel="noopener noreferrer">{a.label}<span className="g-sr">(새 창)</span></a>
++              : <button key={a.label} type="button" className={"g-btn" + (a.primary ? " g-primary" : "")} onClick={a.onClick}>{a.label}</button>))}
++        </div>
++      ) : null}
++    </div>
++  );
++}
++
++// ── 이용 안내 화면의 묶음 ──
++export function GuideSection({ title, children, id }) {
++  return (
++    <section className="g-section" id={id}>
++      <h2>{title}</h2>
++      {children}
++    </section>
++  );
++}
++
++export function MenuGuide({ rows }) {
++  return (
++    <dl className="g-menu">
++      {rows.map((r) => (
++        <div key={r.label}>
++          <dt>{r.to ? <Link to={r.to}>{r.label}</Link> : r.label}</dt>
++          <dd>{r.desc}</dd>
++        </div>
++      ))}
++    </dl>
++  );
++}
++
++export function FaqList({ items }) {
++  return (
++    <div className="g-faq">
++      {items.map((q) => (
++        <details key={q.q}>
++          <summary>{q.q}</summary>
++          <p>{q.a}</p>
++          {q.to ? <Link to={q.to.to}>{q.to.label} →</Link> : null}
++        </details>
++      ))}
++    </div>
++  );
++}
+diff --git a/frontend-readyhae/src/guide/GuidePage.jsx b/frontend-readyhae/src/guide/GuidePage.jsx
+new file mode 100644
+index 0000000..f9bde8b
+--- /dev/null
++++ b/frontend-readyhae/src/guide/GuidePage.jsx
+@@ -0,0 +1,56 @@
++// 이용 안내(/guide): 흐름·메뉴 설명·자주 막히는 곳·안내 다시 보기. 로그인 뒤 학생·선생님 모두 쓴다.
++import { useNavigate } from "react-router-dom";
++import { useAuth } from "../App";
++import { PageHead } from "../ui";
++import { FaqList, Flow, GuideSection, MenuGuide, replayGuide } from "./Guide";
++import { STUDENT_FAQ, STUDENT_MENU_GUIDE, SVC, TEACHER_MENU_GUIDE } from "./content";
++
++export default function GuidePage() {
++  const { user } = useAuth();
++  const nav = useNavigate();
++  const student = user.role === "student";
++  const replay = () => { replayGuide(SVC, user.id); nav(student ? "/home" : "/admin/progress"); };
++  return (
++    <div className="g-page">
++      <PageHead title="이용 안내" lead={student ? "준비해에서 무엇을 어떤 순서로 하면 되는지 모아 두었어요." : "선생님이 준비해에서 하는 일을 모아 두었어요."} />
++      {student ? (
++        <>
++          <GuideSection title="이렇게 이용해요">
++            <Flow items={[
++              { label: "학교 코드 등록", note: "홈의 노란 상자", to: "/home" },
++              { label: "영상 1~4차시", note: "90% 이상 보기", to: "/lessons" },
++              { label: "요약·느낀 점 제출", note: "선생님이 읽어요", to: "/lessons" },
++              { label: "입학전 공부하기", note: "전공 기초", to: "/study" },
++              { label: "3년 플랜", note: "목표와 일정", to: "/plan" },
++            ]} />
++            <p className="small muted" style={{ margin: 0 }}>순서는 바꿔도 괜찮아요. 학교 코드가 없어도 영상·입학전 공부하기·3년 플랜은 먼저 할 수 있어요.</p>
++          </GuideSection>
++          <section className="video-box g-section" aria-label="준비해 사용법 영상">
++            <h2>사용법 영상 (4분)</h2>
++            <video controls preload="none" playsInline poster="/video/readyhae_howto.jpg" src="/video/readyhae_howto.mp4"
++              style={{ width: "100%", borderRadius: 12, background: "#000" }} />
++          </section>
++          <GuideSection title="메뉴별로 하는 일"><MenuGuide rows={STUDENT_MENU_GUIDE} /></GuideSection>
++          <GuideSection title="자주 막히는 곳"><FaqList items={STUDENT_FAQ} /></GuideSection>
++        </>
++      ) : (
++        <>
++          <GuideSection title="처음 할 일">
++            <Flow items={[
++              { label: "학교 코드 보내기", note: "회원 관리", to: "/admin/members" },
++              { label: "학생 가입 확인", note: "시청 현황", to: "/admin/progress" },
++              { label: "글 읽기·질문 답변", note: "내용 요약·느낀 점", to: "/admin/work" },
++            ]} />
++          </GuideSection>
++          <GuideSection title="메뉴별로 하는 일"><MenuGuide rows={TEACHER_MENU_GUIDE} /></GuideSection>
++        </>
++      )}
++      <GuideSection title="안내 다시 보기">
++        <p>처음 로그인했을 때 나온 안내와 홈의 '처음 시작하기' 목록을 다시 켭니다.</p>
++        <div className="g-actions-row">
++          <button type="button" className="g-btn g-primary" onClick={replay}>처음 안내 다시 보기</button>
++        </div>
++      </GuideSection>
++    </div>
++  );
++}
+diff --git a/frontend-readyhae/src/guide/content.js b/frontend-readyhae/src/guide/content.js
+new file mode 100644
+index 0000000..debda24
+--- /dev/null
++++ b/frontend-readyhae/src/guide/content.js
+@@ -0,0 +1,190 @@
++// 준비해 안내 문구. 실제로 있는 화면·기능만 적는다(2026-12 첫 이용자 UX).
++// 숫자 기준은 서버와 같다: 시청 완료 90%(routes_student.WATCH_DONE), 수학 세트 100문제(math.js MATH_TOTAL).
++
++export const SVC = "readyhae";
++export const WATCH_DONE = 90;
++
++// 학생 첫 로그인 안내
++export const STUDENT_WELCOME = [
++  {
++    kicker: "준비해 시작하기",
++    title: "입학 전에 할 일을 여기서 차례로 해요",
++    body: "준비해는 직업계고 합격생이 입학 전에 학교생활을 미리 알아보고, 전공 기초를 공부하고, 3년 계획을 세우는 곳이에요.",
++    flow: [
++      { label: "학교 코드 등록", note: "학교와 연결" },
++      { label: "영상 4차시 보기", note: "우리학교활용능력1급" },
++      { label: "요약·느낀 점 제출", note: "선생님이 읽어요" },
++      { label: "입학전 공부·3년 플랜", note: "내 속도로" },
++    ],
++  },
++  {
++    kicker: "1단계",
++    title: "학교 코드를 등록하면 우리 학교와 연결돼요",
++    body: "학교에서 받은 학교 코드를 넣고 학과·학년을 고르면 돼요.",
++    points: [
++      "연결되면 학교 공지·게시판·학교/학과영상·학교에 질문하기를 쓸 수 있어요(학교가 이용권을 쓰는 동안).",
++      "코드를 아직 못 받았다면 영상 시청·입학전 공부하기·3년 플랜을 먼저 해도 괜찮아요.",
++    ],
++  },
++  {
++    kicker: "2단계",
++    title: "영상은 90% 이상 보면 '시청 완료'예요",
++    points: [
++      { b: "보기", t: "1~4차시 영상을 차례로 봐요. 실제로 재생한 부분만 기록되고, 건너뛴 부분은 들어가지 않아요." },
++      { b: "쓰기", t: "90% 이상 보면 '내용 요약'과 '느끼고 깨달은 점 및 실천' 칸이 열려요." },
++      { b: "제출", t: "제출하면 학교 선생님이 읽어요. 제출한 뒤에도 고쳐서 다시 낼 수 있어요." },
++    ],
++    note: "4차시를 모두 제출하면 '우리학교활용능력' 과정을 마친 거예요. 따로 시험이나 수료증은 없어요.",
++  },
++  {
++    kicker: "3단계",
++    title: "남는 시간엔 전공 공부와 3년 계획을",
++    points: [
++      { b: "입학전 공부하기", t: "영어단어·기초수학·전공용어·자격증·전공관련직업. 기초수학은 맞힌 문제가 저장돼요." },
++      { b: "3년 플랜", t: "3년 목표 → 학년 목표 → 월·주 목표 → 달력 일정 순서로 적어요." },
++    ],
++    note: "궁금한 화면에서는 제목 옆 [?]를 눌러 보세요. 이 안내는 위쪽 [이용 안내]에서 다시 볼 수 있어요.",
++    cta: "홈으로 가기",
++  },
++];
++
++// 선생님(학교 관리자) 첫 로그인 안내
++export const TEACHER_WELCOME = [
++  {
++    kicker: "선생님 안내",
++    title: "학생이 가입하면 시청·작성 현황이 여기 모여요",
++    flow: [
++      { label: "학교 코드 보내기", note: "회원 관리" },
++      { label: "학생 가입 확인", note: "시청 현황" },
++      { label: "요약 읽기·질문 답변", note: "내용 요약·느낀 점, 질문 답변" },
++    ],
++    points: [
++      "학교 코드는 [회원 관리]에 있어요. [안내 문구 복사]로 학생에게 보낼 문구를 바로 만들 수 있어요.",
++      "학생이 영상을 90% 이상 보면 '시청 완료', 요약과 느낀 점을 내면 '작성 완료'로 보여요.",
++    ],
++  },
++  {
++    kicker: "역할",
++    title: "총괄 선생님과 학과 선생님",
++    points: [
++      "총괄 선생님은 학교 정보와 선생님 계정을 관리해요. 학교 코드 설정은 전체 학과를 보는 선생님이 바꿀 수 있어요.",
++      "볼 학과가 정해진 선생님에게는 그 학과 학생만 보여요.",
++      "선생님 계정은 총괄 선생님이 [선생님 계정·권한]에서 만들어요.",
++    ],
++    note: "화면 제목 옆 [?]에 그 화면에서 할 일이 적혀 있어요. 이 안내는 위쪽 [이용 안내]에서 다시 볼 수 있어요.",
++    cta: "시작하기",
++  },
++];
++
++// 화면 도움말 [?]
++export const HELP = {
++  home: {
++    lines: [
++      "위쪽 '처음 시작하기' 목록을 차례로 하면 돼요.",
++      "차시 카드를 누르면 그 차시 영상으로 바로 가요.",
++      "'이어서 보기'는 아직 제출하지 않은 첫 차시를 열어요.",
++    ],
++  },
++  lessons: {
++    lines: [
++      "영상을 90% 이상 보면 '시청 완료'예요. 건너뛴 부분은 시청률에 들어가지 않아요(2배속까지는 인정).",
++      "시청 완료 뒤 아래 '내용 요약'과 '느끼고 깨달은 점 및 실천'을 적어 제출해요.",
++      "제출한 내용은 학교 선생님이 읽어요. 고쳐서 다시 낼 수 있어요.",
++    ],
++  },
++  study: {
++    lines: [
++      "탭을 골라 공부해요: 영어단어·기초수학·전공용어·자격증·전공관련직업.",
++      "기초수학만 맞힌 문제가 저장돼요. 한 세트 100문제를 다 맞히면 다음 세트가 열려요.",
++      "영어단어·전공용어는 외우기용이라 진도가 저장되지 않아요. '뜻 가리고 외우기'를 써 보세요.",
++    ],
++  },
++  plan: {
++    lines: [
++      "위에서 아래로 차례로 적어요: 3년 목표 → 학년 목표 → 월 목표 → 주간 목표 → 달력 일정.",
++      "칸마다 [저장]이 따로 있어요. 적은 칸의 [저장]을 눌러야 남아요.",
++      "학교에 연결돼 있으면 학교 선생님도 내 3년 플랜을 볼 수 있어요.",
++    ],
++  },
++  qna: {
++    lines: [
++      "학교 질문과 학과 질문 중에서 골라 올려요.",
++      "내 질문과 답변은 나와 학교 선생님만 볼 수 있어요.",
++      "답변이 달린 질문은 지울 수 없어요.",
++    ],
++  },
++  board: {
++    lines: [
++      "학교정보게시판: 학교가 입학 전에 알려 주는 정보예요.",
++      "학과별 게시판: 학과를 골라 학과 선생님이 올린 글을 봐요.",
++    ],
++  },
++  notice: { lines: ["학교 선생님이 합격생에게 알리는 소식이에요. 새 공지가 오면 이메일로도 알려 드려요."] },
++  videos: { lines: ["학교와 학과 선생님이 고른 영상이에요. [보러 가기]를 누르면 새 창에서 열려요."] },
++  // 선생님 화면
++  progress: {
++    lines: [
++      "학생별 1~4차시 시청률과 작성 여부를 봐요. 초록 = 시청 완료(90% 이상), 노랑 = 보는 중.",
++      "학생이 없으면 [회원 관리]의 학교 코드를 학생에게 보내 주세요.",
++    ],
++    next: { to: "/admin/members", label: "회원 관리로 가기" },
++  },
++  members: {
++    lines: [
++      "학교 코드 하나로 모든 학과·학년 학생이 가입해요. 학생이 가입할 때 학과·학년을 골라요.",
++      "[안내 문구 복사]를 누르면 가입 링크가 든 안내 문구가 복사돼요.",
++    ],
++  },
++  work: { lines: ["학생이 제출한 차시별 내용 요약과 느낀 점을 읽어요."] },
++};
++
++// 이용 안내(/guide) — 학생
++export const STUDENT_MENU_GUIDE = [
++  { to: "/home", label: "홈", desc: "내 진행 상황(차시별 시청·작성)과 다음 할 일을 봐요." },
++  { to: "/notice", label: "공지사항", desc: "학교가 합격생에게 알리는 소식. 학교에 연결돼야 보여요." },
++  { to: "/board", label: "게시판", desc: "학교정보·학과별 게시판(학교가 올린 정보). 우리 기수 게시판은 공개된 학교만 보여요." },
++  { to: "/lessons", label: "우리학교활용능력1급 영상 시청", desc: "1~4차시 영상. 90% 이상 보면 요약·느낀 점을 적어 제출해요." },
++  { to: "/videos", label: "학교/학과영상", desc: "선생님이 고른 추천 영상 링크." },
++  { to: "/study", label: "입학전 공부하기", desc: "전공 영어단어·기초수학·전공용어·자격증·전공관련직업." },
++  { to: "/plan", label: "3년 플랜", desc: "3년·학년·월·주간 목표와 달력 일정." },
++  { to: "/qna", label: "학교에 질문하기", desc: "학교·학과 선생님께 질문. 나와 선생님만 봐요." },
++];
++
++export const STUDENT_FAQ = [
++  { q: "학교 코드는 어디서 받나요?", a: "입학할 학교에서 안내해 줘요(문자·안내문 등). 코드를 받으면 홈의 노란 상자에서 [학교 코드 등록]을 누르세요." },
++  { q: "영상을 다 봤는데 '시청 완료'가 안 돼요.", a: "실제로 재생한 구간만 기록돼요. 건너뛰었거나 2배속보다 빠르게 넘긴 부분은 빠져요. 차시 화면 아래 '시청 n%'를 확인하고 덜 본 부분을 이어 보세요. 기록은 10초마다, 그리고 멈출 때 저장돼요." },
++  { q: "제출한 요약을 고칠 수 있나요?", a: "네. 그 차시 화면에서 고친 뒤 [다시 제출하기]를 누르면 돼요." },
++  { q: "메뉴에 들어가면 '이용권 회원 기능'이라고 나와요.", a: "학교와 주고받는 기능은 학교가 준비해 이용권을 쓰는 동안 열려요. 자물쇠 표시가 있는 메뉴가 그 경우예요. 학교 선생님께 문의해 주세요. 지금까지의 기록은 그대로 남아 있어요." },
++  { q: "학과나 학교를 잘못 골랐어요.", a: "학생이 직접 바꿀 수는 없어요. 학교 선생님께 바꿔 달라고 말씀해 주세요." },
++  { q: "입학한 뒤에는 무엇을 쓰나요?", a: "같은 계정으로 '기록해'에 로그인해 학교생활일지·수업일지를 쓸 수 있어요. 화면에 있는 기록해 안내 상자를 눌러 보세요." },
++];
++
++export const TEACHER_MENU_GUIDE = [
++  { to: "/admin/progress", label: "시청 현황", desc: "학생별 차시 시청률·작성 여부. 첫 화면이에요." },
++  { to: "/admin/members", label: "회원 관리", desc: "학교 코드·안내 문구 복사, 학생 명단(기수 고치기)." },
++  { to: "/admin/work", label: "내용 요약·느낀 점", desc: "학생이 제출한 차시별 글 읽기." },
++  { to: "/admin/plans", label: "학생 3년 플랜", desc: "학생이 적은 3년 플랜 보기." },
++  { to: "/admin/qna", label: "질문 답변", desc: "학생 질문에 답하기. 답을 기다리는 질문 수가 메뉴에 표시돼요." },
++  { to: "/admin/notice", label: "공지 관리", desc: "합격생 공지 올리기(이메일 알림)." },
++  { to: "/admin/board", label: "게시판 관리", desc: "학교정보·학과별 게시판 글." },
++  { to: "/admin/videos", label: "영상 링크 관리", desc: "학교·학과 추천 영상 링크(각 10개까지)." },
++  { to: "/admin/school", label: "학교 정보", desc: "이용권 상태, 학교 기본 정보, 학과 연결, 학사일정(총괄만 수정)." },
++  { to: "/admin/teachers", label: "선생님 계정·권한", desc: "총괄 선생님이 선생님 계정을 만들고 볼 학과를 정해요." },
++];
++
++// 이용권 상태(학생 화면 잠금 문구용). 서버 licensing.license_state 와 같은 기준.
++export function licenseStateOf(school, today = new Date()) {
++  if (!school || !school.period_end) return "none";
++  const d = (s) => new Date(s + "T00:00:00");
++  const t = new Date(today.getFullYear(), today.getMonth(), today.getDate());
++  if (t > d(school.period_end)) return "expired";
++  if (school.period_start && t < d(school.period_start)) return "scheduled";
++  return "active";
++}
++
++// 다음에 볼 차시: 아직 제출하지 않은 첫 차시 → 다 했으면 마지막 차시
++export function nextLessonN(lessons) {
++  if (!lessons || !lessons.length) return 1;
++  const todo = lessons.find((l) => !(l.submitted || l.submitted_at));
++  return (todo || lessons[lessons.length - 1]).n;
++}
+diff --git a/frontend-readyhae/src/guide/guide.css b/frontend-readyhae/src/guide/guide.css
+new file mode 100644
+index 0000000..6dc89d5
+--- /dev/null
++++ b/frontend-readyhae/src/guide/guide.css
+@@ -0,0 +1,180 @@
++/* 첫 이용자 안내 조각(guide/Guide.jsx). 사이트마다 이 파일 맨 위 변수만 다르다. */
++:root {
++  --g-accent: var(--navy);
++  --g-accent-ink: var(--navy-ink);
++  --g-accent-soft: var(--yellow-soft);
++  --g-mark: var(--yellow);
++  --g-mark-ink: var(--yellow-ink);
++  --g-ink: var(--ink);
++  --g-muted: var(--muted);
++  --g-line: var(--line);
++  --g-surface: var(--surface);
++  --g-sunken: var(--sunken);
++  --g-good: var(--good);
++  --g-good-soft: var(--good-soft);
++  --g-warn: var(--warn);
++  --g-warn-soft: var(--warn-soft);
++  --g-radius: 14px;
++  --g-focus: var(--focus);
++}
++
++/* ── 버튼 ── */
++.g-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 16px;
++  border: 1px solid var(--g-line); border-radius: 10px; background: var(--g-surface); color: var(--g-ink);
++  font: inherit; font-weight: 700; font-size: 15px; text-decoration: none; cursor: pointer; white-space: nowrap; }
++.g-btn:hover { border-color: var(--g-accent); }
++.g-btn.g-primary { background: var(--g-accent); border-color: var(--g-accent); color: var(--g-accent-ink); }
++.g-btn.g-primary:hover { filter: brightness(1.08); }
++.g-btn:focus-visible, .g-text-btn:focus-visible, .g-help-btn:focus-visible, .g-go:focus-visible,
++.g-flow a:focus-visible, .g-menu a:focus-visible { outline: 3px solid var(--g-focus); outline-offset: 2px; }
++.g-text-btn { border: 0; background: none; color: var(--g-muted); font: inherit; font-size: 14px; font-weight: 600;
++  padding: 6px 4px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
++.g-text-btn:hover { color: var(--g-ink); }
++
++/* ── 첫 안내 ── */
++.g-veil { position: fixed; inset: 0; z-index: 1000; background: rgba(15, 20, 35, .48);
++  display: flex; align-items: center; justify-content: center; padding: 20px; }
++.g-sheet { width: min(540px, 100%); max-height: calc(100vh - 40px); overflow: auto; background: var(--g-surface);
++  color: var(--g-ink); border-radius: 18px; padding: 22px 24px 18px; box-shadow: 0 18px 48px rgba(0, 0, 0, .22); }
++.g-sheet-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
++.g-count { font-size: 13px; font-weight: 700; color: var(--g-muted); }
++.g-kicker { display: inline-block; font-size: 13px; font-weight: 800; color: var(--g-mark-ink); background: var(--g-accent-soft);
++  border-radius: 999px; padding: 3px 10px; margin: 4px 0 8px; }
++.g-sheet h2 { margin: 0 0 8px; font-size: 22px; line-height: 1.35; outline: none; }
++.g-body { margin: 0 0 12px; line-height: 1.65; color: var(--g-ink); }
++.g-points { margin: 0 0 12px; padding-left: 20px; line-height: 1.65; }
++.g-points li + li { margin-top: 4px; }
++.g-note { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: var(--g-sunken); font-size: 14px; line-height: 1.6; color: var(--g-ink); }
++.g-dots { display: flex; gap: 6px; justify-content: center; margin: 14px 0 12px; }
++.g-dots span { width: 8px; height: 8px; border-radius: 50%; background: var(--g-line); }
++.g-dots span.on { width: 22px; border-radius: 4px; background: var(--g-accent); }
++.g-sheet-actions { display: flex; justify-content: space-between; gap: 10px; }
++.g-sheet-actions .g-primary { min-width: 120px; }
++.g-foot { margin: 12px 0 0; font-size: 12.5px; color: var(--g-muted); text-align: center; }
++
++/* ── 흐름 한 줄 ── */
++.g-flow { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: stretch; }
++.g-flow li { display: flex; align-items: center; gap: 6px; }
++.g-flow li > a, .g-flow li > span:first-child { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px;
++  border: 1px solid var(--g-line); border-radius: 10px; background: var(--g-surface); color: var(--g-ink); text-decoration: none; }
++.g-flow li > a:hover { border-color: var(--g-accent); }
++.g-flow b { font-size: 14.5px; }
++.g-flow small { font-size: 12.5px; color: var(--g-muted); }
++.g-arrow { color: var(--g-muted); font-weight: 700; }
++
++/* ── 시작하기 목록 ── */
++.g-check { background: var(--g-surface); border: 2px solid var(--g-accent); border-radius: var(--g-radius); padding: 18px 20px; margin-bottom: 16px; }
++.g-check-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
++.g-check-head h2 { margin: 0; font-size: 18px; }
++.g-check-head p { margin: 4px 0 0; font-size: 14px; color: var(--g-muted); }
++.g-progress { height: 8px; border-radius: 4px; background: var(--g-sunken); overflow: hidden; margin: 12px 0; }
++.g-progress span { display: block; height: 100%; background: var(--g-good); border-radius: 4px; transition: width .3s; }
++.g-check-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
++.g-check-list li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; background: var(--g-sunken); }
++.g-check-list li.now { background: var(--g-accent-soft); }
++.g-check-list li.done { opacity: .72; }
++.g-check-list li.done .g-check-text b { text-decoration: line-through; text-decoration-color: var(--g-muted); }
++.g-mark { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 14px;
++  background: var(--g-surface); border: 2px solid var(--g-line); color: var(--g-muted); }
++.g-check-list li.now .g-mark { border-color: var(--g-accent); color: var(--g-accent); }
++.g-check-list li.done .g-mark { background: var(--g-good); border-color: var(--g-good); color: #fff; }
++.g-check-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
++.g-check-text b { font-size: 15px; }
++.g-check-text small { font-size: 13px; color: var(--g-muted); line-height: 1.5; }
++.g-now { display: inline-block; margin-left: 8px; font-style: normal; font-size: 12px; font-weight: 800; color: var(--g-accent-ink);
++  background: var(--g-accent); border-radius: 999px; padding: 1px 8px; vertical-align: 2px; }
++.g-go { flex: none; display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 8px;
++  background: var(--g-accent); color: var(--g-accent-ink); font: inherit; font-weight: 700; font-size: 14px; text-decoration: none; border: 0; cursor: pointer; }
++.g-check-foot { margin: 10px 0 0; font-size: 12.5px; color: var(--g-muted); }
++
++/* ── [?] 도움말 ── */
++.g-help { position: relative; display: inline-flex; vertical-align: middle; margin-left: 8px; }
++.g-help-btn { width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--g-line); background: var(--g-surface);
++  color: var(--g-muted); font: inherit; font-size: 14px; font-weight: 800; line-height: 1; cursor: pointer; padding: 0; }
++.g-help-btn:hover, .g-help-btn[aria-expanded="true"] { border-color: var(--g-accent); color: var(--g-accent); }
++.g-help-pop { position: absolute; z-index: 60; top: calc(100% + 8px); left: 0; width: min(340px, calc(100vw - 40px));
++  background: var(--g-surface); color: var(--g-ink); border: 1px solid var(--g-line); border-radius: 12px; padding: 14px 16px;
++  box-shadow: 0 10px 28px rgba(0, 0, 0, .14); font-size: 14px; font-weight: 400; line-height: 1.6; text-align: left; letter-spacing: 0; }
++.g-help-pop b { display: block; font-size: 14.5px; margin-bottom: 6px; font-family: var(--font-body, inherit); }
++.g-help-pop ul { margin: 0; padding-left: 18px; }
++.g-help-pop li + li { margin-top: 3px; }
++.g-help-next { display: inline-block; margin-top: 8px; font-weight: 700; color: var(--g-accent); }
++
++/* ── 빈 화면 ── */
++.g-empty { text-align: center; padding: 28px 16px; border: 1px dashed var(--g-line); border-radius: var(--g-radius); background: var(--g-surface); }
++.g-empty b { display: block; font-size: 16px; margin-bottom: 4px; }
++.g-empty p { margin: 0 auto; max-width: 480px; color: var(--g-muted); font-size: 14px; line-height: 1.6; }
++.g-empty-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 14px; }
++
++/* ── 완료 뒤 다음 할 일 ── */
++.g-next { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
++  border-radius: var(--g-radius); padding: 14px 16px; border: 1px solid var(--g-line); }
++.g-next b { font-size: 15.5px; }
++.g-next p { margin: 2px 0 0; font-size: 14px; color: var(--g-ink); line-height: 1.55; }
++.g-next-good { background: var(--g-good-soft); border-color: var(--g-good); }
++.g-next-info { background: var(--g-accent-soft); border-color: var(--g-accent-soft); }
++.g-next-warn { background: var(--g-warn-soft); border-color: var(--g-warn); }
++.g-next-actions { display: flex; flex-wrap: wrap; gap: 8px; }
++
++/* ── 이용 안내 화면 ── */
++.g-page { max-width: 880px; }
++.g-section { background: var(--g-surface); border: 1px solid var(--g-line); border-radius: var(--g-radius); padding: 18px 20px; margin-bottom: 16px; }
++.g-section h2 { margin: 0 0 12px; font-size: 18px; }
++.g-section > p { margin: 0 0 10px; line-height: 1.65; }
++.g-menu { margin: 0; display: grid; gap: 0; }
++.g-menu > div { display: grid; grid-template-columns: 190px 1fr; gap: 12px; padding: 10px 0; border-top: 1px solid var(--g-line); }
++.g-menu > div:first-child { border-top: 0; }
++.g-menu dt { font-weight: 700; }
++.g-menu dt a { color: var(--g-accent); }
++.g-menu dd { margin: 0; line-height: 1.6; color: var(--g-ink); }
++.g-faq details { border-top: 1px solid var(--g-line); padding: 10px 0; }
++.g-faq details:first-child { border-top: 0; }
++.g-faq summary { cursor: pointer; font-weight: 700; line-height: 1.5; }
++.g-faq p { margin: 8px 0 4px; line-height: 1.65; }
++.g-faq a { font-weight: 700; color: var(--g-accent); }
++.g-actions-row { display: flex; flex-wrap: wrap; gap: 8px; }
++
++.g-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
++
++@media (max-width: 640px) {
++  .g-veil { align-items: flex-end; padding: 0; }
++  .g-sheet { width: 100%; max-height: 88vh; border-radius: 18px 18px 0 0; padding: 18px 18px calc(14px + env(safe-area-inset-bottom)); }
++  .g-sheet h2 { font-size: 20px; }
++  .g-flow { flex-direction: column; align-items: stretch; }
++  .g-flow li { flex-direction: column; align-items: stretch; }
++  .g-arrow { transform: rotate(90deg); align-self: center; line-height: 1; }
++  .g-check { padding: 14px; }
++  .g-check-list li { flex-wrap: wrap; }
++  .g-go { margin-left: 40px; }
++  .g-menu > div { grid-template-columns: 1fr; gap: 2px; }
++  .g-help-pop { position: fixed; left: 16px; right: 16px; top: auto; bottom: 16px; width: auto; }
++}
++@media (prefers-reduced-motion: reduce) { .g-progress span { transition: none; } }
++
++/* ── 준비해 전용 ── */
++.nav-lock { display: inline-flex; align-items: center; margin-left: auto; color: var(--muted); }
++.nav a.on .nav-lock, .nav a[aria-current="page"] .nav-lock { color: inherit; opacity: .8; }
++.page-head h1 { display: flex; align-items: center; flex-wrap: wrap; }
++.lesson-rule { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0; padding: 0; list-style: none; font-size: 14px; }
++.lesson-rule li { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; background: var(--sunken); color: var(--ink); }
++.lesson-rule li.on { background: var(--yellow-soft); font-weight: 700; }
++.lesson-rule li.ok { background: var(--good-soft); color: var(--good); font-weight: 700; }
++.lesson-rule .g-arrow { padding: 0; background: none; }
++.plan-steps { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0 0 4px; padding: 0; }
++.plan-steps li a { display: inline-flex; gap: 6px; align-items: center; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line);
++  background: var(--surface); color: var(--ink); text-decoration: none; font-size: 14px; font-weight: 600; }
++.plan-steps li a.ok { border-color: var(--good); color: var(--good); }
++@media (max-width: 400px) { .topbar .btn { font-size: 13px; } }
++.cal-tip { display: none; margin: 14px 0 0; }
++@media (max-width: 560px) { .cal-tip { display: block; } }
++.lesson-task { background: var(--yellow-soft); color: var(--yellow-ink); border-radius: 10px; padding: 10px 12px; font-size: 14px; line-height: 1.6; }
++.lesson-task b { margin-right: 6px; }
++.guide-q { display: none; font-weight: 800; }
++@media (max-width: 560px) {
++  .guide-link .guide-t { display: none; }
++  .guide-link .guide-q { display: inline; }
++  .guide-link { min-width: 32px; justify-content: center; }
++}
++.lesson-rule .g-arrow { transform: none; }
++@media (max-width: 640px) { .lesson-rule { font-size: 13px; gap: 4px; } .lesson-rule li { padding: 5px 8px; } }
++.g-page .page-head { margin-bottom: 16px; }
+diff --git a/frontend-readyhae/src/pages/Admin.jsx b/frontend-readyhae/src/pages/Admin.jsx
+index 19a2aa2..38cddf9 100644
+--- a/frontend-readyhae/src/pages/Admin.jsx
++++ b/frontend-readyhae/src/pages/Admin.jsx
+@@ -10,6 +10,8 @@ import {
+ import { PostList } from "./Student";
+ import { QaCard } from "./Qna";
+ import { DOW, dayLabel, evEnd, rangeLabel } from "./Plan";
++import { EmptyGuide, GuideHost } from "../guide/Guide";
++import { HELP, SVC, TEACHER_WELCOME } from "../guide/content";
+ 
+ export function useSchoolCtx() {
+   return useLoad(() => api.get("/school/context"), []);
+@@ -49,13 +51,15 @@ function StudentDrawer({ id, onClose }) {
+ 
+ // ── 시청 현황 ──
+ export function AdminProgress() {
++  const { user } = useAuth();
+   const ctx = useSchoolCtx();
+   const [major, setMajor] = useState(null);
+   const [open, setOpen] = useState(null);
+   const st = useLoad(() => api.get("/school/progress", { major_id: major }), [major]);
+   return (
+     <>
+-      <PageHead title="시청 현황" lead="합격생이 1~4차시를 어디까지 봤는지, 내용 요약과 느낀 점을 작성했는지 확인합니다.">
++      <GuideHost svc={SVC} uid={user.id} steps={TEACHER_WELCOME} enabled />
++      <PageHead title="시청 현황" lead="합격생이 1~4차시를 어디까지 봤는지, 내용 요약과 느낀 점을 작성했는지 확인합니다." help={HELP.progress}>
+         <MajorFilter ctx={ctx} value={major} onChange={setMajor} id="pMajor" />
+         <DocButton path="/school/work/docx" params={{ major_id: major, plan: 1 }} label="학생 기록 Word 내려받기" />
+       </PageHead>
+@@ -89,7 +93,9 @@ export function AdminProgress() {
+                     );
+                   })}</tbody>
+                 </table></div>
+-              ) : <Empty>아직 가입한 학생이 없어요. 회원 관리의 학교 코드를 학생들에게 보내 주세요.</Empty>}
++              ) : <EmptyGuide title={major ? "이 학과에 가입한 학생이 아직 없어요" : "아직 가입한 학생이 없어요"}
++                desc="회원 관리에서 학교 코드와 안내 문구를 복사해 학생들에게 보내 주세요. 학생이 가입하면 여기에 차시별 시청 상황이 보여요."
++                action={{ to: "/admin/members", label: "학교 코드 보러 가기" }} />}
+             </section>
+             {ctx.data?.waiting_questions ? (
+               <section className="panel row" style={{ justifyContent: "space-between" }}>
+@@ -142,7 +148,7 @@ export function AdminMembers() {
+ 
+   return (
+     <>
+-      <PageHead title="회원 관리" lead="학교 코드를 신입생·재학생에게 보내면, 학생이 가입할 때 학과·학년을 골라 우리 학교 학생으로 등록됩니다." />
++      <PageHead title="회원 관리" lead="학교 코드를 신입생·재학생에게 보내면, 학생이 가입할 때 학과·학년을 골라 우리 학교 학생으로 등록됩니다." help={HELP.members} />
+       <section className="panel">
+         <div className="panel-head"><h2>학교 코드</h2><span className="small muted">학교마다 코드 하나예요. 학생이 가입 화면에서 코드를 넣고 학과·학년을 직접 골라요.</span></div>
+         <Loading state={codes}>{(d) => {
+@@ -221,7 +227,7 @@ export function AdminWork() {
+   const st = useLoad(() => api.get("/school/work", { lesson, major_id: major }), [lesson, major]);
+   return (
+     <>
+-      <PageHead title="내용 요약·느낀 점" lead="차시별로 학생이 쓴 내용 요약과 느끼고 깨달은 점 및 실천을 읽어 봅니다.">
++      <PageHead title="내용 요약·느낀 점" lead="차시별로 학생이 쓴 내용 요약과 느끼고 깨달은 점 및 실천을 읽어 봅니다." help={HELP.work}>
+         <MajorFilter ctx={ctx} value={major} onChange={setMajor} id="wMajor" />
+         <DocButton path="/school/work/docx" params={{ major_id: major }} label="1~4차시 일괄 내려받기" />
+       </PageHead>
+diff --git a/frontend-readyhae/src/pages/Connect.jsx b/frontend-readyhae/src/pages/Connect.jsx
+index 79b679f..565ab49 100644
+--- a/frontend-readyhae/src/pages/Connect.jsx
++++ b/frontend-readyhae/src/pages/Connect.jsx
+@@ -6,6 +6,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+ import { api, normPhone } from "../api";
+ import { useAuth } from "../App";
+ import { Icon, PageHead, useToast } from "../ui";
++import { licenseStateOf } from "../guide/content";
+ import PhoneVerify from "../components/PhoneVerify";
+ import SchoolPick, { schoolPickBody, schoolPickError } from "../components/SchoolPick";
+ 
+@@ -97,6 +98,9 @@ export function NeedSchool({ what }) {
+           {what ? `${what}은(는) ` : ""}학교에 연결된 뒤에 볼 수 있어요. 학교에서 받은 학교 코드를 넣고 학과·학년을 고르면 우리 학교 학생으로 등록돼요.
+           코드를 아직 못 받았다면 학교에서 안내가 올 때까지 영상 시청·입학전 공부하기·3년 플랜을 먼저 써 보세요.
+         </p>
++        <p className="small muted" style={{ margin: "6px 0 0" }}>
++          선생님이신가요? 선생님 계정은 총괄 선생님(또는 준비해 운영팀)이 초대해야 만들어져요. 초대 메일의 링크에서 비밀번호를 정한 뒤 그 이메일로 로그인해 주세요.
++        </p>
+       </div>
+       {open ? (
+         <div className="connect-inline">
+@@ -142,9 +146,9 @@ export function NeedLicense({ what }) {
+       <div style={{ flex: "1 1 320px" }}>
+         <h2 className="lock-title"><Icon name="lock" size={19} />{what ? `${what} · ` : ""}이용권 회원 기능이에요</h2>
+         <p className="small muted" style={{ margin: "4px 0 0" }}>
+-          {user.school?.name}의 준비해 이용권이 아직 시작 전이거나 기간이 끝나서 지금은 무료 회원 기능만 쓸 수 있어요.
+-          학교 선생님께 문의해 주세요. 지금까지의 기록은 그대로 남아 있어요.
++          {licenseReason(user.school)} 학교 선생님께 문의해 주세요. 지금까지의 기록은 그대로 남아 있어요.
+         </p>
++        {freeList(user).length ? <p className="small" style={{ margin: "6px 0 0" }}>지금도 쓸 수 있는 것: <b>{freeList(user).join(" · ")}</b></p> : null}
+       </div>
+     </section>
+   );
+@@ -160,3 +164,19 @@ export function Gate({ feature, what, needSchool, children }) {
+ }
+ 
+ export const can = (user, feature) => user?.role !== "student" || !user.features || user.features[feature] !== false;
++
++// 잠금 이유를 이용권 상태대로 알려 준다(서버 licensing.license_state 와 같은 기준, 첫 이용자 UX 2026-12)
++const md = (s) => { const [, m, d] = s.split("-").map(Number); return `${m}월 ${d}일`; };
++function licenseReason(school) {
++  const name = school?.name || "우리 학교";
++  const st = licenseStateOf(school);
++  if (st === "scheduled") return `${name}의 준비해 이용권은 ${md(school.period_start)}부터 시작돼요. 그 전까지는 무료 회원 기능만 쓸 수 있어요.`;
++  if (st === "expired") return `${name}의 준비해 이용권 기간이 ${md(school.period_end)}에 끝나서 지금은 무료 회원 기능만 쓸 수 있어요.`;
++  return `${name}은(는) 아직 준비해 이용권을 쓰고 있지 않아 지금은 무료 회원 기능만 쓸 수 있어요.`;
++}
++const FREE_LABELS = [["lessons_watch", "영상 시청"], ["study_words", "입학전 공부하기"], ["study_math", "입학전 공부하기"], ["plan", "3년 플랜"]];
++function freeList(user) {
++  const out = [];
++  FREE_LABELS.forEach(([k, l]) => { if (can(user, k) && !out.includes(l)) out.push(l); });
++  return out;
++}
+diff --git a/frontend-readyhae/src/pages/Lessons.jsx b/frontend-readyhae/src/pages/Lessons.jsx
+index f792b68..61accb5 100644
+--- a/frontend-readyhae/src/pages/Lessons.jsx
++++ b/frontend-readyhae/src/pages/Lessons.jsx
+@@ -6,6 +6,8 @@ import { useAuth } from "../App";
+ import { Attachments, Bar, DocButton, Loading, PageHead, Chip, Empty, Icon, useLoad, useToast } from "../ui";
+ import { lessonStatus } from "./Student";
+ import { can, NeedLicense } from "./Connect";
++import { EmptyGuide, NextStep } from "../guide/Guide";
++import { HELP, nextLessonN } from "../guide/content";
+ 
+ const DONE = 90;
+ 
+@@ -127,7 +129,13 @@ export default function Lessons() {
+   const { user } = useAuth();
+   const toast = useToast();
+   const st = useLoad(() => api.get("/lessons"), []);
+-  const n = Number(params.get("n") || 1);
++  // 주소에 차시가 없으면(홈의 '이어서 보기') 아직 제출하지 않은 첫 차시를 연다
++  const n = Number(params.get("n") || nextLessonN(st.data));
++  // 처음 고른 차시를 주소에 고정한다(제출 뒤 다음 차시로 저절로 넘어가지 않게)
++  const loaded = !!st.data;
++  useEffect(() => {
++    if (loaded && !params.get("n")) setParams({ n: String(nextLessonN(st.data)) }, { replace: true });
++  }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+   const [form, setForm] = useState({ summary: "", reflection: "" });
+ 
+   const lesson = st.data?.find((l) => l.n === n) || st.data?.[0];
+@@ -155,11 +163,14 @@ export default function Lessons() {
+ 
+   return (
+     <>
+-      <PageHead title="우리학교활용능력1급 영상 시청"
+-        lead="1~4차시 영상을 끝까지 보면 차시별 내용 요약과 느끼고 깨달은 점 및 실천을 적을 수 있어요.">
++      <PageHead title="우리학교활용능력1급 영상 시청" help={HELP.lessons}
++        lead="입학 전에 알아 두면 좋은 학교생활·진로 이야기를 1~4차시 영상으로 봐요. 영상을 90% 이상 보면 차시별 내용 요약과 느끼고 깨달은 점 및 실천을 적을 수 있어요.">
+         {can(user, "docx") ? <DocButton path="/lessons/my-docx" label="내 기록 Word로 내려받기" /> : null}
+       </PageHead>
+-      <Loading state={st}>{(list) => (
++      <Loading state={st}>{(list) => !list.length ? (
++        <EmptyGuide title="아직 올라온 차시가 없어요" desc="영상이 올라오면 여기에서 바로 볼 수 있어요. 그동안 입학전 공부하기를 먼저 해 보세요."
++          action={{ to: "/study", label: "입학전 공부하기" }} />
++      ) : (
+         <div className="lesson-layout">
+           <div className="lesson-tabs" role="tablist" aria-label="차시">
+             {list.map((x) => (
+@@ -172,13 +183,20 @@ export default function Lessons() {
+             ))}
+           </div>
+           <div style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
++            <LessonRule lesson={lesson} />
+             {!can(user, "lessons_watch") ? <NeedLicense what="영상 시청" />
+               : lesson.source === "file" && lesson.video ? <FilePlayer key={lesson.n} n={lesson.n} onRate={onRate} />
+               : youtubeId(lesson.url) ? <YouTubePlayer key={lesson.n} n={lesson.n} url={lesson.url} onRate={onRate} />
+                 : <div className="no-video">{lesson.n}차시 영상은 준비 중이에요. 영상이 올라오면 여기에서 바로 볼 수 있어요.</div>}
+             <p className="small muted" style={{ margin: "-6px 0 0" }}>
+-              <b>시청 {lesson.rate}%</b> · 실제로 재생한 구간만 시청률로 기록돼요. 건너뛴 부분은 들어가지 않아요.
++              <b>시청 {lesson.rate}%</b>{lesson.rate < DONE ? ` · ${DONE}% 이상 보면 시청 완료예요` : " · 시청 완료"}. 실제로 재생한 구간만 시청률로 기록돼요. 건너뛴 부분은 들어가지 않아요.
+             </p>
++            {lesson.rate >= DONE && !lesson.submitted_at && can(user, "lessons_write") ? (
++              <NextStep tone="info" title="시청 완료! 이제 내용 요약과 느낀 점을 적어 주세요"
++                desc="아래 칸에 적고 [제출하기]를 누르면 이 차시가 끝나요."
++                actions={[{ label: "쓰러 가기", primary: true, onClick: () => document.getElementById("taskText")?.focus() }]} />
++            ) : null}
++            {lesson.submitted_at ? <AfterSubmit list={list} lesson={lesson} go={(k) => { setParams({ n: String(k) }); window.scrollTo(0, 0); }} /> : null}
+             {lesson.description ? <section className="panel"><p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{lesson.description}</p></section> : null}
+             <section className="panel">
+               <h2 style={{ marginBottom: 10 }}>이번 차시에서 배우는 것</h2>
+@@ -193,9 +211,10 @@ export default function Lessons() {
+               {!can(user, "lessons_write") ? (
+                 <div className="lock"><Icon name="lock" size={18} /><span>내용 요약·느낀 점 작성은 이용권 회원 기능이에요. 학교 선생님께 문의해 주세요.</span></div>
+               ) : lesson.rate < DONE ? (
+-                <div className="lock"><Icon name="lock" size={18} /><span>영상을 끝까지 보면 내용 요약과 느낀 점을 적을 수 있어요. 지금 {lesson.rate}% 시청했어요.</span></div>
++                <div className="lock"><Icon name="lock" size={18} /><span>영상을 {DONE}% 이상 보면 내용 요약과 느낀 점을 적을 수 있어요. 지금 {lesson.rate}% 시청했어요.</span></div>
+               ) : (
+                 <form className="form" onSubmit={submit}>
++                  {lesson.task ? <div className="lesson-task"><b>쓰기 전에 생각해 볼 것</b> {lesson.task}</div> : null}
+                   <label className="field" htmlFor="taskText"><span>내용 요약 <span className="small muted">영상에서 배운 내용을 내 말로 정리해 보세요</span></span>
+                     <textarea id="taskText" required value={form.summary} onChange={(e) => setForm({ ...form, summary: e.target.value })}
+                       placeholder="예: 직업계고를 졸업하면 바로 취업, 특별전형 진학, 취업 후 재직자특별전형 같은 길이 있다." disabled={!!user.school && !user.school.open} />
+@@ -217,3 +236,35 @@ export default function Lessons() {
+     </>
+   );
+ }
++
++// 이 차시의 세 단계(보기 → 쓰기 → 제출)와 지금 어디인지(첫 이용자 UX 2026-12)
++function LessonRule({ lesson }) {
++  const watched = lesson.rate >= DONE, sent = !!lesson.submitted_at;
++  const cls = (ok, on) => (ok ? "ok" : on ? "on" : "");
++  return (
++    <ol className="lesson-rule" aria-label={`${lesson.n}차시 진행 단계`}>
++      <li className={cls(watched, !watched)}>{watched ? "✓" : "1"} 영상 {DONE}% 이상 보기{lesson.minutes ? ` (약 ${lesson.minutes}분)` : ""}</li>
++      <li className="g-arrow" aria-hidden="true">→</li>
++      <li className={cls(sent, watched && !sent)}>{sent ? "✓" : "2"} 요약·느낀 점 쓰기</li>
++      <li className="g-arrow" aria-hidden="true">→</li>
++      <li className={cls(sent, false)}>{sent ? "✓" : "3"} 제출</li>
++    </ol>
++  );
++}
++
++// 제출한 차시에서 다음 할 일: 남은 차시로, 다 끝났으면 입학전 공부하기·3년 플랜으로
++function AfterSubmit({ list, lesson, go }) {
++  const left = list.filter((l) => !l.submitted_at);
++  if (!left.length) {
++    return (
++      <NextStep title={`${list.length}차시를 모두 마쳤어요!`}
++        desc="우리학교활용능력 영상 과정을 끝냈어요. 이제 전공 기초 공부와 3년 계획을 이어 가 보세요."
++        actions={[{ to: "/study", label: "입학전 공부하기", primary: true }, { to: "/plan", label: "3년 플랜" }]} />
++    );
++  }
++  const nx = left.find((l) => l.n > lesson.n) || left[0];
++  return (
++    <NextStep title={`${lesson.n}차시 제출 완료`} desc={`남은 차시 ${left.length}개. 다음은 ${nx.n}차시 '${nx.title}'예요.`}
++      actions={[{ label: `${nx.n}차시 보기`, primary: true, onClick: () => go(nx.n) }]} />
++  );
++}
+diff --git a/frontend-readyhae/src/pages/Plan.jsx b/frontend-readyhae/src/pages/Plan.jsx
+index 1c3b192..48658bb 100644
+--- a/frontend-readyhae/src/pages/Plan.jsx
++++ b/frontend-readyhae/src/pages/Plan.jsx
+@@ -4,6 +4,7 @@ import { api, ymd } from "../api";
+ import { entryYearOf, studentStage, useAuth } from "../App";
+ import { Chip, DocButton, Loading, PageHead, Seg, useLoad, useToast } from "../ui";
+ import { can, NeedLicense } from "./Connect";
++import { HELP } from "../guide/content";
+ 
+ export const DOW = ["일", "월", "화", "수", "목", "금", "토"];
+ export const YEAR_HINT = {
+@@ -156,12 +157,13 @@ export default function Plan() {
+ 
+   return (
+     <>
+-      <PageHead title="3년 플랜" lead="3년 목표에서 학년 목표, 월 목표, 하루 일정까지 차례로 세워 보세요.">
++      <PageHead title="3년 플랜" lead="3년 목표에서 학년 목표, 월 목표, 하루 일정까지 차례로 세워 보세요." help={HELP.plan}>
+         {can(user, "docx") ? <DocButton path="/lessons/my-docx" label="내 기록 Word로 내려받기" /> : null}
+       </PageHead>
+       {!can(user, "plan") ? <NeedLicense what="3년 플랜" /> : <Loading state={st}>{() => (
+         <>
+-          <section className="panel">
++          <PlanSteps P={P} />
++          <section className="panel" id="plan-goal3">
+             <form className="form" onSubmit={(e) => { e.preventDefault(); save({ goal3 }, "3년 목표를 저장했어요."); }}>
+               <label className="field" htmlFor="goal3">
+                 <span className="row" style={{ justifyContent: "space-between" }}><b style={{ fontSize: 17 }}>3년 목표</b><span className="small muted">졸업할 때 이루고 싶은 모습</span></span>
+@@ -172,7 +174,7 @@ export default function Plan() {
+             </form>
+           </section>
+ 
+-          <section className="panel">
++          <section className="panel" id="plan-years">
+             <div className="panel-head"><h2>학년별 목표</h2></div>
+             <form className="form" onSubmit={(e) => { e.preventDefault(); save({ half }, "학년별 목표를 저장했어요."); }}>
+               <div className="years">
+@@ -194,7 +196,7 @@ export default function Plan() {
+             </form>
+           </section>
+ 
+-          <section className="panel">
++          <section className="panel" id="plan-months">
+             <div className="panel-head"><h2>월별 목표와 일정</h2>
+               <Seg label="학년" value={year} onChange={setYear} items={[[1, "1학년"], [2, "2학년"], [3, "3학년"]]} />
+             </div>
+@@ -222,7 +224,8 @@ export default function Plan() {
+               ))}
+               <div className="row" style={{ marginTop: 6 }}><button className="btn primary sm" type="submit" disabled={closed}>주간 목표 저장</button></div>
+             </form>
+-            <div className="cal-layout">
++            <p className="small muted cal-tip">달력에서 날짜를 누르면 그날 일정이 아래에 보여요.</p>
++            <div className="cal-layout" id="plan-cal">
+               <Calendar month={month} events={events} sel={date} onPick={setDate} />
+               <div className="day-panel">
+                 <div className="row" style={{ justifyContent: "space-between" }}><h3>{dayLabel(date)}</h3><Chip>일정 {dayEv.length}개</Chip></div>
+@@ -260,3 +263,25 @@ export default function Plan() {
+     </>
+   );
+ }
++
++// 위에서 아래로 쓰는 순서와, 저장된 단계(첫 이용자 UX 2026-12). 누르면 그 칸으로 내려간다.
++function PlanSteps({ P }) {
++  if (!P) return null;
++  const filled = (o) => Object.values(o || {}).some((v) => String(v || "").trim());
++  const steps = [
++    ["plan-goal3", "3년 목표", !!(P.goal3 || "").trim()],
++    ["plan-years", "학년 목표", filled(P.half)],
++    ["plan-months", "월 목표", filled(P.months)],
++    ["plan-months", "주간 목표", filled(P.weeks)],
++    ["plan-cal", "달력 일정", (P.events || []).length > 0],
++  ];
++  return (
++    <ol className="plan-steps" aria-label="3년 플랜 쓰는 순서">
++      {steps.map(([id, label, ok], i) => (
++        <li key={label}>
++          <a href={`#${id}`} className={ok ? "ok" : ""}>{i + 1}. {label}{ok ? <span aria-label="저장됨"> ✓</span> : null}</a>
++        </li>
++      ))}
++    </ol>
++  );
++}
+diff --git a/frontend-readyhae/src/pages/Qna.jsx b/frontend-readyhae/src/pages/Qna.jsx
+index 89d5211..b47ad39 100644
+--- a/frontend-readyhae/src/pages/Qna.jsx
++++ b/frontend-readyhae/src/pages/Qna.jsx
+@@ -4,6 +4,7 @@ import { api, fmtDate } from "../api";
+ import { useAuth } from "../App";
+ import { can, NeedLicense } from "./Connect";
+ import { Chip, Empty, Icon, Loading, PageHead, Tabs, Text, useLoad, useToast } from "../ui";
++import { HELP } from "../guide/content";
+ 
+ export function QaCard({ q, admin, onAnswer, onDelete }) {
+   const [ans, setAns] = useState(q.answer || "");
+@@ -55,7 +56,7 @@ export default function Qna() {
+ 
+   return (
+     <>
+-      <PageHead title="학교에 질문하기" lead="궁금한 점을 학교나 학과 선생님께 물어보세요." />
++      <PageHead title="학교에 질문하기" lead="궁금한 점을 학교나 학과 선생님께 물어보세요." help={HELP.qna} />
+       {!user.connected || !can(user, "qna") ? <NeedLicense what="학교에 질문하기" /> : <section className="panel">
+         <Tabs value={kind} onChange={setKind} items={[["school", "학교에 질문"], ["major", `${user.major?.name || "학과"}에 질문`]]} />
+         <form className="form" onSubmit={ask}>
+diff --git a/frontend-readyhae/src/pages/Student.jsx b/frontend-readyhae/src/pages/Student.jsx
+index fd8c39c..48db1b9 100644
+--- a/frontend-readyhae/src/pages/Student.jsx
++++ b/frontend-readyhae/src/pages/Student.jsx
+@@ -5,6 +5,8 @@ import { api, fmtDate, LINKS } from "../api";
+ import { studentStage, useAuth } from "../App";
+ import { can, NeedLicense, NeedSchool } from "./Connect";
+ import { Attachments, Bar, Chip, Empty, Icon, Loading, PageHead, Stat, Tabs, Text, useLoad } from "../ui";
++import { GuideHost, PageHelp, StartChecklist } from "../guide/Guide";
++import { HELP, nextLessonN, STUDENT_WELCOME, SVC, WATCH_DONE } from "../guide/content";
+ 
+ export function lessonStatus(rate, submitted) {
+   if (submitted) return <Chip tone="good">작성 완료</Chip>;
+@@ -20,6 +22,7 @@ export function Home() {
+   return (
+     <Loading state={st}>{(d) => (
+       <>
++        <GuideHost svc={SVC} uid={user.id} steps={STUDENT_WELCOME} enabled={isNewStudent(d)} />
+         <section className="welcome">
+           <div>
+             <h1>{!user.connected ? `${user.name}님, 준비해에 오신 걸 환영해요`
+@@ -29,6 +32,7 @@ export function Home() {
+             <p>&lsquo;준비해&rsquo;를 통해 입학을 준비하고 3년간의 학교생활도 계획해요!</p>
+           </div>
+         </section>
++        <StartChecklist svc={SVC} uid={user.id} title="처음 시작하기" items={startItems(user, d)} />
+         {!user.connected ? <NeedSchool /> : null}
+         {user.connected && stage.grade === 0 ? <PreEntryJournal /> : null}
+         <section className="grid4">
+@@ -38,7 +42,8 @@ export function Home() {
+           <Stat k="공지" v={d.notices.length} unit="건" />
+         </section>
+         <section className="panel">
+-          <div className="panel-head"><h2>우리학교활용능력 진행 상황</h2><Link className="btn sm" to="/lessons">이어서 보기</Link></div>
++          <div className="panel-head"><h2>우리학교활용능력1급 진행 상황<PageHelp help={HELP.home} /></h2>
++            <Link className="btn sm" to="/lessons">{d.lessons.length && d.lessons.every((l) => l.submitted) ? "다시 보기" : `${nextLessonN(d.lessons)}차시 이어서 보기`}</Link></div>
+           <div className="steps">
+             {d.lessons.map((l) => (
+               <Link className="step" to={`/lessons?n=${l.n}`} key={l.n}>
+@@ -127,7 +132,7 @@ export function Notices() {
+   const st = useLoad(() => api.get("/notices"), []);
+   return (
+     <>
+-      <PageHead title="공지사항" lead="학교에서 합격생에게 알리는 소식이에요." />
++      <PageHead title="공지사항" lead="학교에서 합격생에게 알리는 소식이에요." help={HELP.notice} />
+       {!user.connected || !can(user, "notice") ? <NeedLicense what="학교 공지" /> : <Loading state={st}>{(d) => <PostList posts={d} openFirst />}</Loading>}
+     </>
+   );
+@@ -152,7 +157,7 @@ export function Board() {
+   const st = useLoad(() => api.get("/board", { major_id: major }), [major]);
+   return (
+     <>
+-      <PageHead title="게시판" lead="학교와 학과 선생님이 입학 전에 알려 주고 싶은 정보를 모아 둔 곳이에요." />
++      <PageHead title="게시판" lead="학교와 학과 선생님이 입학 전에 알려 주고 싶은 정보를 모아 둔 곳이에요." help={HELP.board} />
+       {!user.connected || !can(user, "notice") ? <><BoardTabs value={tab} /><NeedLicense what="학교정보·학과별 게시판" /></> : <Loading state={st}>{(d) => (
+         <>
+           <BoardTabs value={tab} infoCount={d.info.length} />
+@@ -190,11 +195,11 @@ export function Videos() {
+   const st = useLoad(() => api.get("/videos", { major_id: major }), [major]);
+   return (
+     <>
+-      <PageHead title="학교/학과영상" lead="학교와 학과 선생님이 입학 전에 보면 좋다고 고른 영상이에요." />
++      <PageHead title="학교/학과영상" lead="학교와 학과 선생님이 입학 전에 보면 좋다고 고른 영상이에요." help={HELP.videos} />
+       {!user.connected || !can(user, "videos") ? <NeedLicense what="학교/학과영상" /> : <Loading state={st}>{(d) => (
+         <>
+           <section className="panel">
+-            <div className="panel-head"><h2>학교 추천 영상</h2><Chip>{d.school.length} / 10</Chip></div>
++            <div className="panel-head"><h2>학교 추천 영상</h2><Chip>{d.school.length}개</Chip></div>
+             <LinkList items={d.school} />
+           </section>
+           <section className="panel">
+@@ -204,7 +209,7 @@ export function Videos() {
+                 <select id="videoMajor" style={{ width: "auto" }} value={d.major_id || ""} onChange={(e) => setMajor(Number(e.target.value))}>
+                   {d.majors.map((m) => <option key={m.id} value={m.id}>{m.name}{m.id === user.major?.id ? " (내 학과)" : ""}</option>)}
+                 </select>
+-                <Chip>{d.major.length} / 10</Chip>
++                <Chip>{d.major.length}개</Chip>
+               </div>
+             </div>
+             <LinkList items={d.major} />
+@@ -214,3 +219,25 @@ export function Videos() {
+     </>
+   );
+ }
++
++// 처음 쓰는 학생으로 보이는지(아무 기록이 없을 때만 첫 안내를 자동으로 띄운다. 반복 이용자는 [이용 안내]에서 다시 본다)
++function isNewStudent(d) {
++  return !d.watched && !d.written && !d.questions && !d.plan_goal && d.lessons.every((l) => !l.rate);
++}
++
++// '처음 시작하기' 목록. 모두 서버가 준 홈 데이터로 판정한다.
++function startItems(user, d) {
++  const first = d.lessons[0];
++  return [
++    { key: "school", label: "학교 코드 등록하기", hint: "학교에서 받은 코드를 넣으면 학교 공지·게시판·질문하기가 열려요. 코드가 없으면 건너뛰고 다음 단계를 먼저 해도 돼요.",
++      done: !!user.connected, to: "/connect", cta: "등록하기" },
++    { key: "watch1", label: `1차시 영상 ${WATCH_DONE}% 이상 보기`, hint: "건너뛴 부분은 시청률에 들어가지 않아요.",
++      done: !!first && first.rate >= WATCH_DONE, to: "/lessons?n=1", cta: "보러 가기" },
++    { key: "write1", label: "1차시 요약·느낀 점 제출하기", hint: "제출하면 학교 선생님이 읽어요.",
++      done: !!first && !!first.submitted, to: "/lessons?n=1", cta: "쓰러 가기" },
++    { key: "all", label: `${d.lessons_total}차시 모두 제출하기`, hint: `지금 ${d.written} / ${d.lessons_total}차시 제출했어요.`,
++      done: d.lessons_total > 0 && d.written >= d.lessons_total, to: "/lessons", cta: "이어서 하기" },
++    { key: "plan", label: "3년 목표 적기", hint: "졸업할 때 이루고 싶은 모습을 한 줄로 적어요.",
++      done: !!d.plan_goal, to: "/plan", cta: "적으러 가기" },
++  ];
++}
+diff --git a/frontend-readyhae/src/pages/Study.jsx b/frontend-readyhae/src/pages/Study.jsx
+index 352234b..5621cd1 100644
+--- a/frontend-readyhae/src/pages/Study.jsx
++++ b/frontend-readyhae/src/pages/Study.jsx
+@@ -4,6 +4,7 @@ import { api, LINKS } from "../api";
+ import { useAuth } from "../App";
+ import { hasMath, MATH_TOTAL, mathSet, sameAnswer } from "../math";
+ import { Bar, Chip, Empty, Icon, Loading, PageHead, Seg, Tabs, useLoad, useToast } from "../ui";
++import { HELP } from "../guide/content";
+ import { NeedLicense } from "./Connect";
+ 
+ const PER = 100;
+@@ -246,7 +247,7 @@ export default function Study() {
+   const st = useLoad(() => api.get("/study", { major_id: major, content_key: ckeyPick }), [major, ckeyPick]);
+   return (
+     <>
+-      <PageHead title="입학전 공부하기" lead="합격한 학과를 눌러 입학 전에 알아 두면 좋은 영어단어, 기초수학, 전공용어를 공부하고 관련 자격증과 직업을 확인하세요." />
++      <PageHead title="입학전 공부하기" lead="합격한 학과를 눌러 입학 전에 알아 두면 좋은 영어단어, 기초수학, 전공용어를 공부하고 관련 자격증과 직업을 확인하세요." help={HELP.study} />
+       <Loading state={st}>{(d) => {
+         const c = d.content;
+         const name = d.majors.find((m) => m.id === d.major_id)?.name || (c ? `${c.name} 계열` : "");
+diff --git a/frontend-readyhae/src/ui.jsx b/frontend-readyhae/src/ui.jsx
+index aa0e66e..90edf0e 100644
+--- a/frontend-readyhae/src/ui.jsx
++++ b/frontend-readyhae/src/ui.jsx
+@@ -1,6 +1,7 @@
+ // 여러 화면이 함께 쓰는 작은 조각들
+ import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+ import { download, fmtSize } from "./api";
++import { PageHelp } from "./guide/Guide";
+ 
+ // ── 알림(토스트) ──
+ const ToastCtx = createContext(() => {});
+@@ -44,11 +45,11 @@ export function Loading({ state, children }) {
+ }
+ 
+ // ── 머리말·조각 ──
+-export function PageHead({ title, lead, children }) {
++export function PageHead({ title, lead, help, children }) {
+   return (
+     <div className="page-head">
+       <div>
+-        <h1>{title}</h1>
++        <h1>{title}{help ? <PageHelp help={help} /> : null}</h1>
+         {lead ? <p className="lead">{lead}</p> : null}
+       </div>
+       {children ? <div className="row">{children}</div> : null}

@@ -1,0 +1,37 @@
+# 준비해(readyhae.ggm.kr)는 로그인해서 쓰는 서비스라 공개 화면이 몇 개뿐이다.
+# 첫 화면(소개·로그인), 가입, 약관·개인정보 안내만 열어 두고, 학생·선생님 화면과 API 는 막는다.
+User-agent: *
+Allow: /$
+Allow: /login
+Allow: /join
+Allow: /apply
+Allow: /terms
+Allow: /privacy
+Disallow: /home
+Disallow: /notice
+Disallow: /board
+Disallow: /lessons
+Disallow: /videos
+Disallow: /study
+Disallow: /plan
+Disallow: /qna
+Disallow: /connect
+Disallow: /account
+Disallow: /forgot
+Disallow: /set-password
+Disallow: /admin
+Disallow: /super
+Disallow: /api/
+
+# 네이버 검색로봇(Yeti)도 같은 규칙을 명시한다
+User-agent: Yeti
+Allow: /$
+Allow: /login
+Allow: /join
+Allow: /apply
+Allow: /terms
+Allow: /privacy
+Disallow: /set-password
+Disallow: /api/
+
+Sitemap: https://readyhae.ggm.kr/sitemap.xml

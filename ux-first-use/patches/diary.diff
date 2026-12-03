@@ -1,0 +1,1643 @@
+diff --git a/diary-backend/app/help_kb.py b/diary-backend/app/help_kb.py
+index b2b118c..6dc5b04 100644
+--- a/diary-backend/app/help_kb.py
++++ b/diary-backend/app/help_kb.py
+@@ -47,9 +47,12 @@ ENTRIES: List[dict] = [
+     {
+         "id": "overview",
+         "title": "기록해는 무엇을 하는 곳인가요?",
+-        "answer": "기록해는 수업일지와 학교생활일지를 남기고, 모아 둔 기록을 자기소개서 쓸 때 꺼내 쓰는 서비스예요. "
+-                  "일지를 쓰면서 그 기록이 자기소개서의 어느 항목에 쓰이면 좋을지 미리 골라 둘 수 있어요. "
+-                  "일지 쓰기와 선생님께 제출하기는 무료이고, 자기소개서 기능은 이용권이 있어야 써요.",
++        # 2026-12 첫 이용자 UX: 일지 3종으로, 요금 안내를 지금 정책(일지도 이용권 필요, 2026-11-22)으로 고침
++        "answer": "기록해는 수업일지·학교생활일지·외부활동/학습일지를 남기고, 모아 둔 기록을 자기소개서 쓸 때 꺼내 쓰는 서비스예요. "
++                  "일지를 쓰면서 그 기록이 자기소개서의 어느 항목에 쓰이면 좋을지('자기소개서 항목 카테고리') 미리 골라 둘 수 있어요. "
++                  "일지·하루 일기·자기소개서는 이용권이 있어야 써요. 처음 로그인하면 무료 체험이 저절로 시작되고, "
++                  "학교에서 받은 코드를 내 정보에 넣으면 학교 이용권으로 쓸 수 있어요. "
++                  "이용권이 없어도 쓴 기록은 지워지지 않고, 내 기록 내려받기에서 받을 수 있어요.",
+         "keywords": ["기록해", "무엇", "뭐하는", "소개", "기능", "처음", "사용법", "이용 방법", "어떻게 써"],
+         "pages": ["/"],
+         "links": _links("/", "/journals"),
+@@ -183,12 +186,13 @@ ENTRIES: List[dict] = [
+     {
+         "id": "seat_code",
+         "title": "자기소개서 이용권(학교 코드)은 어떻게 쓰나요?",
+-        "answer": "이용권이 없으면 자기소개서 화면에 코드를 넣는 칸이 나와요. 학교에서 받은 코드를 넣으면 돼요. "
+-                  "코드를 넣으면 학년·반·학과가 저절로 정해져요. 학교 코드가 없으면 그 화면에서 개인 이용권을 살 수도 있어요. "
++        # 2026-12: 코드 칸은 내 정보에 늘 있다(자기소개서 화면 칸은 이용권이 없을 때만 보임)
++        "answer": "학교에서 받은 코드는 내 정보 → '자기소개서 이용권' 상자의 [학교에서 받은 코드 입력]을 눌러 넣어요. "
++                  "코드를 넣으면 학년·반·학과가 저절로 정해져요. 학교 코드가 없으면 개인 이용권을 신청할 수도 있어요. "
+                   "일지 쓰기·선생님께 제출도 이용권이 있어야 해요(무료 체험 중에는 쓸 수 있어요). 이용권이 없어도 쓴 기록은 지워지지 않고, 내 정보 → 내 기록 내려받기에서 받을 수 있어요.",
+         "keywords": ["이용권", "코드", "학교 코드", "등록 코드", "결제", "구매", "유료", "무료", "돈"],
+         "pages": ["/cover-letters", "/account"],
+-        "links": _links("/cover-letters", "/refund"),
++        "links": _links("/account", "/refund"),
+     },
+     {
+         "id": "ai_consent",
+@@ -220,7 +224,9 @@ ENTRIES: List[dict] = [
+     {
+         "id": "daily_diary",
+         "title": "하루 일기는 무엇인가요?",
+-        "answer": "메뉴의 하루 일기에서 일지를 쓴 날을 고르고 [이 날 일기 만들기]를 누르면, 그날 쓴 일지들을 AI 가 한 편의 일기로 엮어 줘요. "
++        # 2026-12: 직접 쓰는 일기가 아니라 그날 일지(세 종류 모두)로 만든다는 것을 먼저
++        "answer": "하루 일기는 직접 쓰는 일기가 아니에요. 메뉴의 하루 일기에서 일지를 쓴 날을 고르고 [이 날 일기 만들기]를 누르면, "
++                  "그날 쓴 일지들(수업·학교생활·외부활동/학습)을 AI 가 한 편의 일기로 엮어 줘요. "
+                   "일지에 적힌 내용만 쓰고, 나만 볼 수 있어요. '지난 일기'에서 만든 일기를 다시 보고, '타임라인'에서 일기 속 핵심 사건을 "
+                   "날짜 순으로 볼 수 있어요. 일기를 지워도 일지는 그대로 남아요. 일지를 고치면 '다시 만들기'를 누를 수 있어요.",
+         "keywords": ["하루 일기", "일기", "타임라인", "지난 일기", "돌아보기", "하루"],
+@@ -242,10 +248,10 @@ ENTRIES: List[dict] = [
+         "title": "영상은 어디서 보나요? 유료 영상은 어떻게 보나요?",
+         "answer": "메뉴의 영상에서 볼 수 있어요. 무료 영상은 로그인하지 않아도 누구나 볼 수 있어요. 이용권 전용 영상은 기록해 이용권이 있는 "
+                   "사람만 볼 수 있어요(학교에서 받은 코드로 이용권이 생긴 학생, 개인 이용권을 산 학생 등). 첫 달 무료 체험만 쓰는 중이면 "
+-                  "이용권 전용 영상은 보이지 않아요. 학교 코드는 자기소개서 화면에서 넣어요.",
++                  "이용권 전용 영상은 보이지 않아요. 학교 코드는 내 정보에서 넣어요.",
+         "keywords": ["영상", "동영상", "강의", "유료 영상", "무료 영상", "비디오"],
+         "pages": ["/videos"],
+-        "links": _links("/videos", "/cover-letters"),
++        "links": _links("/videos", "/account"),
+     },
+     {
+         "id": "helper",
+diff --git a/frontend-journal/src/App.jsx b/frontend-journal/src/App.jsx
+index c17017c..5b172cf 100644
+--- a/frontend-journal/src/App.jsx
++++ b/frontend-journal/src/App.jsx
+@@ -47,6 +47,8 @@ const CommunityPost = lazy(() => import("./pages/Community").then((m) => ({ defa
+ const CommunityBoard = lazy(() => import("./pages/Community").then((m) => ({ default: m.CommunityBoard })));
+ const Videos = lazy(() => import("./pages/Videos"));
+ const VideoView = lazy(() => import("./pages/Videos").then((m) => ({ default: m.VideoView })));
++// 이용 안내(/guide) — 역할별 흐름·메뉴 설명·자주 막히는 곳·처음 안내 다시 보기(첫 이용자 UX 2026-12)
++const GuidePage = lazy(() => import("./guide/GuidePage"));
+ 
+ // 첫 화면: 로그인 전에는 서비스 소개(랜딩), 학생은 내 홈, 그 밖의 역할은 그 역할의 첫 화면.
+ function HomeGate() {
+@@ -145,6 +147,12 @@ export default function App() {
+           <Link to="/" className="brand">
+             기록해 <em>ㄱㄹ</em>
+           </Link>
++          {/* 이용 안내 — 메뉴 줄이 아니라 로고 옆 작은 링크(첫 이용자 UX 2026-12). 메뉴 줄 수·순서를 바꾸지 않는다. 관리자는 뺀다. */}
++          {user && user.role !== "admin" && (
++            <NavLink to="/guide" className={({ isActive }) => `nav-util${isActive ? " on" : ""}`} title="이용 안내">
++              <span className="nav-util-q" aria-hidden="true">?</span><span className="nav-util-text">이용 안내</span>
++            </NavLink>
++          )}
+           <nav className="nav">
+             {isStudent && (
+               <>
+@@ -296,6 +304,7 @@ export default function App() {
+             <Route path="/admin" element={<Guard role="admin"><Admin /></Guard>} />
+             <Route path="/" element={<HomeGate />} />
+             <Route path="/notices" element={<Notices />} />
++            <Route path="/guide" element={<Guard role={["student", "teacher", "school"]}><GuidePage /></Guard>} />
+             {/* 로그인 없이도 열린다(무료 영상). 유료 영상은 서버가 이용권을 확인한다. */}
+             <Route path="/videos" element={<Videos />} />
+             <Route path="/videos/:id" element={<VideoView />} />
+diff --git a/frontend-journal/src/components/HelpAssistant.jsx b/frontend-journal/src/components/HelpAssistant.jsx
+index ae0ea6a..56f5abb 100644
+--- a/frontend-journal/src/components/HelpAssistant.jsx
++++ b/frontend-journal/src/components/HelpAssistant.jsx
+@@ -166,7 +166,8 @@ export default function HelpAssistant() {
+           <div className="ha-body" ref={listRef} aria-live="polite">
+             {msgs.length === 0 && (
+               <div className="ha-intro">
+-                <p>기록해 이용 방법, 수업일지·학교생활일지·자기소개서 쓰는 방법을 물어보세요.</p>
++                {/* 일지 3종을 모두 적는다(첫 이용자 UX 2026-12) */}
++                <p>기록해 이용 방법, 수업일지·학교생활일지·외부활동/학습일지·자기소개서 쓰는 방법을 물어보세요.</p>
+                 {context?.label && <p className="meta">지금 보고 있는 칸: <b>{context.label}</b></p>}
+               </div>
+             )}
+diff --git a/frontend-journal/src/components/SavedDialog.jsx b/frontend-journal/src/components/SavedDialog.jsx
+index 0280c5c..f28af17 100644
+--- a/frontend-journal/src/components/SavedDialog.jsx
++++ b/frontend-journal/src/components/SavedDialog.jsx
+@@ -1,12 +1,24 @@
+-import { useEffect, useRef } from "react";
++import { useEffect, useRef, useState } from "react";
+ import { Link } from "react-router-dom";
++import { api } from "../api";
++import { useAuth } from "../auth";
+ 
+ /** 저장 완료 창. 일지·자기소개서를 저장하면 바로 홈으로 오고, 홈에서 이 창을 띄운다.
+  *  [확인]은 닫기. [방금 쓴 … 보기]는 그 글로 돌아가 선생님께 제출하거나 더 고칠 때.
+- *  kind: "journal"(기본) | "cover" */
+-export default function SavedDialog({ kind = "journal", count = 0, id, onClose }) {
++ *  kind: "journal"(기본) | "cover"
++ *  일지를 저장했으면 다음 할 일([선생님께 제출]·[하나 더 쓰기]·[자기소개서 재료 보기])을 함께 둔다(첫 이용자 UX 2026-12).
++ *  sent: 이미 선생님께 제출한 일지면 true. */
++export default function SavedDialog({ kind = "journal", count = 0, id, sent = false, onClose, onSubmitted }) {
+   const cover = kind === "cover";
+   const btn = useRef(null);
++  const { user } = useAuth();
++  // 선생님께 제출: 서버가 재학생 인증(verified)을 확인한다. 화면도 같은 값으로 단추를 띄울지 정한다.
++  const canSubmit = !cover && !!id && !sent && !!user?.verified;
++  const [submit, setSubmit] = useState(null);   // null | "busy" | "ok" | 오류 문구
++  const doSubmit = async () => {
++    setSubmit("busy");
++    try { await api.submitJournal(id); setSubmit("ok"); onSubmitted?.(); } catch (e) { setSubmit(e.message || "제출하지 못했습니다."); }
++  };
+   useEffect(() => {
+     btn.current?.focus();
+     const onKey = (e) => { if (e.key === "Escape") onClose(); };
+@@ -34,6 +46,26 @@ export default function SavedDialog({ kind = "journal", count = 0, id, onClose }
+             </Link>
+           )}
+         </div>
++        {!cover && (
++          <div className="saved-next">
++            <p><b>다음에 할 일</b></p>
++            {submit === "ok" ? <p>선생님께 제출했습니다. 제출한 뒤에도 고칠 수 있어요.</p>
++              : submit && submit !== "busy" ? <p role="alert">{submit}</p>
++                : !sent && user?.school_id && !user?.verified
++                  ? <p>선생님께 내려면 재학생 인증이 먼저예요. 인증을 받은 뒤 방금 쓴 일지를 열어 [선생님께 제출]을 누르세요.</p>
++                  : null}
++            <div className="row" style={{ gap: 8 }}>
++              {canSubmit && submit !== "ok" && (
++                <button type="button" className="btn btn-sm" disabled={submit === "busy"} onClick={doSubmit}>
++                  {submit === "busy" ? "제출하는 중…" : "선생님께 제출"}
++                </button>
++              )}
++              <Link className="btn btn-sm btn-ghost" to="/journals?new=1">하나 더 쓰기</Link>
++              {/* 홈 아래 '자기소개서 재료' 구역으로 내려간다(이 창은 홈에서 뜬다) */}
++              <a className="btn btn-sm btn-ghost" href="#home-materials" onClick={onClose}>자기소개서 재료 보기</a>
++            </div>
++          </div>
++        )}
+       </div>
+     </div>
+   );
+diff --git a/frontend-journal/src/components/Tour.jsx b/frontend-journal/src/components/Tour.jsx
+index e2a7267..6bd7436 100644
+--- a/frontend-journal/src/components/Tour.jsx
++++ b/frontend-journal/src/components/Tour.jsx
+@@ -51,8 +51,9 @@ const STEPS = [
+   {
+     selector: "[data-tour='ai']",
+     title: "AI로 정리할 수도 있습니다",
+-    body: "일지를 자소서에 쓸 수 있는 문장으로 다듬고, 초안을 만들어 줍니다. " +
+-          "쓰려면 먼저 동의가 필요합니다.",
++    // 첫 이용자 UX 2026-12: 버튼 옆 한 줄(guide/content.js AI_DRAFT_NOTE)과 같은 뜻으로 맞춤
++    body: "내 일지에 있는 내용으로 초안을 만들어 줍니다. 없는 경험은 쓰지 않아 기록이 적으면 " +
++          "초안도 짧습니다. 꼭 읽고 고친 뒤 저장하세요. 쓰려면 먼저 AI 사용 동의가 필요합니다.",
+     place: "left",
+     optional: true,
+   },
+diff --git a/frontend-journal/src/guide/Guide.jsx b/frontend-journal/src/guide/Guide.jsx
+new file mode 100644
+index 0000000..b9f89ce
+--- /dev/null
++++ b/frontend-journal/src/guide/Guide.jsx
+@@ -0,0 +1,264 @@
++// 처음 쓰는 사람을 위한 안내 조각(2026-12 첫 이용자 UX).
++// 세 사이트(우리동네 직업계고·기록해·준비해)에 같은 구조로 들어간다. 색·글꼴은 각 사이트 guide.css 가 맞춘다.
++// 안내를 봤는지·숨겼는지는 이 브라우저에만 저장한다(localStorage, 사용자별·버전별). 서버·DB 는 쓰지 않는다.
++import { useCallback, useEffect, useRef, useState } from "react";
++import { Link } from "react-router-dom";
++
++const VER = 1;
++const keyOf = (svc, uid, name) => `${svc}_guide_v${VER}_${uid ?? "guest"}_${name}`;
++
++export function readFlag(svc, uid, name) {
++  try { return localStorage.getItem(keyOf(svc, uid, name)); } catch { return null; }
++}
++export function writeFlag(svc, uid, name, value) {
++  try {
++    if (value == null) localStorage.removeItem(keyOf(svc, uid, name));
++    else localStorage.setItem(keyOf(svc, uid, name), String(value));
++  } catch { /* 저장이 막힌 브라우저면 다음에 다시 보일 뿐이다 */ }
++}
++
++export function useGuideFlag(svc, uid, name) {
++  const [value, setValue] = useState(() => readFlag(svc, uid, name));
++  useEffect(() => {
++    setValue(readFlag(svc, uid, name));
++    const sync = () => setValue(readFlag(svc, uid, name));
++    window.addEventListener("guide:changed", sync);
++    return () => window.removeEventListener("guide:changed", sync);
++  }, [svc, uid, name]);
++  const set = useCallback((v) => {
++    writeFlag(svc, uid, name, v);
++    setValue(v == null ? null : String(v));
++    window.dispatchEvent(new Event("guide:changed"));
++  }, [svc, uid, name]);
++  return [value, set];
++}
++
++/** 이용 안내 화면의 '처음 안내 다시 보기': 저장한 표시를 지우고 첫 안내를 다시 연다. */
++export function replayGuide(svc, uid) {
++  ["welcome", "checklist_hidden"].forEach((n) => writeFlag(svc, uid, n, null));
++  // 첫 안내가 있는 화면(홈)으로 옮겨 가도 한 번은 꼭 뜨게 표시해 둔다
++  writeFlag(svc, uid, "replay", "1");
++  window.dispatchEvent(new Event("guide:changed"));
++}
++
++// ── 흐름 한 줄(가 → 나 → 다) ──
++export function Flow({ items, label = "이용 순서" }) {
++  return (
++    <ol className="g-flow" aria-label={label}>
++      {items.map((it, i) => (
++        <li key={it.label}>
++          {it.to ? <Link to={it.to}><b>{it.label}</b>{it.note ? <small>{it.note}</small> : null}</Link>
++            // 같은 화면 안 구역으로 가는 칸(#아이디) — 기록해 홈 '자기소개서 재료'(첫 이용자 UX 2026-12)
++            : it.href ? <a href={it.href}><b>{it.label}</b>{it.note ? <small>{it.note}</small> : null}</a>
++              : <span><b>{it.label}</b>{it.note ? <small>{it.note}</small> : null}</span>}
++          {i < items.length - 1 ? <span className="g-arrow" aria-hidden="true">→</span> : null}
++        </li>
++      ))}
++    </ol>
++  );
++}
++
++// ── 첫 로그인 안내(카드 몇 장) ──
++export function WelcomeGuide({ steps, onClose }) {
++  const [i, setI] = useState(0);
++  const head = useRef(null);
++  const s = steps[i];
++  const last = i === steps.length - 1;
++  useEffect(() => {
++    const onKey = (e) => {
++      if (e.key === "Escape") onClose("skip");
++      if (e.key === "ArrowRight" && !last) setI((x) => x + 1);
++      if (e.key === "ArrowLeft") setI((x) => Math.max(0, x - 1));
++    };
++    window.addEventListener("keydown", onKey);
++    return () => window.removeEventListener("keydown", onKey);
++  }, [onClose, last]);
++  useEffect(() => { head.current?.focus(); }, [i]);
++  useEffect(() => {
++    const prev = document.body.style.overflow;
++    document.body.style.overflow = "hidden";
++    return () => { document.body.style.overflow = prev; };
++  }, []);
++  return (
++    <div className="g-veil" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose("skip"); }}>
++      <div className="g-sheet" role="dialog" aria-modal="true" aria-labelledby="g-sheet-title">
++        <div className="g-sheet-top">
++          <span className="g-count">{i + 1} / {steps.length}</span>
++          <button type="button" className="g-text-btn" onClick={() => onClose("skip")}>건너뛰기</button>
++        </div>
++        {s.kicker ? <div className="g-kicker">{s.kicker}</div> : null}
++        <h2 id="g-sheet-title" tabIndex={-1} ref={head}>{s.title}</h2>
++        {s.body ? <p className="g-body">{s.body}</p> : null}
++        {s.flow ? <Flow items={s.flow} /> : null}
++        {s.points ? (
++          <ul className="g-points">
++            {s.points.map((p) => <li key={typeof p === "string" ? p : p.b}>{typeof p === "string" ? p : <><b>{p.b}</b> {p.t}</>}</li>)}
++          </ul>
++        ) : null}
++        {s.note ? <p className="g-note">{s.note}</p> : null}
++        <div className="g-dots" aria-hidden="true">
++          {steps.map((x, k) => <span key={x.title} className={k === i ? "on" : ""} />)}
++        </div>
++        <div className="g-sheet-actions">
++          {i > 0 ? <button type="button" className="g-btn" onClick={() => setI(i - 1)}>이전</button> : <span />}
++          <button type="button" className="g-btn g-primary" onClick={() => (last ? onClose("done") : setI(i + 1))}>
++            {last ? (s.cta || "시작하기") : "다음"}
++          </button>
++        </div>
++        <p className="g-foot">이 안내는 언제든 [이용 안내]에서 다시 볼 수 있어요.</p>
++      </div>
++    </div>
++  );
++}
++
++/** 첫 안내를 띄우는 자리(홈에 둔다).
++ *  enabled 가 참이고(처음 쓰는 사람으로 보일 때) 아직 안 봤으면 한 번 뜬다.
++ *  [처음 안내 다시 보기]를 누른 뒤에는 enabled 와 상관없이 한 번 뜬다. */
++export function GuideHost({ svc, uid, steps, enabled }) {
++  const [seen, setSeen] = useGuideFlag(svc, uid, "welcome");
++  const [replay, setReplay] = useGuideFlag(svc, uid, "replay");
++  if (uid == null || !steps?.length) return null;
++  if (!replay && (seen || !enabled)) return null;
++  return <WelcomeGuide steps={steps} onClose={(how) => { setSeen(how); setReplay(null); }} />;
++}
++
++// ── 시작하기 목록(이미 있는 데이터로 자동 체크) ──
++export function StartChecklist({ svc, uid, title = "처음 시작하기", items, doneText = "모두 마쳤어요!" }) {
++  const [hidden, setHidden] = useGuideFlag(svc, uid, "checklist_hidden");
++  const n = items.filter((x) => x.done).length;
++  const all = n === items.length;
++  // 다 마친 사람(반복 이용자)에게는 다시 보이지 않는다
++  if (hidden || all) return null;
++  const nextIdx = items.findIndex((x) => !x.done);
++  return (
++    <section className="g-check" aria-label={title}>
++      <div className="g-check-head">
++        <div>
++          <h2>{title}</h2>
++          <p>{all ? doneText : `${items.length}단계 중 ${n}단계를 마쳤어요. 아래 순서대로 해 보세요.`}</p>
++        </div>
++        <button type="button" className="g-text-btn" onClick={() => setHidden("1")}>숨기기</button>
++      </div>
++      <div className="g-progress" role="progressbar" aria-valuemin={0} aria-valuemax={items.length} aria-valuenow={n}>
++        <span style={{ width: `${Math.round((n / items.length) * 100)}%` }} />
++      </div>
++      <ol className="g-check-list">
++        {items.map((x, k) => (
++          <li key={x.key} className={x.done ? "done" : k === nextIdx ? "now" : ""}>
++            <span className="g-mark" aria-hidden="true">{x.done ? "✓" : k + 1}</span>
++            <div className="g-check-text">
++              <b>{x.label}{x.done ? <span className="g-sr"> (완료)</span> : k === nextIdx ? <em className="g-now">지금 할 일</em> : null}</b>
++              {x.hint ? <small>{x.hint}</small> : null}
++            </div>
++            {!x.done && x.to ? <Link className="g-go" to={x.to}>{x.cta || "하러 가기"}</Link> : null}
++            {!x.done && !x.to && x.onClick ? <button type="button" className="g-go" onClick={x.onClick}>{x.cta || "하러 가기"}</button> : null}
++          </li>
++        ))}
++      </ol>
++      <p className="g-check-foot">숨긴 목록은 [이용 안내]에서 다시 켤 수 있어요.</p>
++    </section>
++  );
++}
++
++// ── 화면 도움말 [?] ──
++export function PageHelp({ help, label = "이 화면 도움말" }) {
++  const [open, setOpen] = useState(false);
++  const box = useRef(null);
++  useEffect(() => {
++    if (!open) return undefined;
++    const out = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false); };
++    const esc = (e) => { if (e.key === "Escape") setOpen(false); };
++    document.addEventListener("mousedown", out);
++    document.addEventListener("keydown", esc);
++    return () => { document.removeEventListener("mousedown", out); document.removeEventListener("keydown", esc); };
++  }, [open]);
++  if (!help) return null;
++  return (
++    <span className="g-help" ref={box}>
++      <button type="button" className="g-help-btn" aria-expanded={open} aria-label={label} title={label}
++        onClick={() => setOpen((o) => !o)}>?</button>
++      {open ? (
++        <div className="g-help-pop" role="note">
++          <b>{help.title || "이 화면에서 하는 일"}</b>
++          <ul>{help.lines.map((l) => <li key={l}>{l}</li>)}</ul>
++          {help.next ? <Link className="g-help-next" to={help.next.to} onClick={() => setOpen(false)}>{help.next.label} →</Link> : null}
++        </div>
++      ) : null}
++    </span>
++  );
++}
++
++// ── 빈 화면 안내(왜 비었는지 + 누를 버튼 하나) ──
++export function EmptyGuide({ title, desc, action, secondary }) {
++  return (
++    <div className="g-empty">
++      <b>{title}</b>
++      {desc ? <p>{desc}</p> : null}
++      {action || secondary ? (
++        <div className="g-empty-actions">
++          {action ? (action.to ? <Link className="g-btn g-primary" to={action.to}>{action.label}</Link>
++            : <button type="button" className="g-btn g-primary" onClick={action.onClick}>{action.label}</button>) : null}
++          {secondary ? (secondary.to ? <Link className="g-btn" to={secondary.to}>{secondary.label}</Link>
++            : <button type="button" className="g-btn" onClick={secondary.onClick}>{secondary.label}</button>) : null}
++        </div>
++      ) : null}
++    </div>
++  );
++}
++
++// ── 완료 뒤 다음 할 일(사라지지 않는 상자) ──
++export function NextStep({ tone = "good", title, desc, actions = [] }) {
++  return (
++    <div className={`g-next g-next-${tone}`} role="status">
++      <div>
++        <b>{title}</b>
++        {desc ? <p>{desc}</p> : null}
++      </div>
++      {actions.length ? (
++        <div className="g-next-actions">
++          {actions.map((a) => (a.to
++            ? <Link key={a.label} className={"g-btn" + (a.primary ? " g-primary" : "")} to={a.to}>{a.label}</Link>
++            : a.href ? <a key={a.label} className={"g-btn" + (a.primary ? " g-primary" : "")} href={a.href} target="_blank" rel="noopener noreferrer">{a.label}<span className="g-sr">(새 창)</span></a>
++              : <button key={a.label} type="button" className={"g-btn" + (a.primary ? " g-primary" : "")} onClick={a.onClick}>{a.label}</button>))}
++        </div>
++      ) : null}
++    </div>
++  );
++}
++
++// ── 이용 안내 화면의 묶음 ──
++export function GuideSection({ title, children, id }) {
++  return (
++    <section className="g-section" id={id}>
++      <h2>{title}</h2>
++      {children}
++    </section>
++  );
++}
++
++export function MenuGuide({ rows }) {
++  return (
++    <dl className="g-menu">
++      {rows.map((r) => (
++        <div key={r.label}>
++          <dt>{r.to ? <Link to={r.to}>{r.label}</Link> : r.label}</dt>
++          <dd>{r.desc}</dd>
++        </div>
++      ))}
++    </dl>
++  );
++}
++
++export function FaqList({ items }) {
++  return (
++    <div className="g-faq">
++      {items.map((q) => (
++        <details key={q.q}>
++          <summary>{q.q}</summary>
++          <p>{q.a}</p>
++          {q.to ? <Link to={q.to.to}>{q.to.label} →</Link> : null}
++        </details>
++      ))}
++    </div>
++  );
++}
+diff --git a/frontend-journal/src/guide/GuidePage.jsx b/frontend-journal/src/guide/GuidePage.jsx
+new file mode 100644
+index 0000000..9da3233
+--- /dev/null
++++ b/frontend-journal/src/guide/GuidePage.jsx
+@@ -0,0 +1,105 @@
++// 이용 안내(/guide): 역할별 흐름·메뉴 설명·자주 막히는 곳·처음 안내 다시 보기(첫 이용자 UX 2026-12).
++// 학생·선생님·학교 계정이 쓴다. 메뉴 이름은 App.jsx 의 실제 메뉴와 같게 적는다.
++import { useNavigate } from "react-router-dom";
++import { useAuth } from "../auth";
++import { FaqList, Flow, GuideSection, MenuGuide, replayGuide, writeFlag } from "./Guide";
++import {
++  KINDS, SCHOOL_FAQ, SCHOOL_MENU_GUIDE, STUDENT_FAQ, STUDENT_MENU_GUIDE, SVC, TEACHER_FAQ, TEACHER_MENU_GUIDE,
++} from "./content";
++
++const HOME = { student: "/", teacher: "/teacher", school: "/school" };
++
++export default function GuidePage() {
++  const { user } = useAuth();
++  const nav = useNavigate();
++  const role = user.role;
++  // 학생: 첫 안내+시작하기 목록을 다시 켠다. 학교: 숨긴 준비 단계 목록만 다시 켠다(첫 안내 카드는 학생용).
++  const replay = () => {
++    if (role === "student") replayGuide(SVC, user.id);
++    else { writeFlag(SVC, user.id, "checklist_hidden", null); window.dispatchEvent(new Event("guide:changed")); }
++    nav(HOME[role] || "/");
++  };
++
++  return (
++    <div className="wrap page g-page">
++      <span className="label">이용 안내</span>
++      <h1 style={{ marginTop: 4 }}>기록해 이용 안내</h1>
++      <p style={{ color: "var(--steel)", lineHeight: 1.8, marginTop: 0 }}>
++        {role === "student" ? "기록해에서 무엇을 어떤 순서로 하면 되는지 모아 두었어요."
++          : role === "teacher" ? "선생님이 기록해에서 하는 일을 모아 두었어요."
++            : "학교 계정이 기록해를 준비하는 순서와 메뉴를 모아 두었어요."}
++      </p>
++
++      {role === "student" && (
++        <>
++          <GuideSection title="이렇게 이용해요">
++            <Flow items={[
++              { label: "일지 쓰기", note: "세 가지 중 하나", to: "/journals" },
++              { label: "카테고리 달기", note: "저장 전에 고르기" },
++              { label: "자기소개서 재료", note: "홈에서 항목별로", to: "/" },
++              { label: "자기소개서", note: "재료 꺼내 쓰기", to: "/cover-letters" },
++              { label: "면접 질문 30개", note: "저장한 자소서로", to: "/cover-letters" },
++              { label: "내 기록 내려받기", note: "PDF·Word", to: "/my-records" },
++            ]} />
++            <p className="meta" style={{ margin: 0, lineHeight: 1.7 }}>
++              일지·하루 일기·자기소개서는 이용권(처음 로그인하면 시작되는 무료 체험 포함)이 있어야 써요. 내려받기는 이용권이 없어도 돼요.
++            </p>
++          </GuideSection>
++          <GuideSection title="일지는 세 가지예요">
++            <MenuGuide rows={KINDS.map((k) => ({ label: k.label, desc: k.desc }))} />
++            <p className="meta" style={{ margin: "8px 0 0", lineHeight: 1.7 }}>
++              꼭 적어야 하는 칸은 제목 하나예요. 하루 일기는 직접 쓰는 일지가 아니라, 그날 쓴 일지를 AI가 엮어 만드는 거예요.
++            </p>
++          </GuideSection>
++          <GuideSection title="메뉴별로 하는 일"><MenuGuide rows={STUDENT_MENU_GUIDE} /></GuideSection>
++          <GuideSection title="자주 막히는 곳"><FaqList items={STUDENT_FAQ} /></GuideSection>
++        </>
++      )}
++
++      {role === "teacher" && (
++        <>
++          <GuideSection title="이렇게 이용해요">
++            <Flow items={[
++              { label: "등록 코드 나눠 주기", note: "이용권", to: "/school/seats" },
++              { label: "재학생 인증", note: "인증해야 제출 가능", to: "/verify" },
++              { label: "제출 일지 읽기", note: "학생 기록", to: "/students" },
++              { label: "한마디 남기기", note: "학생 화면에 보여요", to: "/teacher" },
++            ]} />
++          </GuideSection>
++          <GuideSection title="메뉴별로 하는 일"><MenuGuide rows={TEACHER_MENU_GUIDE} /></GuideSection>
++          <GuideSection title="자주 막히는 곳"><FaqList items={TEACHER_FAQ} /></GuideSection>
++        </>
++      )}
++
++      {role === "school" && (
++        <>
++          <GuideSection title="준비 순서">
++            <Flow items={[
++              { label: "① 이용권", note: "신청·입금", to: "/school/seats" },
++              { label: "② 등록 코드", note: "학생에게 알리기", to: "/school/seats" },
++              { label: "③ 선생님 권한", note: "선생님 권한 메뉴", to: "/school/teachers" },
++              { label: "④ 재학생 인증", note: "담당 선생님이 해요" },
++            ]} />
++          </GuideSection>
++          <GuideSection title="메뉴별로 하는 일"><MenuGuide rows={SCHOOL_MENU_GUIDE} /></GuideSection>
++          <GuideSection title="자주 막히는 곳"><FaqList items={SCHOOL_FAQ} /></GuideSection>
++        </>
++      )}
++
++      {(role === "student" || role === "school") && (
++      <GuideSection title="안내 다시 보기">
++        <p>
++          {role === "student"
++            ? "처음 로그인했을 때 나온 안내와 홈의 '처음 시작하기' 목록을 다시 켭니다."
++            : "숨긴 준비 단계 목록을 다시 켭니다."}
++        </p>
++        <div className="g-actions-row">
++          <button type="button" className="g-btn g-primary" onClick={replay}>
++            {role === "student" ? "처음 안내 다시 보기" : "준비 단계 다시 보기"}
++          </button>
++        </div>
++      </GuideSection>
++      )}
++    </div>
++  );
++}
+diff --git a/frontend-journal/src/guide/content.js b/frontend-journal/src/guide/content.js
+new file mode 100644
+index 0000000..8d6d108
+--- /dev/null
++++ b/frontend-journal/src/guide/content.js
+@@ -0,0 +1,210 @@
++// 기록해 안내 문구(첫 이용자 UX 2026-12). 실제로 있는 화면·기능만 적는다.
++// 근거: 일지 3종·칸(diary-backend ai.py), 자기소개서 13개 항목 중 일지를 연결하는 11개(ai.RESUME_CATEGORY_KEYS —
++// 지원동기·입사 후 목표 2개는 LOOSE_TOPICS 라 빠짐), 일지 쓰기 이용권(main.require_journal_writer),
++// 첫 로그인 무료 체험(main.start_free_trial), 선생님께 제출은 재학생 인증 필요(main.submit_journal).
++// '탐구'·'연구' 기능은 기록해에 없으므로 쓰지 않는다.
++
++export const SVC = "diary";
++
++// 일지 3종 — 화면마다 이 문장으로 맞춘다(소개 화면·새로 쓰기 창·첫 안내·이용 안내)
++export const KINDS = [
++  { kind: "lesson", label: "수업일지", short: "수업에서 막힌 것과 푼 과정",
++    desc: "수업에서 배운 것, 막혔던 부분과 그것을 푼 과정을 남겨요." },
++  { kind: "diary", label: "학교생활일지", short: "학교에서 기억에 남은 일과 깨달음",
++    desc: "학교에서 가장 기억에 남은 수업·활동·사건과 거기서 깨달은 점을 남겨요." },
++  { kind: "activity", label: "외부활동/학습일지", short: "개인 학습이나 학교 밖 활동",
++    desc: "개인이 따로 한 공부나 학교 밖 활동(대회·봉사·캠프·체험 등)을 남겨요." },
++];
++
++// 자기소개서 AI 버튼 바로 아래에 붙이는 한 줄(버튼 이름은 그대로 둔다)
++export const AI_DRAFT_NOTE = "내 일지에 있는 내용으로 초안을 만들어요. 없는 경험은 쓰지 않아 기록이 적으면 초안도 짧아요. 꼭 읽고 고친 뒤 저장하세요.";
++
++// 학생 첫 로그인 안내(일지가 하나도 없을 때 홈에서 한 번)
++export const STUDENT_WELCOME = [
++  {
++    kicker: "기록해 시작하기",
++    title: "일지는 세 가지예요",
++    body: "오늘 있었던 일에 맞는 일지를 골라 쓰면 돼요. 꼭 적어야 하는 칸은 제목 하나뿐이에요.",
++    points: KINDS.map((k) => ({ b: k.label, t: k.desc })),
++    note: "하루 일기는 따로 쓰는 일지가 아니에요. 그날 쓴 일지를 모아 AI가 한 편의 일기로 엮어 줘요.",
++  },
++  {
++    kicker: "2단계",
++    title: "저장 전에 '자기소개서 항목 카테고리'를 골라 두세요",
++    body: "일지 아래쪽에서 이 기록이 나중에 자기소개서의 어느 항목에 쓰이면 좋을지 골라요. 여러 개 골라도 되고, 안 골라도 저장돼요.",
++    points: [
++      "카테고리를 단 일지는 '자기소개서 재료'가 돼요. 홈의 '자기소개서 재료'에서 항목별로 모아 볼 수 있어요.",
++      "예) 모둠 과제에서 역할을 나눈 일 → '팀 활동에서 본인의 역할을 책임감 있게 수행했던 경험'",
++    ],
++  },
++  {
++    kicker: "3단계",
++    title: "자기소개서를 쓸 때 재료를 꺼내 써요",
++    flow: [
++      { label: "일지 쓰기" },
++      { label: "카테고리 달기" },
++      { label: "자기소개서" },
++    ],
++    points: [
++      "자기소개서에서 항목을 고르면 '이 항목에 쓸 만한 내 기록'에 그 카테고리를 단 일지가 먼저 나와요.",
++      "재료는 AI가 아니라 내가 고른 카테고리와 글 속 낱말로 찾아요.",
++      "자기소개서는 13개 항목이에요. 일지를 연결하는 건 그중 11개이고, 지원동기·입사 후 목표는 앞으로의 계획이라 일지를 연결하지 않아요.",
++    ],
++  },
++  {
++    kicker: "4단계",
++    title: "AI는 내 기록으로 '초안'만 만들어요",
++    points: [
++      { b: "쓰는 곳", t: "자기소개서 초안(재료 골라 바로 쓰기·여러 문항 한번에), AI로 요약하기, 지원동기 질문, 면접 질문 30개, 하루 일기, 일지 칸 점검·다듬기." },
++      { b: "안 하는 일", t: "없는 경험이나 성과를 지어내지 않아요. 기록이 적으면 초안도 짧아요." },
++      { b: "내가 할 일", t: "초안은 [본문에 넣기]를 눌러야 들어가요. 꼭 읽고 내 말로 고친 뒤 저장하세요." },
++    ],
++    note: "AI 기능은 이용권과 AI 사용 동의가 있어야 써요. 처음 로그인하면 무료 체험이 시작돼요. 이 안내는 위쪽 [이용 안내]에서 다시 볼 수 있어요.",
++    cta: "시작하기",
++  },
++];
++
++// 화면 도움말 [?]
++export const HELP = {
++  journals: {
++    lines: [
++      "수업일지·학교생활일지·외부활동/학습일지를 모아 봐요. 위 단추로 종류별로 좁혀 볼 수 있어요.",
++      "[새로 쓰기]를 누르면 세 가지 중 하나를 골라 써요. 일지를 쓰려면 이용권(무료 체험 포함)이 필요해요.",
++      "#NCS 해시태그는 글 속 낱말로 자동 추정한 참고용이에요.",
++    ],
++  },
++  journalEdit: {
++    lines: [
++      "꼭 적어야 하는 칸은 제목 하나예요. 나머지는 해당하는 칸만 쓰면 돼요. 자동 저장은 없어요.",
++      "아래 '자기소개서 항목 카테고리'를 고르면 이 일지가 자기소개서 재료가 돼요.",
++      "선생님께 내려면 저장한 뒤 이 일지를 다시 열어 [선생님께 제출]을 눌러요(재학생 인증이 필요해요).",
++    ],
++  },
++  coverLetters: {
++    lines: [
++      "자기소개서는 13개 항목이에요. 다 채울 필요는 없어요.",
++      "항목을 고르면 그 카테고리를 단 내 일지가 '이 항목에 쓸 만한 내 기록'에 먼저 나와요.",
++      "저장한 자기소개서(모두 합쳐 300자 이상)로 면접 질문 30개를 만들 수 있어요.",
++    ],
++  },
++  myRecords: {
++    lines: [
++      "일지·하루 일기·자기소개서·면접 질문을 PDF·Word 파일로 받아요.",
++      "이용권이 없어도(무료 체험이 끝나도) 받을 수 있어요.",
++      "'모두 한꺼번에 받기'는 zip 파일 하나로 받아요.",
++    ],
++  },
++  dailyDiary: {
++    lines: [
++      "하루 일기는 직접 쓰지 않아요. 그날 쓴 일지(수업·학교생활·외부활동/학습)를 AI가 한 편의 일기로 엮어요.",
++      "[이 날 일기 만들기]를 누를 때만 AI를 써요. 이용권과 AI 사용 동의가 필요해요.",
++      "만든 일기는 나만 봐요. 선생님께도 보이지 않아요.",
++    ],
++  },
++  teacherHome: {
++    lines: [
++      "숫자는 모두 학생이 '선생님께 제출'한 일지로 세요. 제출하지 않은 일지는 선생님께 보이지 않아요.",
++      "학생이 제출하려면 재학생 인증이 먼저예요. 위쪽 [재학생 인증] 메뉴에서 해요.",
++      "'한마디 대기 일지'를 눌러 학생에게 한마디를 남겨요.",
++    ],
++    next: { to: "/verify", label: "재학생 인증으로 가기" },
++  },
++  studentRecords: {
++    lines: [
++      "학생을 골라 그 학생이 제출한 일지를 봐요. 제출하지 않은 일지는 보이지 않아요.",
++      "일지에 한마디를 남기면 학생 화면에 '선생님 한마디'로 보여요.",
++    ],
++  },
++  schoolSeats: {
++    lines: [
++      "등록 코드를 만들어 학생에게 알려 주면, 학생이 내 정보 → [학교에서 받은 코드 입력]에 넣고 이용권을 받아요.",
++      "코드에 학년·반·학과를 적어 두면 학생이 코드를 넣을 때 그대로 배정돼요.",
++      "일지와 자기소개서 모두 이용권이 있어야 쓸 수 있어요.",
++    ],
++  },
++};
++
++// 이용 안내(/guide) — 학생 메뉴(App.jsx 학생 메뉴 이름 그대로)
++export const STUDENT_MENU_GUIDE = [
++  { to: "/", label: "홈", desc: "일지 쓰기 단추, 내 기록 수, 항목별로 모인 '자기소개서 재료', 최근 기록을 봐요." },
++  { to: "/journals", label: "내 기록", desc: "쓴 일지를 종류별로 보고, [새로 쓰기]로 세 가지 일지 중 하나를 써요." },
++  { to: "/my-diary", label: "하루 일기", desc: "그날 쓴 일지를 AI가 한 편의 일기로 엮어요. 지난 일기·타임라인도 여기서 봐요." },
++  { to: "/cover-letters", label: "자기소개서", desc: "항목마다 내 일지를 재료로 꺼내 써요. 저장한 자기소개서로 면접 질문 30개도 만들어요." },
++  { to: "/community", label: "소통게시판", desc: "학생끼리 쓰는 게시판이에요. 공개된 동안에만 메뉴에 보여요." },
++  { to: "/account", label: "내 정보", desc: "이용권 상태, 학교에서 받은 코드 입력, 재학생 인증 상태, AI 사용 동의, 내 기록 내려받기." },
++  { to: "/notices", label: "공지사항", desc: "기록해의 새 소식과 바뀐 점." },
++];
++
++export const STUDENT_FAQ = [
++  {
++    q: "이용권이 없어도 쓸 수 있나요? 무료 체험은요?",
++    a: "처음 로그인하면 무료 체험이 저절로 시작돼요. 일지·하루 일기·자기소개서는 이용권(무료 체험 포함)이 있어야 써요. 이용권이 없어도 쓴 기록은 지워지지 않고, 보고 내려받을 수 있어요.",
++    to: { to: "/account", label: "내 정보에서 이용권 보기" },
++  },
++  {
++    q: "학교에서 받은 코드는 어디에 넣나요?",
++    a: "내 정보 → '자기소개서 이용권' 상자의 [학교에서 받은 코드 입력]을 눌러 넣어요. 코드를 넣으면 학년·반·학과가 저절로 정해져요.",
++    to: { to: "/account", label: "내 정보로 가기" },
++  },
++  {
++    q: "[선생님께 제출]이 안 보이거나 안 돼요.",
++    a: "[선생님께 제출]은 저장한 일지를 다시 열면 아래쪽에 보여요. 재학생 인증을 받은 계정만 제출할 수 있으니, 안 되면 담임 선생님께 재학생 인증을 요청하세요. 인증 상태는 내 정보에서 볼 수 있어요.",
++    to: { to: "/account", label: "재학생 인증 상태 보기" },
++  },
++  {
++    q: "AI는 무엇을 해 주고, 무엇을 안 하나요?",
++    a: "AI는 내 일지에 있는 내용으로 초안·요약·질문·하루 일기를 만들어요. 없는 경험이나 성과는 지어내지 않아서 기록이 적으면 초안도 짧아요. 초안은 [본문에 넣기]를 눌러야 들어가니, 꼭 읽고 내 말로 고친 뒤 저장하세요. AI는 이용권과 AI 사용 동의가 있어야 써요.",
++  },
++  {
++    q: "홈의 '/11 문항'과 자기소개서의 13개 항목은 왜 다른가요?",
++    a: "자기소개서는 13개 항목이에요. 그중 지원동기·입사 후 목표는 앞으로의 계획을 쓰는 항목이라 일지를 연결하지 않아요. 그래서 일지에 다는 카테고리와 홈의 숫자는 11개 기준이에요.",
++  },
++  {
++    q: "내 기록은 어떻게 받아 두나요?",
++    a: "내 정보 → [내 기록 내려받기]에서 일지·하루 일기·자기소개서·면접 질문을 PDF·Word로 받아요. 이용권이 없어도 받을 수 있어요.",
++    to: { to: "/my-records", label: "내 기록 내려받기" },
++  },
++];
++
++// 선생님
++export const TEACHER_MENU_GUIDE = [
++  { to: "/teacher", label: "홈", desc: "내 학급 학생이 제출한 일지 수, 미제출 학생, 한마디 대기 일지, 자기소개서 준비도." },
++  { to: "/school/seats", label: "이용권", desc: "학교가 산 이용권의 등록 코드를 만들어 학생에게 나눠 줘요." },
++  { to: "/students", label: "학생 기록", desc: "학생이 제출한 일지를 읽고 한마디를 남겨요." },
++  { to: "/verify", label: "재학생 인증", desc: "우리 학교 학생인지 확인해요. 인증된 학생만 일지를 선생님께 제출할 수 있어요." },
++  { to: "/inquiries", label: "개발자에게 보내기", desc: "고칠 점이나 궁금한 점을 개발사에 보내요." },
++];
++
++export const TEACHER_FAQ = [
++  {
++    q: "학생 일지가 안 보여요.",
++    a: "선생님은 학생이 [선생님께 제출]한 일지만 볼 수 있어요. 제출하려면 학생이 재학생 인증을 받아야 해요.",
++    to: { to: "/verify", label: "재학생 인증으로 가기" },
++  },
++  {
++    q: "학생은 코드를 어디에 넣나요?",
++    a: "학생 화면의 내 정보 → '자기소개서 이용권' 상자의 [학교에서 받은 코드 입력]에 넣어요.",
++  },
++];
++
++// 학교 계정
++export const SCHOOL_MENU_GUIDE = [
++  { to: "/school", label: "우리 학교", desc: "준비 단계, 살펴보실 것, 이용권·학생·기록 현황." },
++  { to: "/school/teachers", label: "선생님 권한", desc: "우리 학교 선생님에게 기록해 선생님 권한을 주고 담당 학급·과목을 정해요." },
++  { to: "/school/seats", label: "이용권", desc: "이용권 신청·입금 상태, 등록 코드 만들기, 직접 배정." },
++  { to: "/school/classes", label: "학생 명단", desc: "기록해에 들어온 우리 학교 학생을 확인해요." },
++  { to: "/students", label: "학생 기록", desc: "학생이 제출한 일지를 봐요. 열람 기록이 남아요." },
++  { to: "/inquiries", label: "개발자에게 보내기", desc: "고칠 점이나 궁금한 점을 개발사에 보내요." },
++];
++
++export const SCHOOL_FAQ = [
++  {
++    q: "어떤 순서로 준비하나요?",
++    a: "① 이용권 신청·입금 → ② 등록 코드 만들어 학생에게 알리기 → ③ 선생님 권한 주기 → ④ 담당 선생님이 [재학생 인증] 메뉴에서 학생 인증. 우리 학교 화면 위쪽에서 어디까지 했는지 볼 수 있어요.",
++    to: { to: "/school", label: "우리 학교로 가기" },
++  },
++  {
++    q: "학생은 코드를 어디에 넣나요?",
++    a: "학생 화면의 내 정보 → '자기소개서 이용권' 상자의 [학교에서 받은 코드 입력]에 넣어요. 코드에 적어 둔 학년·반·학과로 저절로 배정돼요.",
++  },
++];
+diff --git a/frontend-journal/src/guide/guide.css b/frontend-journal/src/guide/guide.css
+new file mode 100644
+index 0000000..e63cfa8
+--- /dev/null
++++ b/frontend-journal/src/guide/guide.css
+@@ -0,0 +1,179 @@
++/* 첫 이용자 안내 조각(guide/Guide.jsx). 사이트마다 이 파일 맨 위 변수만 다르다. */
++:root {
++  --g-accent: var(--color-accent);
++  --g-accent-ink: #fff;
++  --g-accent-soft: var(--color-accent-soft);
++  --g-mark: var(--color-accent);
++  --g-mark-ink: var(--color-accent);
++  --g-ink: var(--ink);
++  --g-muted: var(--steel);
++  --g-line: var(--line);
++  --g-surface: var(--surface);
++  --g-sunken: var(--raised);
++  --g-good: var(--color-success);
++  --g-good-soft: var(--color-success-bg);
++  --g-warn: var(--color-warning);
++  --g-warn-soft: var(--color-warning-bg);
++  --g-radius: 12px;
++  --g-focus: #2f5bd3;
++}
++
++/* ── 버튼 ── */
++.g-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 16px;
++  border: 1px solid var(--g-line); border-radius: 10px; background: var(--g-surface); color: var(--g-ink);
++  font: inherit; font-weight: 700; font-size: 15px; text-decoration: none; cursor: pointer; white-space: nowrap; }
++.g-btn:hover { border-color: var(--g-accent); }
++.g-btn.g-primary { background: var(--g-accent); border-color: var(--g-accent); color: var(--g-accent-ink); }
++.g-btn.g-primary:hover { filter: brightness(1.08); }
++.g-btn:focus-visible, .g-text-btn:focus-visible, .g-help-btn:focus-visible, .g-go:focus-visible,
++.g-flow a:focus-visible, .g-menu a:focus-visible { outline: 3px solid var(--g-focus); outline-offset: 2px; }
++.g-text-btn { border: 0; background: none; color: var(--g-muted); font: inherit; font-size: 14px; font-weight: 600;
++  padding: 6px 4px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
++.g-text-btn:hover { color: var(--g-ink); }
++
++/* ── 첫 안내 ── */
++.g-veil { position: fixed; inset: 0; z-index: 1000; background: rgba(15, 20, 35, .48);
++  display: flex; align-items: center; justify-content: center; padding: 20px; }
++.g-sheet { width: min(540px, 100%); max-height: calc(100vh - 40px); overflow: auto; background: var(--g-surface);
++  color: var(--g-ink); border-radius: 18px; padding: 22px 24px 18px; box-shadow: 0 18px 48px rgba(0, 0, 0, .22); }
++.g-sheet-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
++.g-count { font-size: 13px; font-weight: 700; color: var(--g-muted); }
++.g-kicker { display: inline-block; font-size: 13px; font-weight: 800; color: var(--g-mark-ink); background: var(--g-accent-soft);
++  border-radius: 999px; padding: 3px 10px; margin: 4px 0 8px; }
++.g-sheet h2 { margin: 0 0 8px; font-size: 22px; line-height: 1.35; outline: none; }
++.g-body { margin: 0 0 12px; line-height: 1.65; color: var(--g-ink); }
++.g-points { margin: 0 0 12px; padding-left: 20px; line-height: 1.65; }
++.g-points li + li { margin-top: 4px; }
++.g-note { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: var(--g-sunken); font-size: 14px; line-height: 1.6; color: var(--g-ink); }
++.g-dots { display: flex; gap: 6px; justify-content: center; margin: 14px 0 12px; }
++.g-dots span { width: 8px; height: 8px; border-radius: 50%; background: var(--g-line); }
++.g-dots span.on { width: 22px; border-radius: 4px; background: var(--g-accent); }
++.g-sheet-actions { display: flex; justify-content: space-between; gap: 10px; }
++.g-sheet-actions .g-primary { min-width: 120px; }
++.g-foot { margin: 12px 0 0; font-size: 12.5px; color: var(--g-muted); text-align: center; }
++
++/* ── 흐름 한 줄 ── */
++.g-flow { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: stretch; }
++.g-flow li { display: flex; align-items: center; gap: 6px; }
++.g-flow li > a, .g-flow li > span:first-child { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px;
++  border: 1px solid var(--g-line); border-radius: 10px; background: var(--g-surface); color: var(--g-ink); text-decoration: none; }
++.g-flow li > a:hover { border-color: var(--g-accent); }
++.g-flow b { font-size: 14.5px; }
++.g-flow small { font-size: 12.5px; color: var(--g-muted); }
++.g-arrow { color: var(--g-muted); font-weight: 700; }
++
++/* ── 시작하기 목록 ── */
++.g-check { background: var(--g-surface); border: 2px solid var(--g-accent); border-radius: var(--g-radius); padding: 18px 20px; margin-bottom: 16px; }
++.g-check-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
++.g-check-head h2 { margin: 0; font-size: 18px; }
++.g-check-head p { margin: 4px 0 0; font-size: 14px; color: var(--g-muted); }
++.g-progress { height: 8px; border-radius: 4px; background: var(--g-sunken); overflow: hidden; margin: 12px 0; }
++.g-progress span { display: block; height: 100%; background: var(--g-good); border-radius: 4px; transition: width .3s; }
++.g-check-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
++.g-check-list li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; background: var(--g-sunken); }
++.g-check-list li.now { background: var(--g-accent-soft); }
++.g-check-list li.done { opacity: .72; }
++.g-check-list li.done .g-check-text b { text-decoration: line-through; text-decoration-color: var(--g-muted); }
++.g-mark { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 14px;
++  background: var(--g-surface); border: 2px solid var(--g-line); color: var(--g-muted); }
++.g-check-list li.now .g-mark { border-color: var(--g-accent); color: var(--g-accent); }
++.g-check-list li.done .g-mark { background: var(--g-good); border-color: var(--g-good); color: #fff; }
++.g-check-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
++.g-check-text b { font-size: 15px; }
++.g-check-text small { font-size: 13px; color: var(--g-muted); line-height: 1.5; }
++.g-now { display: inline-block; margin-left: 8px; font-style: normal; font-size: 12px; font-weight: 800; color: var(--g-accent-ink);
++  background: var(--g-accent); border-radius: 999px; padding: 1px 8px; vertical-align: 2px; }
++.g-go { flex: none; display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 8px;
++  background: var(--g-accent); color: var(--g-accent-ink); font: inherit; font-weight: 700; font-size: 14px; text-decoration: none; border: 0; cursor: pointer; }
++.g-check-foot { margin: 10px 0 0; font-size: 12.5px; color: var(--g-muted); }
++
++/* ── [?] 도움말 ── */
++.g-help { position: relative; display: inline-flex; vertical-align: middle; margin-left: 8px; }
++.g-help-btn { width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--g-line); background: var(--g-surface);
++  color: var(--g-muted); font: inherit; font-size: 14px; font-weight: 800; line-height: 1; cursor: pointer; padding: 0; }
++.g-help-btn:hover, .g-help-btn[aria-expanded="true"] { border-color: var(--g-accent); color: var(--g-accent); }
++.g-help-pop { position: absolute; z-index: 60; top: calc(100% + 8px); left: 0; width: min(340px, calc(100vw - 40px));
++  background: var(--g-surface); color: var(--g-ink); border: 1px solid var(--g-line); border-radius: 12px; padding: 14px 16px;
++  box-shadow: 0 10px 28px rgba(0, 0, 0, .14); font-size: 14px; font-weight: 400; line-height: 1.6; text-align: left; letter-spacing: 0; }
++.g-help-pop b { display: block; font-size: 14.5px; margin-bottom: 6px; font-family: var(--font-body, inherit); }
++.g-help-pop ul { margin: 0; padding-left: 18px; }
++.g-help-pop li + li { margin-top: 3px; }
++.g-help-next { display: inline-block; margin-top: 8px; font-weight: 700; color: var(--g-accent); }
++
++/* ── 빈 화면 ── */
++.g-empty { text-align: center; padding: 28px 16px; border: 1px dashed var(--g-line); border-radius: var(--g-radius); background: var(--g-surface); }
++.g-empty b { display: block; font-size: 16px; margin-bottom: 4px; }
++.g-empty p { margin: 0 auto; max-width: 480px; color: var(--g-muted); font-size: 14px; line-height: 1.6; }
++.g-empty-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 14px; }
++
++/* ── 완료 뒤 다음 할 일 ── */
++.g-next { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
++  border-radius: var(--g-radius); padding: 14px 16px; border: 1px solid var(--g-line); }
++.g-next b { font-size: 15.5px; }
++.g-next p { margin: 2px 0 0; font-size: 14px; color: var(--g-ink); line-height: 1.55; }
++.g-next-good { background: var(--g-good-soft); border-color: var(--g-good); }
++.g-next-info { background: var(--g-accent-soft); border-color: var(--g-accent-soft); }
++.g-next-warn { background: var(--g-warn-soft); border-color: var(--g-warn); }
++.g-next-actions { display: flex; flex-wrap: wrap; gap: 8px; }
++
++/* ── 이용 안내 화면 ── */
++.g-page { max-width: 880px; }
++.g-section { background: var(--g-surface); border: 1px solid var(--g-line); border-radius: var(--g-radius); padding: 18px 20px; margin-bottom: 16px; }
++.g-section h2 { margin: 0 0 12px; font-size: 18px; }
++.g-section > p { margin: 0 0 10px; line-height: 1.65; }
++.g-menu { margin: 0; display: grid; gap: 0; }
++.g-menu > div { display: grid; grid-template-columns: 190px 1fr; gap: 12px; padding: 10px 0; border-top: 1px solid var(--g-line); }
++.g-menu > div:first-child { border-top: 0; }
++.g-menu dt { font-weight: 700; }
++.g-menu dt a { color: var(--g-accent); }
++.g-menu dd { margin: 0; line-height: 1.6; color: var(--g-ink); }
++.g-faq details { border-top: 1px solid var(--g-line); padding: 10px 0; }
++.g-faq details:first-child { border-top: 0; }
++.g-faq summary { cursor: pointer; font-weight: 700; line-height: 1.5; }
++.g-faq p { margin: 8px 0 4px; line-height: 1.65; }
++.g-faq a { font-weight: 700; color: var(--g-accent); }
++.g-actions-row { display: flex; flex-wrap: wrap; gap: 8px; }
++
++.g-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
++
++@media (max-width: 640px) {
++  .g-veil { align-items: flex-end; padding: 0; }
++  .g-sheet { width: 100%; max-height: 88vh; border-radius: 18px 18px 0 0; padding: 18px 18px calc(14px + env(safe-area-inset-bottom)); }
++  .g-sheet h2 { font-size: 20px; }
++  .g-flow { flex-direction: column; align-items: stretch; }
++  .g-flow li { flex-direction: column; align-items: stretch; }
++  .g-arrow { transform: rotate(90deg); align-self: center; line-height: 1; }
++  .g-check { padding: 14px; }
++  .g-check-list li { flex-wrap: wrap; }
++  .g-go { margin-left: 40px; }
++  .g-menu > div { grid-template-columns: 1fr; gap: 2px; }
++  .g-help-pop { position: fixed; left: 16px; right: 16px; top: auto; bottom: 16px; width: auto; }
++}
++@media (prefers-reduced-motion: reduce) { .g-progress span { transition: none; } }
++
++/* ── 기록해 전용(첫 이용자 UX 2026-12) ── */
++.home-guide { padding: 28px 0 8px; }
++.home-guide .g-flow { margin-bottom: 4px; }
++.nav-util { font-size: 13px; font-weight: 600; line-height: 1.35; color: var(--g-muted); padding: 2px 9px; border: 1px solid var(--g-line);
++  border-radius: 999px; white-space: nowrap; margin-left: calc(-1 * var(--space-5) + 8px); }
++.nav-util:hover { color: var(--g-ink); text-decoration: none; border-color: var(--g-accent); }
++.nav-util-q { display: none; }
++/* 태블릿 폭: 메뉴 한 줄이 꽉 차므로 '?' 동그라미만(글자는 화면 읽기용으로 남김) */
++@media (min-width: 641px) and (max-width: 1000px) {
++  .nav-util { width: 24px; height: 24px; padding: 0; display: inline-grid; place-items: center; font-weight: 800; }
++  .nav-util-q { display: inline; }
++  .nav-util-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
++}
++.nav-util.on { color: var(--g-accent); border-color: var(--g-accent); }
++@media (max-width: 640px) {
++  /* 홈 이용 순서는 세로로 길게 늘이지 않고 두 줄 정도로 감는다 */
++  .home-guide .g-flow { flex-direction: row; }
++  .home-guide .g-flow li { flex-direction: row; align-items: center; }
++  .home-guide .g-arrow { transform: none; }
++  .home-guide .g-flow li > a, .home-guide .g-flow li > span:first-child { padding: 6px 10px; }
++}
++.saved-next { display: grid; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--g-line); text-align: left; }
++.saved-next p { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--g-muted); }
++.saved-next .row { flex-wrap: wrap; justify-content: center; }
++.ai-pre-note { margin: 6px 0 0; font-size: 12.5px; line-height: 1.6; color: var(--g-muted); }
++.h-with-help { display: inline-flex; align-items: center; flex-wrap: wrap; }
+diff --git a/frontend-journal/src/main.jsx b/frontend-journal/src/main.jsx
+index 0896a56..3b28e1f 100644
+--- a/frontend-journal/src/main.jsx
++++ b/frontend-journal/src/main.jsx
+@@ -4,6 +4,8 @@ import { BrowserRouter } from "react-router-dom";
+ import App from "./App";
+ import { AuthProvider } from "./auth";
+ import "./styles.css";
++// 첫 이용자 안내 조각 스타일(첫 이용자 UX 2026-12) — 기록해 색 변수를 쓰므로 styles.css 다음에 둔다
++import "./guide/guide.css";
+ 
+ ReactDOM.createRoot(document.getElementById("root")).render(
+   <React.StrictMode>
+diff --git a/frontend-journal/src/pages/Account.jsx b/frontend-journal/src/pages/Account.jsx
+index 7670115..e52b12e 100644
+--- a/frontend-journal/src/pages/Account.jsx
++++ b/frontend-journal/src/pages/Account.jsx
+@@ -139,7 +139,8 @@ export default function Account() {
+                 <p style={{ fontSize: 12.5, color: "var(--steel-light)",
+                             margin: "12px 0 0", lineHeight: 1.7 }}>
+                   학년·반·학과는 <b>이용권 코드를 넣으면 저절로 정해집니다.</b>
+-                  {" "}선생님께 받은 코드를 자기소개서 화면에서 넣어주세요.
++                  {/* 코드 넣는 곳은 아래 '자기소개서 이용권' 상자(첫 이용자 UX 2026-12) */}
++                  {" "}선생님께 받은 코드는 아래 &lsquo;자기소개서 이용권&rsquo;의 [학교에서 받은 코드 입력]에 넣어주세요.
+                   바뀌어야 하는데 그대로라면 담당 선생님께 말씀해 주세요.
+                 </p>
+               </>
+diff --git a/frontend-journal/src/pages/CoverLetterEdit.jsx b/frontend-journal/src/pages/CoverLetterEdit.jsx
+index b2df81a..24ed8c0 100644
+--- a/frontend-journal/src/pages/CoverLetterEdit.jsx
++++ b/frontend-journal/src/pages/CoverLetterEdit.jsx
+@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
+ import { useNavigate, useParams } from "react-router-dom";
+ import { api, saveBlob } from "../api";
+ import Tour, { tourSeen, markTourSeen } from "../components/Tour";
++import { AI_DRAFT_NOTE } from "../guide/content";
+ import { useAuth } from "../auth";
+ 
+ const LIMIT = 1000;
+@@ -605,6 +606,13 @@ export default function CoverLetterEdit() {
+       <div className="cl-layout" style={{ marginTop: 14 }}>
+         {/* 왼쪽 — 작성 */}
+         <div className="panel">
++          {/* 동의 전에는 AI 단추가 보이지 않는다 — 무엇이 필요한지 누르기 전에 알린다(첫 이용자 UX 2026-12) */}
++          {aiOk?.available && !aiOk?.consented && (
++            <p className="ai-pre-note" style={{ marginTop: 0, marginBottom: 10 }}>
++              &lsquo;여러 문항 한번에 AI로 쓰기&rsquo;·&lsquo;AI가 재료 골라 바로 쓰기&rsquo;는 이용권과 AI 사용 동의가 있어야 나타나요.
++              동의는 재료 목록 아래 &lsquo;AI로 경험을 정리할 수도 있습니다&rsquo; 상자에서 할 수 있어요. AI 없이도 재료를 보고 직접 쓸 수 있어요.
++            </p>
++          )}
+           {aiOk?.available && aiOk?.consented && (
+             <div className="cl-batch">
+               <div className="cl-batch-text">
+@@ -614,6 +622,8 @@ export default function CoverLetterEdit() {
+                     ? `초안을 쓰고 있습니다… ${batchDone} / ${Object.keys(batch).length} (문항마다 30초쯤)`
+                     : "쓰고 싶은 문항 왼쪽 칸에 체크하세요. 문항마다 맞는 기록을 골라 초안을 씁니다."}
+                 </span>
++                {/* AI 가 '다 써 준다'로 읽히지 않게, 누르기 전에 한 줄(첫 이용자 UX 2026-12) */}
++                <span>{AI_DRAFT_NOTE} 초안은 문항 아래에 먼저 보이고, [본문에 넣기]를 눌러야 들어가요.</span>
+               </div>
+               <div className="cl-batch-tools">
+                 {!batchRunning && (
+@@ -795,8 +805,10 @@ export default function CoverLetterEdit() {
+                     ? <>{aiBusy}…{aiTick > 3 && ` (${aiTick}초)`} 30초 정도 걸릴 수 있습니다.</>
+                     : picked.length > 0
+                       ? `내가 고른 기록 ${picked.length}개를 중심으로, 이 문항에 맞는 기록을 더해 초안을 씁니다.`
+-                      : `아래 기록 가운데 이 문항에 가장 맞는 ${Math.min(QUICK_MAX, quickIds().length)}개로 초안을 씁니다. 없는 경험은 지어내지 않습니다.`}
++                      : `아래 기록 가운데 이 문항에 가장 맞는 ${Math.min(QUICK_MAX, quickIds().length)}개로 초안을 씁니다.`}
+                 </p>
++                {/* 첫 이용자 UX 2026-12: 버튼 이름은 그대로, 하는 일·안 하는 일을 한 줄로 */}
++                {!(aiBusy && essayAtTop) && <p className="ai-pre-note">{AI_DRAFT_NOTE}</p>}
+                 {essay && essayAtTop && (
+                   <EssayBox essay={essay}
+                     onApply={() => { insert(essay.draft); setEssay(null); setEssayAtTop(false); }}
+diff --git a/frontend-journal/src/pages/CoverLetters.jsx b/frontend-journal/src/pages/CoverLetters.jsx
+index 0c5a4d0..eeb5993 100644
+--- a/frontend-journal/src/pages/CoverLetters.jsx
++++ b/frontend-journal/src/pages/CoverLetters.jsx
+@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
+ import { Link, useNavigate } from "react-router-dom";
+ import { api } from "../api";
+ import SeatCodeBox from "../components/SeatCodeBox";
++import { EmptyGuide, PageHelp } from "../guide/Guide";
++import { HELP } from "../guide/content";
+ 
+ export default function CoverLetters() {
+   const navigate = useNavigate();
+@@ -42,7 +44,7 @@ export default function CoverLetters() {
+         )}
+         <h1>내 기록으로 자기소개서를 씁니다</h1>
+         <p style={{ color: "var(--steel)", lineHeight: 1.8 }}>
+-          그동안 남긴 학교생활일지와 수업일지를 자기소개서 항목에 맞게 정리할 수 있습니다.
++          그동안 남긴 일지(수업·학교생활·외부활동/학습)를 자기소개서 항목에 맞게 정리할 수 있습니다.
+           일지와 자기소개서 모두 <b>이용권</b>이 있어야 쓸 수 있습니다.
+         </p>
+ 
+@@ -72,7 +74,7 @@ export default function CoverLetters() {
+       <div className="row">
+         <div>
+           <span className="label">자기소개서</span>
+-          <h1 style={{ marginTop: 4 }}>내 자기소개서</h1>
++          <h1 style={{ marginTop: 4 }}>내 자기소개서<PageHelp help={HELP.coverLetters} /></h1>
+         </div>
+         <div className="spacer" />
+         <Link to="/cover-letters/new" className="btn btn-primary">새로 쓰기</Link>
+@@ -84,10 +86,10 @@ export default function CoverLetters() {
+ 
+       <div style={{ marginTop: 20 }}>
+         {items.length === 0 ? (
+-          <div className="empty">
+-            <h3>아직 작성한 자기소개서가 없습니다</h3>
+-            <p>일지에 남긴 경험을 항목별로 정리해보세요.</p>
+-          </div>
++          // 빈 목록에 다음 할 일 하나(첫 이용자 UX 2026-12)
++          <EmptyGuide title="아직 작성한 자기소개서가 없습니다"
++            desc="일지에 남긴 경험을 항목별로 정리해보세요. 항목을 고르면 그 카테고리를 단 내 일지가 재료로 먼저 나와요."
++            action={{ to: "/cover-letters/new", label: "첫 자기소개서 쓰기" }} />
+         ) : (
+           items.map((it) => (
+             <Link key={it.id} to={`/cover-letters/${it.id}`} className="entry">
+diff --git a/frontend-journal/src/pages/DailyDiary.jsx b/frontend-journal/src/pages/DailyDiary.jsx
+index 08ab612..6be3260 100644
+--- a/frontend-journal/src/pages/DailyDiary.jsx
++++ b/frontend-journal/src/pages/DailyDiary.jsx
+@@ -1,6 +1,8 @@
+ import { useEffect, useState } from "react";
+ import { Link, useSearchParams } from "react-router-dom";
+ import { api } from "../api";
++import { EmptyGuide, PageHelp } from "../guide/Guide";
++import { HELP } from "../guide/content";
+ 
+ /** 하루 일기(2026-10-31) — 그날 쓴 일지들을 AI 가 일기처럼 엮어 보여 준다.
+  *  탭: 오늘 하루 돌아보기(날짜 고르고 일기 만들기) · 지난 일기 · 타임라인(일기 속 핵심 사건).
+@@ -22,20 +24,21 @@ export default function DailyDiary() {
+   return (
+     <div className="wrap page" style={{ maxWidth: 860 }}>
+       <span className="label">하루 일기</span>
+-      <h1 style={{ margin: "4px 0 6px" }}>내 하루를 일기로</h1>
++      <h1 style={{ margin: "4px 0 6px" }}>내 하루를 일기로<PageHelp help={HELP.dailyDiary} /></h1>
++      {/* 하루 일기는 손으로 쓰는 게 아니라 그날 일지(세 종류 모두 — 서버 daily_diary._day_journals)로 만든다(첫 이용자 UX 2026-12) */}
+       <p className="meta" style={{ margin: "0 0 12px", lineHeight: 1.7 }}>
+-        그날 쓴 수업일지·학교생활일지를 AI 가 한 편의 일기로 엮어 줘요. 일지에 적힌 내용만 쓰고, 나만 볼 수 있어요.
++        하루 일기는 직접 쓰지 않아요. 그날 쓴 일지(수업·학교생활·외부활동/학습)를 AI 가 한 편의 일기로 엮어 줘요. 일지에 적힌 내용만 쓰고, 나만 볼 수 있어요.
+       </p>
+       {/* 처음 온 학생이 '하루 일기'가 무엇인지 몰라 그냥 지나치지 않게 쓰는 법을 먼저 보여 준다.
+           다 아는 학생은 접어 둘 수 있다. */}
+       <details className="dd-intro" open>
+         <summary>하루 일기는 무엇인가요?</summary>
+         <p>
+-          하루 일기는 그날 쓴 수업일지와 학교생활일지를 모아, 하루를 한 편의 일기로 정리해 드리는 기능이에요.
++          하루 일기는 그날 쓴 수업일지·학교생활일지·외부활동/학습일지를 모아, 하루를 한 편의 일기로 정리해 드리는 기능이에요.
+           따로 일기를 쓰지 않아도, 일지만 꾸준히 남겨 두시면 그날의 이야기를 다시 읽어 보실 수 있어요.
+         </p>
+         <ol>
+-          <li><b>먼저 일지를 써 주세요.</b> 수업일지나 학교생활일지를 하나 이상 쓰시면 그 날짜가 아래 목록에 나타나요.</li>
++          <li><b>먼저 일지를 써 주세요.</b> 어떤 일지든 하나 이상 쓰시면 그 날짜가 아래 목록에 나타나요.</li>
+           <li><b>날짜를 고르고 [이 날 일기 만들기]를 눌러 주세요.</b> 그날 쓴 일지만으로 일기와 '오늘의 핵심 사건'을 만들어 드려요.</li>
+           <li><b>지난 일기와 타임라인에서 다시 볼 수 있어요.</b> 자기소개서나 면접을 준비하실 때, 그동안 해 온 일을 한눈에 돌아보시기 좋아요.</li>
+         </ol>
+@@ -96,10 +99,10 @@ function TodayTab() {
+   if (!data) return <p className="meta">불러오는 중…</p>;
+   if (!data.days.length) {
+     return (
+-      <div className="empty-state" style={{ padding: "32px 0", textAlign: "center" }}>
+-        <p>최근 30일 동안 쓴 일지가 없어요. 일지를 쓰면 그날 하루를 일기로 엮을 수 있어요.</p>
+-        <Link className="btn btn-primary" to="/journals/new?kind=diary">학교생활일지 쓰기</Link>
+-      </div>
++      // 스타일 없던 .empty-state 대신 안내 조각(첫 이용자 UX 2026-12)
++      <EmptyGuide title="최근 30일 동안 쓴 일지가 없어요"
++        desc="하루 일기는 그날 쓴 일지로 만들어요. 일지를 쓰면 그 날짜가 여기에 나타나요."
++        action={{ to: "/journals?new=1", label: "오늘 일지 쓰기" }} />
+     );
+   }
+   const canMake = data.enabled && data.ai_left > 0;
+@@ -181,7 +184,13 @@ function PastTab() {
+     );
+   }
+   if (!list.items.length) {
+-    return <p className="meta" style={{ padding: "24px 0" }}>아직 만든 일기가 없어요. '오늘 하루 돌아보기'에서 날짜를 골라 만들어 보세요.</p>;
++    // 빈 목록에 다음 할 일(첫 이용자 UX 2026-12)
++    return (
++      <EmptyGuide title="아직 만든 일기가 없어요"
++        desc="'오늘 하루 돌아보기'에서 일지를 쓴 날짜를 골라 [이 날 일기 만들기]를 누르세요. 쓴 일지가 없으면 먼저 일지를 써요."
++        action={{ to: "/journals?new=1", label: "오늘 일지 쓰기" }}
++        secondary={{ to: "/my-diary", label: "오늘 하루 돌아보기" }} />
++    );
+   }
+   return (
+     <ul className="dd-list">
+diff --git a/frontend-journal/src/pages/Home.jsx b/frontend-journal/src/pages/Home.jsx
+index 9ddf28b..cbfff94 100644
+--- a/frontend-journal/src/pages/Home.jsx
++++ b/frontend-journal/src/pages/Home.jsx
+@@ -5,6 +5,8 @@ import { api } from "../api";
+ import JournalLock from "../components/JournalLock";
+ import { useAuth } from "../auth";
+ import { openHelp } from "../components/HelpAssistant";
++import { Flow, GuideHost, PageHelp, StartChecklist } from "../guide/Guide";
++import { STUDENT_WELCOME, SVC } from "../guide/content";
+ 
+ /** 학생 홈(로그인 후). 첫 화면 시안(기록해 첫 화면.pdf)과 같은 모양으로, 내용은
+  *  **내 실제 기록**으로 채운다 — 최근 일지 카드, 그 일지가 연결된 자기소개서 문항,
+@@ -53,6 +55,7 @@ export default function Home() {
+   const [dday, setDday] = useState(null);
+   const [access, setAccess] = useState(null);
+   const [topics, setTopics] = useState([]);         // 자기소개서 문항 [{key,label}]
++  const [coverN, setCoverN] = useState(null);       // 내 자기소개서 수(시작하기 목록·흐름 줄, 첫 이용자 UX 2026-12)
+   const [search, setSearch] = useSearchParams();
+   const type = TYPE_KEYS.includes(search.get("type")) ? search.get("type") : "all";
+   const location = useLocation();
+@@ -71,6 +74,8 @@ export default function Home() {
+     api.journals().then(setJournals).catch(() => setJournals([]));
+     api.notificationsSummary().then(setNotif).catch(() => setNotif(null));
+     api.journalMeta().then((m) => setTopics(m.resume_categories || [])).catch(() => setTopics([]));
++    // 이용권이 없으면 402 — 그때는 '아직 없음'으로 본다
++    api.coverLetters().then((l) => setCoverN(l.length)).catch(() => setCoverN(0));
+     // 오른쪽 위 D-day(2026-11-22 대표님 요청): 무료 서비스 D-N / 서비스 기간 D-N
+     if (user?.role === "student") api.subscription().then((s) => {
+       setDday(s.dday || null);
+@@ -96,12 +101,18 @@ export default function Home() {
+   }, [journals]);
+   const linkedCount = topics.filter((t) => (byTopic[t.key] || []).length > 0).length;
+   const latest = (journals || [])[0] || null;
++  // 카테고리(자기소개서 항목)를 하나라도 단 일지 수
++  const taggedN = (journals || []).filter((j) => (j.resume_tags || []).length > 0).length;
+ 
+   return (
+     <div className="lp home-lp">
+       {saved && (
+-        <SavedDialog kind={saved.kind} count={saved.count || 0} id={saved.id} onClose={() => setSaved(null)} />
++        <SavedDialog kind={saved.kind} count={saved.count || 0} id={saved.id} sent={!!saved.sent}
++          onClose={() => setSaved(null)}
++          onSubmitted={() => api.journals().then(setJournals).catch(() => {})} />
+       )}
++      {/* 첫 로그인 안내 4장 — 일지가 하나도 없는 학생에게 한 번(첫 이용자 UX 2026-12) */}
++      <GuideHost svc={SVC} uid={user?.id} steps={STUDENT_WELCOME} enabled={journals !== null && journals.length === 0} />
+ 
+       <section className="lp-hero home-hero" aria-labelledby="home-title">
+         <div className="wrap lp-hero-inner">
+@@ -146,7 +157,14 @@ export default function Home() {
+             )}
+             <div className="home-stats">
+               <span><b>{journals ? journals.length : "-"}</b>개의 기록</span>
+-              <span><b>{linkedCount}</b>/{topics.length || 11} 문항에 연결</span>
++              <span><b>{linkedCount}</b>/{topics.length || 11} 문항에 연결
++                {/* 11과 자기소개서 13개 항목이 왜 다른지(첫 이용자 UX 2026-12) */}
++                <PageHelp label="문항 수 설명" help={{ title: "왜 11문항인가요?", lines: [
++                  "자기소개서는 13개 항목이에요.",
++                  "그중 지원동기·입사 후 목표 2개는 앞으로의 계획을 쓰는 항목이라 일지를 연결하지 않아요.",
++                  "그래서 일지에 다는 카테고리와 이 숫자는 11개 기준이에요.",
++                ] }} />
++              </span>
+               {streak > 0 && <span className="home-streak">🔥 <b>{streak}</b>일 연속 기록 중</span>}
+               {notif?.unread_journal_feedback > 0 && (
+                 <Link to="/journals" className="home-feedback">선생님 한마디 {notif.unread_journal_feedback}건 도착 →</Link>
+@@ -158,6 +176,23 @@ export default function Home() {
+         </div>
+       </section>
+ 
++      {/* 이용 순서 한 줄 + 처음 시작하기(이미 받아 온 데이터로 체크, 첫 이용자 UX 2026-12) */}
++      {journals !== null && coverN !== null && (
++        <section className="home-guide" aria-label="기록해 이용 순서">
++          <div className="wrap">
++            <StartChecklist svc={SVC} uid={user?.id} items={startItems({ user, journals, taggedN, coverN, latest })} />
++            <Flow label="기록해 이용 순서" items={[
++              { label: "일지 쓰기", note: `내 일지 ${journals.length}편`, to: "/journals" },
++              { label: "카테고리 달기", note: `카테고리 단 일지 ${taggedN}편`, to: latest ? `/journals/${latest.id}` : "/journals?new=1" },
++              { label: "자기소개서 재료", note: `${linkedCount}/${topics.length || 11} 문항에 재료`, href: "#home-materials" },
++              { label: "자기소개서", note: `내 자기소개서 ${coverN}편`, to: "/cover-letters" },
++              { label: "면접 질문 30개", note: "저장한 자소서 300자 이상", to: "/cover-letters" },
++              { label: "내 기록 내려받기", note: "이용권 없어도 돼요", to: "/my-records" },
++            ]} />
++          </div>
++        </section>
++      )}
++
+       <MaterialsSection topics={topics} byTopic={byTopic} loading={journals === null} />
+ 
+       <section className="lp-section lp-white" aria-labelledby="home-recent">
+@@ -235,8 +270,10 @@ function LatestVisual({ latest, topics, byTopic, loading }) {
+   const tagIdx = (latest.resume_tags || []).map((k) => topics.findIndex((t) => t.key === k)).filter((i) => i >= 0);
+   const first = tagIdx.length ? topics[tagIdx[0]] : null;
+   const linked = first ? byTopic[first.key] || [] : [];
++  // 종류별로 센다(예전엔 외부활동/학습일지까지 학교생활일지로 셌다 — 첫 이용자 UX 2026-12)
+   const lessonN = linked.filter((j) => j.kind === "lesson").length;
+-  const diaryN = linked.length - lessonN;
++  const diaryN = linked.filter((j) => j.kind === "diary").length;
++  const activityN = linked.filter((j) => j.kind === "activity").length;
+   return (
+     <div className="lp-hero-visual">
+       <Link to={`/journals/${latest.id}`} className="lp-card lp-record home-card-link">
+@@ -256,6 +293,7 @@ function LatestVisual({ latest, topics, byTopic, loading }) {
+             <div className="lp-chips">
+               {lessonN > 0 && <span>수업일지 {lessonN}건</span>}
+               {diaryN > 0 && <span>학교생활일지 {diaryN}건</span>}
++              {activityN > 0 && <span>외부활동/학습일지 {activityN}건</span>}
+             </div>
+           </Link>
+         </>
+@@ -282,7 +320,11 @@ function MaterialsSection({ topics, byTopic, loading }) {
+       <div className="wrap">
+         <span className="lp-eyebrow">자기소개서 재료</span>
+         <h2 id="home-materials" className="lp-h2">문항을 고르면, 쓸 재료가 먼저 와 있습니다</h2>
+-        <p className="lp-muted">일지를 저장할 때 고른 문항별로 내 기록을 모았습니다. 문항을 눌러 보세요.</p>
++        <p className="lp-muted">
++          일지를 저장할 때 고른 문항별로 내 기록을 모았습니다. 문항을 눌러 보세요.
++          {/* 자기소개서 13개 항목 중 일지를 잇는 11개(첫 이용자 UX 2026-12) */}
++          {" "}자기소개서 13개 항목 가운데 지원동기·입사 후 목표를 뺀 {topics.length}개 문항이에요.
++        </p>
+         <div className="lp-resume" id="resume-home">
+           <ol className="lp-topics" aria-label="자기소개서 문항">
+             {topics.map((t, i) => {
+@@ -330,3 +372,28 @@ function MaterialsSection({ topics, byTopic, loading }) {
+     </section>
+   );
+ }
++
++/** 처음 시작하기 목록(첫 이용자 UX 2026-12). 홈이 이미 받아 온 일지·자기소개서 수와 내 계정 정보로만 체크한다.
++ *  '선생님께 제출'은 학교에 소속된 학생에게만 보인다(재학생 인증을 받아야 제출된다 — 서버 submit_journal). */
++function startItems({ user, journals, taggedN, coverN, latest }) {
++  const items = [
++    { key: "first", label: "첫 일지 쓰기", done: journals.length > 0, to: "/journals?new=1", cta: "쓰러 가기",
++      hint: "수업일지·학교생활일지·외부활동/학습일지 중 하나를 골라요. 제목만 적어도 저장돼요." },
++    { key: "tag", label: "일지에 자기소개서 항목 카테고리 달기", done: taggedN > 0,
++      to: latest ? `/journals/${latest.id}` : "/journals?new=1", cta: latest ? "일지 열기" : "쓰러 가기",
++      hint: "일지 아래쪽 '자기소개서 항목 카테고리'를 고르면 그 일지가 자기소개서 재료가 돼요." },
++    { key: "cover", label: "자기소개서 시작하기", done: coverN > 0, to: "/cover-letters/new", cta: "시작하기",
++      hint: "항목을 고르면 그 카테고리를 단 내 일지가 재료로 먼저 나와요." },
++  ];
++  if (user?.school_id) {
++    items.push({
++      key: "submit", label: "선생님께 일지 제출하기", done: journals.some((j) => j.sent_at),
++      to: user.verified && latest ? `/journals/${latest.id}` : "/account",
++      cta: user.verified && latest ? "일지 열기" : "인증 상태 보기",
++      hint: user.verified
++        ? "저장한 일지를 열면 아래쪽에 [선생님께 제출]이 있어요."
++        : "먼저 담임 선생님께 재학생 인증을 받아야 제출할 수 있어요.",
++    });
++  }
++  return items;
++}
+diff --git a/frontend-journal/src/pages/JournalEdit.jsx b/frontend-journal/src/pages/JournalEdit.jsx
+index e46c201..de494d2 100644
+--- a/frontend-journal/src/pages/JournalEdit.jsx
++++ b/frontend-journal/src/pages/JournalEdit.jsx
+@@ -4,6 +4,8 @@ import { api } from "../api";
+ import JournalLock, { useJournalAccess } from "../components/JournalLock";
+ import FieldHelp, { RequiredTag } from "../components/FieldHelp";
+ import { loadGuides, setHelpContext } from "../components/HelpAssistant";
++import { PageHelp } from "../guide/Guide";
++import { HELP } from "../guide/content";
+ 
+ const today = () => new Date().toISOString().slice(0, 10);
+ const DAYS = ["일", "월", "화", "수", "목", "금", "토"];
+@@ -253,7 +255,8 @@ export default function JournalEdit() {
+       const r = isNew ? await api.createJournal(body) : await api.updateJournal(id, body);
+       navigate("/", {
+         replace: isNew,
+-        state: { saved: { count: (r?.resume_tags || resumeTags).length, id: isNew ? r.id : Number(id) } },
++        // sent: 이미 제출한 일지인지 — 저장 완료 창이 [선생님께 제출]을 띄울지 정한다(첫 이용자 UX 2026-12)
++        state: { saved: { count: (r?.resume_tags || resumeTags).length, id: isNew ? r.id : Number(id), sent: !!sentAt } },
+       });
+     } catch (e) {
+       setMsg({ type: "error", text: `저장하지 못했습니다. ${e.message}` });
+@@ -298,7 +301,7 @@ export default function JournalEdit() {
+   if (locked && isNew) {
+     return (
+       <div className="wrap page" style={{ maxWidth: 720 }}>
+-        <h1 style={{ margin: "0 0 12px", fontSize: 20 }}>{kindLabel}</h1>
++        <h1 style={{ margin: "0 0 12px", fontSize: 20 }}>{kindLabel}<PageHelp help={HELP.journalEdit} /></h1>
+         <JournalLock access={access} />
+       </div>
+     );
+@@ -308,7 +311,7 @@ export default function JournalEdit() {
+     <div className="wrap page" style={{ maxWidth: 720 }}>
+       {locked && <JournalLock access={access} editing style={{ marginBottom: 12 }} />}
+       <div className="row">
+-        <h1 style={{ margin: 0, fontSize: 20 }}>{kindLabel}</h1>
++        <h1 style={{ margin: 0, fontSize: 20 }}>{kindLabel}<PageHelp help={HELP.journalEdit} /></h1>
+         <div className="spacer" />
+         {sentAt && <span className="badge badge-done">제출함</span>}
+       </div>
+@@ -604,6 +607,8 @@ function ResumeCategoryPicker({ categories, selected, onToggle }) {
+       <p className="resume-cats-desc">
+         나중에 자기소개서를 작성할 때 오늘 작성한 내용이 어느 항목에서 사용되면 좋을지
+         선택하여 저장합니다. 여러 개를 고를 수 있습니다.
++        {/* 왜 고르는지(첫 이용자 UX 2026-12) */}
++        {" "}고른 일지는 <b>자기소개서 재료</b>가 되어, 자기소개서에서 그 항목을 쓸 때 &lsquo;이 항목에 쓸 만한 내 기록&rsquo;에 먼저 나옵니다.
+       </p>
+       <div className="resume-cats-list">
+         {categories.map((c, i) => (
+diff --git a/frontend-journal/src/pages/Journals.jsx b/frontend-journal/src/pages/Journals.jsx
+index 5cd9df5..b2c9729 100644
+--- a/frontend-journal/src/pages/Journals.jsx
++++ b/frontend-journal/src/pages/Journals.jsx
+@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
+ import { Link, useNavigate, useSearchParams } from "react-router-dom";
+ import { api } from "../api";
+ import MyClassBar from "../components/MyClassBar";
++import { PageHelp } from "../guide/Guide";
++import { HELP, KINDS } from "../guide/content";
+ 
+ const KIND_LABEL = { lesson: "수업일지", diary: "학교생활일지", activity: "외부활동/학습일지" };
+ // 주소의 ?type= 값. 새로고침해도 고른 탭이 남는다.
+@@ -17,6 +19,14 @@ export default function Journals() {
+   const type = TYPE_KEYS.includes(search.get("type")) ? search.get("type") : "all";
+   const [subject, setSubject] = useState("all");
+   const [ncsKey, setNcsKey] = useState("");   // NCS 능력별로 좁혀 보기(2026-10-31)
++  // 다른 화면의 [일지 쓰기]가 ?new=1 로 오면 '무엇을 쓸까요?' 창을 바로 연다(첫 이용자 UX 2026-12)
++  useEffect(() => {
++    if (search.get("new") !== "1") return;
++    setPicking(true);
++    const next = new URLSearchParams(search);
++    next.delete("new");
++    setSearch(next, { replace: true });
++  }, [search, setSearch]);
+ 
+   // 탭마다 서버에서 그 종류만 받아 온다(예전 글도 저장된 종류로 정확히 갈린다).
+   useEffect(() => {
+@@ -59,13 +69,14 @@ export default function Journals() {
+       <div className="row" style={{ marginBottom: 6 }}>
+         <div>
+           <span className="label">내 기록</span>
+-          <h1 style={{ marginTop: 4 }}>학교생활 · 수업 · 외부활동/학습 일지</h1>
++          <h1 style={{ marginTop: 4 }}>학교생활 · 수업 · 외부활동/학습 일지<PageHelp help={HELP.journals} /></h1>
+         </div>
+         <div className="spacer" />
+         <button className="btn btn-primary" onClick={() => setPicking(true)}>새로 쓰기</button>
+       </div>
+       <p style={{ color: "var(--steel)", fontSize: 14, marginTop: 0 }}>
+-        오늘 있었던 일, 수업에서 배운 것, 개인이 따로 했던 학습이나 학교 밖에서 했던 학습을 편하게 남겨보세요.
++        {/* 일지 3종 설명은 guide/content.js KINDS 한 곳의 문장과 뜻을 맞춘다(첫 이용자 UX 2026-12) */}
++        수업에서 막힌 것과 푼 과정, 학교에서 기억에 남은 일, 개인이 따로 한 공부나 학교 밖 활동을 편하게 남겨보세요.
+       </p>
+ 
+       <MyClassBar />
+@@ -169,11 +180,11 @@ function KindPicker({ onPick, onClose }) {
+     return () => window.removeEventListener("keydown", onKey);
+   }, [onClose]);
+ 
+-  const CHOICES = [
+-    ["diary", "학교생활일지", "오늘 학교에서 있었던 일, 활동, 느낀 점을 남깁니다."],
+-    ["lesson", "수업일지", "수업에서 어려웠던 것과 그것을 어떻게 풀었는지 남깁니다."],
+-    ["activity", "외부활동/학습일지", "개인이 따로 했던 학습이나 학교 밖에서 했던 학습(대회·봉사·캠프·체험 활동 등)을 남깁니다."],
+-  ];
++  // 설명은 guide/content.js KINDS 한 곳에서(첫 이용자 UX 2026-12). 순서는 서버 KIND_ORDER(학교생활·수업·외부활동)
++  const CHOICES = ["diary", "lesson", "activity"].map((k) => {
++    const x = KINDS.find((i) => i.kind === k);
++    return [k, x.label, x.desc];
++  });
+ 
+   return (
+     <div role="dialog" aria-modal="true" aria-label="무엇을 쓸까요"
+@@ -203,6 +214,10 @@ function KindPicker({ onPick, onClose }) {
+             </button>
+           ))}
+         </div>
++        {/* 첫 이용자 UX 2026-12: 쓰기 전에 꼭 알 것 두 가지 */}
++        <p className="meta" style={{ margin: "12px 0 0", lineHeight: 1.7 }}>
++          꼭 적어야 하는 칸은 제목 하나예요. 저장 전에 아래쪽 &lsquo;자기소개서 항목 카테고리&rsquo;를 고르면 그 일지가 자기소개서 재료가 돼요.
++        </p>
+       </div>
+     </div>
+   );
+diff --git a/frontend-journal/src/pages/Landing.jsx b/frontend-journal/src/pages/Landing.jsx
+index 4d0710f..85bfc27 100644
+--- a/frontend-journal/src/pages/Landing.jsx
++++ b/frontend-journal/src/pages/Landing.jsx
+@@ -50,11 +50,12 @@ const SAMPLE = {
+ 
+ const NCS = [
+   { title: "의사소통능력", text: "배운 내용을 내 언어로 정리하고, 남이 읽어도 이해되는 글을 쓰는 연습이 됩니다.",
+-    tags: ["수업일지", "학교생활일지"] },
++    tags: ["수업일지", "학교생활일지", "외부활동/학습일지"] },
+   { title: "문제해결능력", text: "어려웠던 점 → 해결 방법 → 결과를 매번 적으며 문제를 풀어 간 과정을 정리합니다.",
+     tags: ["수업일지", "학교생활일지"] },
+   { title: "자기개발능력", text: "스스로 학습 상태를 점검하고 돌아보며, 앞으로 실천할 점을 정하는 습관이 생깁니다.",
+-    tags: ["수업일지", "학교생활일지"] },
++    // 외부활동/학습일지의 '느낀 점·배운 점'·'앞으로의 계획' 칸(첫 이용자 UX 2026-12)
++    tags: ["수업일지", "학교생활일지", "외부활동/학습일지"] },
+   { title: "정보능력", text: "수업에서 다룬 내용을 추려 핵심만 요약해 남기는 연습이 됩니다.",
+     tags: ["수업일지"] },
+ ];
+@@ -150,8 +151,9 @@ function HeroSection() {
+ 
+ function HowItWorksSection() {
+   const steps = [
+-    ["01", "매일 기록한다", "수업이 끝나면 수업일지를, 하루를 마치면 학교생활일지를 씁니다. 정해진 질문에 답하기만 하면 되니 길게 쓰지 않아도 괜찮아요."],
+-    ["02", "자소서 문항에 연결한다", "저장하기 전에 오늘 기록이 자기소개서 11개 문항 중 어디에 쓰이면 좋을지 체크합니다. 여러 개를 골라도 됩니다."],
++    // 일지 3종·11/13 문항 설명을 다른 화면과 맞춤(첫 이용자 UX 2026-12)
++    ["01", "매일 기록한다", "수업에서 막힌 것과 푼 과정은 수업일지, 학교에서 기억에 남은 일은 학교생활일지, 개인 학습이나 학교 밖 활동은 외부활동/학습일지에 씁니다. 정해진 질문에 답하기만 하면 되니 길게 쓰지 않아도 괜찮아요."],
++    ["02", "자소서 문항에 연결한다", "저장하기 전에 오늘 기록이 자기소개서 어느 문항에 쓰이면 좋을지 체크합니다(13개 항목 중 지원동기·입사 후 목표를 뺀 11개). 여러 개를 골라도 됩니다."],
+     ["03", "필요할 때 꺼내 쓴다", "자기소개서 탭에서 문항을 선택하면 그 문항에 연결해 둔 일지가 바로 옆에 나타납니다. 내 기록을 재료 삼아 써 내려가세요."],
+   ];
+   return (
+@@ -176,16 +178,16 @@ function HowItWorksSection() {
+ function DiaryTypesSection() {
+   const types = [
+     { tag: "수업일지", cls: "lesson", title: "오늘 수업에서 배운 것과 해결 과정",
+-      desc: "무엇을 배웠고, 어디서 막혔고, 어떻게 풀었는지를 남깁니다.",
++      desc: "수업에서 배운 것, 막혔던 부분과 그것을 푼 과정을 남깁니다.",
+       items: ["수업 내용과 수업을 통해 느낀 점", "해결하지 못한 부분과 해결 계획",
+               "해결한 내용, 해결 과정과 결과, 얻은 교훈", "연결할 자기소개서 문항 체크"] },
+     { tag: "학교생활일지", cls: "diary", title: "오늘 가장 기억에 남는 일",
+-      desc: "활동·관계·사건에서 깨달은 것과 앞으로의 실천을 남깁니다.",
++      desc: "학교에서 가장 기억에 남은 수업·활동·사건과 거기서 깨달은 점, 앞으로의 실천을 남깁니다.",
+       items: ["가장 기억에 남는 수업·활동·사건", "기억에 남는 이유",
+               "얻게 된 교훈 또는 깨달은 부분", "실천하고 적용할 수 있는 부분, 연결할 문항 체크"] },
+     // 2026-11-21 추가: 학교 밖 활동·개인 학습 (2026-11-22 '자격증 공부' 표현을 '개인이 따로 했던 학습이나 학교 밖에서 했던 학습'으로)
+     { tag: "외부활동/학습일지", cls: "activity", title: "학교 밖 활동과 스스로 한 학습",
+-      desc: "개인이 따로 했던 학습이나 학교 밖에서 했던 학습(대회·봉사·캠프·체험 활동 등)을 남깁니다.",
++      desc: "개인이 따로 한 공부나 학교 밖 활동(대회·봉사·캠프·체험 등)을 남깁니다.",
+       items: ["활동 또는 학습 이름(자격증 등)", "한 일·공부한 내용",
+               "결과·성과(수상·합격·점수, 진행 중이어도 괜찮아요)", "느낀 점·배운 점과 앞으로의 계획, 연결할 문항 체크"] },
+   ];
+diff --git a/frontend-journal/src/pages/MyRecords.jsx b/frontend-journal/src/pages/MyRecords.jsx
+index 82972d6..7b87c6c 100644
+--- a/frontend-journal/src/pages/MyRecords.jsx
++++ b/frontend-journal/src/pages/MyRecords.jsx
+@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
+ import { Link } from "react-router-dom";
+ import { api } from "../api";
+ import RecordsKept from "../components/RecordsKept";
++import { PageHelp } from "../guide/Guide";
++import { HELP } from "../guide/content";
+ 
+ /** 내 기록 내려받기(2026-11-22 대표님 요청 — 결제하지 않으면 기록은 어떻게 되는지·받는 방법).
+  *  이용권과 상관없이 본인 일지·하루 일기를 한 파일로, 자기소개서·면접 질문을 한 편씩 받는다. */
+@@ -39,7 +41,7 @@ export default function MyRecords() {
+   return (
+     <div className="wrap page" style={{ maxWidth: 720 }}>
+       <span className="label">내 기록</span>
+-      <h1 style={{ margin: "6px 0 4px" }}>내 기록 내려받기</h1>
++      <h1 style={{ margin: "6px 0 4px" }}>내 기록 내려받기<PageHelp help={HELP.myRecords} /></h1>
+       <p className="meta" style={{ marginTop: 0 }}>내가 쓴 기록을 PDF·Word 파일로 받아 보관할 수 있어요.</p>
+       {error && <div className="notice notice-error">{error}</div>}
+       <RecordsKept link={false} style={{ marginTop: 12 }} />
+diff --git a/frontend-journal/src/pages/Portfolio.jsx b/frontend-journal/src/pages/Portfolio.jsx
+index dbc85a3..2b6defe 100644
+--- a/frontend-journal/src/pages/Portfolio.jsx
++++ b/frontend-journal/src/pages/Portfolio.jsx
+@@ -64,6 +64,10 @@ export default function Portfolio() {
+           <div className="empty">
+             <h3>아직 만든 포트폴리오가 없습니다</h3>
+             <p>일지에 남긴 경험으로 첫 포트폴리오를 만들어보세요.</p>
++            {/* 위 [+ 포트폴리오 만들기]와 같은 창을 연다(첫 이용자 UX 2026-12) */}
++            <button className="btn btn-primary" style={{ marginTop: 12 }} onClick={() => setShowNew(true)}>
++              첫 포트폴리오 만들기
++            </button>
+           </div>
+         ) : (
+           <div style={{ display: "grid", gap: 12,
+diff --git a/frontend-journal/src/pages/SchoolHome.jsx b/frontend-journal/src/pages/SchoolHome.jsx
+index b330ea3..e5cd134 100644
+--- a/frontend-journal/src/pages/SchoolHome.jsx
++++ b/frontend-journal/src/pages/SchoolHome.jsx
+@@ -3,6 +3,8 @@ import SchoolNoticeSettings from "../components/SchoolNoticeSettings";
+ import { Link } from "react-router-dom";
+ import { api } from "../api";
+ import { useAuth } from "../auth";
++import { StartChecklist } from "../guide/Guide";
++import { SVC } from "../guide/content";
+ 
+ /** 학교 계정이 로그인하면 처음 보는 화면.
+  *  숫자를 늘어놓기보다 지금 손이 필요한 것이 먼저 보이게 짰다. */
+@@ -74,6 +76,11 @@ export default function SchoolHome() {
+         학생들이 일지를 얼마나 쌓고 있는지, 이용권이 잘 쓰이고 있는지 볼 수 있습니다.
+       </p>
+ 
++      {/* 학교 계정 준비 단계 ①~④ — 이 화면이 이미 받은 숫자로만 판정한다. 다 마치면 저절로 접힌다(첫 이용자 UX 2026-12) */}
++      <div style={{ marginTop: 16 }}>
++        <StartChecklist svc={SVC} uid={user?.id} title="학교 계정 준비 단계" items={setupSteps(d)} />
++      </div>
++
+       {todos.length > 0 && (
+         <div className="panel" style={{ marginTop: 16 }}>
+           <h3 style={{ marginTop: 0 }}>살펴보실 것</h3>
+@@ -132,6 +139,24 @@ export default function SchoolHome() {
+   );
+ }
+ 
++/** 준비 단계(첫 이용자 UX 2026-12). 실제 순서: 이용권 신청·입금 → 등록 코드 → 선생님 권한 → 재학생 인증.
++ *  ② 코드는 만든 코드가 있거나 이미 좌석이 나갔으면, ③은 선생님 계정이 하나라도 있으면,
++ *  ④는 학생이 있고 모두 인증됐으면 마친 것으로 본다. ④는 학교 계정이 아니라 담당 선생님이 [재학생 인증] 메뉴에서 한다. */
++function setupSteps(d) {
++  return [
++    { key: "seat", label: "이용권 신청·입금", done: !!d.seat_active, to: "/school/seats", cta: "이용권으로",
++      hint: d.pending_order ? `신청이 ${d.pending_order.status_label} 상태예요. 입금이 확인되면 좌석이 생겨요.`
++        : "인원수를 정해 신청하고, 입금이 확인되면 쓸 수 있어요." },
++    { key: "code", label: "등록 코드 만들어 학생에게 알리기", done: (d.active_codes || 0) > 0 || (d.seats_used || 0) > 0,
++      to: "/school/seats", cta: "코드 만들기",
++      hint: "학생은 내 정보 → [학교에서 받은 코드 입력]에 코드를 넣어요." },
++    { key: "teacher", label: "선생님 권한 주기", done: (d.teachers || 0) > 0, to: "/school/teachers", cta: "선생님 권한으로",
++      hint: "선생님 권한을 받은 선생님이 학생 일지를 읽고 재학생 인증을 해요." },
++    { key: "verify", label: "재학생 인증", done: (d.students || 0) > 0 && (d.unverified || 0) === 0,
++      hint: `담당 선생님이 기록해 [재학생 인증] 메뉴에서 해요. 인증 ${d.verified || 0}명 / 학생 ${d.students || 0}명. 인증된 학생만 일지를 선생님께 제출할 수 있어요.` },
++  ];
++}
++
+ function Group({ title, children }) {
+   return (
+     <div style={{ marginTop: 22 }}>
+diff --git a/frontend-journal/src/pages/SchoolSeats.jsx b/frontend-journal/src/pages/SchoolSeats.jsx
+index b6af98d..cd47161 100644
+--- a/frontend-journal/src/pages/SchoolSeats.jsx
++++ b/frontend-journal/src/pages/SchoolSeats.jsx
+@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
+ import { Link } from "react-router-dom";
+ import { api } from "../api";
+ import { useAuth } from "../auth";
++import { PageHelp } from "../guide/Guide";
++import { HELP } from "../guide/content";
+ 
+ // 연구는 별도 서비스로 옮겨 갔다. 여기 남은 상품은 자기소개서뿐이다.
+ const PRODUCTS = [["essay", "자기소개서"]];
+@@ -36,7 +38,7 @@ export default function SchoolSeats() {
+   return (
+     <div className="wrap page" style={{ maxWidth: 860 }}>
+       <span className="label">{isSchool ? "학교 관리" : "학급 관리"}</span>
+-      <h1>{productLabel} 이용권</h1>
++      <h1>{productLabel} 이용권<PageHelp help={HELP.schoolSeats} /></h1>
+       <p style={{ color: "var(--steel)", lineHeight: 1.8, marginTop: 0 }}>
+         {isSchool
+           ? "학교가 인원수만큼 이용권을 사고, 학생에게 나눠줍니다."
+@@ -519,7 +521,8 @@ function CodesTab({ product }) {
+         <h3 style={{ marginTop: 0 }}>코드 만들기</h3>
+         <p className="meta" style={{ marginTop: 0, lineHeight: 1.7 }}>
+           코드를 만들어 학생들에게 알려주면, 학생이{" "}
+-          <b>자기소개서 화면에서 직접 입력</b>해
++          {/* 코드 칸은 내 정보에 늘 있다(자기소개서 화면 칸은 이용권이 없을 때만 보임) — 첫 이용자 UX 2026-12 */}
++          <b>내 정보 → [학교에서 받은 코드 입력]에 넣어</b>
+           이용권을 받습니다. <b>학년·반·학과를 적어 두면 학생이 코드를 넣을 때 그대로
+           배정</b>되고, 학생이 직접 고르지 않아도 됩니다.
+         </p>
+diff --git a/frontend-journal/src/pages/StudentRecords.jsx b/frontend-journal/src/pages/StudentRecords.jsx
+index 0b99ac2..bf366a6 100644
+--- a/frontend-journal/src/pages/StudentRecords.jsx
++++ b/frontend-journal/src/pages/StudentRecords.jsx
+@@ -3,6 +3,8 @@ import { Link, useNavigate, useParams } from "react-router-dom";
+ import { api } from "../api";
+ import { useAuth } from "../auth";
+ import Help from "../components/Help";
++import { PageHelp } from "../guide/Guide";
++import { HELP } from "../guide/content";
+ 
+ /** 학생을 카드로 골라 수업일지·학교생활일지를 보고 한마디를 남기는 화면.
+  *  /students 는 목록, /students/:id 는 그 학생의 상세다 — 주소로 바로
+@@ -102,7 +104,7 @@ export default function StudentRecords() {
+   return (
+     <div className="wrap page">
+       <span className="label">학생 기록</span>
+-      <h1>학생 기록</h1>
++      <h1>학생 기록<PageHelp help={HELP.studentRecords} /></h1>
+       <p style={{ color: "var(--steel)", lineHeight: 1.8, marginTop: 0 }}>
+         학생을 골라 제출한 수업일지·학교생활일지를 확인하고, 학생에게 한마디를 남길 수 있습니다.
+       </p>
+diff --git a/frontend-journal/src/pages/TeacherHome.jsx b/frontend-journal/src/pages/TeacherHome.jsx
+index 1aff7a8..e130144 100644
+--- a/frontend-journal/src/pages/TeacherHome.jsx
++++ b/frontend-journal/src/pages/TeacherHome.jsx
+@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
+ import { Link } from "react-router-dom";
+ import { api } from "../api";
+ import { useAuth } from "../auth";
++import { PageHelp } from "../guide/Guide";
++import { HELP } from "../guide/content";
+ 
+ const PERIODS = [["week", "이번 주"], ["last_week", "지난주"], ["semester", "이번 학기"]];
+ 
+@@ -59,6 +61,7 @@ export default function TeacherHome() {
+           <span className="label">선생님 · {user?.name || ""} 선생님</span>
+           <h1 style={{ margin: "6px 0 2px" }}>
+             {d.class_name || "담당 학급 미정"}{d.department ? ` · ${d.department}` : ""}
++            <PageHelp help={HELP.teacherHome} />
+           </h1>
+           <p className="meta" style={{ margin: 0 }}>{user?.school_name || "소속 학교 미연결"}</p>
+         </div>
