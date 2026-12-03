@@ -1,0 +1,4 @@
+/* 시안 CSS(mockup.css) 위에 더한 것만. 시안에 없는 로그인 화면·로그아웃 버튼 정도. */
+.top-in .chip { flex-shrink: 0; }
+button:disabled { opacity: .7; cursor: not-allowed; }
+.warm[role="alert"] { margin: 0; }

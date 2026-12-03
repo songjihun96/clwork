@@ -1,0 +1,76 @@
+// 출근해 백엔드(chulgeun-backend)만 부른다. 계정 확인(우동직·강사잇다)은 백엔드가 한다.
+const TOKEN_KEY = "chulgeun_token";
+
+function store() {
+  try { return window.localStorage; } catch { return null; }
+}
+export const getToken = () => store()?.getItem(TOKEN_KEY) || "";
+export const setToken = (t) => store()?.setItem(TOKEN_KEY, t);
+export const clearToken = () => store()?.removeItem(TOKEN_KEY);
+
+export const LINKS = {
+  udj: "https://udjschool.ggm.kr/",
+  udjSignup: "https://udjschool.ggm.kr/signup",
+  udjFind: "https://udjschool.ggm.kr/find-account",
+  gangsa: "https://gangsaitda.ggm.kr/",
+};
+
+let onUnauthorized = () => {};
+export function setUnauthorizedHandler(fn) { onUnauthorized = fn; }
+
+async function raw(path, { method = "GET", body, params } = {}) {
+  const url = new URL("/api" + path, window.location.origin);
+  for (const [k, v] of Object.entries(params || {})) {
+    if (v !== undefined && v !== null && v !== "") url.searchParams.set(k, v);
+  }
+  const headers = {};
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  let payload;
+  if (body !== undefined) { headers["Content-Type"] = "application/json"; payload = JSON.stringify(body); }
+  let res;
+  try {
+    res = await fetch(url, { method, headers, body: payload });
+  } catch {
+    throw new Error("서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.");
+  }
+  if (!res.ok) {
+    let data = null;
+    try { data = await res.json(); } catch { data = null; }
+    const detail = typeof data?.detail === "string" ? data.detail
+      : Array.isArray(data?.detail) ? "입력한 값을 다시 확인해 주세요." : `요청에 실패했어요 (${res.status})`;
+    if (res.status === 401 && token) onUnauthorized();
+    const err = new Error(detail);
+    err.status = res.status;
+    throw err;
+  }
+  return res;
+}
+
+export async function request(path, opts) {
+  const res = await raw(path, opts);
+  try { return await res.json(); } catch { return null; }
+}
+
+/** 파일 내려받기(Word·CSV). 토큰을 붙여야 해서 a 링크 대신 fetch 로 받는다. */
+export async function download(path, params, fallbackName) {
+  const res = await raw(path, { params });
+  const blob = await res.blob();
+  const cd = res.headers.get("Content-Disposition") || "";
+  const m = cd.match(/filename="([^"]+)"/);
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = m ? m[1] : fallbackName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+export const api = {
+  get: (p, params) => request(p, { params }),
+  post: (p, body) => request(p, { method: "POST", body: body ?? {} }),
+  put: (p, body) => request(p, { method: "PUT", body }),
+  patch: (p, body) => request(p, { method: "PATCH", body }),
+  del: (p, params) => request(p, { method: "DELETE", params }),
+};

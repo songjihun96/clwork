@@ -1,0 +1,172 @@
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { api, download } from "../api.js";
+import { Head, Loading, mdDow, useLoad, useToast } from "../ui.jsx";
+
+const todayIso = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+const draftKey = (k) => "chulgeun_draft_" + k;
+const SPARK = (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" /><path d="M19 15l.8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8z" />
+  </svg>
+);
+
+export default function Log() {
+  const toast = useToast();
+  const [sp, setSp] = useSearchParams();
+  const [meta] = useLoad(() => api.get("/s/records/meta"));
+  const [list, listErr, reloadList] = useLoad(() => api.get("/s/records", { limit: 8 }));
+  const kind = sp.get("k") || "work";
+  const [editId, setEditId] = useState(null);
+  const [date, setDate] = useState(todayIso());
+  const [content, setContent] = useState({});
+  const [tags, setTags] = useState(new Set());
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [dl, setDl] = useState({ kind: "", period: "month", start: "", end: "" });
+
+  // 쓰던 내용(새 기록)은 이 기기에 자동 저장
+  useEffect(() => {
+    if (editId) return;
+    try {
+      const raw = JSON.parse(localStorage.getItem(draftKey(kind)) || "null");
+      setContent(raw?.content || {});
+      setTags(new Set(raw?.tags || []));
+    } catch { setContent({}); setTags(new Set()); }
+    setDate(todayIso());
+    setNote("");
+  }, [kind, editId]);
+  useEffect(() => {
+    if (editId) return;
+    const has = Object.values(content).some((v) => v && v.trim()) || tags.size;
+    if (has) localStorage.setItem(draftKey(kind), JSON.stringify({ content, tags: [...tags] }));
+  }, [content, tags, kind, editId]);
+
+  const K = useMemo(() => meta?.kinds.find((x) => x.key === kind), [meta, kind]);
+  if (!meta || !K) return <Loading error={listErr} />;
+
+  const switchKind = (k) => { setEditId(null); setSp({ k }); };
+  const toggleTag = (t) => { const s = new Set(tags); s.has(t) ? s.delete(t) : s.add(t); setTags(s); };
+  const auto = async () => {
+    try {
+      const r = await api.post("/s/records/suggest-ncs", { content });
+      if (!r.keys.length) { setNote("쓴 내용이 짧아 고르기 어려워요. 조금 더 적거나 직접 골라 주세요."); return; }
+      setTags(new Set(r.keys));
+      setNote("출근해가 쓴 내용을 읽고 " + r.labels.map((t) => "#" + t).join(" ") + "을 골랐어요. 눌러서 바꿀 수 있어요.");
+    } catch (x) { toast(x.message); }
+  };
+  const save = async () => {
+    setBusy(true);
+    try {
+      const body = { kind, entry_date: date, content, ncs: [...tags] };
+      if (editId) await api.put(`/s/records/${editId}`, body);
+      else { await api.post("/s/records", body); localStorage.removeItem(draftKey(kind)); }
+      toast(`${K.label}를 저장했어요`);
+      setEditId(null);
+      setContent({}); setTags(new Set()); setNote("");
+      reloadList();
+    } catch (x) { toast(x.message); } finally { setBusy(false); }
+  };
+  const openRecord = (r) => {
+    setSp({ k: r.kind });
+    setEditId(r.id);
+    setDate(r.entry_date);
+    setContent(r.content);
+    setTags(new Set(r.ncs));
+    setNote("");
+    window.scrollTo(0, 0);
+  };
+  const remove = async () => {
+    if (!window.confirm("이 기록을 지울까요? 지우면 되돌릴 수 없어요.")) return;
+    try { await api.del(`/s/records/${editId}`); toast("지웠어요"); setEditId(null); reloadList(); } catch (x) { toast(x.message); }
+  };
+  const doDownload = async () => {
+    try { await download("/s/records/export", dl, "출근해_기록.docx"); } catch (x) { toast(x.message); }
+  };
+
+  return (
+    <>
+      <Head title="기록 쓰기" sub="쓴 기록은 내 것이에요. 언제든 Word로 내려받을 수 있어요." />
+      <div className="row">
+        <div className="wide">
+          <div className="tabs" role="tablist">
+            {meta.kinds.map((l) => (
+              <button key={l.key} className={"tab" + (kind === l.key ? " on" : "")} role="tab" aria-selected={kind === l.key} onClick={() => switchKind(l.key)}>{l.label}</button>
+            ))}
+          </div>
+          <section className="card col" style={{ gap: 16 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+              <h2>{K.label} · {mdDow(date)}{editId ? " 고치기" : ""}</h2>
+              <span className="small">{editId ? "저장해야 바뀌어요" : "자동 저장 켜짐"}</span>
+            </div>
+            <label className="field" style={{ maxWidth: 220 }}><span>날짜</span>
+              <input type="date" value={date} max={todayIso()} onChange={(e) => setDate(e.target.value)} />
+            </label>
+            {K.fields.map((f) => (
+              <label className="field" key={f.key}><span>{f.label}</span>
+                {f.rows > 1
+                  ? <textarea rows={f.rows} placeholder={"예) " + f.example} value={content[f.key] || ""} onChange={(e) => setContent({ ...content, [f.key]: e.target.value })} />
+                  : <input type="text" placeholder={"예) " + f.example} value={content[f.key] || ""} onChange={(e) => setContent({ ...content, [f.key]: e.target.value })} />}
+              </label>
+            ))}
+            <div className="col" style={{ gap: 8 }}>
+              <span style={{ fontSize: 14, fontWeight: 700 }}>#NCS 직업기초능력 태그</span>
+              <p className="small" style={{ lineHeight: 1.6 }}>오늘 기록에 맞는 능력을 직접 골라 주세요. 고르기 애매하면 <b style={{ color: "#1A2238" }}>출근해에게 맡기기</b>를 누르세요. 쓴 내용을 읽고 맞는 능력을 대신 골라 드려요. 골라 준 태그도 눌러서 바꿀 수 있어요.</p>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                {meta.ncs.map((t) => (
+                  <button key={t.key} className={"chip" + (tags.has(t.key) ? " on" : "")} aria-pressed={tags.has(t.key)} title={t.desc} onClick={() => toggleTag(t.key)}>{t.hashtag}</button>
+                ))}
+              </div>
+              <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+                <button className="btn line" style={{ height: 40, fontSize: 14 }} onClick={auto}>{SPARK}출근해에게 맡기기</button>
+                <span className="small" role="status">{note}</span>
+              </div>
+            </div>
+            <div className="warm">회사 기밀(도면, 고객사 이름, 단가 등)은 쓰지 마세요. 내려받아 다른 회사에 낼 수 있는 내용만 적어요.</div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button className="btn" disabled={busy} onClick={save}>{busy ? "저장하는 중…" : "저장하기"}</button>
+              {editId && <button className="btn ghost" onClick={() => setEditId(null)}>새로 쓰기</button>}
+              {editId && <button className="btn ghost" onClick={remove}>지우기</button>}
+            </div>
+          </section>
+        </div>
+        <aside className="side">
+          <section className="card col"><h2>최근 기록</h2>
+            {list?.items.length ? list.items.map((r) => (
+              <button key={r.id} onClick={() => openRecord(r)} style={{ display: "flex", flexDirection: "column", gap: 2, padding: "10px 0", border: "none", borderBottom: "1px solid #EEF0F5", background: "none", textAlign: "left" }}>
+                <span className="small">{mdDow(r.entry_date)} · {r.kind_label}</span>
+                <span style={{ fontSize: 15 }}>{r.title || "(제목 없음)"}</span>
+              </button>
+            )) : <p className="small">아직 쓴 기록이 없어요.</p>}
+            {list && <span className="small">지금까지 업무일지 {list.counts.work} · 회의록 {list.counts.meeting} · 자기개발일지 {list.counts.selfdev}</span>}
+          </section>
+          <section className="card col"><h2>Word로 내려받기</h2>
+            <label className="field"><span>종류</span>
+              <select value={dl.kind} onChange={(e) => setDl({ ...dl, kind: e.target.value })}>
+                <option value="">전체</option>
+                {meta.kinds.map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}
+              </select>
+            </label>
+            <label className="field"><span>기간</span>
+              <select value={dl.period} onChange={(e) => setDl({ ...dl, period: e.target.value })}>
+                <option value="month">이번 달</option><option value="3months">최근 3개월</option>
+                <option value="all">현장실습 전체</option><option value="custom">직접 고르기</option>
+              </select>
+            </label>
+            {dl.period === "custom" && (
+              <div style={{ display: "flex", gap: 8 }}>
+                <label className="field" style={{ flex: 1 }}><span>시작</span><input type="date" value={dl.start} onChange={(e) => setDl({ ...dl, start: e.target.value })} /></label>
+                <label className="field" style={{ flex: 1 }}><span>끝</span><input type="date" value={dl.end} onChange={(e) => setDl({ ...dl, end: e.target.value })} /></label>
+              </div>
+            )}
+            <button className="btn line" onClick={doDownload}>Word 내려받기</button>
+            <span className="small">학교 이용 기간 안에는 언제든 내려받을 수 있어요.</span>
+          </section>
+        </aside>
+      </div>
+    </>
+  );
+}

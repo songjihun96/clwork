@@ -1,0 +1,296 @@
+// 담당 선생님 화면(시안 tHome·tAlerts·tBoard·tStudents 그대로 + 학교 설정)
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { api, download } from "../api.js";
+import { ASTATE, Badge, Dots, Head, Legend, Loading, useLoad, useToast, whenText } from "../ui.jsx";
+
+function StBtn({ a, onChange }) {
+  const toast = useToast();
+  const next = async () => {
+    const st = (a.status + 1) % 3;
+    try { await api.patch(`/t/alerts/${a.id}`, { status: st }); onChange({ ...a, status: st }); } catch (x) { toast(x.message); }
+  };
+  return (
+    <button className={"stbtn st" + a.status} onClick={next} aria-label={`${a.name} 처리 상태 ${ASTATE[a.status]}, 눌러서 바꾸기`}>{ASTATE[a.status]}</button>
+  );
+}
+
+const reasonText = (a) => a.reason;
+
+export function THome() {
+  const toast = useToast();
+  const [d, err, , setD] = useLoad(() => api.get("/t/summary"));
+  if (!d) return <Loading error={err} />;
+  const replace = (a) => setD({ ...d, alerts: d.alerts.map((x) => (x.id === a.id ? a : x)),
+    open_alerts: d.open_alerts + (a.status === 0 ? 1 : 0) - (d.alerts.find((x) => x.id === a.id).status === 0 ? 1 : 0) });
+  const maxGood = Math.max(1, d.sunny);
+  return (
+    <>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 8 }}>
+        <Head title="이번 주 요약" sub={`${d.week_label} · 현장실습 ${d.students}명`} />
+        <button className="btn ghost" onClick={() => download("/t/export.csv", {}, "출근해.csv").catch((x) => toast(x.message))}>결과 자료 내려받기</button>
+      </div>
+      <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 12 }}>
+        <div className="kpi"><span className="small">한 주 체크 응답</span><b>{d.answered}<small> / {d.students}명</small></b></div>
+        <Link className="kpi" to="/t/alerts" style={{ textDecoration: "none", color: "#1A2238", background: "#FFF1E3", border: "1px solid #F2C9A5" }}>
+          <span className="small" style={{ color: "#A3470C", fontWeight: 700 }}>위험 신호 · 확인 전</span><b>{d.open_alerts}<small>건</small></b>
+        </Link>
+        <div className="kpi"><span className="small">맑음 · 흐림</span><b>☀ {d.sunny}<small> · ☁ {d.cloudy}명</small></b></div>
+        <Link className="kpi" to="/t/students" style={{ textDecoration: "none", color: "#1A2238" }}><span className="small">2주 연속 미응답</span><b>{d.miss2}<small>명</small></b></Link>
+      </div>
+      <section className="card col">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <h2>바로 확인해 주세요</h2><Link to="/t/alerts" style={{ fontSize: 14, fontWeight: 700 }}>알림 전체 보기</Link>
+        </div>
+        <div style={{ overflowX: "auto" }}>
+          <table className="tbl">
+            <thead><tr><th>학생</th><th>회사</th><th>내용</th><th>받은 때</th><th>처리</th></tr></thead>
+            <tbody>
+              {d.alerts.length ? d.alerts.map((a) => (
+                <tr key={a.id}>
+                  <td><b>{a.name}</b> {a.class_name && <span className="small">({a.class_name})</span>}</td>
+                  <td>{a.company}</td><td>{reasonText(a)}</td><td className="small">{whenText(a.created_at)}</td>
+                  <td><StBtn a={a} onChange={replace} /></td>
+                </tr>
+              )) : <tr><td colSpan={5} className="small">확인 전인 알림이 없어요.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section className="card col" style={{ gap: 12 }}>
+        <h2>맑음 학생들이 고른 좋았던 일</h2>
+        {d.goods.map((g) => (
+          <div key={g.label} className="col" style={{ gap: 4 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14 }}><span>{g.label}</span><b>{g.count}명</b></div>
+            <div className="bar"><div style={{ width: Math.round((g.count / maxGood) * 100) + "%", background: "#0F7A6B" }} /></div>
+          </div>
+        ))}
+        <span className="small">좋은 소식도 학생에게 한마디 돌려주면 한 주 체크하기 응답률이 올라가요.</span>
+      </section>
+      <div className="grid g240">
+        <Link className="tile" to="/t/board" style={{ flexDirection: "column", alignItems: "flex-start" }}>
+          <b>고민 게시판</b><small>채택 대기 {d.board.adopt_waiting}건 · 7일 지난 질문 {d.board.over7}건</small>
+        </Link>
+        <Link className="tile" to="/t/school" style={{ flexDirection: "column", alignItems: "flex-start" }}>
+          <b>학교 코드 · 담당 선생님</b><small>학생에게 학교 코드를 알려 주세요</small>
+        </Link>
+      </div>
+    </>
+  );
+}
+
+const FILTERS = [["전체", -1], ["확인 전", 0], ["연락함", 1], ["해결", 2]];
+
+export function TAlerts() {
+  const toast = useToast();
+  const [filter, setFilter] = useState(-1);
+  const [d, err, reload, setD] = useLoad(() => api.get("/t/alerts", { status: filter }), [filter]);
+  const [sel, setSel] = useState(null);
+  const [memo, setMemo] = useState("");
+  const a = d?.items.find((x) => x.id === sel) || d?.items[0];
+  useEffect(() => { setMemo(a?.memo || ""); }, [a?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!d) return <Loading error={err} />;
+  const replace = (x) => { setD({ ...d, items: d.items.map((y) => (y.id === x.id ? x : y)) }); reload(); };
+  const saveMemo = async () => {
+    try { await api.patch(`/t/alerts/${a.id}`, { memo }); replace({ ...a, memo }); toast("메모를 저장했어요"); } catch (x) { toast(x.message); }
+  };
+  const cnt = (k) => (k < 0 ? d.counts.all : d.counts[String(k)]);
+  return (
+    <>
+      <Head title="한 주 체크 알림" sub="흐림 4점 이상, 안 좋았던 일을 고른 학생, 선생님께 알려 달라고 한 학생, 고민 게시판에 걱정되는 글을 쓴 학생만 여기에 와요. 모든 학생의 한 주 체크는 학생 현황에서 봐요." />
+      <div className="tabs">
+        {FILTERS.map(([label, k]) => (
+          <button key={k} className={"tab" + (filter === k ? " on" : "")} onClick={() => { setFilter(k); setSel(null); }}>{label} {cnt(k)}</button>
+        ))}
+      </div>
+      <div className="row">
+        <section className="card wide" style={{ gap: 12 }}>
+          <div style={{ overflowX: "auto" }}>
+            <table className="tbl">
+              <thead><tr><th>학생</th><th>내용</th><th>최근 4주</th><th>받은 때</th><th>처리</th></tr></thead>
+              <tbody>
+                {d.items.length ? d.items.map((x) => (
+                  <tr key={x.id} className={a && x.id === a.id ? "sel" : ""}>
+                    <td><button className="chip" style={{ fontWeight: 700 }} onClick={() => setSel(x.id)}>{x.name}{x.class_name ? ` (${x.class_name})` : ""}</button></td>
+                    <td>{x.reason}</td><td><Dots hist={x.hist} /></td><td className="small">{whenText(x.created_at)}</td>
+                    <td><StBtn a={x} onChange={replace} /></td>
+                  </tr>
+                )) : <tr><td colSpan={5} className="small">해당하는 알림이 없어요.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+          <Legend />
+        </section>
+        {a && (
+          <aside className="side">
+            <section className="card col" style={{ gap: 12 }}>
+              <span className="small">{whenText(a.created_at)} · {a.company}</span>
+              <h2>{a.name}{a.class_name ? ` (${a.class_name})` : ""}</h2>
+              <p style={{ fontSize: 15 }}>{a.reason}</p>
+              {a.source === "post" && <Link to={`/t/board?p=${a.ref_id}`} style={{ fontSize: 14, fontWeight: 700 }}>고민 글 보기</Link>}
+              <span className="small" style={{ fontWeight: 700 }}>최근 4주 체크</span><Dots hist={a.hist} />
+              <div style={{ display: "flex", gap: 8, alignItems: "center" }}><span className="small" style={{ fontWeight: 700 }}>처리 상태</span><StBtn a={a} onChange={replace} /></div>
+              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                <span className="small" style={{ fontWeight: 700 }}>학생 휴대폰</span>
+                {a.phone ? <a href={`tel:${a.phone}`} style={{ fontSize: 15, fontWeight: 700 }}>{a.phone}</a> : <span className="small">학생이 번호를 넣지 않았어요</span>}
+              </div>
+              <label className="field"><span>상담 메모 (선생님만 봐요)</span>
+                <textarea rows={4} value={memo} maxLength={2000} onChange={(e) => setMemo(e.target.value)} placeholder="예) 17:50 학생과 통화. 다음 주 월요일 회사 담당자와 면담 예정" />
+              </label>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><button className="btn" onClick={saveMemo}>메모 저장</button></div>
+            </section>
+          </aside>
+        )}
+      </div>
+    </>
+  );
+}
+
+function boardStat(b) {
+  if (b.state === "adopted") return ["채택 완료", "s-green"];
+  if (b.state === "closed") return ["닫힘", "s-blue"];
+  if (!b.answer_count) return ["답변 대기 " + (b.days + 1) + "일", "s-warm"];
+  return ["채택 대기", "s-blue"];
+}
+
+export function TBoard() {
+  const toast = useToast();
+  const [list, err, reloadList] = useLoad(() => api.get("/t/posts"));
+  const [sel, setSel] = useState(() => Number(new URLSearchParams(window.location.search).get("p")) || null);
+  const [p, setP] = useState(null);
+  useEffect(() => { if (list && !sel && list.items.length) setSel(list.items[0].id); }, [list, sel]);
+  useEffect(() => { if (sel) api.get(`/t/posts/${sel}`).then(setP).catch((x) => toast(x.message)); }, [sel, toast]);
+  if (!list) return <Loading error={err} />;
+  const recommend = async (aid) => {
+    if (!window.confirm("이 답변을 선생님 추천으로 채택할까요? 채택 1회로 세요.")) return;
+    try { setP(await api.post(`/t/posts/${p.id}/recommend`, { answer_id: aid })); reloadList(); toast("추천했어요"); } catch (x) { toast(x.message); }
+  };
+  return (
+    <>
+      <Head title="고민 게시판" sub="우리 학교 학생이 쓴 질문과 강사님 답변을 모두 볼 수 있어요. 비밀글은 없어요." />
+      <div className="row">
+        <aside className="side" style={{ flex: "1 1 300px" }}>
+          {list.items.length ? list.items.map((b) => {
+            const s = boardStat(b);
+            return (
+              <button key={b.id} className={"qitem" + (sel === b.id ? " on" : "")} onClick={() => setSel(b.id)}>
+                <span className="small">{b.student}{b.danger ? " · 걱정되는 글" : ""}</span>
+                <span style={{ fontSize: 15, fontWeight: 700 }}>{b.title}</span>
+                <span style={{ display: "flex", justifyContent: "space-between", width: "100%" }}>
+                  <span className="small">{b.state === "answered" || b.state === "waiting" ? b.days + 1 + "일째" : ""}</span>
+                  <span className={"stat " + s[1]}>{s[0]}</span>
+                </span>
+              </button>
+            );
+          }) : <p className="small">아직 올라온 고민이 없어요.</p>}
+          <p className="small" style={{ lineHeight: 1.6 }}>학생이 {list.recommend_days}일 동안 채택하지 않으면 선생님이 도움이 된 답변을 추천할 수 있어요. 교사 추천은 채택 1회로 세요.</p>
+        </aside>
+        {p && (
+          <div className="wide">
+            <section className="card col" style={{ gap: 10 }}>
+              <span className="small">{p.student}</span>
+              <h2 style={{ fontSize: 20, lineHeight: 1.5 }}>{p.title}</h2>
+              <p style={{ fontSize: 15, lineHeight: 1.7, color: "#343C52", whiteSpace: "pre-wrap" }}>{p.body}</p>
+            </section>
+            {p.danger && <div className="warm"><b>걱정되는 내용이 있어 한 주 체크 알림에도 올라갔어요.</b> 학생에게 먼저 연락해 주세요.</div>}
+            {p.ai_state === "done" && (
+              <section style={{ background: "#EEF2FF", borderRadius: 16, padding: "16px 20px" }}>
+                <span style={{ fontSize: 13, fontWeight: 700, color: "#1A3FA8" }}>AI 첫 답변</span>
+                <p style={{ fontSize: 15, lineHeight: 1.7, whiteSpace: "pre-wrap" }}>{p.ai_answer}</p>
+              </section>
+            )}
+            {p.answers.length ? p.answers.map((a) => (
+              <section key={a.id} className={"ans" + (a.adopted ? " picked" : "")}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                  <span style={{ display: "flex", alignItems: "center", gap: 8 }}><b>{a.counselor}</b><Badge badge={a.badge} /><span className="small">채택 {a.adopt_count}회</span></span>
+                  {a.adopted && <span className="stat s-green">{p.adopted_by === "teacher" ? "교사 추천함" : "학생이 채택함"}</span>}
+                </div>
+                <p style={{ fontSize: 15, lineHeight: 1.7, color: "#343C52", whiteSpace: "pre-wrap" }}>{a.body}</p>
+                {p.can_recommend && <button className="btn line" style={{ alignSelf: "flex-start", height: 40 }} onClick={() => recommend(a.id)}>이 답변 교사 추천하기</button>}
+              </section>
+            )) : <section className="card"><p className="sub">아직 강사님 답변이 없어요. 위험한 내용이면 한 주 체크 알림처럼 학생에게 먼저 연락해 주세요.</p></section>}
+            {p.answers.length > 0 && p.state === "answered" && !p.can_recommend && <p className="small">교사 추천은 {list.recommend_days}일이 지나면 열려요. (지금 {p.days + 1}일째)</p>}
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+export function TStudents() {
+  const [d, err] = useLoad(() => api.get("/t/students"));
+  if (!d) return <Loading error={err} />;
+  return (
+    <>
+      <Head title="학생 현황" sub="맑음·흐림 한 주 체크 흐름과 기록 습관을 한눈에 봐요. 기록 내용은 보이지 않고, 쓴 날 수만 보여요." />
+      <section className="card col">
+        <div style={{ overflowX: "auto" }}>
+          <table className="tbl">
+            <thead><tr><th>학생</th><th>회사</th><th>휴대폰</th><th>최근 4주 체크</th><th>이번 주 고른 일</th><th>이번 주 업무일지</th><th></th></tr></thead>
+            <tbody>
+              {d.items.length ? d.items.map((s) => (
+                <tr key={s.id}>
+                  <td><b>{s.name}</b> {s.class_name && <span className="small">({s.class_name})</span>}</td>
+                  <td>{s.company}</td>
+                  <td>{s.phone ? <a href={`tel:${s.phone}`}>{s.phone}</a> : <span className="small">-</span>}</td>
+                  <td><Dots hist={s.hist} /></td>
+                  <td className="small" style={{ minWidth: 140 }}>{s.picked}</td>
+                  <td>{s.work_days} / 5일</td>
+                  <td>{s.miss2 && <span className="stat s-warm">2주 연속 미응답</span>}</td>
+                </tr>
+              )) : <tr><td colSpan={7} className="small">아직 학교 코드로 들어온 학생이 없어요. 학교 설정에서 코드를 확인해 학생에게 알려 주세요.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+        <Legend />
+      </section>
+    </>
+  );
+}
+
+export function TSchool({ me }) {
+  const toast = useToast();
+  const [d, err, reload] = useLoad(() => api.get("/t/school"));
+  const [email, setEmail] = useState("");
+  if (!d) return <Loading error={err} />;
+  const regen = async () => {
+    if (!window.confirm("학교 코드를 새로 만들까요? 예전 코드로는 더 들어올 수 없어요(이미 들어온 학생은 그대로예요).")) return;
+    try { await api.post("/t/school/code"); reload(); toast("새 코드를 만들었어요"); } catch (x) { toast(x.message); }
+  };
+  const add = async (e) => {
+    e.preventDefault();
+    try { await api.post("/t/school/staff", { email }); setEmail(""); reload(); toast("넣었어요. 그 선생님이 로그인하면 선생님 화면이 열려요."); } catch (x) { toast(x.message); }
+  };
+  const remove = async (s) => {
+    if (!window.confirm(`${s.email} 선생님을 담당에서 뺄까요? 바로 학생 정보를 볼 수 없게 돼요.`)) return;
+    try { await api.del(`/t/school/staff/${s.id}`); reload(); } catch (x) { toast(x.message); }
+  };
+  return (
+    <>
+      <Head title="학교 설정" sub={`${d.name} · 학생 ${d.students}명${d.period_end ? " · 이용 기간 " + d.period_end + "까지" : ""}`} />
+      <div className="grid g340">
+        <section className="card col" style={{ gap: 14 }}>
+          <h2>학교 코드</h2>
+          <p style={{ fontSize: 34, fontWeight: 900, letterSpacing: 6, color: "#0F7A6B" }}>{d.code}</p>
+          <p className="small" style={{ lineHeight: 1.6 }}>학생은 우리동네 직업계고 계정으로 로그인한 뒤 이 코드를 넣으면 우리 학교로 들어와요. 학교 밖으로 새면 새로 만들어 주세요.</p>
+          <button className="btn ghost" style={{ alignSelf: "flex-start" }} onClick={regen}>코드 새로 만들기</button>
+        </section>
+        <section className="card col" style={{ gap: 12 }}>
+          <h2>담당 선생님</h2>
+          <p className="small" style={{ lineHeight: 1.6 }}>여기 있는 이메일의 우리동네 직업계고 계정만 선생님 화면을 볼 수 있어요. 학생 이름·회사·휴대폰 번호가 보이니 꼭 필요한 선생님만 넣어 주세요.</p>
+          {d.staff.map((s) => (
+            <div key={s.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, borderBottom: "1px solid #EEF0F5", padding: "8px 0" }}>
+              <span className="col" style={{ gap: 0 }}><b style={{ fontSize: 15 }}>{s.name || "아직 로그인 전"}</b><span className="small">{s.email}</span></span>
+              {s.me ? <span className="small">나</span> : <button className="chip" onClick={() => remove(s)}>빼기</button>}
+            </div>
+          ))}
+          <form style={{ display: "flex", gap: 8, alignItems: "flex-end" }} onSubmit={add}>
+            <label className="field" style={{ flex: 1 }}><span>선생님 이메일 넣기</span><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="teacher@school.kr" /></label>
+            <button className="btn">넣기</button>
+          </form>
+        </section>
+      </div>
+      <p className="small">{me.name} 선생님의 휴대폰 번호와 문자 알림은 <Link to="/me">내 정보</Link>에서 바꿔요. 위험 신호가 들어오면 메일(켜 두면 문자도)로 바로 알려 드려요.</p>
+    </>
+  );
+}
