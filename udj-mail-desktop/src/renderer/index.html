@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http:; frame-src 'self' about:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>우리동네 메일</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <div class="brand">우리동네 메일</div>
+    <button id="btnCompose" class="primary wide">✉ 새 메일</button>
+    <nav id="nav"></nav>
+    <div class="side-bottom">
+      <button id="btnAddAccount" class="ghost wide">+ 계정 추가</button>
+      <button id="btnSettings" class="ghost wide">⚙ 설정</button>
+    </div>
+  </aside>
+
+  <section id="listPane">
+    <div class="list-head">
+      <div id="listTitle">받은편지함</div>
+      <div class="list-tools">
+        <input id="search" type="search" placeholder="보낸이·제목·본문 검색 (Enter)">
+        <button id="btnRefresh" title="새로 고침">⟳</button>
+      </div>
+    </div>
+    <div id="listInfo" class="muted small"></div>
+    <ul id="list"></ul>
+    <div class="list-foot"><button id="btnMore" class="ghost hidden">더 보기</button></div>
+  </section>
+
+  <section id="readPane">
+    <div id="empty" class="empty">메일을 고르면 여기에 내용이 보입니다.</div>
+    <div id="reader" class="hidden">
+      <div class="read-tools">
+        <button data-act="reply">↩ 답장</button>
+        <button data-act="replyAll">↩↩ 전체 답장</button>
+        <button data-act="forward">↪ 전달</button>
+        <span class="sep"></span>
+        <button data-act="unread">안 읽음</button>
+        <button data-act="junk">스팸</button>
+        <button data-act="delete" class="danger">삭제</button>
+        <select id="moveTo"><option value="">폴더로 이동…</option></select>
+      </div>
+      <h2 id="rSubject"></h2>
+      <div class="meta">
+        <div><b id="rFrom"></b> <span id="rDate" class="muted"></span></div>
+        <div class="muted small">받는 사람: <span id="rTo"></span></div>
+        <div class="muted small" id="rCcRow">참조: <span id="rCc"></span></div>
+        <div class="small" id="rAccount"></div>
+        <div class="small" id="rAuth"></div>
+      </div>
+      <div id="rImages" class="notice hidden">이 메일의 바깥 이미지 <span id="rImgCount"></span>개를 안전을 위해 막았습니다. <button id="btnShowImages" class="link">이미지 보기</button></div>
+      <div id="rAtts"></div>
+      <iframe id="rBody" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>
+    </div>
+  </section>
+</div>
+
+<!-- 쓰기 -->
+<div id="compose" class="modal hidden">
+  <div class="sheet big">
+    <div class="sheet-head"><b id="cTitle">새 메일</b><button class="x" data-close>✕</button></div>
+    <div class="form">
+      <label>보내는 계정 <select id="cFrom"></select></label>
+      <label>받는 사람 <input id="cTo" placeholder="쉼표로 여러 명"></label>
+      <label>참조 <input id="cCc"></label>
+      <label>숨은 참조 <input id="cBcc"></label>
+      <label>제목 <input id="cSubject"></label>
+      <div class="row">
+        <select id="cTemplate"><option value="">자주 쓰는 답장 넣기…</option></select>
+        <button id="btnAttach">📎 파일 첨부</button>
+        <span id="cFiles" class="small"></span>
+      </div>
+      <textarea id="cBody" placeholder="내용"></textarea>
+      <details id="cQuoteBox"><summary class="small muted">원문 보기</summary><pre id="cQuote"></pre></details>
+      <div class="small muted" id="cSig"></div>
+    </div>
+    <div class="sheet-foot"><span id="cStatus" class="small"></span><button data-close class="ghost">취소</button><button id="btnSend" class="primary">보내기</button></div>
+  </div>
+</div>
+
+<!-- 계정 -->
+<div id="accountDlg" class="modal hidden">
+  <div class="sheet">
+    <div class="sheet-head"><b id="aTitle">계정 추가</b><button class="x" data-close>✕</button></div>
+    <div class="form">
+      <label>이메일 주소 <input id="aEmail" placeholder="contact@diary.ggm.kr" autocomplete="off"></label>
+      <label>비밀번호 <input id="aPass" type="password" autocomplete="new-password"><span class="small muted" id="aPassHint"></span></label>
+      <label>보내는 이름 <input id="aName" placeholder="예: 기록해 고객센터"></label>
+      <label>서명 <textarea id="aSig" rows="3" placeholder="예: 우리동네소프트 기록해 팀"></textarea></label>
+      <details><summary class="small muted">서버 설정(보통 그대로 두세요)</summary>
+        <div class="grid2">
+          <label>받는 서버 <input id="aImapHost"></label><label>포트 <input id="aImapPort" value="993"></label>
+          <label>보내는 서버 <input id="aSmtpHost"></label><label>포트 <input id="aSmtpPort" value="587"></label>
+        </div>
+      </details>
+    </div>
+    <div class="sheet-foot"><button id="btnRemoveAccount" class="danger hidden">계정 빼기</button><span id="aStatus" class="small"></span><button data-close class="ghost">취소</button><button id="btnSaveAccount" class="primary">연결 확인 후 저장</button></div>
+  </div>
+</div>
+
+<!-- 설정 -->
+<div id="settingsDlg" class="modal hidden">
+  <div class="sheet">
+    <div class="sheet-head"><b>설정</b><button class="x" data-close>✕</button></div>
+    <div class="form">
+      <label class="check"><input type="checkbox" id="sAutostart"> Windows 켤 때 자동 실행(알림 받기)</label>
+      <label class="check"><input type="checkbox" id="sNotify"> 새 메일 알림 띄우기</label>
+      <label class="check"><input type="checkbox" id="sClose"> 창을 닫아도 트레이에서 계속 실행</label>
+      <label class="check"><input type="checkbox" id="sImages"> 바깥 이미지 항상 보기(권장하지 않음)</label>
+      <h4>자주 쓰는 답장</h4>
+      <div id="tplList"></div>
+      <button id="btnAddTpl" class="ghost">+ 답장 문구 추가</button>
+      <p class="small muted" id="appInfo"></p>
+    </div>
+    <div class="sheet-foot"><span id="sStatus" class="small"></span><button data-close class="ghost">닫기</button><button id="btnSaveSettings" class="primary">저장</button></div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+<script src="app.js"></script>
+</body>
+</html>

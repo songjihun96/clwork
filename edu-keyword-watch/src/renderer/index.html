@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+  <title>직업계고 소식 모음</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">직업계고 소식 모음</div>
+    <div class="kw-box" id="kwBox" title="키워드를 눌러 지우고, 입력칸에서 Enter로 추가"></div>
+    <button id="btnCrawl" class="primary">수집 시작</button>
+    <button id="btnCancel" class="ghost hidden">중지</button>
+    <div class="progress hidden" id="progress"><div class="bar" id="progressBar"></div><span id="progressText"></span></div>
+    <div class="last-run" id="lastRun"></div>
+    <button id="btnSettings" class="ghost" title="게시판·설정">설정</button>
+  </header>
+
+  <main class="layout">
+    <section class="list-panel" id="listPanel">
+      <div class="filters">
+        <input id="fText" type="search" placeholder="제목 검색">
+        <div class="row">
+          <select id="fGroup">
+            <option value="">전체 구분</option>
+            <option>교육부</option>
+            <option>시도교육청</option>
+            <option>교육지원청</option>
+          </select>
+          <select id="fAgency"><option value="">전체 기관</option></select>
+          <select id="fBoard"><option value="">전체 게시판</option></select>
+        </div>
+        <div class="row">
+          <select id="fKeyword"><option value="">전체 키워드</option></select>
+          <select id="fWhere">
+            <option value="">제목·본문·첨부 전부</option>
+            <option value="제목">제목에서 찾은 글</option>
+            <option value="본문">본문에서 찾은 글</option>
+            <option value="첨부">첨부파일에서 찾은 글</option>
+          </select>
+        </div>
+        <div class="row">
+          <select id="fPeriod">
+            <option value="">전체 기간</option>
+            <option value="7">최근 1주</option>
+            <option value="30" selected>최근 1달</option>
+            <option value="90">최근 3달</option>
+            <option value="365">최근 1년</option>
+          </select>
+          <label class="chk"><input type="checkbox" id="fNew"> 새 글만</label>
+          <label class="chk"><input type="checkbox" id="fUnread"> 안 읽은 글만</label>
+        </div>
+      </div>
+      <div class="list-actions">
+        <span id="count"></span>
+        <button id="btnOpenChecked" class="small" disabled>체크한 글 분할로 열기</button>
+        <button id="btnMake" class="small primary-soft" disabled title="체크한 글마다 폴더를 만들어 원문·첨부파일과 AI 가공글 초안을 저장">체크한 글 가공</button>
+        <button id="btnMarkRead" class="small ghost">보이는 글 읽음 처리</button>
+      </div>
+      <ul class="items" id="items"></ul>
+    </section>
+
+    <div class="splitter" id="splitter" title="끌어서 목록 너비 조절"></div>
+
+    <section class="preview-panel">
+      <div class="grid-toolbar">
+        <span class="label">화면 분할</span>
+        <div class="seg" id="layoutSeg"></div>
+        <select id="zoom" title="미리보기 화면 배율">
+          <option value="1">100%</option>
+          <option value="0.9">90%</option>
+          <option value="0.8">80%</option>
+          <option value="0.67">67%</option>
+          <option value="0.5">50%</option>
+        </select>
+        <span class="hint" id="gridHint">목록에서 글을 누르면 선택된 칸(파란 테두리)에 열립니다</span>
+        <button id="btnClearPanes" class="small ghost">모든 칸 비우기</button>
+      </div>
+      <div class="grid" id="grid"></div>
+    </section>
+  </main>
+
+  <dialog id="settings">
+    <form method="dialog" class="settings">
+      <h2>설정</h2>
+      <section>
+        <h3>수집할 게시판</h3>
+        <p class="muted">체크를 끄면 그 게시판은 수집하지 않습니다.</p>
+        <div class="src-tools">
+          <button type="button" id="srcAll" class="small ghost">모두 켜기</button>
+          <button type="button" id="srcNone" class="small ghost">모두 끄기</button>
+        </div>
+        <div id="srcList" class="src-list"></div>
+      </section>
+      <section>
+        <h3>게시판 직접 추가 (교육지원청 등)</h3>
+        <p class="muted">
+          추가할 게시판에서 제목으로 아무 단어나 검색한 뒤, 주소창의 주소를 복사해 <code>sources.json</code>에 넣고 검색어 자리를 <code>{kw}</code>로 바꾸면 됩니다.
+          저장한 뒤 <b>다시 불러오기</b>를 누르세요.
+        </p>
+        <div class="src-tools">
+          <button type="button" id="btnOpenSources" class="small">sources.json 열기</button>
+          <button type="button" id="btnReloadSources" class="small ghost">다시 불러오기</button>
+        </div>
+      </section>
+      <section>
+        <h3>가공글 작성 (AI)</h3>
+        <p class="muted">
+          "체크한 글 가공"을 누르면 글마다 폴더를 만들어 원문·첨부파일·첨부 글자를 저장하고, 모아 둔 다른 글과 비교·배경 해설·비판적 시각을 담은 기사 초안(DOCX·MD)을 씁니다.
+          AI가 쓴 초안이라 사실 확인과 2차 수정이 필요합니다.
+        </p>
+        <div class="form-grid">
+          <label>쓸 AI</label>
+          <div>
+            <div class="deep-row">
+              <label class="chk"><input type="radio" name="wProvider" value="gemini"> Gemini (무료 등급)</label>
+              <label class="chk"><input type="radio" name="wProvider" value="claude"> Claude (유료, 글 품질 높음)</label>
+              <button type="button" class="small" id="testWriter">연결 시험</button>
+            </div>
+            <div id="testResult" class="test-result hidden"></div>
+          </div>
+
+          <label>Gemini API 키</label>
+          <div class="deep-row">
+            <input type="password" id="geminiKey" placeholder="AIza…로 시작하는 키" autocomplete="off">
+            <button type="button" class="small" id="saveGeminiKey">저장</button>
+            <span class="key-state" id="geminiKeyState"></span>
+            <button type="button" class="small ghost" id="getGeminiKey">무료 키 받기</button>
+          </div>
+          <label>Gemini 모델</label>
+          <div class="deep-row"><input type="text" id="geminiModel" list="geminiModels" placeholder="gemini-flash-latest"> <span class="muted inline">비우면 최신 Flash. 연결 시험을 누르면 쓸 수 있는 모델이 목록에 뜹니다.</span></div>
+          <datalist id="geminiModels"></datalist>
+
+          <label>Claude API 키</label>
+          <div class="deep-row">
+            <input type="password" id="claudeKey" placeholder="sk-ant-…로 시작하는 키" autocomplete="off">
+            <button type="button" class="small" id="saveClaudeKey">저장</button>
+            <span class="key-state" id="claudeKeyState"></span>
+            <button type="button" class="small ghost" id="getClaudeKey">키 받기</button>
+          </div>
+          <label>Claude 모델</label>
+          <div class="deep-row">
+            <select id="claudeModel">
+              <option value="claude-haiku-5-5">Claude Haiku 5.5 (가장 저렴, 글 1건 수십 원 안팎)</option>
+              <option value="claude-sonnet-5-5">Claude Sonnet 5.5 (중간, 글 1건 백 원대)</option>
+              <option value="claude-opus-5-5">Claude Opus 5.5 (가장 좋음, 글 1건 수백 원 안팎)</option>
+            </select>
+          </div>
+
+          <label>웹 검색</label>
+          <label class="chk"><input type="checkbox" id="wWeb"> 배경 해설에 웹 검색 결과도 쓰기(출처 표시)</label>
+
+          <label>저장 폴더</label>
+          <div class="deep-row"><span id="wOutDir" class="path"></span><button type="button" class="small" id="chooseOutDir">바꾸기</button><button type="button" class="small ghost" id="openOutDir">열기</button></div>
+
+          <label>글쓰기 지침</label>
+          <div>
+            <textarea id="wGuide" rows="9"></textarea>
+            <div class="deep-row"><button type="button" class="small ghost" id="resetGuide">기본 지침으로 되돌리기</button><span class="muted inline">글 구조(제목·리드·배경·비교·짚어볼 점·확인 필요 목록)는 고정입니다.</span></div>
+          </div>
+        </div>
+      </section>
+      <section>
+        <h3>본문·첨부파일까지 검사</h3>
+        <p class="muted">
+          켜면 제목 검색이 끝난 뒤 게시판의 최근 글을 하나씩 열어 본문과 첨부파일(HWP·HWPX·PDF·DOCX·XLSX) 속 글자에서도 키워드를 찾습니다.
+          한 번 확인한 글은 기억해 두고 다시 받지 않지만, 처음에는 시간이 걸리고 첨부파일을 내려받는 만큼 데이터를 씁니다
+          (교육부·시도교육청, 최근 1주 기준 처음 한 번 글 약 250건·첨부 50MB, 몇 분). 스캔한 이미지 PDF나 배포용(암호) HWP는 읽지 못합니다.
+        </p>
+        <div class="deep-row">
+          <label class="chk"><input type="checkbox" id="deepOn"> 본문·첨부 검사 켜기</label>
+          <select id="deepScope">
+            <option value="main">교육부·시도교육청만</option>
+            <option value="all">교육지원청까지 전부</option>
+          </select>
+          <select id="deepDays">
+            <option value="3">최근 3일 글</option>
+            <option value="7">최근 1주 글</option>
+            <option value="14">최근 2주 글</option>
+            <option value="30">최근 1달 글</option>
+          </select>
+        </div>
+      </section>
+      <section>
+        <h3>수집 간격</h3>
+        <label>같은 사이트에 요청할 때 쉬는 시간 <input type="number" id="delayMs" min="200" max="5000" step="100"> ms</label>
+      </section>
+      <section>
+        <h3>데이터</h3>
+        <p class="muted">저장 위치: <span id="dataDir"></span></p>
+        <button type="button" id="btnClearItems" class="small danger">모은 글 전부 지우기</button>
+      </section>
+      <div class="dialog-actions">
+        <button value="close" class="primary">닫기</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="jobs" class="jobs">
+    <div class="jobs-head">
+      <b>가공 작업</b>
+      <span id="jobsSummary" class="muted inline"></span>
+      <button type="button" class="small ghost" id="jobsCancel">중지</button>
+      <button type="button" class="small ghost" id="jobsClose">닫기</button>
+    </div>
+    <ul id="jobList" class="job-list"></ul>
+  </dialog>
+
+  <dialog id="errors">
+    <form method="dialog" class="settings">
+      <h2>수집하지 못한 게시판</h2>
+      <ul id="errorList" class="error-list"></ul>
+      <div class="dialog-actions"><button value="close" class="primary">닫기</button></div>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>

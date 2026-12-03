@@ -1,0 +1,1058 @@
+[
+ {
+  "sido": "서울",
+  "name": "동부교육지원청",
+  "agency": "서울 동부",
+  "home": "http://dbedu.sen.go.kr"
+ },
+ {
+  "sido": "서울",
+  "name": "서부교육지원청",
+  "agency": "서울 서부",
+  "home": "http://sbedu.sen.go.kr"
+ },
+ {
+  "sido": "서울",
+  "name": "남부교육지원청",
+  "agency": "서울 남부",
+  "home": "http://nbedu.sen.go.kr"
+ },
+ {
+  "sido": "서울",
+  "name": "북부교육지원청",
+  "agency": "서울 북부",
+  "home": "http://bbedu.sen.go.kr"
+ },
+ {
+  "sido": "서울",
+  "name": "중부교육지원청",
+  "agency": "서울 중부",
+  "home": "http://jbedu.sen.go.kr"
+ },
+ {
+  "sido": "서울",
+  "name": "강동송파교육지원청",
+  "agency": "서울 강동송파",
+  "home": "http://gdspedu.sen.go.kr"
+ },
+ {
+  "sido": "서울",
+  "name": "강서양천교육지원청",
+  "agency": "서울 강서양천",
+  "home": "http://gsycedu.sen.go.kr"
+ },
+ {
+  "sido": "서울",
+  "name": "강남서초교육지원청",
+  "agency": "서울 강남서초",
+  "home": "http://gnscedu.sen.go.kr"
+ },
+ {
+  "sido": "서울",
+  "name": "동작관악교육지원청",
+  "agency": "서울 동작관악",
+  "home": "http://dgedu.sen.go.kr/"
+ },
+ {
+  "sido": "서울",
+  "name": "성동광진교육지원청",
+  "agency": "서울 성동광진",
+  "home": "http://sdgjedu.sen.go.kr"
+ },
+ {
+  "sido": "서울",
+  "name": "성북강북교육지원청",
+  "agency": "서울 성북강북",
+  "home": "http://sbgbedu.sen.go.kr"
+ },
+ {
+  "sido": "부산",
+  "name": "서부교육지원청",
+  "agency": "부산 서부",
+  "home": "http://home.pen.go.kr/seobu/main.do"
+ },
+ {
+  "sido": "부산",
+  "name": "남부교육지원청",
+  "agency": "부산 남부",
+  "home": "http://home.pen.go.kr/nambu/main.do"
+ },
+ {
+  "sido": "부산",
+  "name": "북부교육지원청",
+  "agency": "부산 북부",
+  "home": "http://home.pen.go.kr/bukbu/main.do"
+ },
+ {
+  "sido": "부산",
+  "name": "동래교육지원청",
+  "agency": "부산 동래",
+  "home": "http://home.pen.go.kr/dongnae/main.do"
+ },
+ {
+  "sido": "부산",
+  "name": "해운대교육지원청",
+  "agency": "부산 해운대",
+  "home": "http://home.pen.go.kr/haeundae/main.do"
+ },
+ {
+  "sido": "인천",
+  "name": "남부교육지원청",
+  "agency": "인천 남부",
+  "home": "http://nambu.ice.go.kr"
+ },
+ {
+  "sido": "인천",
+  "name": "북부교육지원청",
+  "agency": "인천 북부",
+  "home": "https://bukbu.ice.go.kr/index.do"
+ },
+ {
+  "sido": "인천",
+  "name": "동부교육지원청",
+  "agency": "인천 동부",
+  "home": "http://dongbu.ice.go.kr"
+ },
+ {
+  "sido": "인천",
+  "name": "서부교육지원청",
+  "agency": "인천 서부",
+  "home": "http://seobu.ice.go.kr"
+ },
+ {
+  "sido": "인천",
+  "name": "강화교육지원청",
+  "agency": "인천 강화",
+  "home": "http://ganghwa.ice.go.kr"
+ },
+ {
+  "sido": "전남광주",
+  "name": "목포교육지원청",
+  "agency": "전남 목포",
+  "home": "http://mped.jne.go.kr/"
+ },
+ {
+  "sido": "전남광주",
+  "name": "여수교육지원청",
+  "agency": "전남 여수",
+  "home": "http://ysed.jne.go.kr/"
+ },
+ {
+  "sido": "전남광주",
+  "name": "순천교육지원청",
+  "agency": "전남 순천",
+  "home": "http://sced.jne.go.kr/"
+ },
+ {
+  "sido": "전남광주",
+  "name": "나주교육지원청",
+  "agency": "전남 나주",
+  "home": "http://njed.jne.go.kr/"
+ },
+ {
+  "sido": "전남광주",
+  "name": "광양교육지원청",
+  "agency": "전남 광양",
+  "home": "http://gyed.jne.go.kr/"
+ },
+ {
+  "sido": "전남광주",
+  "name": "담양교육지원청",
+  "agency": "전남 담양",
+  "home": "http://dyed.jne.go.kr/"
+ },
+ {
+  "sido": "전남광주",
+  "name": "곡성교육지원청",
+  "agency": "전남 곡성",
+  "home": "http://gsed.jne.go.kr/"
+ },
+ {
+  "sido": "전남광주",
+  "name": "구례교육지원청",
+  "agency": "전남 구례",
+  "home": "http://kred.jne.go.kr/"
+ },
+ {
+  "sido": "전남광주",
+  "name": "고흥교육지원청",
+  "agency": "전남 고흥",
+  "home": "http://ghed.jne.go.kr/"
+ },
+ {
+  "sido": "전남광주",
+  "name": "보성교육지원청",
+  "agency": "전남 보성",
+  "home": "http://bsed.jne.go.kr/"
+ },
+ {
+  "sido": "전남광주",
+  "name": "화순교육지원청",
+  "agency": "전남 화순",
+  "home": "http://hsed.jne.go.kr/"
+ },
+ {
+  "sido": "전남광주",
+  "name": "장흥교육지원청",
+  "agency": "전남 장흥",
+  "home": "http://jhed.jne.go.kr/"
+ },
+ {
+  "sido": "전남광주",
+  "name": "강진교육지원청",
+  "agency": "전남 강진",
+  "home": "http://gjed.jne.go.kr/"
+ },
+ {
+  "sido": "전남광주",
+  "name": "해남교육지원청",
+  "agency": "전남 해남",
+  "home": "http://hned.jne.go.kr/"
+ },
+ {
+  "sido": "전남광주",
+  "name": "영암교육지원청",
+  "agency": "전남 영암",
+  "home": "http://yaed.jne.go.kr/"
+ },
+ {
+  "sido": "전남광주",
+  "name": "무안교육지원청",
+  "agency": "전남 무안",
+  "home": "http://maed.jne.go.kr/"
+ },
+ {
+  "sido": "전남광주",
+  "name": "함평교육지원청",
+  "agency": "전남 함평",
+  "home": "http://hped.jne.go.kr/"
+ },
+ {
+  "sido": "전남광주",
+  "name": "영광교육지원청",
+  "agency": "전남 영광",
+  "home": "http://yged.jne.go.kr/"
+ },
+ {
+  "sido": "전남광주",
+  "name": "장성교육지원청",
+  "agency": "전남 장성",
+  "home": "http://jsed.jne.go.kr/"
+ },
+ {
+  "sido": "전남광주",
+  "name": "완도교육지원청",
+  "agency": "전남 완도",
+  "home": "http://wded.jne.go.kr/"
+ },
+ {
+  "sido": "전남광주",
+  "name": "진도교육지원청",
+  "agency": "전남 진도",
+  "home": "http://jded.jne.go.kr/"
+ },
+ {
+  "sido": "전남광주",
+  "name": "신안교육지원청",
+  "agency": "전남 신안",
+  "home": "http://saed.jne.go.kr/"
+ },
+ {
+  "sido": "전남광주",
+  "name": "광주동부교육지원청",
+  "agency": "광주동부",
+  "home": "http://dongbu.gen.go.kr"
+ },
+ {
+  "sido": "전남광주",
+  "name": "광주서부교육지원청",
+  "agency": "광주서부",
+  "home": "http://seobu.gen.go.kr"
+ },
+ {
+  "sido": "대전",
+  "name": "대전동부교육지원청",
+  "agency": "대전 대전동부",
+  "home": "http://www.djdbe.go.kr/"
+ },
+ {
+  "sido": "대전",
+  "name": "대전서부교육지원청",
+  "agency": "대전 대전서부",
+  "home": "http://www.djsbe.go.kr/"
+ },
+ {
+  "sido": "경기",
+  "name": "가평교육지원청",
+  "agency": "경기 가평",
+  "home": "https://www.goegp.kr/goegp/main.do"
+ },
+ {
+  "sido": "경기",
+  "name": "고양교육지원청",
+  "agency": "경기 고양",
+  "home": "http://www.goegy.kr/"
+ },
+ {
+  "sido": "경기",
+  "name": "광명교육지원청",
+  "agency": "경기 광명",
+  "home": "https://www.goegm.kr/goegm/main.do"
+ },
+ {
+  "sido": "경기",
+  "name": "광주하남교육지원청",
+  "agency": "경기 광주하남",
+  "home": "http://www.goegh.kr/"
+ },
+ {
+  "sido": "경기",
+  "name": "구리남양주교육지원청",
+  "agency": "경기 구리남양주",
+  "home": "http://www.goegn.kr/"
+ },
+ {
+  "sido": "경기",
+  "name": "군포의왕교육지원청",
+  "agency": "경기 군포의왕",
+  "home": "http://www.goegu.kr/"
+ },
+ {
+  "sido": "경기",
+  "name": "김포교육지원청",
+  "agency": "경기 김포",
+  "home": "http://www.gpoe.kr/"
+ },
+ {
+  "sido": "경기",
+  "name": "동두천양주교육지원청",
+  "agency": "경기 동두천양주",
+  "home": "http://www.goedy.kr/"
+ },
+ {
+  "sido": "경기",
+  "name": "부천교육지원청",
+  "agency": "경기 부천",
+  "home": "http://www.goebc.kr/"
+ },
+ {
+  "sido": "경기",
+  "name": "성남교육지원청",
+  "agency": "경기 성남",
+  "home": "http://www.goesn.kr/"
+ },
+ {
+  "sido": "경기",
+  "name": "수원교육지원청",
+  "agency": "경기 수원",
+  "home": "http://www.goesw.kr/"
+ },
+ {
+  "sido": "경기",
+  "name": "시흥교육지원청",
+  "agency": "경기 시흥",
+  "home": "http://www.goesh.kr/"
+ },
+ {
+  "sido": "경기",
+  "name": "안산교육지원청",
+  "agency": "경기 안산",
+  "home": "http://www.goeas.kr/"
+ },
+ {
+  "sido": "경기",
+  "name": "안성교육지원청",
+  "agency": "경기 안성",
+  "home": "http://www.goean.kr/"
+ },
+ {
+  "sido": "경기",
+  "name": "안양과천교육지원청",
+  "agency": "경기 안양과천",
+  "home": "http://www.goeay.kr/"
+ },
+ {
+  "sido": "경기",
+  "name": "양평교육지원청",
+  "agency": "경기 양평",
+  "home": "http://www.goeyp.kr/"
+ },
+ {
+  "sido": "경기",
+  "name": "여주교육지원청",
+  "agency": "경기 여주",
+  "home": "http://www.goeyj.kr/"
+ },
+ {
+  "sido": "경기",
+  "name": "연천교육지원청",
+  "agency": "경기 연천",
+  "home": "https://www.goeyc.kr/goeyc/main.do"
+ },
+ {
+  "sido": "경기",
+  "name": "용인교육지원청",
+  "agency": "경기 용인",
+  "home": "http://www.goeyi.kr/"
+ },
+ {
+  "sido": "경기",
+  "name": "의정부교육지원청",
+  "agency": "경기 의정부",
+  "home": "http://www.goeujb.kr/"
+ },
+ {
+  "sido": "경기",
+  "name": "이천교육지원청",
+  "agency": "경기 이천",
+  "home": "http://www.goeic.kr/"
+ },
+ {
+  "sido": "경기",
+  "name": "파주교육지원청",
+  "agency": "경기 파주",
+  "home": "http://www.goepj.kr/"
+ },
+ {
+  "sido": "경기",
+  "name": "평택교육지원청",
+  "agency": "경기 평택",
+  "home": "http://www.goept.kr/"
+ },
+ {
+  "sido": "경기",
+  "name": "포천교육지원청",
+  "agency": "경기 포천",
+  "home": "https://www.goepc.kr/goepc/main.do"
+ },
+ {
+  "sido": "경기",
+  "name": "화성오산교육지원청",
+  "agency": "경기 화성오산",
+  "home": "https://www.goehs.kr/goehs/main.do"
+ },
+ {
+  "sido": "강원",
+  "name": "춘천교육지원청",
+  "agency": "강원 춘천",
+  "home": "https://gwcce.gwe.go.kr/"
+ },
+ {
+  "sido": "강원",
+  "name": "원주교육지원청",
+  "agency": "강원 원주",
+  "home": "https://gwwjed.gwe.go.kr/"
+ },
+ {
+  "sido": "강원",
+  "name": "강릉교육지원청",
+  "agency": "강원 강릉",
+  "home": "https://gwgned.gwe.go.kr/"
+ },
+ {
+  "sido": "강원",
+  "name": "속초양양교육지원청",
+  "agency": "강원 속초양양",
+  "home": "https://gwsyed.gwe.go.kr/"
+ },
+ {
+  "sido": "강원",
+  "name": "동해교육지원청",
+  "agency": "강원 동해",
+  "home": "https://kwthe.gwe.go.kr/"
+ },
+ {
+  "sido": "강원",
+  "name": "태백교육지원청",
+  "agency": "강원 태백",
+  "home": "https://kwtbe.gwe.go.kr/"
+ },
+ {
+  "sido": "강원",
+  "name": "삼척교육지원청",
+  "agency": "강원 삼척",
+  "home": "https://sce.gwe.go.kr/"
+ },
+ {
+  "sido": "강원",
+  "name": "홍천교육지원청",
+  "agency": "강원 홍천",
+  "home": "https://gwhce.gwe.go.kr/"
+ },
+ {
+  "sido": "강원",
+  "name": "횡성교육지원청",
+  "agency": "강원 횡성",
+  "home": "https://gwhsed.gwe.go.kr/"
+ },
+ {
+  "sido": "강원",
+  "name": "영월교육지원청",
+  "agency": "강원 영월",
+  "home": "https://gwywed.gwe.go.kr/"
+ },
+ {
+  "sido": "강원",
+  "name": "평창교육지원청",
+  "agency": "강원 평창",
+  "home": "https://gwpce.gwe.go.kr/"
+ },
+ {
+  "sido": "강원",
+  "name": "정선교육지원청",
+  "agency": "강원 정선",
+  "home": "https://gwjsed.gwe.go.kr/"
+ },
+ {
+  "sido": "강원",
+  "name": "철원교육지원청",
+  "agency": "강원 철원",
+  "home": "https://gwcwed.gwe.go.kr/"
+ },
+ {
+  "sido": "강원",
+  "name": "화천교육지원청",
+  "agency": "강원 화천",
+  "home": "https://gwhced.gwe.go.kr/"
+ },
+ {
+  "sido": "강원",
+  "name": "양구교육지원청",
+  "agency": "강원 양구",
+  "home": "https://gwyged.gwe.go.kr/"
+ },
+ {
+  "sido": "강원",
+  "name": "인제교육지원청",
+  "agency": "강원 인제",
+  "home": "https://gwijed.gwe.go.kr/"
+ },
+ {
+  "sido": "강원",
+  "name": "고성교육지원청",
+  "agency": "강원 고성",
+  "home": "https://gwgsed.gwe.go.kr/"
+ },
+ {
+  "sido": "충북",
+  "name": "청주교육지원청",
+  "agency": "충북 청주",
+  "home": "https://www.cbcje.go.kr:446/cbcje/main.php"
+ },
+ {
+  "sido": "충북",
+  "name": "충주교육지원청",
+  "agency": "충북 충주",
+  "home": "https://www.cbchje.go.kr:447/cbchje/main.php"
+ },
+ {
+  "sido": "충북",
+  "name": "제천교육지원청",
+  "agency": "충북 제천",
+  "home": "https://www.cbjche.go.kr:448/cbjche/main.php"
+ },
+ {
+  "sido": "충북",
+  "name": "보은교육지원청",
+  "agency": "충북 보은",
+  "home": "https://www.cbbee.go.kr:449/cbbee/main.php"
+ },
+ {
+  "sido": "충북",
+  "name": "옥천교육지원청",
+  "agency": "충북 옥천",
+  "home": "https://www.cboce.go.kr:450/cboce/main.php"
+ },
+ {
+  "sido": "충북",
+  "name": "영동교육지원청",
+  "agency": "충북 영동",
+  "home": "https://www.cbyde.go.kr:451/cbyde/main.php"
+ },
+ {
+  "sido": "충북",
+  "name": "진천교육지원청",
+  "agency": "충북 진천",
+  "home": "https://www.cbjce.go.kr:452/cbjce/main.php"
+ },
+ {
+  "sido": "충북",
+  "name": "괴산증평교육지원청",
+  "agency": "충북 괴산증평",
+  "home": "https://www.cbgje.go.kr:453/cbgje/main.php"
+ },
+ {
+  "sido": "충북",
+  "name": "음성교육지원청",
+  "agency": "충북 음성",
+  "home": "https://www.cbuse.go.kr:454/cbuse/main.php"
+ },
+ {
+  "sido": "충북",
+  "name": "단양교육지원청",
+  "agency": "충북 단양",
+  "home": "https://www.cbdye.go.kr:455/cbdye/main.php"
+ },
+ {
+  "sido": "충남",
+  "name": "천안교육지원청",
+  "agency": "충남 천안",
+  "home": "http://www.cncae.go.kr/"
+ },
+ {
+  "sido": "충남",
+  "name": "공주교육지원청",
+  "agency": "충남 공주",
+  "home": "http://www.cngje.go.kr/"
+ },
+ {
+  "sido": "충남",
+  "name": "보령교육지원청",
+  "agency": "충남 보령",
+  "home": "http://www.cnbre.go.kr/"
+ },
+ {
+  "sido": "충남",
+  "name": "아산교육지원청",
+  "agency": "충남 아산",
+  "home": "http://www.cnased.go.kr/"
+ },
+ {
+  "sido": "충남",
+  "name": "서산교육지원청",
+  "agency": "충남 서산",
+  "home": "http://cnssed.go.kr/"
+ },
+ {
+  "sido": "충남",
+  "name": "논산계룡교육지원청",
+  "agency": "충남 논산계룡",
+  "home": "http://www.cnnse.go.kr/"
+ },
+ {
+  "sido": "충남",
+  "name": "당진교육지원청",
+  "agency": "충남 당진",
+  "home": "http://www.cndje.go.kr/"
+ },
+ {
+  "sido": "충남",
+  "name": "금산교육지원청",
+  "agency": "충남 금산",
+  "home": "http://www.cngse.go.kr/"
+ },
+ {
+  "sido": "충남",
+  "name": "부여교육지원청",
+  "agency": "충남 부여",
+  "home": "http://www.cnbye.go.kr/"
+ },
+ {
+  "sido": "충남",
+  "name": "서천교육지원청",
+  "agency": "충남 서천",
+  "home": "http://www.cnsce.go.kr/"
+ },
+ {
+  "sido": "충남",
+  "name": "청양교육지원청",
+  "agency": "충남 청양",
+  "home": "http://www.cncyed.go.kr/"
+ },
+ {
+  "sido": "충남",
+  "name": "홍성교육지원청",
+  "agency": "충남 홍성",
+  "home": "http://www.cnhsed.go.kr/"
+ },
+ {
+  "sido": "충남",
+  "name": "예산교육지원청",
+  "agency": "충남 예산",
+  "home": "http://www.cnyse.go.kr/"
+ },
+ {
+  "sido": "충남",
+  "name": "태안교육지원청",
+  "agency": "충남 태안",
+  "home": "http://www.cntae.go.kr/"
+ },
+ {
+  "sido": "전북",
+  "name": "전주교육지원청",
+  "agency": "전북 전주",
+  "home": "http://www.jbjje.kr/"
+ },
+ {
+  "sido": "전북",
+  "name": "군산교육지원청",
+  "agency": "전북 군산",
+  "home": "http://www.jbgse.kr/"
+ },
+ {
+  "sido": "전북",
+  "name": "익산교육지원청",
+  "agency": "전북 익산",
+  "home": "http://www.jbise.kr/"
+ },
+ {
+  "sido": "전북",
+  "name": "정읍교육지원청",
+  "agency": "전북 정읍",
+  "home": "http://www.jbjue.kr/"
+ },
+ {
+  "sido": "전북",
+  "name": "남원교육지원청",
+  "agency": "전북 남원",
+  "home": "http://www.jbnwe.kr/"
+ },
+ {
+  "sido": "전북",
+  "name": "김제교육지원청",
+  "agency": "전북 김제",
+  "home": "http://www.jbgje.go.kr/"
+ },
+ {
+  "sido": "전북",
+  "name": "완주교육지원청",
+  "agency": "전북 완주",
+  "home": "http://www.jbwje.kr/"
+ },
+ {
+  "sido": "전북",
+  "name": "진안교육지원청",
+  "agency": "전북 진안",
+  "home": "http://www.jbjae.kr/"
+ },
+ {
+  "sido": "전북",
+  "name": "무주교육지원청",
+  "agency": "전북 무주",
+  "home": "http://www.jbmje.kr/"
+ },
+ {
+  "sido": "전북",
+  "name": "장수교육지원청",
+  "agency": "전북 장수",
+  "home": "http://www.jbjse.kr/"
+ },
+ {
+  "sido": "전북",
+  "name": "임실교육지원청",
+  "agency": "전북 임실",
+  "home": "http://www.jbime.kr/"
+ },
+ {
+  "sido": "전북",
+  "name": "순창교육지원청",
+  "agency": "전북 순창",
+  "home": "http://www.jbsce.kr/"
+ },
+ {
+  "sido": "전북",
+  "name": "고창교육지원청",
+  "agency": "전북 고창",
+  "home": "http://www.jbgce.kr/"
+ },
+ {
+  "sido": "전북",
+  "name": "부안교육지원청",
+  "agency": "전북 부안",
+  "home": "http://www.jbbae.go.kr/"
+ },
+ {
+  "sido": "경북",
+  "name": "포항교육지원청",
+  "agency": "경북 포항",
+  "home": "https://www.gbe.kr/ph/main.do"
+ },
+ {
+  "sido": "경북",
+  "name": "경주교육지원청",
+  "agency": "경북 경주",
+  "home": "https://www.gbe.kr/gj/main.do"
+ },
+ {
+  "sido": "경북",
+  "name": "김천교육지원청",
+  "agency": "경북 김천",
+  "home": "https://www.gbe.kr/gc/main.do"
+ },
+ {
+  "sido": "경북",
+  "name": "안동교육지원청",
+  "agency": "경북 안동",
+  "home": "https://www.gbe.kr/ad/main.do"
+ },
+ {
+  "sido": "경북",
+  "name": "구미교육지원청",
+  "agency": "경북 구미",
+  "home": "http://www.gbe.kr/gm/main.do"
+ },
+ {
+  "sido": "경북",
+  "name": "영주교육지원청",
+  "agency": "경북 영주",
+  "home": "https://www.gbe.kr/yj/main.do"
+ },
+ {
+  "sido": "경북",
+  "name": "영천교육지원청",
+  "agency": "경북 영천",
+  "home": "https://www.gbe.kr/yc/main.do"
+ },
+ {
+  "sido": "경북",
+  "name": "상주교육지원청",
+  "agency": "경북 상주",
+  "home": "https://www.gbe.kr/sje/main.do"
+ },
+ {
+  "sido": "경북",
+  "name": "문경교육지원청",
+  "agency": "경북 문경",
+  "home": "https://www.gbe.kr/mg/main.do"
+ },
+ {
+  "sido": "경북",
+  "name": "경산교육지원청",
+  "agency": "경북 경산",
+  "home": "https://www.gbe.kr/gs/main.do"
+ },
+ {
+  "sido": "경북",
+  "name": "의성교육지원청",
+  "agency": "경북 의성",
+  "home": "https://www.gbe.kr/us/main.do"
+ },
+ {
+  "sido": "경북",
+  "name": "청송교육지원청",
+  "agency": "경북 청송",
+  "home": "https://www.gbe.kr/cs/main.do"
+ },
+ {
+  "sido": "경북",
+  "name": "영양교육지원청",
+  "agency": "경북 영양",
+  "home": "https://www.gbe.kr/yy/main.do"
+ },
+ {
+  "sido": "경북",
+  "name": "영덕교육지원청",
+  "agency": "경북 영덕",
+  "home": "https://www.gbe.kr/yd/main.do"
+ },
+ {
+  "sido": "경북",
+  "name": "청도교육지원청",
+  "agency": "경북 청도",
+  "home": "https://www.gbe.kr/cd/main.do"
+ },
+ {
+  "sido": "경북",
+  "name": "고령교육지원청",
+  "agency": "경북 고령",
+  "home": "https://www.gbe.kr/gr/main.do"
+ },
+ {
+  "sido": "경북",
+  "name": "성주교육지원청",
+  "agency": "경북 성주",
+  "home": "https://www.gbe.kr/sj/main.do"
+ },
+ {
+  "sido": "경북",
+  "name": "칠곡교육지원청",
+  "agency": "경북 칠곡",
+  "home": "https://www.gbe.kr/cg/main.do"
+ },
+ {
+  "sido": "경북",
+  "name": "예천교육지원청",
+  "agency": "경북 예천",
+  "home": "https://www.gbe.kr/ycg/main.do"
+ },
+ {
+  "sido": "경북",
+  "name": "봉화교육지원청",
+  "agency": "경북 봉화",
+  "home": "https://www.gbe.kr/bh/main.do"
+ },
+ {
+  "sido": "경북",
+  "name": "울진교육지원청",
+  "agency": "경북 울진",
+  "home": "https://www.gbe.kr/uj/main.do"
+ },
+ {
+  "sido": "경북",
+  "name": "울릉교육지원청",
+  "agency": "경북 울릉",
+  "home": "https://www.gbe.kr/ul/main.do"
+ },
+ {
+  "sido": "제주",
+  "name": "제주시교육지원청",
+  "agency": "제주 제주시",
+  "home": "https://www.jje.go.kr/jjse/index.jje"
+ },
+ {
+  "sido": "제주",
+  "name": "서귀포시교육지원청",
+  "agency": "제주 서귀포시",
+  "home": "https://www.jje.go.kr/jse/index.jje"
+ },
+ {
+  "sido": "대구",
+  "name": "동부교육지원청",
+  "agency": "대구 동부",
+  "home": "https://www.dge.go.kr/dgdbe/main.do"
+ },
+ {
+  "sido": "대구",
+  "name": "서부교육지원청",
+  "agency": "대구 서부",
+  "home": "https://www.dge.go.kr/dgsbe/main.do"
+ },
+ {
+  "sido": "대구",
+  "name": "남부교육지원청",
+  "agency": "대구 남부",
+  "home": "https://www.dge.go.kr/dgnbe/main.do"
+ },
+ {
+  "sido": "대구",
+  "name": "달성교육지원청",
+  "agency": "대구 달성",
+  "home": "https://www.dge.go.kr/dgdse/main.do"
+ },
+ {
+  "sido": "대구",
+  "name": "군위교육지원청",
+  "agency": "대구 군위",
+  "home": "https://www.dge.go.kr/dggwe/main.do"
+ },
+ {
+  "sido": "울산",
+  "name": "강북교육지원청",
+  "agency": "울산 강북",
+  "home": "https://use.go.kr/usgbe/index.do"
+ },
+ {
+  "sido": "울산",
+  "name": "강남교육지원청",
+  "agency": "울산 강남",
+  "home": "https://use.go.kr/usgne/index.do"
+ },
+ {
+  "sido": "경남",
+  "name": "창원교육지원청",
+  "agency": "경남 창원",
+  "home": "http://cwedu.gne.go.kr"
+ },
+ {
+  "sido": "경남",
+  "name": "진주교육지원청",
+  "agency": "경남 진주",
+  "home": "http://jjedu.gne.go.kr"
+ },
+ {
+  "sido": "경남",
+  "name": "통영교육지원청",
+  "agency": "경남 통영",
+  "home": "http://tyedu.gne.go.kr"
+ },
+ {
+  "sido": "경남",
+  "name": "사천교육지원청",
+  "agency": "경남 사천",
+  "home": "http://scedu.gne.go.kr"
+ },
+ {
+  "sido": "경남",
+  "name": "김해교육지원청",
+  "agency": "경남 김해",
+  "home": "http://ghedu.gne.go.kr"
+ },
+ {
+  "sido": "경남",
+  "name": "밀양교육지원청",
+  "agency": "경남 밀양",
+  "home": "http://myedu.gne.go.kr"
+ },
+ {
+  "sido": "경남",
+  "name": "거제교육지원청",
+  "agency": "경남 거제",
+  "home": "http://gjedu.gne.go.kr"
+ },
+ {
+  "sido": "경남",
+  "name": "양산교육지원청",
+  "agency": "경남 양산",
+  "home": "http://ysedu.gne.go.kr"
+ },
+ {
+  "sido": "경남",
+  "name": "의령교육지원청",
+  "agency": "경남 의령",
+  "home": "http://uredu.gne.go.kr"
+ },
+ {
+  "sido": "경남",
+  "name": "함안교육지원청",
+  "agency": "경남 함안",
+  "home": "http://hmedu.gne.go.kr"
+ },
+ {
+  "sido": "경남",
+  "name": "창녕교육지원청",
+  "agency": "경남 창녕",
+  "home": "http://cnedu.gne.go.kr"
+ },
+ {
+  "sido": "경남",
+  "name": "고성교육지원청",
+  "agency": "경남 고성",
+  "home": "http://gsedu.gne.go.kr"
+ },
+ {
+  "sido": "경남",
+  "name": "남해교육지원청",
+  "agency": "경남 남해",
+  "home": "http://nhedu.gne.go.kr"
+ },
+ {
+  "sido": "경남",
+  "name": "하동교육지원청",
+  "agency": "경남 하동",
+  "home": "http://hdedu.gne.go.kr"
+ },
+ {
+  "sido": "경남",
+  "name": "산청교육지원청",
+  "agency": "경남 산청",
+  "home": "http://schedu.gne.go.kr"
+ },
+ {
+  "sido": "경남",
+  "name": "함양교육지원청",
+  "agency": "경남 함양",
+  "home": "http://hyedu.gne.go.kr"
+ },
+ {
+  "sido": "경남",
+  "name": "거창교육지원청",
+  "agency": "경남 거창",
+  "home": "http://gcedu.gne.go.kr"
+ },
+ {
+  "sido": "경남",
+  "name": "합천교육지원청",
+  "agency": "경남 합천",
+  "home": "http://hcedu.gne.go.kr"
+ }
+]

@@ -1,0 +1,3141 @@
+[
+ {
+  "sido": "서울",
+  "name": "남부교육지원청",
+  "agency": "서울 남부",
+  "home": "http://nbedu.sen.go.kr",
+  "boards": [],
+  "notes": [
+   "공지사항: 모르는 형식, 목록 0행 http://nbedu.sen.go.kr/CMS/admininfo/admininfo01/admininfo0102/1360070_4146.html",
+   "고시/공고: 모르는 형식, 목록 0행 http://nbedu.sen.go.kr/CMS/admininfo/admininfo01/admininfo0102/1360201_4146.html"
+  ]
+ },
+ {
+  "sido": "서울",
+  "name": "북부교육지원청",
+  "agency": "서울 북부",
+  "home": "http://bbedu.sen.go.kr",
+  "boards": [],
+  "notes": [
+   "공지사항: 모르는 형식, 목록 0행 https://bbedu.sen.go.kr/CMS/notice/notice01/1360166_4917.html"
+  ]
+ },
+ {
+  "sido": "서울",
+  "name": "강서양천교육지원청",
+  "agency": "서울 강서양천",
+  "home": "http://gsycedu.sen.go.kr",
+  "boards": [],
+  "notes": [
+   "공지사항: 모르는 형식, 목록 1행 https://gsycedu.sen.go.kr/CMS/official/official01/official0102/1360200_4582.html"
+  ]
+ },
+ {
+  "sido": "서울",
+  "name": "강남서초교육지원청",
+  "agency": "서울 강남서초",
+  "home": "http://gnscedu.sen.go.kr",
+  "boards": [],
+  "notes": [
+   "공지사항: 모르는 형식, 목록 2행 https://gnscedu.sen.go.kr/CMS/openedu/openedu02/openedu0201/1360204_3667.html"
+  ]
+ },
+ {
+  "sido": "서울",
+  "name": "동작관악교육지원청",
+  "agency": "서울 동작관악",
+  "home": "http://dgedu.sen.go.kr/",
+  "boards": [],
+  "notes": [
+   "공지사항: 모르는 형식, 목록 0행 http://dgedu.sen.go.kr/CMS/notice/notice01/notice0102/1360150_5085.html"
+  ]
+ },
+ {
+  "sido": "서울",
+  "name": "성동광진교육지원청",
+  "agency": "서울 성동광진",
+  "home": "http://sdgjedu.sen.go.kr",
+  "boards": [],
+  "notes": [
+   "공지사항: 모르는 형식, 목록 0행 http://sdgjedu.sen.go.kr/CMS/admserv/admserv01/1360059_5270.html"
+  ]
+ },
+ {
+  "sido": "서울",
+  "name": "성북강북교육지원청",
+  "agency": "서울 성북강북",
+  "home": "http://sbgbedu.sen.go.kr",
+  "boards": [],
+  "notes": [
+   "공지사항: 모르는 형식, 목록 0행 http://sbgbedu.sen.go.kr/CMS/admininfo/admininfo01/admininfo0101/admininfo010101/1360168_2810.html"
+  ]
+ },
+ {
+  "sido": "부산",
+  "name": "서부교육지원청",
+  "agency": "부산 서부",
+  "home": "http://home.pen.go.kr/seobu/main.do",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "http://home.pen.go.kr/seobu/na/ntt/selectNttList.do?mi=9479&bbsId=3602&searchType=sj&searchValue={kw}",
+    "sample": "2026년 10월 학부모 행복학교 운영 안내"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "부산",
+  "name": "남부교육지원청",
+  "agency": "부산 남부",
+  "home": "http://home.pen.go.kr/nambu/main.do",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "http://home.pen.go.kr/nambu/na/ntt/selectNttList.do?mi=11858&bbsId=3840&searchType=sj&searchValue={kw}",
+    "sample": "2026년 10월 학부모 행복학교 운영 안내"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "부산",
+  "name": "북부교육지원청",
+  "agency": "부산 북부",
+  "home": "http://home.pen.go.kr/bukbu/main.do",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "http://home.pen.go.kr/bukbu/na/ntt/selectNttList.do?mi=12811&bbsId=3715&searchType=sj&searchValue={kw}",
+    "sample": "2026년 10월 학부모 행복학교 안내"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "부산",
+  "name": "동래교육지원청",
+  "agency": "부산 동래",
+  "home": "http://home.pen.go.kr/dongnae/main.do",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "http://home.pen.go.kr/dongnae/na/ntt/selectNttList.do?mi=11258&bbsId=3629&searchType=sj&searchValue={kw}",
+    "sample": "2026년 10월 학부모 행복학교 운영 안내"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "부산",
+  "name": "해운대교육지원청",
+  "agency": "부산 해운대",
+  "home": "http://home.pen.go.kr/haeundae/main.do",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "http://home.pen.go.kr/haeundae/na/ntt/selectNttList.do?mi=11321&bbsId=4290&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 초등학교 통학구역 조정 행정예고"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "인천",
+  "name": "북부교육지원청",
+  "agency": "인천 북부",
+  "home": "https://bukbu.ice.go.kr/index.do",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.ice.go.kr/afterschool/na/ntt/selectNttList.do?mi=10580&bbsId=1536&searchType=sj&searchValue={kw}",
+    "sample": "(수정)2026학년도 인천귤현초등학교 초등 방과후·돌봄 운영 계획"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "서울",
+  "name": "동부교육지원청",
+  "agency": "서울 동부",
+  "home": "http://dbedu.sen.go.kr",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://dbedu.sen.go.kr/CMS/school/school02/school0202/index.html",
+    "mode": "list",
+    "rows": 10
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "인천",
+  "name": "남부교육지원청",
+  "agency": "인천 남부",
+  "home": "http://nambu.ice.go.kr",
+  "boards": [],
+  "notes": [
+   "공지사항: 모르는 형식, 목록 0행 https://nambu.ice.go.kr/common/Contents.do#0Bu6Hi/284/7Kr76z/BO/0/0",
+   "공지사항: 모르는 형식, 목록 0행 https://nambu.ice.go.kr/common/Contents.do#QcQKl7/304/3S1nk8/BO/0/0",
+   "공지사항: 모르는 형식, 목록 0행 https://nambu.ice.go.kr/common/Contents.do#tdcgX2/239/83ztw5/BO/0/0",
+   "공지사항: 모르는 형식, 목록 0행 https://nambu.ice.go.kr/common/Contents.do#SLJGO4/140/8BN1G7/BO/0/0",
+   "공고·고시: 모르는 형식, 목록 0행 https://nambu.ice.go.kr/common/Contents.do#w1vf2D/163/3kT7LQ/BO/0/0"
+  ]
+ },
+ {
+  "sido": "서울",
+  "name": "서부교육지원청",
+  "agency": "서울 서부",
+  "home": "http://sbedu.sen.go.kr",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "http://sbedu.sen.go.kr/CMS/admininfo/admininfo04/admininfo0401/index.html",
+    "mode": "list",
+    "rows": 12
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "인천",
+  "name": "서부교육지원청",
+  "agency": "인천 서부",
+  "home": "http://seobu.ice.go.kr",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "http://seobu.ice.go.kr/bseobu/list.aspx?board_code=4644",
+    "mode": "list",
+    "rows": 10
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "인천",
+  "name": "동부교육지원청",
+  "agency": "인천 동부",
+  "home": "http://dongbu.ice.go.kr",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.ice.go.kr/ice/na/ntt/selectNttList.do?mi=11622&bbsId=1524&searchType=sj&searchValue={kw}",
+    "sample": "인일여자고등학교, 윤슬, 시나브로... 우리말의 결 따라 피어난 학교도서관"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "전남광주",
+  "name": "목포교육지원청",
+  "agency": "전남 목포",
+  "home": "http://mped.jne.go.kr/",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://mped.jge.go.kr/mped/na/ntt/selectNttList.do?mi=10476&bbsId=10476&searchType=sj&searchValue={kw}",
+    "sample": "목포 방과후학교 외부강사, AI연수와 청렴으로 수업 역량 다진다"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://mped.jge.go.kr/mped/na/ntt/selectNttList.do?mi=10155&bbsId=10155&searchType=sj&searchValue={kw}",
+    "sample": "[계획] 2026. 목포교육지원청학교스포츠클럽 운영계획"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "인천",
+  "name": "강화교육지원청",
+  "agency": "인천 강화",
+  "home": "http://ganghwa.ice.go.kr",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.ice.go.kr/afterschool/na/ntt/selectNttList.do?mi=10580&bbsId=1536&searchType=sj&searchValue={kw}",
+    "sample": "(수정)2026학년도 인천귤현초등학교 초등 방과후·돌봄 운영 계획"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "서울",
+  "name": "강동송파교육지원청",
+  "agency": "서울 강동송파",
+  "home": "http://gdspedu.sen.go.kr",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.sen.go.kr/user/bbs/BD_selectBbsList.do?q_bbsSn=1097&q_searchKeyTy=ttl___1002&q_searchVal={kw}",
+    "sample": "2019년도 제1회 검정고시 고사장 학교 안내"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "전남광주",
+  "name": "여수교육지원청",
+  "agency": "전남 여수",
+  "home": "http://ysed.jne.go.kr/",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://ysed.jge.go.kr/ysed/na/ntt/selectNttList.do?mi=10890&bbsId=10890&searchType=sj&searchValue={kw}",
+    "sample": "여수 섬학교 사진전 「파도 위의 교실」, 관람객 발길 이어지며 ‘관심 집중’"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://ysed.jge.go.kr/ysed/na/ntt/selectNttList.do?mi=10567&bbsId=10567",
+    "mode": "list",
+    "rows": 10
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "서울",
+  "name": "중부교육지원청",
+  "agency": "서울 중부",
+  "home": "http://jbedu.sen.go.kr",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://jbedu.sen.go.kr/CMS/civilapp/civilapp14/civilapp1406/index.html",
+    "mode": "list",
+    "rows": 10
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "전남광주",
+  "name": "순천교육지원청",
+  "agency": "전남 순천",
+  "home": "http://sced.jne.go.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://sced.jge.go.kr/sced/na/ntt/selectNttList.do?mi=11288&bbsId=11288&searchType=sj&searchValue={kw}",
+    "sample": "[알림] 학원의 학교 시험문제 이용에 대한 저작권 유의사항 안내"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "전남광주",
+  "name": "나주교육지원청",
+  "agency": "전남 나주",
+  "home": "http://njed.jne.go.kr/",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://njed.jge.go.kr/njed/na/ntt/selectNttList.do?mi=12138&bbsId=12138&searchType=sj&searchValue={kw}",
+    "sample": "나주교육지원청, 나주학교운영위원장협의회, 학생과 함께하는 교육나눔 실천"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://njed.jge.go.kr/njed/na/ntt/selectNttList.do?mi=11990&bbsId=11990",
+    "mode": "list",
+    "rows": 10
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "전남광주",
+  "name": "구례교육지원청",
+  "agency": "전남 구례",
+  "home": "http://kred.jne.go.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://kred.jge.go.kr/kred/na/ntt/selectNttList.do?mi=13210&bbsId=13210",
+    "mode": "list",
+    "rows": 10
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "전남광주",
+  "name": "곡성교육지원청",
+  "agency": "전남 곡성",
+  "home": "http://gsed.jne.go.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://gsed.jge.go.kr/gsed/na/ntt/selectNttList.do?mi=12880&bbsId=12880",
+    "mode": "list",
+    "rows": 10
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "전남광주",
+  "name": "광양교육지원청",
+  "agency": "전남 광양",
+  "home": "http://gyed.jne.go.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://gyed.jge.go.kr/gyed/na/ntt/selectNttList.do?mi=12359&bbsId=12359&searchType=sj&searchValue={kw}",
+    "sample": "2021. 광양외국어체험센터 학교별 1일 체험학습 일정"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "전남광주",
+  "name": "담양교육지원청",
+  "agency": "전남 담양",
+  "home": "http://dyed.jne.go.kr/",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://dyed.jge.go.kr/dyed/na/ntt/selectNttList.do?mi=12736&bbsId=12736&searchType=sj&searchValue={kw}",
+    "sample": "담양교육지원청, 감염병 대응 능력 높이고 건강한 학교 만든다 (관내 초ㆍ중ㆍ고ㆍ각종학교 보건(담당)교사 대상 감염병 대응 모의훈련 실시)"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://dyed.jge.go.kr/dyed/na/ntt/selectNttList.do?mi=12676&bbsId=12676&searchType=sj&searchValue={kw}",
+    "sample": "제2기 전라남도담양 민관산학교육협력위원회 위원 모집공고 안내"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "전남광주",
+  "name": "보성교육지원청",
+  "agency": "전남 보성",
+  "home": "http://bsed.jne.go.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://bsed.jge.go.kr/bsed/na/ntt/selectNttList.do?mi=14006&bbsId=14006",
+    "mode": "list",
+    "rows": 10
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "전남광주",
+  "name": "고흥교육지원청",
+  "agency": "전남 고흥",
+  "home": "http://ghed.jne.go.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://ghed.jge.go.kr/ghed/na/ntt/selectNttList.do?mi=13666&bbsId=13666&searchType=sj&searchValue={kw}",
+    "sample": "2025. 전남 마을학교 운영비 집행지침"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "전남광주",
+  "name": "장흥교육지원청",
+  "agency": "전남 장흥",
+  "home": "http://jhed.jne.go.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://jhed.jge.go.kr/jhed/na/ntt/selectNttList.do?mi=14640&bbsId=14640&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 초등학교 통학구역(안) 행정예고"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "전남광주",
+  "name": "해남교육지원청",
+  "agency": "전남 해남",
+  "home": "http://hned.jne.go.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://hned.jge.go.kr/hned/na/ntt/selectNttList.do?mi=15268&bbsId=15268&searchType=sj&searchValue={kw}",
+    "sample": "[안내] 「초·중등교육법」 개정에 따른 학교생활기록 상업적 이용 제한 안내"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "전남광주",
+  "name": "화순교육지원청",
+  "agency": "전남 화순",
+  "home": "http://hsed.jne.go.kr/",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://hsed.jge.go.kr/hsed/na/ntt/selectNttList.do?mi=14402&bbsId=14402&searchType=sj&searchValue={kw}",
+    "sample": "2026. 관내 중학교 교원 대상 AI 활용 역량강화 연수"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://hsed.jge.go.kr/hsed/na/ntt/selectNttList.do?mi=14153&bbsId=14153",
+    "mode": "list",
+    "rows": 10
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "전남광주",
+  "name": "강진교육지원청",
+  "agency": "전남 강진",
+  "home": "http://gjed.jne.go.kr/",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://gjed.jge.go.kr/gjed/na/ntt/selectNttList.do?mi=10205536&bbsId=10201267&searchType=sj&searchValue={kw}",
+    "sample": "[240729] 보도자료(학교-마을학교 매칭 시스템 구축)"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://gjed.jge.go.kr/gjed/na/ntt/selectNttList.do?mi=15082&bbsId=15082&searchType=sj&searchValue={kw}",
+    "sample": "2021학년도 과학교육추진계획"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "전남광주",
+  "name": "영암교육지원청",
+  "agency": "전남 영암",
+  "home": "http://yaed.jne.go.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://yaed.jge.go.kr/yaed/na/ntt/selectNttList.do?mi=18025&bbsId=18025",
+    "mode": "list",
+    "rows": 10
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "전남광주",
+  "name": "무안교육지원청",
+  "agency": "전남 무안",
+  "home": "http://maed.jne.go.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://maed.jge.go.kr/maed/na/ntt/selectNttList.do?mi=15597&bbsId=15597&searchType=sj&searchValue={kw}",
+    "sample": "[안내] 통학버스관리시스템(학교안전지원시스템) 개편에 따른 학원 차량정보입력안내"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "전남광주",
+  "name": "장성교육지원청",
+  "agency": "전남 장성",
+  "home": "http://jsed.jne.go.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://jsed.jge.go.kr/jsed/na/ntt/selectNttList.do?mi=16697&bbsId=16697",
+    "mode": "list",
+    "rows": 10
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "전남광주",
+  "name": "영광교육지원청",
+  "agency": "전남 영광",
+  "home": "http://yged.jne.go.kr/",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://yged.jge.go.kr/yged/na/ntt/selectNttList.do?mi=16456&bbsId=16456&searchType=sj&searchValue={kw}",
+    "sample": "영광교육지원청, 중학교 활동형 공동교육과정으로 배움 잇는다"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://yged.jge.go.kr/yged/na/ntt/selectNttList.do?mi=16323&bbsId=16323&searchType=sj&searchValue={kw}",
+    "sample": "학원의 학교 시험문제 이용에 대한 저작권 유의사항 안내"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "전남광주",
+  "name": "함평교육지원청",
+  "agency": "전남 함평",
+  "home": "http://hped.jne.go.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://hped.jge.go.kr/hped/na/ntt/selectNttList.do?mi=15912&bbsId=15912&searchType=sj&searchValue={kw}",
+    "sample": "[안내]학교생활기록부 상업적 이용 제한"
+   }
+  ],
+  "notes": [
+   "보도자료: 검색 결과 없음, 목록 3행 https://hped.jge.go.kr/hped/na/ntt/selectNttList.do?mi=16187&bbsId=16187"
+  ]
+ },
+ {
+  "sido": "전남광주",
+  "name": "진도교육지원청",
+  "agency": "전남 진도",
+  "home": "http://jded.jne.go.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://jded.jge.go.kr/jded/na/ntt/selectNttList.do?mi=17437&bbsId=17437",
+    "mode": "list",
+    "rows": 10
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "전남광주",
+  "name": "완도교육지원청",
+  "agency": "전남 완도",
+  "home": "http://wded.jne.go.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://wded.jge.go.kr/wded/na/ntt/selectNttList.do?mi=16984&bbsId=16984&searchType=sj&searchValue={kw}",
+    "sample": "[안내]학원의 학교 시험문제 이용에 대한 저작권 유의사항 안내"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "전남광주",
+  "name": "신안교육지원청",
+  "agency": "전남 신안",
+  "home": "http://saed.jne.go.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://saed.jge.go.kr/saed/na/ntt/selectNttList.do?mi=17699&bbsId=17699",
+    "mode": "list",
+    "rows": 5
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "전남광주",
+  "name": "광주동부교육지원청",
+  "agency": "광주동부",
+  "home": "http://dongbu.gen.go.kr",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.jge.go.kr/jgeopen/na/ntt/selectNttList.do?mi=2734&bbsId=997&searchType=sj&searchValue={kw}",
+    "sample": "여수해양과학고등학교 종합감사 결과 공개"
+   },
+   {
+    "board": "고시공고",
+    "ok": true,
+    "url": "https://www.jge.go.kr/jgeopen/na/ntt/selectNttList.do?mi=2734&bbsId=997&searchType=sj&searchValue={kw}",
+    "sample": "여수해양과학고등학교 종합감사 결과 공개"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경기",
+  "name": "가평교육지원청",
+  "agency": "경기 가평",
+  "home": "https://www.goegp.kr/goegp/main.do",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.goegp.kr/goegp/na/ntt/selectNttList.do?mi=3276&bbsId=2718&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 초등학교 통학구역(안) 행정예고 알림"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "대전",
+  "name": "대전동부교육지원청",
+  "agency": "대전 대전동부",
+  "home": "http://www.djdbe.go.kr/",
+  "boards": [],
+  "notes": [
+   "공지사항: 모르는 형식, 목록 0행 https://www.djdbe.go.kr/home/board/brdDetail.do?menu_cd=000148&num=8114",
+   "공지사항: 모르는 형식, 목록 0행 https://www.djdbe.go.kr/home/board/brdList.do?menu_cd=000148",
+   "공지사항: 모르는 형식, 목록 0행 https://www.djdbe.go.kr/home/board/brdList.do?menu_cd=000207",
+   "고시·공고: 모르는 형식, 목록 0행 https://www.djdbe.go.kr/home/board/brdDetail.do?menu_cd=000149&num=8193",
+   "고시·공고: 모르는 형식, 목록 0행 https://www.djdbe.go.kr/home/board/brdList.do?menu_cd=000149"
+  ]
+ },
+ {
+  "sido": "경기",
+  "name": "광명교육지원청",
+  "agency": "경기 광명",
+  "home": "https://www.goegm.kr/goegm/main.do",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.goegm.kr/goegm/na/ntt/selectNttList.do?mi=5812&bbsId=4216&searchType=sj&searchValue={kw}",
+    "sample": "2026 하반기 공모교장 학교경영실적평가 참관 신청 안내"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "전남광주",
+  "name": "광주서부교육지원청",
+  "agency": "광주서부",
+  "home": "http://seobu.gen.go.kr",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "http://seobu.gen.go.kr/board.php?id=88",
+    "mode": "list",
+    "rows": 12
+   },
+   {
+    "board": "고시공고",
+    "ok": true,
+    "url": "http://seobu.gen.go.kr/board.php?id=279",
+    "mode": "list",
+    "rows": 12
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "대전",
+  "name": "대전서부교육지원청",
+  "agency": "대전 대전서부",
+  "home": "http://www.djsbe.go.kr/",
+  "boards": [],
+  "notes": [
+   "공지사항: 모르는 형식, 목록 0행 https://www.djsbe.go.kr/home/board/brdList.do?menu_cd=000056",
+   "공지사항: 모르는 형식, 목록 0행 https://www.djsbe.go.kr/home/board/brdList.do?menu_cd=000091",
+   "공지사항: 모르는 형식, 목록 0행 https://www.djsbe.go.kr/home/board/brdDetail.do?menu_cd=000056&num=10463",
+   "고시/공고: 모르는 형식, 목록 0행 https://www.djsbe.go.kr/home/gosi/list.do?menu_cd=000139",
+   "고시공고: 모르는 형식, 목록 0행 https://www.djsbe.go.kr/home/board/brdDetail.do?menu_cd=000141&num=11064"
+  ]
+ },
+ {
+  "sido": "경기",
+  "name": "고양교육지원청",
+  "agency": "경기 고양",
+  "home": "http://www.goegy.kr/",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.goegy.kr/goegy/na/ntt/selectNttList.do?mi=20270&bbsId=11653&searchType=sj&searchValue={kw}",
+    "sample": "고양 공유학교, 지역사회와 손잡고 학교 밖 배움 넓힌다"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.goegy.kr/goegy/na/ntt/selectNttList.do?mi=20441&bbsId=11749&searchType=sj&searchValue={kw}",
+    "sample": "2026 학교도서관 진흥 추진계획"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경기",
+  "name": "군포의왕교육지원청",
+  "agency": "경기 군포의왕",
+  "home": "http://www.goegu.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.goegu.kr/goegu/na/ntt/selectNttList.do?mi=7110&bbsId=4306&searchType=sj&searchValue={kw}",
+    "sample": "2026 군포의왕 특수학교 동계방학 중 지역사회 돌봄 위탁기관 모집 공고"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경기",
+  "name": "구리남양주교육지원청",
+  "agency": "경기 구리남양주",
+  "home": "http://www.goegn.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.goegn.kr/goegn/na/ntt/selectNttList.do?mi=13501&bbsId=8349&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 중학교 신입생 배정업무 시행 계획 안내"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경기",
+  "name": "광주하남교육지원청",
+  "agency": "경기 광주하남",
+  "home": "http://www.goegh.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.goegh.kr/goegh/na/ntt/selectNttList.do?mi=8667&bbsId=5030&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 광주시 초등학교 통학구역 결정(안) 행정예고"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경기",
+  "name": "동두천양주교육지원청",
+  "agency": "경기 동두천양주",
+  "home": "http://www.goedy.kr/",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.goedy.kr/goedy/na/ntt/selectNttList.do?mi=10225&bbsId=10175&searchType=sj&searchValue={kw}",
+    "sample": "동두천양주교육지원청 교육장, 매달 첫날 학교 현장을 찾아 학생 교통안전 지도 및 아침맞이 실천 이어가 새로운 글"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.goedy.kr/goedy/na/ntt/selectNttList.do?mi=10224&bbsId=10174&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 양주시 초등학교 통학구역 설정(안)에 대한 행정예고 알림"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경기",
+  "name": "김포교육지원청",
+  "agency": "경기 김포",
+  "home": "http://www.gpoe.kr/",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.gpoe.kr/gpoe/na/ntt/selectNttList.do?mi=9214&bbsId=5141&searchType=sj&searchValue={kw}",
+    "sample": "(10/28) 김포교육지원청, 학교로 찾아가는 나라사랑 연극으로 무대 위에서 만나는 독립운동가의 희생과 헌신"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.gpoe.kr/gpoe/na/ntt/selectNttList.do?mi=9211&bbsId=5139&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 김포시 초등학교 통학구역 조정(안) 행정예고 새로운 글"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경기",
+  "name": "성남교육지원청",
+  "agency": "경기 성남",
+  "home": "http://www.goesn.kr/",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.goesn.kr/goesn/na/ntt/selectNttList.do?mi=23450&bbsId=17773&searchType=sj&searchValue={kw}",
+    "sample": "성남교육지원청, 대만 학교 협력 국제교류 거점교 초등 제 4지구 컨퍼런스 개최"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.goesn.kr/goesn/na/ntt/selectNttList.do?mi=23444&bbsId=17768&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 성남시 초등학교 통학구역 설정을 위한 행정예고 알림"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경기",
+  "name": "수원교육지원청",
+  "agency": "경기 수원",
+  "home": "http://www.goesw.kr/",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.goesw.kr/goesw/na/ntt/selectNttList.do?mi=18852&bbsId=11022&searchType=sj&searchValue={kw}",
+    "sample": "수원교육지원청, 학교와 마을을 잇는 2026 수원 마을:E음 FESTA, RAS-ON 운영"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.goesw.kr/goesw/na/ntt/selectNttList.do?mi=18851&bbsId=11021&searchType=sj&searchValue={kw}",
+    "sample": "수원 교육정보 플랫폼 「한눈에 보는 학교 현황판」 배포"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경기",
+  "name": "부천교육지원청",
+  "agency": "경기 부천",
+  "home": "http://www.goebc.kr/",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.goebc.kr/goebc/na/ntt/selectNttList.do?mi=11067&bbsId=6319&searchType=sj&searchValue={kw}",
+    "sample": "부천교육지원청, 「고등학교 교육과정 이야기 카페」 열어 학교의 배움과 성장을 잇다"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.goebc.kr/goebc/na/ntt/selectNttList.do?mi=11065&bbsId=6318&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 부천시 초등학교 통학구역 행정예고"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경기",
+  "name": "시흥교육지원청",
+  "agency": "경기 시흥",
+  "home": "http://www.goesh.kr/",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.goesh.kr/goesh/na/ntt/selectNttList.do?mi=9005&bbsId=5512&searchType=sj&searchValue={kw}",
+    "sample": "[시흥매화고] 자연 속에서 존중과 배려를 배우는 시흥매화고등학교 ‘사제동행 백두대간(발왕산, 선자령) 걷기’ 실시 새로운 글"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.goesh.kr/goesh/na/ntt/selectNttList.do?mi=9003&bbsId=5511&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 시흥시 초등학교 통학구역 설정(안) 2차 행정예고 알림"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경기",
+  "name": "연천교육지원청",
+  "agency": "경기 연천",
+  "home": "https://www.goeyc.kr/goeyc/main.do",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.goeyc.kr/goeyc/na/ntt/selectNttList.do?mi=2489&bbsId=2262&searchType=sj&searchValue={kw}",
+    "sample": "2026학년도 방과후학교 지원인력(초단시간) 추가 채용 최종합격자 공고"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경기",
+  "name": "안산교육지원청",
+  "agency": "경기 안산",
+  "home": "http://www.goeas.kr/",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.goeas.kr/goeas/na/ntt/selectNttList.do?mi=11455&bbsId=5936&searchType=sj&searchValue={kw}",
+    "sample": "일일보도현황(20260918_학교행정지원과)"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.goeas.kr/goeas/na/ntt/selectNttList.do?mi=11377&bbsId=5911&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 안산학군 후기 일반고등학교 입학 원서 접수 안내"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경기",
+  "name": "여주교육지원청",
+  "agency": "경기 여주",
+  "home": "http://www.goeyj.kr/",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.goeyj.kr/goeyj/na/ntt/selectNttList.do?mi=10092&bbsId=10076&searchType=sj&searchValue={kw}",
+    "sample": "[능서초등학교] 안경광학과, 능서초 찾아 시력검사... 눈건강 교육"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.goeyj.kr/goeyj/na/ntt/selectNttList.do?mi=10090&bbsId=10075&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 여주교육지원청 중학교 무시험입학 배정업무 시행 계획 알림"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경기",
+  "name": "양평교육지원청",
+  "agency": "경기 양평",
+  "home": "http://www.goeyp.kr/",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.goeyp.kr/goeyp/na/ntt/selectNttList.do?mi=3841&bbsId=1866&searchType=sj&searchValue={kw}",
+    "sample": "양평 옥천초, 2026 경기학교스포츠클럽 티볼대회 준우승"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.goeyp.kr/goeyp/na/ntt/selectNttList.do?mi=3532&bbsId=1864&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 중학교 신입생 배정업무 시행지침"
+   },
+   {
+    "board": "고시공고",
+    "ok": true,
+    "url": "https://www.goeyp.kr/goeyp/na/ntt/selectNttList.do?mi=3533&bbsId=1865&searchType=sj&searchValue={kw}",
+    "sample": "2027 양평 두물공유학교 프로그램 모집 공고"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경기",
+  "name": "안성교육지원청",
+  "agency": "경기 안성",
+  "home": "http://www.goean.kr/",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.goean.kr/goean/na/ntt/selectNttList.do?mi=4449&bbsId=2722&searchType=sj&searchValue={kw}",
+    "sample": "[광덕초등학교] ‘다문화가 어우러진 음악의 하모니’ 안성 광덕초, 2026 어울림 축제 성료"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.goean.kr/goean/na/ntt/selectNttList.do?mi=4447&bbsId=2721&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 안성시 초등학교 통학구역 행정예고"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경기",
+  "name": "안양과천교육지원청",
+  "agency": "경기 안양과천",
+  "home": "http://www.goeay.kr/",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.goeay.kr/goeay/na/ntt/selectNttList.do?mi=10159&bbsId=5138&searchType=sj&searchValue={kw}",
+    "sample": "호계초등학교, 진로체험교육주간 운영 새로운 글"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.goeay.kr/goeay/na/ntt/selectNttList.do?mi=10158&bbsId=5137&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 고교 평준화지역 안양권학군 일반고등학교 지체장애인 등 선배정 신청 안내(검정고시 합격자)"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경기",
+  "name": "용인교육지원청",
+  "agency": "경기 용인",
+  "home": "http://www.goeyi.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.goeyi.kr/goeyi/na/ntt/selectNttList.do?mi=20156&bbsId=12212&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 용인시 공립 초등학교 통학구역 설정을 위한 행정예고 실시"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경기",
+  "name": "포천교육지원청",
+  "agency": "경기 포천",
+  "home": "https://www.goepc.kr/goepc/main.do",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.goepc.kr/goepc/na/ntt/selectNttList.do?mi=2287&bbsId=2107&searchType=sj&searchValue={kw}",
+    "sample": "경기도교육청포천도서관, RAS(독서와 예술) 교육을 잇는 공유학교 「독서스피치&아트」 운영"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.goepc.kr/goepc/na/ntt/selectNttList.do?mi=2286&bbsId=2152&searchType=sj&searchValue={kw}",
+    "sample": "2026학년도 포천시 중학교무시험입학 재배정 안내"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경기",
+  "name": "화성오산교육지원청",
+  "agency": "경기 화성오산",
+  "home": "https://www.goehs.kr/goehs/main.do",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.goehs.kr/goehs/na/ntt/selectNttList.do?mi=17847&bbsId=9827&searchType=sj&searchValue={kw}",
+    "sample": "화성오산교육지원청, 신규 조리종사자 조리실습으로 학교급식 현장 적응 지원"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.goehs.kr/goehs/na/ntt/selectNttList.do?mi=20958&bbsId=9826&searchType=sj&searchValue={kw}",
+    "sample": "[최종합격자 공고] 2027학년도 중학교 신입생 배정 원서 접수보조원 면접심사 결과 공고"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경기",
+  "name": "의정부교육지원청",
+  "agency": "경기 의정부",
+  "home": "http://www.goeujb.kr/",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.goeujb.kr/goeujb/na/ntt/selectNttList.do?mi=6935&bbsId=4080&searchType=sj&searchValue={kw}",
+    "sample": "[261029 보도자료] 훈민초등학교, 학교 자문 변호사와 함께하는 학교폭력 예방교육 실시"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.goeujb.kr/goeujb/na/ntt/selectNttList.do?mi=7033&bbsId=4126",
+    "mode": "list",
+    "rows": 10
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경기",
+  "name": "이천교육지원청",
+  "agency": "경기 이천",
+  "home": "http://www.goeic.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.goeic.kr/goeic/na/ntt/selectNttList.do?mi=5593&bbsId=3723&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 이천시 초등학교 통학구역 행정예고"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경기",
+  "name": "파주교육지원청",
+  "agency": "경기 파주",
+  "home": "http://www.goepj.kr/",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.goepj.kr/goepj/na/ntt/selectNttList.do?mi=10782&bbsId=7174&searchType=sj&searchValue={kw}",
+    "sample": "적성융합고등학교, [로봇동아리 ‘카이미로’] AI 로봇 경진대회 출전 새로운 글"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.goepj.kr/goepj/na/ntt/selectNttList.do?mi=10780&bbsId=7173&searchType=sj&searchValue={kw}",
+    "sample": "2026학년도 파주시 중학교 신입생 재배정 안내"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "강원",
+  "name": "강릉교육지원청",
+  "agency": "강원 강릉",
+  "home": "https://gwgned.gwe.go.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://gwgned.gwe.go.kr/boardCnts/list.do?boardID=107650&m=011001&s=gwgned",
+    "mode": "list",
+    "rows": 8
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "강원",
+  "name": "춘천교육지원청",
+  "agency": "강원 춘천",
+  "home": "https://gwcce.gwe.go.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://gwcce.gwe.go.kr/boardCnts/list.do?boardID=96079&m=011201&s=gwcce",
+    "mode": "list",
+    "rows": 15
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "강원",
+  "name": "원주교육지원청",
+  "agency": "강원 원주",
+  "home": "https://gwwjed.gwe.go.kr/",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://gwwjed.gwe.go.kr/boardCnts/list.do?boardID=2804&m=0109&s=kwwje&searchType=S&searchStr={kw}",
+    "sample": "[보도자료] 치악초등학교 탁구부 2026년 강원소년체육대회 단체전 우승 및 ..."
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://gwwjed.gwe.go.kr/boardCnts/list.do?boardID=100177&m=100404&s=kwwje&searchType=S&searchStr={kw}",
+    "sample": "2025학년도 원주교육지원청 학교폭력의 예방 및 대책"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경기",
+  "name": "평택교육지원청",
+  "agency": "경기 평택",
+  "home": "http://www.goept.kr/",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.goept.kr/goept/na/ntt/selectNttList.do?mi=10055&bbsId=10070&searchType=sj&searchValue={kw}",
+    "sample": "[학교] 노루유치원, RAS 문예체교육 연계 지역사회와 함께하는 생명존중교육 운영 새로운 글"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.goept.kr/goept/na/ntt/selectNttList.do?mi=10054&bbsId=10069&searchType=sj&searchValue={kw}",
+    "sample": "2026년 11월 1차 관내 학교 기간제교원 채용 공고"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "강원",
+  "name": "동해교육지원청",
+  "agency": "강원 동해",
+  "home": "https://kwthe.gwe.go.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://kwthe.gwe.go.kr/boardCnts/list.do?boardID=2478&m=0201&s=kwthe&searchType=S&searchStr={kw}",
+    "sample": "2027학년도 중학교 입학(추첨) 배정 시행 계획 알림"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "강원",
+  "name": "속초양양교육지원청",
+  "agency": "강원 속초양양",
+  "home": "https://gwsyed.gwe.go.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://gwsyed.gwe.go.kr/boardCnts/list.do?boardID=2864&m=0301&s=kwsyed&searchType=S&searchStr={kw}",
+    "sample": "속초중학교 이전 안내"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "강원",
+  "name": "삼척교육지원청",
+  "agency": "강원 삼척",
+  "home": "https://sce.gwe.go.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://sce.gwe.go.kr/boardCnts/list.do?boardID=100190&m=1002&s=kwsche&searchType=S&searchStr={kw}",
+    "sample": "학교 밖 청소년 수능 모의평가 응시료 지원 사업 홍보 안내"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "강원",
+  "name": "태백교육지원청",
+  "agency": "강원 태백",
+  "home": "https://kwtbe.gwe.go.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://kwtbe.gwe.go.kr/boardCnts/list.do?boardID=100187&m=1002&s=kwtbe&searchType=S&searchStr={kw}",
+    "sample": "학교폭력 사안 보고 방법 및 각종 양식(2026학년도 수정)"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "강원",
+  "name": "횡성교육지원청",
+  "agency": "강원 횡성",
+  "home": "https://gwhsed.gwe.go.kr/",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://gwhsed.gwe.go.kr/boardCnts/list.do?boardID=107518&m=031701&s=gwhsed&searchType=S&searchStr={kw}",
+    "sample": "횡성교육지원청, 지역과 학교를 잇는‘지역사람책 아카데미’개최"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://gwhsed.gwe.go.kr/boardCnts/list.do?boardID=1635&m=0301&s=gwhsed&searchType=S&searchStr={kw}",
+    "sample": "자 관내학교 현황"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "강원",
+  "name": "홍천교육지원청",
+  "agency": "강원 홍천",
+  "home": "https://gwhce.gwe.go.kr/",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://gwhce.gwe.go.kr/boardCnts/list.do?boardID=1517&m=0409&s=gwhce&searchType=S&searchStr={kw}",
+    "sample": "홍천교육지원청, 교육활동 보호 위한 학교 관리자 대응 역량 강화"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://gwhce.gwe.go.kr/boardCnts/list.do?boardID=1516&m=040102&s=gwhce",
+    "mode": "list",
+    "rows": 10
+   }
+  ],
+  "notes": [
+   "공지사항: 검색 결과 없음, 목록 1행 https://gwhce.gwe.go.kr/boardCnts/list.do?boardID=1511&m=030603&s=gwhce"
+  ]
+ },
+ {
+  "sido": "강원",
+  "name": "영월교육지원청",
+  "agency": "강원 영월",
+  "home": "https://gwywed.gwe.go.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://gwywed.gwe.go.kr/boardCnts/list.do?boardID=1705&m=030402&s=gwywed&searchType=S&searchStr={kw}",
+    "sample": "학원의 학교 시험문제 이용에 대한 저작권 유의사항 안내"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "강원",
+  "name": "평창교육지원청",
+  "agency": "강원 평창",
+  "home": "https://gwpce.gwe.go.kr/",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://gwpce.gwe.go.kr/boardCnts/list.do?boardID=1761&m=030303&s=gwpce&searchType=S&searchStr={kw}",
+    "sample": "디지털 대전환 시대 학교관리자의 수업 혁신 역량 강화 지원"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://gwpce.gwe.go.kr/boardCnts/list.do?boardID=1756&m=030101&s=gwpce&searchType=S&searchStr={kw}",
+    "sample": "2026학년도 하반기(수시 1차) 기간제교원 채용 합격자 및 학교배치 공고"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "강원",
+  "name": "철원교육지원청",
+  "agency": "강원 철원",
+  "home": "https://gwcwed.gwe.go.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://gwcwed.gwe.go.kr/boardCnts/list.do?boardID=107829&m=371227&s=gwcwed&searchType=S&searchStr={kw}",
+    "sample": "[안내] 「초·중등교육법」 개정에 따른 학교생활기록 상업적 이용 제한 안내(학원 등)"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "강원",
+  "name": "화천교육지원청",
+  "agency": "강원 화천",
+  "home": "https://gwhced.gwe.go.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://gwhced.gwe.go.kr/boardCnts/list.do?boardID=1451&m=0301&s=gwhced&searchType=S&searchStr={kw}",
+    "sample": "2026학년도 화천군 초등학교 통학구역 설정에 관한 고시 개정(안) 행정예고"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "강원",
+  "name": "정선교육지원청",
+  "agency": "강원 정선",
+  "home": "https://gwjsed.gwe.go.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://gwjsed.gwe.go.kr/boardCnts/list.do?boardID=3132&m=0201&s=gwjsed&searchType=S&searchStr={kw}",
+    "sample": "2026년 2학기 학교주변 유해환경 합동단속 계획 안내"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "강원",
+  "name": "인제교육지원청",
+  "agency": "강원 인제",
+  "home": "https://gwijed.gwe.go.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://gwijed.gwe.go.kr/boardCnts/list.do?boardID=2137&m=0505&s=kwije&searchType=S&searchStr={kw}",
+    "sample": "[안내] 「초·중등교육법」 개정에 따른 학교생활기록 상업적 이용 제한 안내(학원 등)"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "강원",
+  "name": "양구교육지원청",
+  "agency": "강원 양구",
+  "home": "https://gwyged.gwe.go.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://gwyged.gwe.go.kr/boardCnts/list.do?boardID=2384&m=0701&s=kwyged&searchType=S&searchStr={kw}",
+    "sample": "2026 하반기 학교주변 위해요소 안전점검·단속 홍보"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "강원",
+  "name": "고성교육지원청",
+  "agency": "강원 고성",
+  "home": "https://gwgsed.gwe.go.kr/",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://gwgsed.gwe.go.kr/boardCnts/list.do?boardID=2173&m=040501&s=kwksed&searchType=S&searchStr={kw}",
+    "sample": "2026년 학교운영위원회 위원 및 업무담당자 청렴 역량강화 연수"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://gwgsed.gwe.go.kr/boardCnts/list.do?boardID=107892&m=371504&s=kwksed&searchType=S&searchStr={kw}",
+    "sample": "[알림] 학원의 학교 시험문제 이용에 대한 저작권 유의사항 안내"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "충북",
+  "name": "충주교육지원청",
+  "agency": "충북 충주",
+  "home": "http://www.cbchje.go.kr/",
+  "boards": [],
+  "notes": [
+   "공지사항: 검색 결과 없음, 목록 0행 http://www.cbchje.go.kr/sub.php?menukey=1002",
+   "공지사항: 검색 결과 없음, 목록 0행 http://www.cbchje.go.kr/sub.php?menukey=5850"
+  ]
+ },
+ {
+  "sido": "충북",
+  "name": "청주교육지원청",
+  "agency": "충북 청주",
+  "home": "http://www.cbcje.go.kr/",
+  "boards": [],
+  "notes": [
+   "보도자료: 검색 결과 없음, 목록 0행 http://www.cbcje.go.kr/sub.php?menukey=505",
+   "공지사항: 검색 결과 없음, 목록 0행 http://www.cbcje.go.kr/sub.php?menukey=502",
+   "공지사항: 검색 결과 없음, 목록 0행 http://www.cbcje.go.kr/sub.php?menukey=765",
+   "공지사항: 검색 결과 없음, 목록 0행 http://www.cbcje.go.kr/sub.php?menukey=502&mod=view&no=38383097"
+  ]
+ },
+ {
+  "sido": "충북",
+  "name": "제천교육지원청",
+  "agency": "충북 제천",
+  "home": "http://www.cbjche.go.kr/",
+  "boards": [],
+  "notes": [
+   "교육소식: 검색 결과 없음, 목록 0행 http://www.cbjche.go.kr/sub.php?menukey=5846&mod=view&no=38358126",
+   "공지사항: 검색 결과 없음, 목록 0행 http://www.cbjche.go.kr/sub.php?menukey=1502",
+   "공지사항: 검색 결과 없음, 목록 0행 http://www.cbjche.go.kr/sub.php?menukey=1502&mod=view&no=38380263"
+  ]
+ },
+ {
+  "sido": "충북",
+  "name": "옥천교육지원청",
+  "agency": "충북 옥천",
+  "home": "http://www.cboce.go.kr/",
+  "boards": [],
+  "notes": [
+   "보도자료: 검색 결과 없음, 목록 0행 http://www.cboce.go.kr/sub.php?menukey=2003",
+   "공지사항: 검색 결과 없음, 목록 0행 http://www.cboce.go.kr/sub.php?menukey=2002",
+   "공지사항: 검색 결과 없음, 목록 0행 http://www.cboce.go.kr/sub.php?menukey=2002&mod=view&no=38272459"
+  ]
+ },
+ {
+  "sido": "충북",
+  "name": "보은교육지원청",
+  "agency": "충북 보은",
+  "home": "http://www.cbbee.go.kr/",
+  "boards": [],
+  "notes": [
+   "보도자료: 검색 결과 없음, 목록 0행 http://www.cbbee.go.kr/sub.php?menukey=4503",
+   "보도자료: 검색 결과 없음, 목록 0행 http://www.cbbee.go.kr/sub.php?menukey=4503&mod=view&no=38404859",
+   "공지사항: 검색 결과 없음, 목록 0행 http://www.cbbee.go.kr/sub.php?menukey=4502",
+   "공지사항: 검색 결과 없음, 목록 0행 http://www.cbbee.go.kr/sub.php?menukey=6373",
+   "공지사항: 검색 결과 없음, 목록 0행 http://www.cbbee.go.kr/sub.php?menukey=4502&mod=view&no=38393873"
+  ]
+ },
+ {
+  "sido": "충남",
+  "name": "천안교육지원청",
+  "agency": "충남 천안",
+  "home": "http://www.cncae.go.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "http://www.cncae.go.kr/main/board/list.do?baNo=38&selKey=boSubject&keyword={kw}",
+    "sample": "2027학년도 중학교 신입생 재배정 일정 및 서식안내"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "충북",
+  "name": "영동교육지원청",
+  "agency": "충북 영동",
+  "home": "http://www.cbyde.go.kr/",
+  "boards": [],
+  "notes": [
+   "보도자료: 검색 결과 없음, 목록 0행 http://www.cbyde.go.kr/sub.php?menukey=4291",
+   "공지사항: 검색 결과 없음, 목록 0행 http://www.cbyde.go.kr/sub.php?menukey=4002",
+   "공지사항: 검색 결과 없음, 목록 0행 http://www.cbyde.go.kr/sub.php?menukey=4220",
+   "공지사항: 검색 결과 없음, 목록 0행 http://www.cbyde.go.kr/sub.php?menukey=4259",
+   "공지사항: 검색 결과 없음, 목록 0행 http://www.cbyde.go.kr/sub.php?menukey=4289"
+  ]
+ },
+ {
+  "sido": "충북",
+  "name": "진천교육지원청",
+  "agency": "충북 진천",
+  "home": "http://www.cbjce.go.kr/",
+  "boards": [],
+  "notes": [
+   "교육소식: 검색 결과 없음, 목록 0행 http://www.cbjce.go.kr/sub.php?menukey=6504&mod=view&no=38387357",
+   "공지사항: 검색 결과 없음, 목록 0행 http://www.cbjce.go.kr/sub.php?menukey=5002",
+   "공지사항: 검색 결과 없음, 목록 0행 http://www.cbjce.go.kr/sub.php?menukey=5270",
+   "공지사항: 검색 결과 없음, 목록 0행 http://www.cbjce.go.kr/sub.php?menukey=5002&mod=view&no=38366615"
+  ]
+ },
+ {
+  "sido": "충남",
+  "name": "공주교육지원청",
+  "agency": "충남 공주",
+  "home": "http://www.cngje.go.kr/",
+  "boards": [],
+  "notes": [
+   "게시판 링크 없음 (홈 104101자, https://www.cngje.go.kr/main/index.action)"
+  ]
+ },
+ {
+  "sido": "충북",
+  "name": "단양교육지원청",
+  "agency": "충북 단양",
+  "home": "http://www.cbdye.go.kr/",
+  "boards": [],
+  "notes": [
+   "공지사항: 검색 결과 없음, 목록 0행 http://www.cbdye.go.kr/sub.php?menukey=3502",
+   "공지사항: 검색 결과 없음, 목록 0행 http://www.cbdye.go.kr/sub.php?menukey=3759",
+   "공지사항: 검색 결과 없음, 목록 0행 http://www.cbdye.go.kr/sub.php?menukey=3502&mod=view&no=38374149"
+  ]
+ },
+ {
+  "sido": "충북",
+  "name": "음성교육지원청",
+  "agency": "충북 음성",
+  "home": "http://www.cbuse.go.kr/",
+  "boards": [],
+  "notes": [
+   "공지사항: 검색 결과 없음, 목록 0행 http://www.cbuse.go.kr/sub.php?menukey=3002",
+   "공지사항: 검색 결과 없음, 목록 0행 http://www.cbuse.go.kr/sub.php?menukey=3130",
+   "공지사항: 검색 결과 없음, 목록 0행 http://www.cbuse.go.kr/sub.php?menukey=3253"
+  ]
+ },
+ {
+  "sido": "충남",
+  "name": "보령교육지원청",
+  "agency": "충남 보령",
+  "home": "http://www.cnbre.go.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "http://www.cnbre.go.kr/board/list.do?mId=22&boBaNo=2",
+    "mode": "list",
+    "rows": 10
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "충남",
+  "name": "아산교육지원청",
+  "agency": "충남 아산",
+  "home": "http://www.cnased.go.kr/",
+  "boards": [],
+  "notes": [
+   "게시판 링크 없음 (홈 119448자, https://www.cnased.go.kr/index.action)"
+  ]
+ },
+ {
+  "sido": "충남",
+  "name": "서산교육지원청",
+  "agency": "충남 서산",
+  "home": "http://cnssed.go.kr/",
+  "boards": [],
+  "notes": [
+   "게시판 링크 없음 (홈 97771자, https://www.cnssed.go.kr/index.action)"
+  ]
+ },
+ {
+  "sido": "충남",
+  "name": "금산교육지원청",
+  "agency": "충남 금산",
+  "home": "http://www.cngse.go.kr/",
+  "boards": [],
+  "notes": [
+   "게시판 링크 없음 (홈 114103자, https://www.cngse.go.kr/index.action)"
+  ]
+ },
+ {
+  "sido": "충남",
+  "name": "부여교육지원청",
+  "agency": "충남 부여",
+  "home": "http://www.cnbye.go.kr/",
+  "boards": [],
+  "notes": [
+   "게시판 링크 없음 (홈 116622자, https://www.cnbye.go.kr/index.action)"
+  ]
+ },
+ {
+  "sido": "충남",
+  "name": "청양교육지원청",
+  "agency": "충남 청양",
+  "home": "http://www.cncyed.go.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "http://www.cncyed.go.kr/board/list.action?q=b0d58b1cf7a14831b79bd8bdf0964746ef53398bf2caf05d4ab2c10cc7ba2336",
+    "mode": "list",
+    "rows": 12
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "충남",
+  "name": "서천교육지원청",
+  "agency": "충남 서천",
+  "home": "http://www.cnsce.go.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "http://www.cnsce.go.kr/board/list.do?mId=85&boBaNo=36",
+    "mode": "list",
+    "rows": 10
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "충남",
+  "name": "홍성교육지원청",
+  "agency": "충남 홍성",
+  "home": "http://www.cnhsed.go.kr/",
+  "boards": [],
+  "notes": [
+   "게시판 링크 없음 (홈 114726자, https://www.cnhsed.go.kr/index.action)"
+  ]
+ },
+ {
+  "sido": "전북",
+  "name": "전주교육지원청",
+  "agency": "전북 전주",
+  "home": "http://www.jbjje.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.jbe.go.kr/open/board/list.jbe?boardId=BBS_0000037&menuCd=DOM_000001001006001000&contentsSid=895&cpath=%2Fopen",
+    "mode": "list",
+    "rows": 10
+   }
+  ],
+  "notes": [
+   "공고: 모르는 형식, 목록 0행 https://www.jbe.go.kr/index.jbe?menuCd=DOM_000001003001002003"
+  ]
+ },
+ {
+  "sido": "충남",
+  "name": "태안교육지원청",
+  "agency": "충남 태안",
+  "home": "http://www.cntae.go.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "http://www.cntae.go.kr/board/list.action?q=400d0fc37fcfd524972cf203c050be2c27898f103eff353f85560bc630788fc6",
+    "mode": "list",
+    "rows": 25
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "충남",
+  "name": "당진교육지원청",
+  "agency": "충남 당진",
+  "home": "http://www.cndje.go.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "http://www.cndje.go.kr/board/list.action?q=0596f3af77d34f40252697143296b6b77cc4f3fce065bc7f89bf4ff9d39f8f89",
+    "mode": "list",
+    "rows": 22
+   }
+  ],
+  "notes": [
+   "공지사항: 검색 결과 없음, 목록 4행 http://www.cndje.go.kr/board/list.action?q=5a79360f34ae4b30df4ae412c852d0c371cf1a927fc3fbb1e251cf9f27994d90",
+   "공지사항: 검색 결과 없음, 목록 0행 http://www.cndje.go.kr/board/list.action?q=c7e26e4d53bd2313089350b01a74d7ecb828abb107a5ccd4123ca295ca6528c9"
+  ]
+ },
+ {
+  "sido": "충남",
+  "name": "예산교육지원청",
+  "agency": "충남 예산",
+  "home": "http://www.cnyse.go.kr/",
+  "boards": [],
+  "notes": [
+   "게시판 링크 없음 (홈 92956자, https://www.cnyse.go.kr/index.action)"
+  ]
+ },
+ {
+  "sido": "전북",
+  "name": "익산교육지원청",
+  "agency": "전북 익산",
+  "home": "http://www.jbise.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://office.jbedu.kr/jbise/MABADBJAD/index.do",
+    "mode": "list",
+    "rows": 15
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "충북",
+  "name": "괴산증평교육지원청",
+  "agency": "충북 괴산증평",
+  "home": "http://www.cbgje.go.kr/",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.cbgje.go.kr:453/cbgje/sub.php?menukey=2536&mod=&listCnt=10&search=Y&search=1&kwd={kw}",
+    "sample": "교육지원청, 학교폭력 예방·대응 역량강화 연수 실시"
+   }
+  ],
+  "notes": [
+   "교육소식: 검색 결과 없음, 목록 0행 http://www.cbgje.go.kr/sub.php?menukey=2536",
+   "공지사항: 검색 결과 없음, 목록 0행 http://www.cbgje.go.kr/sub.php?menukey=2502",
+   "공지사항: 검색 결과 없음, 목록 0행 http://www.cbgje.go.kr/sub.php?menukey=2659",
+   "공지사항: 검색 결과 없음, 목록 0행 http://www.cbgje.go.kr/sub.php?menukey=2813",
+   "공지사항: 검색 결과 없음, 목록 0행 http://www.cbgje.go.kr/sub.php?menukey=2837"
+  ]
+ },
+ {
+  "sido": "충남",
+  "name": "논산계룡교육지원청",
+  "agency": "충남 논산계룡",
+  "home": "http://www.cnnse.go.kr/",
+  "boards": [],
+  "notes": [
+   "공지사항: 모르는 형식, 목록 0행 https://www.cnnse.go.kr/home/board/brdList.do?menu_cd=000199"
+  ]
+ },
+ {
+  "sido": "전북",
+  "name": "군산교육지원청",
+  "agency": "전북 군산",
+  "home": "http://www.jbgse.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.jbe.go.kr/finance/board/list.jbe?menuCd=DOM_000002304000000000&boardId=BBS_0000359&categoryCode1=A06&searchType=TAG_NAME&keyword=%EA%B5%B0%EC%82%B0%EA%B5%90%EC%9C%A1%EC%A7%80%EC%9B%90%EC%B2%AD",
+    "mode": "list",
+    "rows": 10
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "전북",
+  "name": "정읍교육지원청",
+  "agency": "전북 정읍",
+  "home": "http://www.jbjue.kr/",
+  "boards": [],
+  "notes": [
+   "공지사항: 검색 결과 없음, 목록 0행 https://office.jbedu.kr/jbjue/MABADCH/index.do",
+   "공지사항: 검색 결과 없음, 목록 0행 https://office.jbedu.kr/jbjue/MABADCH/index.do",
+   "공지사항: 검색 결과 없음, 목록 0행 https://office.jbedu.kr/jbjue/MABADCH/index.do",
+   "공지사항: 검색 결과 없음, 목록 0행 https://office.jbedu.kr/jbjue/MABADCH/index.do"
+  ]
+ },
+ {
+  "sido": "전북",
+  "name": "완주교육지원청",
+  "agency": "전북 완주",
+  "home": "http://www.jbwje.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.jbe.go.kr/open/board/list.jbe?boardId=BBS_0000037&menuCd=DOM_000001001006001000&contentsSid=895&cpath=%2Fopen",
+    "mode": "list",
+    "rows": 10
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "전북",
+  "name": "남원교육지원청",
+  "agency": "전북 남원",
+  "home": "http://www.jbnwe.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.jbe.go.kr/finance/board/list.jbe?menuCd=DOM_000002304000000000&boardId=BBS_0000359&categoryCode1=A06&searchType=TAG_NAME&keyword=%EB%82%A8%EC%9B%90%EA%B5%90%EC%9C%A1%EC%A7%80%EC%9B%90%EC%B2%AD",
+    "mode": "list",
+    "rows": 10
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "전북",
+  "name": "무주교육지원청",
+  "agency": "전북 무주",
+  "home": "http://www.jbmje.kr/",
+  "boards": [],
+  "notes": [
+   "공지사항: 검색 결과 없음, 목록 0행 https://office.jbedu.kr/jbmje/MABADBB/index.do",
+   "공지사항: 검색 결과 없음, 목록 0행 https://office.jbedu.kr/jbmje/MABADBB/index.do",
+   "공지사항: 검색 결과 없음, 목록 0행 https://office.jbedu.kr/jbmje/MABADBB/index.do",
+   "공지사항: 검색 결과 없음, 목록 0행 https://office.jbedu.kr/jbmje/MABADBB/index.do"
+  ]
+ },
+ {
+  "sido": "전북",
+  "name": "김제교육지원청",
+  "agency": "전북 김제",
+  "home": "http://www.jbgje.go.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.jbe.go.kr/finance/board/list.jbe?menuCd=DOM_000002304000000000&boardId=BBS_0000359&categoryCode1=A06&searchType=TAG_NAME&keyword=%EA%B9%80%EC%A0%9C%EA%B5%90%EC%9C%A1%EC%A7%80%EC%9B%90%EC%B2%AD",
+    "mode": "list",
+    "rows": 10
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "전북",
+  "name": "진안교육지원청",
+  "agency": "전북 진안",
+  "home": "http://www.jbjae.kr/",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.jbe.go.kr/farmschool/board/list.jbe?menuCd=DOM_000002607001000000&listCel=1&boardId=BBS_0000221&categoryCode2=&categoryCode1=A01&categoryCode3=C07&listRow=10&searchType=DATA_TITLE&keyword={kw}",
+    "sample": "오천초등학교(하가막마을)-1가구 입주가능"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.jbe.go.kr/farmschool/board/list.jbe?menuCd=DOM_000002607001000000&listCel=1&boardId=BBS_0000221&categoryCode2=&categoryCode1=A01&categoryCode3=C07&listRow=10&searchType=DATA_TITLE&keyword={kw}",
+    "sample": "오천초등학교(하가막마을)-1가구 입주가능"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "전북",
+  "name": "순창교육지원청",
+  "agency": "전북 순창",
+  "home": "http://www.jbsce.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.jbe.go.kr/farmschool/board/list.jbe?menuCd=DOM_000002607001000000&listCel=1&boardId=BBS_0000221&categoryCode2=&categoryCode1=A01&categoryCode3=C11&listRow=10&searchType=DATA_TITLE&keyword={kw}",
+    "sample": "동계초등학교(서호마을) - 모집완료"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "전북",
+  "name": "임실교육지원청",
+  "agency": "전북 임실",
+  "home": "http://www.jbime.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.jbe.go.kr/finance/board/list.jbe?menuCd=DOM_000002304000000000&boardId=BBS_0000359&categoryCode1=A06&searchType=TAG_NAME&keyword=%EC%9E%84%EC%8B%A4%EA%B5%90%EC%9C%A1%EC%A7%80%EC%9B%90%EC%B2%AD",
+    "mode": "list",
+    "rows": 10
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "전북",
+  "name": "고창교육지원청",
+  "agency": "전북 고창",
+  "home": "http://www.jbgce.kr/",
+  "boards": [],
+  "notes": [
+   "공지사항: 검색 결과 없음, 목록 0행 https://office.jbedu.kr/gce/MABBG/index.do",
+   "공지사항: 검색 결과 없음, 목록 0행 https://office.jbedu.kr/gce/MABBG/index.do",
+   "공지사항: 검색 결과 없음, 목록 0행 https://office.jbedu.kr/gce/MABBG/index.do",
+   "공지사항: 검색 결과 없음, 목록 0행 https://office.jbedu.kr/gce/MABBG/index.do"
+  ]
+ },
+ {
+  "sido": "경북",
+  "name": "안동교육지원청",
+  "agency": "경북 안동",
+  "home": "https://www.gbe.kr/ad/main.do",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.gbe.kr/ad/na/ntt/selectNttList.do?mi=5690&bbsId=1700&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 안동시 초등학교 통학구역 조정(안) 행정예고"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경북",
+  "name": "경주교육지원청",
+  "agency": "경북 경주",
+  "home": "https://www.gbe.kr/gj/main.do",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.gbe.kr/gj/na/ntt/selectNttList.do?mi=5382&bbsId=2580&searchType=sj&searchValue={kw}",
+    "sample": "[금장초등학교병설유치원] 보호자와 함께하는 「금장 가족 행복 축제」"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.gbe.kr/gj/na/ntt/selectNttList.do?bbsId=1582&searchCate=53&mi=4930&searchType=sj&searchValue={kw}",
+    "sample": "[영재교육지원센터] 2027학년도 흥무초등학교 단위학교영재학급 영재교육대상자 선발 계획"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경북",
+  "name": "포항교육지원청",
+  "agency": "경북 포항",
+  "home": "https://www.gbe.kr/ph/main.do",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.gbe.kr/ph/na/ntt/selectNttList.do?mi=6429&bbsId=1436&searchType=sj&searchValue={kw}",
+    "sample": "2026 포항시학교운영위원장협의회 체육대회 개최"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.gbe.kr/ph/na/ntt/selectNttList.do?mi=6773&bbsId=1470",
+    "mode": "list",
+    "rows": 6
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경북",
+  "name": "김천교육지원청",
+  "agency": "경북 김천",
+  "home": "https://www.gbe.kr/gc/main.do",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.gbe.kr/gc/na/ntt/selectNttList.do?mi=4566&bbsId=1597&searchType=sj&searchValue={kw}",
+    "sample": "[김천동신초]교육과정 선도학교 현장 중심 교원 연수 실시"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.gbe.kr/gc/na/ntt/selectNttList.do?mi=4571&bbsId=1601&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 김천동신초등학교부설 지역공동 영재학급(태권도) 신입생 선발 안내"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "전북",
+  "name": "장수교육지원청",
+  "agency": "전북 장수",
+  "home": "http://www.jbjse.kr/",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.jbe.go.kr/finance/board/list.jbe?menuCd=DOM_000002304000000000&boardId=BBS_0000359&categoryCode1=A06&searchType=TAG_NAME&keyword=%EC%9E%A5%EC%88%98%EA%B5%90%EC%9C%A1%EC%A7%80%EC%9B%90%EC%B2%AD",
+    "mode": "list",
+    "rows": 10
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.jbe.go.kr/finance/board/list.jbe?menuCd=DOM_000002304000000000&boardId=BBS_0000359&categoryCode1=A06&searchType=TAG_NAME&keyword=%EC%9E%A5%EC%88%98%EA%B5%90%EC%9C%A1%EC%A7%80%EC%9B%90%EC%B2%AD",
+    "mode": "list",
+    "rows": 10
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경북",
+  "name": "영천교육지원청",
+  "agency": "경북 영천",
+  "home": "https://www.gbe.kr/yc/main.do",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.gbe.kr/yc/na/ntt/selectNttList.do?mi=4228&bbsId=2052",
+    "mode": "list",
+    "rows": 10
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "전북",
+  "name": "부안교육지원청",
+  "agency": "전북 부안",
+  "home": "http://www.jbbae.go.kr/",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.jbe.go.kr/finance/board/list.jbe?menuCd=DOM_000002304000000000&boardId=BBS_0000359&categoryCode1=A06&searchType=TAG_NAME&keyword=%EB%B6%80%EC%95%88%EA%B5%90%EC%9C%A1%EC%A7%80%EC%9B%90%EC%B2%AD",
+    "mode": "list",
+    "rows": 10
+   },
+   {
+    "board": "고시공고",
+    "ok": true,
+    "url": "https://www.jbe.go.kr/finance/board/list.jbe?menuCd=DOM_000002304000000000&boardId=BBS_0000359&categoryCode1=A06&searchType=TAG_NAME&keyword=%EB%B6%80%EC%95%88%EA%B5%90%EC%9C%A1%EC%A7%80%EC%9B%90%EC%B2%AD",
+    "mode": "list",
+    "rows": 10
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경북",
+  "name": "상주교육지원청",
+  "agency": "경북 상주",
+  "home": "https://www.gbe.kr/sje/main.do",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.gbe.kr/sje/na/ntt/selectNttList.do?mi=10041&bbsId=3023&searchType=sj&searchValue={kw}",
+    "sample": "[상주중] 상주중학교 제32회 천봉제 성료! 나눔과 배움이 함께한 학생 중심 축제의 장"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.gbe.kr/sje/na/ntt/selectNttList.do?mi=10027&bbsId=3007&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 경상북도 상주시 중학교 학교군 및 중학구 개정 고시"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경북",
+  "name": "영주교육지원청",
+  "agency": "경북 영주",
+  "home": "https://www.gbe.kr/yj/main.do",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.gbe.kr/yj/na/ntt/selectNttList.do?mi=3194&bbsId=1859&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 경상북도 중학교 학교군 및 중학구 개정 고시"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경북",
+  "name": "문경교육지원청",
+  "agency": "경북 문경",
+  "home": "https://www.gbe.kr/mg/main.do",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.gbe.kr/mg/na/ntt/selectNttList.do?mi=5234&bbsId=2257&searchType=sj&searchValue={kw}",
+    "sample": "[과학발명교육센터] 10월 27일(화) 영순초등학교 4학년 찾아가는 발명교실 수업"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.gbe.kr/mg/na/ntt/selectNttList.do?mi=5191&bbsId=2113&searchType=sj&searchValue={kw}",
+    "sample": "[안내] 학원의 학교 시험문제 이용에 대한 저작권 유의사항"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경북",
+  "name": "경산교육지원청",
+  "agency": "경북 경산",
+  "home": "https://www.gbe.kr/gs/main.do",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.gbe.kr/gs/na/ntt/selectNttList.do?mi=17091&bbsId=4581&searchType=sj&searchValue={kw}",
+    "sample": "(22.5.31.) 경산교육지원청, 학교 관리자 대상 산업안전보건교육 실시"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.gbe.kr/gs/na/ntt/selectNttList.do?mi=6122&bbsId=2323&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 경상북도 고등학교 입학전형 관리지침"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경북",
+  "name": "구미교육지원청",
+  "agency": "경북 구미",
+  "home": "http://www.gbe.kr/gm/main.do",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "http://www.gbe.kr/gm/na/ntt/selectNttList.do?mi=9750&bbsId=3223&searchType=sj&searchValue={kw}",
+    "sample": "[교육지원과] 2026 학교로 찾아가는 독도체험 교육 실시"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "http://www.gbe.kr/gm/na/ntt/selectNttList.do?mi=9678&bbsId=3188&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 대구과학고등학교 입학설명회 안내"
+   }
+  ],
+  "notes": [
+   "공지사항: 검색 결과 없음, 목록 0행 http://www.gbe.kr/gm/na/ntt/selectNttList.do?mi=9668&bbsId=3179",
+   "공지사항: 검색 결과 없음, 목록 0행 http://www.gbe.kr/gm/na/ntt/selectNttList.do?mi=9675&bbsId=3187"
+  ]
+ },
+ {
+  "sido": "경북",
+  "name": "청송교육지원청",
+  "agency": "경북 청송",
+  "home": "https://www.gbe.kr/cs/main.do",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.gbe.kr/cs/na/ntt/selectNttList.do?mi=7037&bbsId=2525&searchType=sj&searchValue={kw}",
+    "sample": "[현서중고] 소규모학교 맞춤형 대입전략 설명회 보도자료"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.gbe.kr/cs/na/ntt/selectNttList.do?mi=7002&bbsId=2512&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 청송군 초등학교 통학구역 및 중학교 중학구 확정 공고"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경북",
+  "name": "영양교육지원청",
+  "agency": "경북 영양",
+  "home": "https://www.gbe.kr/yy/main.do",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.gbe.kr/yy/na/ntt/selectNttList.do?mi=10613&bbsId=3110&searchType=sj&searchValue={kw}",
+    "sample": "[교육지원과] 2026년 학교 감염병 위기대응 모의훈련 실시"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.gbe.kr/yy/na/ntt/selectNttList.do?mi=10494&bbsId=3088&searchType=sj&searchValue={kw}",
+    "sample": "[안내] 학원의 학교 시험문제 이용에 대한 저작권 유의사항 안내"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경북",
+  "name": "영덕교육지원청",
+  "agency": "경북 영덕",
+  "home": "https://www.gbe.kr/yd/main.do",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.gbe.kr/yd/na/ntt/selectNttList.do?mi=8262&bbsId=2309&searchType=sj&searchValue={kw}",
+    "sample": "[영해고]2026학년도 수학나눔학교 행사 수학체험전 견학"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.gbe.kr/yd/na/ntt/selectNttList.do?mi=11864&bbsId=3493",
+    "mode": "list",
+    "rows": 5
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경북",
+  "name": "청도교육지원청",
+  "agency": "경북 청도",
+  "home": "https://www.gbe.kr/cd/main.do",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.gbe.kr/cd/na/ntt/selectNttList.do?mi=10584&bbsId=3289&searchType=sj&searchValue={kw}",
+    "sample": "[포토] [청도중학교] 청도중-대만 토고 국민중 국제 학생 교류회 개최"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.gbe.kr/cd/na/ntt/selectNttList.do?mi=10525&bbsId=3267&searchType=sj&searchValue={kw}",
+    "sample": "청도교육청 Wee센터 학교폭력 가해, 피해 특별 프로그램 운영 안내"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경북",
+  "name": "의성교육지원청",
+  "agency": "경북 의성",
+  "home": "https://www.gbe.kr/us/main.do",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.gbe.kr/us/na/ntt/selectNttList.do?mi=6290&bbsId=2461&searchType=sj&searchValue={kw}",
+    "sample": "사제동행 문화체험, 마음을 나누는 따뜻한 동행 - 의성교육지원청 Wee센터, 문화체험 통해 학교 적응력 향상 도모"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.gbe.kr/us/na/ntt/selectNttList.do?mi=6283&bbsId=2456&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 초등학교 통학구역· 중학교 학교군 및 중학구(안) 행정예고<변경>"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경북",
+  "name": "고령교육지원청",
+  "agency": "경북 고령",
+  "home": "https://www.gbe.kr/gr/main.do",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.gbe.kr/gr/na/ntt/selectNttList.do?mi=7258&bbsId=2326",
+    "mode": "list",
+    "rows": 10
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경북",
+  "name": "성주교육지원청",
+  "agency": "경북 성주",
+  "home": "https://www.gbe.kr/sj/main.do",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.gbe.kr/sj/na/ntt/selectNttList.do?mi=3587&bbsId=2215&searchType=sj&searchValue={kw}",
+    "sample": "[월항초] 형님들과 함께하는 교실 탐험, 초등학교가 즐거워요!"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.gbe.kr/sj/na/ntt/selectNttList.do?mi=3442&bbsId=2197&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 경상북도 성주군 초등학교 통학구역 확정 공고"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경북",
+  "name": "봉화교육지원청",
+  "agency": "경북 봉화",
+  "home": "https://www.gbe.kr/bh/main.do",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.gbe.kr/bh/na/ntt/selectNttList.do?mi=5659&bbsId=1781&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 중학교 학교군 및 중학구 조정 확정 공고"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경북",
+  "name": "예천교육지원청",
+  "agency": "경북 예천",
+  "home": "https://www.gbe.kr/ycg/main.do",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.gbe.kr/ycg/na/ntt/selectNttList.do?mi=4615&bbsId=2023&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 경상북도 예천군 초등학교 통학구역 개정(안) 행정예고"
+   },
+   {
+    "board": "고시공고",
+    "ok": true,
+    "url": "https://www.gbe.kr/ycg/na/ntt/selectNttList.do?mi=23669&bbsId=3536&searchType=sj&searchValue={kw}",
+    "sample": "[방과후학교 강사] 2026학년도 방과후학교 개인위탁 외부강사 모집 공고(유천초, 영어)_2차"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경북",
+  "name": "울릉교육지원청",
+  "agency": "경북 울릉",
+  "home": "https://www.gbe.kr/ul/main.do",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.gbe.kr/ul/na/ntt/selectNttList.do?mi=13536&bbsId=3598&searchType=sj&searchValue={kw}",
+    "sample": "[울릉중] 울릉중학교, 진로프로그램 예술계열(뮤지컬) 진로특강 개최"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.gbe.kr/ul/na/ntt/selectNttList.do?mi=8057&bbsId=1552&searchType=sj&searchValue={kw}",
+    "sample": "[긴급]남양초등학교 교육공무직원 대체인력(조리원) 채용 공고"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경북",
+  "name": "울진교육지원청",
+  "agency": "경북 울진",
+  "home": "https://www.gbe.kr/uj/main.do",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.gbe.kr/uj/na/ntt/selectNttList.do?mi=16633&bbsId=4386&searchType=sj&searchValue={kw}",
+    "sample": "2024년 울진중학교 입학식 및 시학식 개최"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.gbe.kr/uj/na/ntt/selectNttList.do?mi=6910&bbsId=1684",
+    "mode": "list",
+    "rows": 10
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "제주",
+  "name": "제주시교육지원청",
+  "agency": "제주 제주시",
+  "home": "https://www.jje.go.kr/jjse/index.jje",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.jje.go.kr/board/list.jje?boardId=BBS_0000241&menuCd=DOM_000001005001000000&contentsSid=583&cpath=&searchType=DATA_TITLE&keyword={kw}",
+    "sample": "2026년 학교 통일·나라사랑교육 활성화 운영계획"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.jje.go.kr/board/list.jje?boardId=BBS_0000241&menuCd=DOM_000001005001000000&contentsSid=583&cpath=&searchType=DATA_TITLE&keyword={kw}",
+    "sample": "2026년 학교 통일·나라사랑교육 활성화 운영계획"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "대구",
+  "name": "서부교육지원청",
+  "agency": "대구 서부",
+  "home": "https://www.dge.go.kr/dgsbe/main.do",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.dge.go.kr/dgsbe/na/ntt/selectNttList.do?mi=6395&bbsId=1361&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 중학교 입학업무 시행계획"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경북",
+  "name": "칠곡교육지원청",
+  "agency": "경북 칠곡",
+  "home": "https://www.gbe.kr/cg/main.do",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.gbe.kr/cg/na/ntt/selectNttList.do?mi=9359&bbsId=2943&searchType=sj&searchValue={kw}",
+    "sample": "칠곡Wee센터 학교폭력 특별치유 프로그램 '보라보라 가족 소통의 날' 운영(6. 20.) 5건"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.gbe.kr/cg/na/ntt/selectNttList.do?mi=3986&bbsId=2192&searchType=sj&searchValue={kw}",
+    "sample": "[안내]2027학년도 상급학교 진학을 위한 특수교육대상학생 선정·배치와 관련 신청 서류 안내"
+   },
+   {
+    "board": "고시공고",
+    "ok": true,
+    "url": "https://www.gbe.kr/cg/na/ntt/selectNttList.do?mi=4066&bbsId=2145&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 칠곡군 중학교 학교군·중학구 일부개정(안) 행정예고에 따른 제출의견 처리결과 공표"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "제주",
+  "name": "서귀포시교육지원청",
+  "agency": "제주 서귀포시",
+  "home": "https://www.jje.go.kr/jse/index.jje",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.jje.go.kr/pro/board/list.jje?boardId=BBS_0000216&menuCd=DOM_000000201002002000&categoryCode3=C002&cpath=&searchType=DATA_TITLE&keyword={kw}",
+    "sample": "다른 학교 친구와 마주 앉아 생각의 폭을 넓혀요 서귀포시교육지원청, 11월 7일 초등학생 28명 참여 ‘2026 초등 토론 한마당’ 개최 □ 서귀포시교육지원청(교육장 강지선)은 오는 11월 7일 서귀포시교육지원청 대강당 및 회의실에서 관내 초등학생 48명이 참가하는 ‘2026 초등 토론 한마당’을 개최한다. □ 이번 행사는 ‘2025~2026 찾아가는 초등"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.jje.go.kr/board/list.jje?boardId=BBS_0000241&menuCd=DOM_000001005001000000&contentsSid=583&cpath=&searchType=DATA_TITLE&keyword={kw}",
+    "sample": "2026년 학교 통일·나라사랑교육 활성화 운영계획"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "대구",
+  "name": "남부교육지원청",
+  "agency": "대구 남부",
+  "home": "https://www.dge.go.kr/dgnbe/main.do",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.dge.go.kr/dgnbe/na/ntt/selectNttList.do?mi=3962&bbsId=1740&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 중학교 입학업무 시행계획 공고"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "대구",
+  "name": "군위교육지원청",
+  "agency": "대구 군위",
+  "home": "https://www.dge.go.kr/dggwe/main.do",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.dge.go.kr/dggwe/na/ntt/selectNttList.do?mi=9463&bbsId=3619&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 중학교 입학업무 시행계획 안내"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "대구",
+  "name": "달성교육지원청",
+  "agency": "대구 달성",
+  "home": "https://www.dge.go.kr/dgdse/main.do",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.dge.go.kr/dgdse/na/ntt/selectNttList.do?mi=7384&bbsId=1643&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 중학교 입학업무 시행계획 공고"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.dge.go.kr/dgdse/na/ntt/selectNttList.do?mi=7468&bbsId=1628&searchType=sj&searchValue={kw}",
+    "sample": "2026. 달성교육지원청 위(Wee)센터 정신건강전문가 학교지원사업 운영 계획"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "대구",
+  "name": "동부교육지원청",
+  "agency": "대구 동부",
+  "home": "https://www.dge.go.kr/dgdbe/main.do",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.dge.go.kr/dgdbe/na/ntt/selectNttList.do?mi=6111&bbsId=1183&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 중학교 입학업무 시행계획"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.dge.go.kr/dgdbe/na/ntt/selectNttList.do?mi=6178&bbsId=1227&searchType=sj&searchValue={kw}",
+    "sample": "학생공감프로젝트'사랑한 Day' 지원학교 명단, 그리고 감동적인 신청 동기들..."
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "울산",
+  "name": "강북교육지원청",
+  "agency": "울산 강북",
+  "home": "https://use.go.kr/usgbe/index.do",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://use.go.kr/usgbe/user/bbs/BD_selectBbsList.do?q_bbsSn=1426&q_searchKeyTy=ttl___1002&q_searchVal={kw}",
+    "sample": "[상안초,주전초] 울산지역 초·중학교, 음악회·예술제 ..."
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://use.go.kr/usgbe/user/bbs/BD_selectBbsList.do?q_bbsSn=1340&q_searchKeyTy=ttl___1002&q_searchVal={kw}",
+    "sample": "2026년 초등학교 수업지원 시간강사 세부 운영 계획"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "울산",
+  "name": "강남교육지원청",
+  "agency": "울산 강남",
+  "home": "https://use.go.kr/usgne/index.do",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://use.go.kr/usgne/user/bbs/BD_selectBbsList.do?q_bbsSn=1278&q_searchKeyTy=ttl___1002&q_searchVal={kw}",
+    "sample": "[교육지원청] 강북·강남교육지원청, 중학교 전환기 진로..."
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://use.go.kr/usgne/user/bbs/BD_selectBbsList.do?q_bbsSn=1277&q_searchKeyTy=ttl___1002&q_searchVal={kw}",
+    "sample": "2027학년도 울산광역시 강남교육지원청 중학교 입학 배정 업무 추진계획 변경"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경남",
+  "name": "창원교육지원청",
+  "agency": "경남 창원",
+  "home": "http://cwedu.gne.go.kr",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "http://cwedu.gne.go.kr/cwedu/na/ntt/selectNttList.do?mi=142&bbsId=259&searchType=sj&searchValue={kw}",
+    "sample": "창원교육지원청, 학교 고위직 대상 폭력예방통합교육 학생생활지원과"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "http://cwedu.gne.go.kr/cwedu/na/ntt/selectNttList.do?mi=140&bbsId=225&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 초등학교 통학구역(안) 행정예고"
+   }
+  ],
+  "notes": [
+   "고시: 검색 결과 없음, 목록 2행 http://cwedu.gne.go.kr/cwedu/na/ntt/selectNttList.do?mi=4824&bbsId=263",
+   "공고: 검색 결과 없음, 목록 3행 http://cwedu.gne.go.kr/cwedu/na/ntt/selectNttList.do?mi=4825&bbsId=264"
+  ]
+ },
+ {
+  "sido": "경남",
+  "name": "진주교육지원청",
+  "agency": "경남 진주",
+  "home": "http://jjedu.gne.go.kr",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "http://jjedu.gne.go.kr/jjedu/na/ntt/selectNttList.do?mi=474&bbsId=351&searchType=sj&searchValue={kw}",
+    "sample": "진주교육지원청, 2026. 진주학교예술동아리 페스티벌 개최 행정지원과"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "http://jjedu.gne.go.kr/jjedu/na/ntt/selectNttList.do?mi=11554&bbsId=4425&searchType=sj&searchValue={kw}",
+    "sample": "학원의 학교 시험문제 이용에 대한 저작권 유의사항 안내"
+   },
+   {
+    "board": "고시공고",
+    "ok": true,
+    "url": "http://jjedu.gne.go.kr/jjedu/na/ntt/selectNttList.do?mi=4874&bbsId=356&searchType=sj&searchValue={kw}",
+    "sample": "진주초등학교병설유치원 휴원 확정 공고"
+   }
+  ],
+  "notes": [
+   "고시/공고: 검색 결과 없음, 목록 2행 http://jjedu.gne.go.kr/jjedu/na/ntt/selectNttList.do?mi=4873&bbsId=355"
+  ]
+ },
+ {
+  "sido": "경남",
+  "name": "통영교육지원청",
+  "agency": "경남 통영",
+  "home": "http://tyedu.gne.go.kr",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "http://tyedu.gne.go.kr/tyedu/na/ntt/selectNttList.do?mi=1326&bbsId=811&searchType=sj&searchValue={kw}",
+    "sample": "2026. 교육장배 및 제41회 회장기 초·중학교 육상대회 성황리 개최"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "http://tyedu.gne.go.kr/tyedu/na/ntt/selectNttList.do?mi=1324&bbsId=777&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 통영시 초등학교 통학구역(안) 행정예고"
+   },
+   {
+    "board": "고시공고",
+    "ok": true,
+    "url": "http://tyedu.gne.go.kr/tyedu/na/ntt/selectNttList.do?mi=4840&bbsId=815",
+    "mode": "list",
+    "rows": 10
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경남",
+  "name": "밀양교육지원청",
+  "agency": "경남 밀양",
+  "home": "http://myedu.gne.go.kr",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "http://myedu.gne.go.kr/myedu/na/ntt/selectNttList.do?mi=3060&bbsId=397&searchType=sj&searchValue={kw}",
+    "sample": "밀양교육지원청, 사라진 학교의 기억을 잇는 특별한 가을 여행! 행정지원과"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "http://myedu.gne.go.kr/myedu/na/ntt/selectNttList.do?mi=3056&bbsId=363&searchType=sj&searchValue={kw}",
+    "sample": "경상남도 중학교 학교군 및 중학구 고시 개정 안내"
+   },
+   {
+    "board": "고시공고",
+    "ok": true,
+    "url": "http://myedu.gne.go.kr/myedu/na/ntt/selectNttList.do?mi=4870&bbsId=401",
+    "mode": "list",
+    "rows": 10
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경남",
+  "name": "김해교육지원청",
+  "agency": "경남 김해",
+  "home": "http://ghedu.gne.go.kr",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "http://ghedu.gne.go.kr/ghedu/na/ntt/selectNttList.do?mi=2397&bbsId=857&searchType=sj&searchValue={kw}",
+    "sample": "김해교육지원청, “투명하게 운영하고, 건강하게 성장하는 방과후학교” 학교통합지원센터"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "http://ghedu.gne.go.kr/ghedu/na/ntt/selectNttList.do?mi=2395&bbsId=823&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 김해시 초등학교 통학구역(안) 행정예고"
+   },
+   {
+    "board": "고시공고",
+    "ok": true,
+    "url": "http://ghedu.gne.go.kr/ghedu/na/ntt/selectNttList.do?mi=4837&bbsId=861",
+    "mode": "list",
+    "rows": 10
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경남",
+  "name": "사천교육지원청",
+  "agency": "경남 사천",
+  "home": "http://scedu.gne.go.kr",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "http://scedu.gne.go.kr/scedu/na/ntt/selectNttList.do?mi=1717&bbsId=443&searchType=sj&searchValue={kw}",
+    "sample": "사천교육지원청, 학교폭력 심의의 공정성과 전문성을 높이다"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "http://scedu.gne.go.kr/scedu/na/ntt/selectNttList.do?mi=1715&bbsId=409&searchType=sj&searchValue={kw}",
+    "sample": "[행정예고] 2027학년도 하동군 초등학교 통학구역(안) 행정예고 알림"
+   }
+  ],
+  "notes": [
+   "고시: 검색 결과 없음, 목록 3행 http://scedu.gne.go.kr/scedu/na/ntt/selectNttList.do?mi=4867&bbsId=447",
+   "공고: 검색 결과 없음, 목록 0행 http://scedu.gne.go.kr/scedu/na/ntt/selectNttList.do?mi=4868&bbsId=448"
+  ]
+ },
+ {
+  "sido": "경남",
+  "name": "거제교육지원청",
+  "agency": "경남 거제",
+  "home": "http://gjedu.gne.go.kr",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "http://gjedu.gne.go.kr/gjedu/na/ntt/selectNttList.do?mi=364&bbsId=305&searchType=sj&searchValue={kw}",
+    "sample": "거제교육지원청 “폭력 없는 학교 문화 조성을 위한” Wee 통통 캠페인 실시 행정지원과"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "http://gjedu.gne.go.kr/gjedu/na/ntt/selectNttList.do?mi=362&bbsId=271&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 공립초등학교 통학구역(안) 행정예고"
+   },
+   {
+    "board": "고시공고",
+    "ok": true,
+    "url": "http://gjedu.gne.go.kr/gjedu/na/ntt/selectNttList.do?mi=4876&bbsId=309",
+    "mode": "list",
+    "rows": 7
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경남",
+  "name": "양산교육지원청",
+  "agency": "경남 양산",
+  "home": "http://ysedu.gne.go.kr",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "http://ysedu.gne.go.kr/ysedu/na/ntt/selectNttList.do?mi=1469&bbsId=673&searchType=sj&searchValue={kw}",
+    "sample": "양산교육지원청, “위기의 학생 앞에서 흔들리지 않는 학교”학교장 70여명 모였다 명OO"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "http://ysedu.gne.go.kr/ysedu/na/ntt/selectNttList.do?mi=1467&bbsId=639&searchType=sj&searchValue={kw}",
+    "sample": "2027년 2월말 교육공무원 및 사립학교 교원 명예퇴직 시행 공고"
+   },
+   {
+    "board": "고시공고",
+    "ok": true,
+    "url": "http://ysedu.gne.go.kr/ysedu/na/ntt/selectNttList.do?mi=4849&bbsId=677",
+    "mode": "list",
+    "rows": 10
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경남",
+  "name": "의령교육지원청",
+  "agency": "경남 의령",
+  "home": "http://uredu.gne.go.kr",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "http://uredu.gne.go.kr/uredu/na/ntt/selectNttList.do?mi=11790&bbsId=4528&searchType=sj&searchValue={kw}",
+    "sample": "「초·중등교육법」 개정에 따른 학교생활기록 상업적 이용 제한 안내"
+   }
+  ],
+  "notes": [
+   "고시: 검색 결과 없음, 목록 0행 http://uredu.gne.go.kr/uredu/na/ntt/selectNttList.do?mi=4846&bbsId=723",
+   "공고: 검색 결과 없음, 목록 4행 http://uredu.gne.go.kr/uredu/na/ntt/selectNttList.do?mi=4847&bbsId=724"
+  ]
+ },
+ {
+  "sido": "경남",
+  "name": "함안교육지원청",
+  "agency": "경남 함안",
+  "home": "http://hmedu.gne.go.kr",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "http://hmedu.gne.go.kr/hmedu/na/ntt/selectNttList.do?mi=3006&bbsId=903&searchType=sj&searchValue={kw}",
+    "sample": "함안교육지원청,하반기 돌봄·방과후학교 업무담당자 역량강화 연수 허주원"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "http://hmedu.gne.go.kr/hmedu/na/ntt/selectNttList.do?mi=3003&bbsId=869&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 초등학교 통학구역(안) 행정예고"
+   }
+  ],
+  "notes": [
+   "고시: 검색 결과 없음, 목록 4행 http://hmedu.gne.go.kr/hmedu/na/ntt/selectNttList.do?mi=4834&bbsId=907",
+   "공고: 검색 결과 없음, 목록 0행 http://hmedu.gne.go.kr/hmedu/na/ntt/selectNttList.do?mi=4835&bbsId=908"
+  ]
+ },
+ {
+  "sido": "경남",
+  "name": "고성교육지원청",
+  "agency": "경남 고성",
+  "home": "http://gsedu.gne.go.kr",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "http://gsedu.gne.go.kr/gsedu/na/ntt/selectNttList.do?mi=4680&bbsId=213&searchType=sj&searchValue={kw}",
+    "sample": "고성교육지원청, 우리동네 예술학교 여름방학 캠프 운영 김지영"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "http://gsedu.gne.go.kr/gsedu/na/ntt/selectNttList.do?mi=3560&bbsId=179&searchType=sj&searchValue={kw}",
+    "sample": "[행정예고] 2027학년도 사천시 초등학교 통학구역(안) 행정예고 알림"
+   }
+  ],
+  "notes": [
+   "고시: 검색 결과 없음, 목록 1행 http://gsedu.gne.go.kr/gsedu/na/ntt/selectNttList.do?mi=4830&bbsId=217",
+   "공고: 검색 결과 없음, 목록 0행 http://gsedu.gne.go.kr/gsedu/na/ntt/selectNttList.do?mi=4831&bbsId=218"
+  ]
+ },
+ {
+  "sido": "경남",
+  "name": "남해교육지원청",
+  "agency": "경남 남해",
+  "home": "http://nhedu.gne.go.kr",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "http://nhedu.gne.go.kr/nhedu/na/ntt/selectNttList.do",
+    "post": "mi=4702&bbsId=765&searchType=sj&searchValue={kw}",
+    "sample": "남해교육지원청, 10월 14~16일 공동학교 6학년 문화·과학 체험 운영"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "http://nhedu.gne.go.kr/nhedu/na/ntt/selectNttList.do?mi=12133&bbsId=730&searchType=sj&searchValue={kw}",
+    "sample": "학원의 학교 시험문제 이용에 대한 저작권 유의사항 안내"
+   }
+  ],
+  "notes": [
+   "고시: 검색 결과 없음, 목록 0행 http://nhedu.gne.go.kr/nhedu/na/ntt/selectNttList.do?mi=4843&bbsId=769",
+   "공고: 검색 결과 없음, 목록 0행 http://nhedu.gne.go.kr/nhedu/na/ntt/selectNttList.do?mi=4844&bbsId=770"
+  ]
+ },
+ {
+  "sido": "경남",
+  "name": "창녕교육지원청",
+  "agency": "경남 창녕",
+  "home": "http://cnedu.gne.go.kr",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "http://cnedu.gne.go.kr/cnedu/na/ntt/selectNttList.do?mi=3375&bbsId=167&searchType=sj&searchValue={kw}",
+    "sample": "“따로 또 함께”10개 작은학교 아이들의 큰 추억 만들기 박OO"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "http://cnedu.gne.go.kr/cnedu/na/ntt/selectNttList.do?mi=3373&bbsId=133&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 초등학교 (광역)통학구역(안) 행정예고"
+   }
+  ],
+  "notes": [
+   "고시: 검색 결과 없음, 목록 1행 http://cnedu.gne.go.kr/cnedu/na/ntt/selectNttList.do?mi=4827&bbsId=171",
+   "공고: 검색 결과 없음, 목록 0행 http://cnedu.gne.go.kr/cnedu/na/ntt/selectNttList.do?mi=4828&bbsId=172"
+  ]
+ },
+ {
+  "sido": "경남",
+  "name": "하동교육지원청",
+  "agency": "경남 하동",
+  "home": "http://hdedu.gne.go.kr",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "http://hdedu.gne.go.kr/hdedu/na/ntt/selectNttList.do?mi=4720&bbsId=581&searchType=sj&searchValue={kw}",
+    "sample": "하동교육지원청, 학교폭력 대응 역량 강화 연수 이재명"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "http://hdedu.gne.go.kr/hdedu/na/ntt/selectNttList.do?mi=922&bbsId=547&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 하동군 초등학교 통학구역(안) 행정예고"
+   }
+  ],
+  "notes": [
+   "고시: 검색 결과 없음, 목록 0행 http://hdedu.gne.go.kr/hdedu/na/ntt/selectNttList.do?mi=4855&bbsId=585",
+   "공고: 검색 결과 없음, 목록 0행 http://hdedu.gne.go.kr/hdedu/na/ntt/selectNttList.do?mi=4856&bbsId=586"
+  ]
+ },
+ {
+  "sido": "경남",
+  "name": "산청교육지원청",
+  "agency": "경남 산청",
+  "home": "http://schedu.gne.go.kr",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "http://schedu.gne.go.kr/schedu/na/ntt/selectNttList.do?mi=1163&bbsId=627&searchType=sj&searchValue={kw}",
+    "sample": "산청교육지원청, 아침간편식 제공 신안초등학교 현장 방문 교육지원과"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "http://schedu.gne.go.kr/schedu/na/ntt/selectNttList.do?mi=7964&bbsId=2326&searchType=sj&searchValue={kw}",
+    "sample": "[안내] 「초·중등교육법」 개정에 따른 학교생활기록 상업적 이용 제한"
+   },
+   {
+    "board": "고시공고",
+    "ok": true,
+    "url": "http://schedu.gne.go.kr/schedu/na/ntt/selectNttList.do?mi=4852&bbsId=631&searchType=sj&searchValue={kw}",
+    "sample": "학교환경위생정화구역설정"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "경남",
+  "name": "함양교육지원청",
+  "agency": "경남 함양",
+  "home": "http://hyedu.gne.go.kr",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "http://hyedu.gne.go.kr/hyedu/na/ntt/selectNttList.do?mi=1938&bbsId=489&searchType=sj&searchValue={kw}",
+    "sample": "함양교육지원청, 하반기 함양교육장배 학교스포츠클럽대회 개최 신OO"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "http://hyedu.gne.go.kr/hyedu/na/ntt/selectNttList.do?mi=1915&bbsId=454&searchType=sj&searchValue={kw}",
+    "sample": "[알림] 학원의 학교 시험문제 이용에 대한 저작권 유의사항 안내"
+   }
+  ],
+  "notes": [
+   "고시: 검색 결과 없음, 목록 0행 http://hyedu.gne.go.kr/hyedu/na/ntt/selectNttList.do?mi=4864&bbsId=493",
+   "공고: 검색 결과 없음, 목록 0행 http://hyedu.gne.go.kr/hyedu/na/ntt/selectNttList.do?mi=4865&bbsId=494"
+  ]
+ },
+ {
+  "sido": "경남",
+  "name": "거창교육지원청",
+  "agency": "경남 거창",
+  "home": "http://gcedu.gne.go.kr",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "http://gcedu.gne.go.kr/gcedu/na/ntt/selectNttList.do?mi=2284&bbsId=111&searchType=sj&searchValue={kw}",
+    "sample": "찾아가는 현장 소통, 2026. 하반기 교육장 학교 방문 김OO"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "http://gcedu.gne.go.kr/gcedu/na/ntt/selectNttList.do?mi=20136&bbsId=10031&searchType=sj&searchValue={kw}",
+    "sample": "학교생활기록의 사업적 이용 제한 안내"
+   },
+   {
+    "board": "고시공고",
+    "ok": true,
+    "url": "http://gcedu.gne.go.kr/gcedu/na/ntt/selectNttList.do?mi=4862&bbsId=119",
+    "mode": "list",
+    "rows": 7
+   }
+  ],
+  "notes": [
+   "고시/공고: 검색 결과 없음, 목록 1행 http://gcedu.gne.go.kr/gcedu/na/ntt/selectNttList.do?mi=4861&bbsId=118"
+  ]
+ },
+ {
+  "sido": "경남",
+  "name": "합천교육지원청",
+  "agency": "경남 합천",
+  "home": "http://hcedu.gne.go.kr",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "http://hcedu.gne.go.kr/hcedu/na/ntt/selectNttList.do?mi=2727&bbsId=535&searchType=sj&searchValue={kw}",
+    "sample": "합천교육지원청, 2026. 학교운영위원회 역량강화 연수 실시"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "http://hcedu.gne.go.kr/hcedu/na/ntt/selectNttList.do?mi=2714&bbsId=501&searchType=sj&searchValue={kw}",
+    "sample": "2027학년도 경상남도합천교육지원청 초등학교 통학구역 확정 공고"
+   }
+  ],
+  "notes": [
+   "고시: 검색 결과 없음, 목록 1행 http://hcedu.gne.go.kr/hcedu/na/ntt/selectNttList.do?mi=4858&bbsId=539",
+   "공고: 검색 결과 없음, 목록 0행 http://hcedu.gne.go.kr/hcedu/na/ntt/selectNttList.do?mi=4859&bbsId=540"
+  ]
+ }
+]
