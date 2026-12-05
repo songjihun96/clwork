@@ -1,0 +1,487 @@
+From a63ce80e03de23a31eda210b51bd93c948bd6d87 Mon Sep 17 00:00:00 2001
+From: songjihun96 <dev@local>
+Date: Fri, 4 Dec 2026 14:27:28 +0900
+Subject: [PATCH] =?UTF-8?q?=ED=99=88=20=EC=8B=9C=EC=95=88=20D=C2=B7E=C2=B7?=
+ =?UTF-8?q?F(=EA=B4=80=EC=8B=AC=20=EB=B6=84=EC=95=BC=20=ED=83=80=EC=9D=BC?=
+ =?UTF-8?q?=C2=B7=EC=A7=88=EB=AC=B8=20=EA=B8=B8=EC=9E=A1=EC=9D=B4=C2=B7?=
+ =?UTF-8?q?=EC=9E=85=EC=8B=9C=20=EB=8B=AC=EB=A0=A5)=20=E2=80=94=20?=
+ =?UTF-8?q?=EA=B0=9C=EB=B0=9C=20=EC=84=9C=EB=B2=84=20=3Fv=3D=20=EB=A1=9C?=
+ =?UTF-8?q?=20=EB=B9=84=EA=B5=90?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/pages/Home.jsx          |  27 +++-
+ src/pages/HomeVariants.jsx  | 256 ++++++++++++++++++++++++++++++++++++
+ src/pages/home-variants.css | 135 +++++++++++++++++++
+ 3 files changed, 415 insertions(+), 3 deletions(-)
+ create mode 100644 src/pages/HomeVariants.jsx
+ create mode 100644 src/pages/home-variants.css
+
+diff --git a/src/pages/Home.jsx b/src/pages/Home.jsx
+index aad8ed6..c0fe21e 100644
+--- a/src/pages/Home.jsx
++++ b/src/pages/Home.jsx
+@@ -1,11 +1,14 @@
+ import { useEffect, useState } from "react";
+-import { Link, useNavigate } from "react-router-dom";
++import { Link, useNavigate, useSearchParams } from "react-router-dom";
+ import { api } from "../api";
+ import { useAuth } from "../auth";
+ import { useSeo } from "../seo";
+ import { categoryIcon } from "../categoryIcon";
+ import HomeGuide from "../guide/HomeGuide";
+ import "./home.css";
++import "./home-variants.css";
++import { HeroD, HeroE, HeroF } from "./HomeVariants";
++import { IS_DEV_SITE } from "../devsite";
+ 
+ const PLAN_BADGE = {
+   premium: { label: "프리미엄", color: "var(--plan-premium)" },
+@@ -68,9 +71,25 @@ export default function Home() {
+   };
+ 
+   const regionCount = meta.regions?.length || 0;
++  // 시안 비교(개발 서버): ?v=d|e|f 면 첫 화면만 그 시안으로 바꾼다.
++  const [sp] = useSearchParams();
++  const v = IS_DEV_SITE || import.meta.env.DEV ? (sp.get("v") || "") : "";
++  const VARIANTS = [["", "기본(지금 개발 서버)"], ["d", "D 관심 분야 타일"], ["e", "E 질문 길잡이"], ["f", "F 입시 달력"]];
+ 
+   return (
+     <div className="home">
++      {(IS_DEV_SITE || import.meta.env.DEV) && (
++        <nav className="wrap v-switch" aria-label="홈 시안 고르기">
++          <span>시안 비교</span>
++          {VARIANTS.map(([k, label]) => (
++            <Link key={k || "base"} to={k ? `/?v=${k}` : "/"} className={v === k ? "on" : ""} aria-current={v === k ? "page" : undefined}>{label}</Link>
++          ))}
++        </nav>
++      )}
++      {v === "d" && <HeroD meta={meta} />}
++      {v === "e" && <HeroE meta={meta} />}
++      {v === "f" && <HeroF meta={meta} />}
++      {!v && <>
+       {/* 1. 히어로 — 지역·계열로 찾기가 첫 검색, 학교 이름은 그 아래 보조 */}
+       <section className="wrap home-hero">
+         <div className="home-hero-main">
+@@ -137,8 +156,10 @@ export default function Home() {
+         )}
+       </section>
+ 
+-      {/* 2. 누구신가요 — 길잡이(고른 값은 이 브라우저에만) */}
+-      <HomeGuide />
++      </>}
++
++      {/* 2. 누구신가요 — 길잡이(고른 값은 이 브라우저에만). E 시안은 질문 카드가 이 역할을 한다. */}
++      {v !== "e" && <HomeGuide />}
+ 
+       <div className="wrap home-sections">
+         {/* 3. 계열별로 찾기 */}
+diff --git a/src/pages/HomeVariants.jsx b/src/pages/HomeVariants.jsx
+new file mode 100644
+index 0000000..313d10c
+--- /dev/null
++++ b/src/pages/HomeVariants.jsx
+@@ -0,0 +1,256 @@
++// 홈 첫 화면 시안 D·E·F(2026-12-04, 개발 서버 전용 비교용). 홈 주소에 ?v=d / ?v=e / ?v=f 를 붙이면 바뀐다.
++// 모두 지금 있는 API·검색 주소만 쓴다(학교 검색 /api/schools, 지도용 /api/schools/map, 일정 /api/events).
++import { useEffect, useMemo, useState } from "react";
++import { Link, useNavigate } from "react-router-dom";
++import { api } from "../api";
++
++/** 학과 계열 키 → 아이콘(Material Symbols) */
++export const FIELD_ICON = {
++  it: "computer", electronic: "bolt", machine: "precision_manufacturing", construction: "construction",
++  chemical: "science", design: "palette", fashion: "checkroom", food: "restaurant",
++  business: "business_center", tourism: "flight", media: "movie", agri: "agriculture",
++  health: "health_and_safety", edu: "translate",
++};
++
++const qs = (o) => {
++  const p = new URLSearchParams(Object.entries(o).filter(([, v]) => v)).toString();
++  return p ? `?${p}` : "";
++};
++
++/* ---------------- D. 관심 분야 타일형 ---------------- */
++export function HeroD({ meta }) {
++  const navigate = useNavigate();
++  const [region, setRegion] = useState("");
++  const [counts, setCounts] = useState({});
++  const fields = meta.dept_fields || [];
++  // 계열마다 학교 수(지역을 바꾸면 다시 센다). 결과 수만 받는다(size=1).
++  useEffect(() => {
++    if (!fields.length) return undefined;
++    let alive = true;
++    setCounts({});
++    Promise.all(fields.map((f) => api.schools({ dept_field: f.key, region, size: 1 })
++      .then((d) => [f.key, d.total]).catch(() => [f.key, null])))
++      .then((pairs) => { if (alive) setCounts(Object.fromEntries(pairs)); });
++    return () => { alive = false; };
++  }, [region, fields.length]);   // eslint-disable-line react-hooks/exhaustive-deps
++
++  return (
++    <section className="wrap vd-hero" aria-labelledby="vd-title">
++      <div className="vd-head">
++        <div>
++          <h1 id="vd-title" className="home-title">무엇을 배우고 싶나요?</h1>
++          <p className="home-lead">관심 분야를 누르면 그 학과가 있는 직업계고를 모아 보여 드려요.</p>
++        </div>
++        <div className="vd-region">
++          <label htmlFor="vd-region">지역</label>
++          <select id="vd-region" className="select" value={region} onChange={(e) => setRegion(e.target.value)}>
++            <option value="">전국</option>
++            {(meta.regions || []).map((r) => <option key={r} value={r}>{r}</option>)}
++          </select>
++        </div>
++      </div>
++      <ul className="vd-tiles">
++        {fields.map((f) => (
++          <li key={f.key}>
++            <Link to={`/search${qs({ dept_field: f.key, region })}`} className="vd-tile">
++              <span className="msi" aria-hidden="true">{FIELD_ICON[f.key] || "school"}</span>
++              <span className="vd-tile-name">{f.label}</span>
++              <span className="vd-tile-count">{counts[f.key] == null ? " " : `${counts[f.key]}곳`}</span>
++            </Link>
++          </li>
++        ))}
++      </ul>
++      <div className="vd-foot">
++        <span>잘 모르겠다면</span>
++        <Link to="/quiz" className="home-more">진로 테스트로 찾기 <span aria-hidden="true">→</span></Link>
++        <span aria-hidden="true" className="vd-dot">·</span>
++        <button type="button" className="g-text-btn" onClick={() => navigate("/search")}>학교 이름으로 찾기</button>
++      </div>
++    </section>
++  );
++}
++
++/* ---------------- E. 질문 길잡이형 ---------------- */
++function Chip({ on, onClick, children }) {
++  return <button type="button" className={`ve-chip${on ? " on" : ""}`} aria-pressed={on} onClick={onClick}>{children}</button>;
++}
++const TOP_REGIONS = ["서울", "경기", "인천", "부산"];
++const TOP_FIELDS = ["it", "design", "food", "machine", "business", "media"];
++
++export function HeroE({ meta }) {
++  const [region, setRegion] = useState("");
++  const [field, setField] = useState("");
++  const [dorm, setDorm] = useState("any"); // any | need
++  const [allRegions, setAllRegions] = useState(false);
++  const [allFields, setAllFields] = useState(false);
++  const [list, setList] = useState(null);
++
++  // 지도용 목록은 기숙사 여부까지 담고 있어 한 번에 센다(검색 화면에는 기숙사 조건이 없다).
++  useEffect(() => {
++    let alive = true;
++    setList(null);
++    api.schoolsForMap({ region, dept_field: field })
++      .then((d) => { if (alive) setList(Array.isArray(d) ? d : []); })
++      .catch(() => { if (alive) setList([]); });
++    return () => { alive = false; };
++  }, [region, field]);
++
++  const matched = useMemo(() => (list || []).filter((s) => dorm !== "need" || s.dormitory === true), [list, dorm]);
++  const regions = meta.regions || [];
++  const fields = meta.dept_fields || [];
++  const shownRegions = allRegions ? regions : regions.filter((r) => TOP_REGIONS.includes(r));
++  const shownFields = allFields ? fields : fields.filter((f) => TOP_FIELDS.includes(f.key));
++  const fieldLabel = (fields.find((f) => f.key === field) || {}).label;
++  const summary = [region || "전국", fieldLabel || "모든 분야", dorm === "need" ? "기숙사 있음" : null].filter(Boolean).join(" · ");
++
++  return (
++    <section className="wrap ve-hero" aria-labelledby="ve-title">
++      <h1 id="ve-title" className="home-title">세 가지만 고르면<br />나에게 맞는 학교를 찾아 드려요</h1>
++      <div className="ve-grid">
++        <div className="ve-qs">
++          <fieldset className="ve-q">
++            <legend><span className="ve-n">1</span> 어디에 살아요?</legend>
++            <div className="ve-chips">
++              <Chip on={!region} onClick={() => setRegion("")}>전국</Chip>
++              {shownRegions.map((r) => <Chip key={r} on={region === r} onClick={() => setRegion(r)}>{r}</Chip>)}
++              {!allRegions && region && !TOP_REGIONS.includes(region) && <Chip on onClick={() => {}}>{region}</Chip>}
++              <button type="button" className="g-text-btn" onClick={() => setAllRegions((v) => !v)} aria-expanded={allRegions}>
++                {allRegions ? "접기" : `다른 지역 +${regions.length - TOP_REGIONS.length}`}
++              </button>
++            </div>
++          </fieldset>
++          <fieldset className="ve-q">
++            <legend><span className="ve-n">2</span> 관심 있는 분야는?</legend>
++            <div className="ve-chips">
++              <Chip on={!field} onClick={() => setField("")}>아직 모르겠어요</Chip>
++              {shownFields.map((f) => (
++                <Chip key={f.key} on={field === f.key} onClick={() => setField(f.key)}>
++                  <span className="msi" aria-hidden="true">{FIELD_ICON[f.key]}</span>{f.label}
++                </Chip>
++              ))}
++              <button type="button" className="g-text-btn" onClick={() => setAllFields((v) => !v)} aria-expanded={allFields}>
++                {allFields ? "접기" : `더 보기 +${fields.length - TOP_FIELDS.length}`}
++              </button>
++            </div>
++          </fieldset>
++          <fieldset className="ve-q">
++            <legend><span className="ve-n">3</span> 기숙사가 필요해요?</legend>
++            <div className="ve-chips">
++              <Chip on={dorm === "any"} onClick={() => setDorm("any")}>상관없어요</Chip>
++              <Chip on={dorm === "need"} onClick={() => setDorm("need")}>꼭 필요해요</Chip>
++            </div>
++          </fieldset>
++        </div>
++
++        <aside className="ve-result" aria-live="polite">
++          <span className="ve-result-label">조건에 맞는 학교</span>
++          <span className="ve-result-num">{list == null ? "…" : matched.length.toLocaleString()}<small>곳</small></span>
++          <span className="ve-result-sum">{summary}</span>
++          {list != null && matched.length > 0 && (
++            <ul className="ve-result-list">
++              {matched.slice(0, 4).map((s) => (
++                <li key={s.id}><Link to={`/schools/${s.id}?from=udj`}>{s.name}<small>{s.region}</small></Link></li>
++              ))}
++            </ul>
++          )}
++          {list != null && matched.length === 0 && (
++            <p className="ve-result-empty">조건을 하나 풀어 보세요. 지역을 '전국'으로 바꾸면 더 많이 나와요.</p>
++          )}
++          <Link to={`/search${qs({ region, dept_field: field })}`} className="btn btn-signal ve-result-btn">
++            학교 모두 보기 <span aria-hidden="true">→</span>
++          </Link>
++          {dorm === "need" && <small className="ve-result-note">검색 화면에서는 학교 카드의 '기숙사'로 확인할 수 있어요.</small>}
++        </aside>
++      </div>
++    </section>
++  );
++}
++
++/* ---------------- F. 입시 달력형 ---------------- */
++// 보통 이 무렵 — 지역·학교마다 다르다(정확한 날짜는 시·도 교육청·학교 공고). months 는 해당 달(1~12).
++const STAGES = [
++  { key: "info", label: "학교 설명회·입학 상담", months: [9, 10], to: "/events" },
++  { key: "meister", label: "마이스터고 원서 접수", months: [10], to: "/search?category=%EB%A7%88%EC%9D%B4%EC%8A%A4%ED%84%B0%EA%B3%A0" },
++  { key: "special", label: "특성화고 특별전형", months: [10, 11], to: "/search?category=%ED%8A%B9%EC%84%B1%ED%99%94%EA%B3%A0" },
++  { key: "general", label: "특성화고 일반전형", months: [11, 12], to: "/search?category=%ED%8A%B9%EC%84%B1%ED%99%94%EA%B3%A0" },
++  { key: "result", label: "합격 발표", months: [12], to: "/notices" },
++  { key: "extra", label: "추가 모집", months: [1, 2], to: "/search" },
++];
++const TODO = {
++  9: ["관심 학교 설명회 날짜 확인하기", "진로 테스트로 계열 정하기"],
++  10: ["마이스터고 원서 접수 기간 확인하기", "설명회·입학 상담 다녀오기"],
++  11: ["특별전형·일반전형 원서 준비하기", "학교 2~3곳 나란히 비교하기"],
++  12: ["일반전형 원서 마감일 다시 확인하기", "합격 발표 날짜 확인하기", "추가 모집 학교 미리 살펴보기"],
++  1: ["추가 모집 학교 확인하기"], 2: ["추가 모집 학교 확인하기", "입학 전 학교 공지 확인하기"],
++};
++
++export function HeroF({ meta }) {
++  const now = new Date();
++  const month = now.getMonth() + 1;
++  const [region, setRegion] = useState("");
++  const [events, setEvents] = useState(null);
++  useEffect(() => {
++    api.allEvents({ scope: "upcoming", region }).then((d) => setEvents(Array.isArray(d) ? d : [])).catch(() => setEvents([]));
++  }, [region]);
++  const todo = TODO[month] || ["관심 학교 둘러보기", "진로 테스트 해 보기"];
++  const admissionYear = month >= 3 ? now.getFullYear() + 1 : now.getFullYear();
++
++  return (
++    <section className="wrap vf-hero" aria-labelledby="vf-title">
++      <div className="vf-head">
++        <h1 id="vf-title" className="home-title">{admissionYear}학년도 직업계고 입학,<br />지금 할 일을 알려 드려요</h1>
++        <div className="vd-region">
++          <label htmlFor="vf-region">지역</label>
++          <select id="vf-region" className="select" value={region} onChange={(e) => setRegion(e.target.value)}>
++            <option value="">전국</option>
++            {(meta.regions || []).map((r) => <option key={r} value={r}>{r}</option>)}
++          </select>
++        </div>
++      </div>
++
++      <ol className="vf-steps" aria-label="입시 단계(보통 이 무렵)">
++        {STAGES.map((s) => {
++          const on = s.months.includes(month);
++          return (
++            <li key={s.key} className={on ? "on" : ""}>
++              <Link to={s.to}>
++                <span className="vf-when">{s.months.length > 1 ? `${s.months[0]}~${s.months[s.months.length - 1]}월` : `${s.months[0]}월`}{on && <b> · 지금</b>}</span>
++                <span className="vf-what">{s.label}</span>
++              </Link>
++            </li>
++          );
++        })}
++      </ol>
++      <p className="vf-note">단계·시기는 보통 이 무렵이에요. 지역·학교마다 달라서 정확한 날짜는 시·도 교육청과 학교 공고를 꼭 확인하세요.</p>
++
++      <div className="vf-cards">
++        <div className="vf-card">
++          <h2>{month}월에 할 일</h2>
++          <ul className="vf-todo">
++            {todo.map((t) => <li key={t}><span className="msi" aria-hidden="true">check_circle</span>{t}</li>)}
++          </ul>
++          <Link to={`/search${qs({ region })}`} className="btn btn-signal">{region || "전국"} 학교 찾기</Link>
++        </div>
++        <div className="vf-card">
++          <h2>다가오는 설명회·행사</h2>
++          {events == null ? <p className="vf-empty">불러오는 중…</p>
++            : events.length === 0 ? (
++              <div className="vf-empty">
++                <p>{region || "전국"}에 아직 올라온 학교 일정이 없어요.</p>
++                <Link to="/special" className="home-more">온라인 직업계고 설명회 보기 <span aria-hidden="true">→</span></Link>
++              </div>
++            ) : (
++              <ul className="home-events vf-events">
++                {events.slice(0, 3).map((e) => (
++                  <li key={e.id}><Link to={`/schools/${e.school_id}?event=${e.id}`}>
++                    <span className="home-ev-body"><span className="home-ev-title">{e.title}</span>
++                      <span className="home-ev-meta">{e.school_name} · {e.start_date}</span></span>
++                  </Link></li>
++                ))}
++              </ul>
++            )}
++        </div>
++      </div>
++    </section>
++  );
++}
+diff --git a/src/pages/home-variants.css b/src/pages/home-variants.css
+new file mode 100644
+index 0000000..eacac80
+--- /dev/null
++++ b/src/pages/home-variants.css
+@@ -0,0 +1,135 @@
++/* 홈 시안 D·E·F (2026-12-04, 개발 서버 비교용) */
++
++/* 시안 고르기 줄 */
++.v-switch {
++  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
++  padding: 14px 0 0; font-size: 13px; color: var(--steel-light);
++}
++.v-switch > span { font-weight: 700; margin-right: 4px; }
++.v-switch a {
++  display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px;
++  border: 1px solid var(--color-border-strong); border-radius: 999px;
++  color: var(--steel); text-decoration: none; font-weight: 600; background: var(--surface);
++}
++.v-switch a.on { background: var(--color-info); border-color: var(--color-info); color: #fff; }
++
++/* 지역 고르기(D·F 공통) */
++.vd-region { display: flex; flex-direction: column; gap: 6px; min-width: 180px; }
++.vd-region label { font-size: 14px; font-weight: 600; color: var(--steel); }
++.vd-region .select { height: 48px; font-size: 16px; }
++
++/* ---------- D. 관심 분야 타일 ---------- */
++.vd-hero { padding: 32px 0 28px; }
++@media (min-width: 1024px) { .vd-hero { padding: 48px 0 36px; } }
++.vd-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
++.vd-head .home-lead { margin-bottom: 0; }
++.vd-tiles {
++  list-style: none; margin: 0; padding: 0;
++  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
++}
++@media (min-width: 640px) { .vd-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; } }
++@media (min-width: 1024px) { .vd-tiles { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px; } }
++.vd-tile {
++  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
++  min-height: 104px; padding: 14px 6px; height: 100%;
++  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
++  text-decoration: none; color: var(--ink); text-align: center;
++  transition: border-color .15s ease, background .15s ease, transform .15s ease;
++}
++@media (min-width: 1024px) { .vd-tile { min-height: 128px; } }
++.vd-tile:hover { border-color: var(--color-accent); background: var(--color-accent-soft); }
++.vd-tile .msi { font-size: 30px; color: var(--color-accent); }
++@media (min-width: 1024px) { .vd-tile .msi { font-size: 36px; } }
++.vd-tile-name { font-size: 14px; font-weight: 700; line-height: 1.3; word-break: keep-all; }
++@media (min-width: 1024px) { .vd-tile-name { font-size: 15px; } }
++.vd-tile-count { font-size: 13px; color: var(--steel-light); font-variant-numeric: tabular-nums; min-height: 1.2em; }
++.vd-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 16px; font-size: 14px; color: var(--steel); }
++.vd-dot { color: var(--steel-light); }
++
++/* ---------- E. 질문 길잡이 ---------- */
++.ve-hero { padding: 32px 0 36px; }
++@media (min-width: 1024px) { .ve-hero { padding: 48px 0 48px; } }
++.ve-hero .home-title { margin-bottom: 20px; }
++.ve-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
++@media (min-width: 1024px) { .ve-grid { grid-template-columns: minmax(0, 1.6fr) minmax(0, 0.8fr); gap: 24px; align-items: start; } }
++.ve-qs {
++  display: grid; gap: 4px;
++  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 8px 20px;
++}
++.ve-q { border: 0; margin: 0; padding: 16px 0; min-width: 0; }
++.ve-q + .ve-q { border-top: 1px solid var(--line); }
++.ve-q legend + * { clear: both; }
++.ve-q legend { float: left; width: 100%; padding: 0; margin-bottom: 12px; font-size: 17px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
++.ve-n {
++  width: 26px; height: 26px; border-radius: 50%; display: inline-grid; place-items: center;
++  background: var(--color-accent); color: #fff; font-size: 14px; font-weight: 800;
++}
++.ve-chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
++.ve-chip {
++  display: inline-flex; align-items: center; gap: 6px;
++  min-height: 44px; padding: 0 16px;
++  background: var(--surface); border: 1px solid var(--color-border-strong); border-radius: 999px;
++  font: inherit; font-size: 15px; font-weight: 600; color: var(--ink); cursor: pointer;
++}
++.ve-chip .msi { font-size: 19px; color: var(--color-accent); }
++.ve-chip:hover { border-color: var(--color-accent); }
++.ve-chip.on { background: var(--color-accent); border-color: var(--color-accent); color: #fff; }
++.ve-chip.on .msi { color: #fff; }
++
++.ve-result {
++  display: flex; flex-direction: column; gap: 6px;
++  background: var(--color-info-soft); border: 1px solid #c7d2fe; border-radius: var(--radius-lg);
++  padding: 22px 20px;
++}
++@media (min-width: 1024px) { .ve-result { position: sticky; top: 80px; } }
++.ve-result-label { font-size: 14px; font-weight: 600; color: var(--color-info); }
++.ve-result-num { font-size: 44px; font-weight: 800; line-height: 1.1; color: var(--color-info); font-variant-numeric: tabular-nums; }
++.ve-result-num small { font-size: 18px; font-weight: 700; margin-left: 2px; }
++.ve-result-sum { font-size: 14px; color: var(--steel); }
++.ve-result-list { list-style: none; margin: 8px 0 4px; padding: 0; background: var(--surface); border-radius: var(--radius); border: 1px solid var(--line); }
++.ve-result-list li + li { border-top: 1px solid var(--line); }
++.ve-result-list a { display: flex; justify-content: space-between; gap: 8px; padding: 10px 12px; color: var(--ink); text-decoration: none; font-size: 14px; font-weight: 600; }
++.ve-result-list a:hover { background: var(--raised); }
++.ve-result-list small { color: var(--steel-light); font-weight: 500; flex-shrink: 0; }
++.ve-result-empty { font-size: 14px; color: var(--steel); margin: 6px 0; }
++.ve-result-btn { margin-top: 6px; min-height: 48px; font-size: 16px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; }
++.ve-result-note { font-size: 13px; color: var(--steel-light); }
++
++/* ---------- F. 입시 달력 ---------- */
++.vf-hero { padding: 32px 0 28px; }
++@media (min-width: 1024px) { .vf-hero { padding: 48px 0 36px; } }
++.vf-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
++.vf-steps {
++  list-style: none; margin: 0; padding: 0;
++  display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px;
++}
++@media (min-width: 1024px) { .vf-steps { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; } }
++.vf-steps a {
++  display: flex; flex-direction: column; gap: 4px; height: 100%;
++  padding: 12px 14px; text-decoration: none; color: var(--ink);
++  border-left: 4px solid var(--line); background: var(--surface);
++}
++@media (min-width: 1024px) {
++  .vf-steps a { border-left: 0; border-top: 4px solid var(--line); padding: 14px 12px 14px 0; background: none; }
++}
++.vf-steps li.on a { border-color: var(--color-accent); background: var(--color-accent-soft); }
++@media (min-width: 1024px) { .vf-steps li.on a { background: none; } }
++.vf-when { font-size: 13px; color: var(--steel-light); font-variant-numeric: tabular-nums; }
++.vf-steps li.on .vf-when { color: var(--color-accent); }
++.vf-what { font-size: 15px; font-weight: 700; line-height: 1.35; }
++.vf-steps a:hover .vf-what { text-decoration: underline; }
++.vf-note { font-size: 13px; color: var(--steel-light); margin: 12px 0 20px; }
++.vf-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
++@media (min-width: 1024px) { .vf-cards { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; } }
++.vf-card {
++  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg);
++  padding: 20px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start;
++}
++.vf-card h2 { font-size: 18px; margin: 0; }
++.vf-todo { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; width: 100%; }
++.vf-todo li { display: flex; gap: 8px; align-items: flex-start; font-size: 15px; }
++.vf-todo .msi { font-size: 20px; color: var(--color-success); flex-shrink: 0; }
++.vf-card .btn { text-decoration: none; display: inline-flex; align-items: center; }
++.vf-empty { font-size: 14px; color: var(--steel); margin: 0; }
++.vf-empty p { margin: 0 0 6px; }
++.vf-events { width: 100%; grid-template-columns: minmax(0, 1fr) !important; }
+-- 
+2.55.0.windows.5
+

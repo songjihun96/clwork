@@ -1,0 +1,1370 @@
+From 1c6d876d298826df7bcfd6d7f6b8f46972ad01f1 Mon Sep 17 00:00:00 2001
+From: songjihun96 <dev@local>
+Date: Fri, 4 Dec 2026 14:14:38 +0900
+Subject: [PATCH] =?UTF-8?q?=EB=94=94=EC=9E=90=EC=9D=B8=20=EA=B0=9C?=
+ =?UTF-8?q?=EC=84=A0=EC=95=88=201=EC=B0=A8(=EA=B0=9C=EB=B0=9C=20=EC=84=9C?=
+ =?UTF-8?q?=EB=B2=84=20udjschool-dev):=20=EC=83=89=C2=B7=EA=B8=80=EA=BC=B4?=
+ =?UTF-8?q?=20=ED=86=A0=ED=81=B0,=20=ED=97=A4=EB=8D=94=20=EC=A0=91?=
+ =?UTF-8?q?=ED=9E=98=C2=B7=EA=B3=A0=EC=A0=95=20=EC=88=98=EC=A0=95,=20?=
+ =?UTF-8?q?=ED=99=88=20=EC=9E=AC=EA=B5=AC=EC=84=B1,=20=EA=B2=80=EC=83=89?=
+ =?UTF-8?q?=20=EC=A1=B0=EA=B1=B4=20=EC=B9=A9,=20=EC=95=8C=EB=A6=BC=20?=
+ =?UTF-8?q?=EC=A0=90,=20=ED=95=99=EA=B3=BC=20=EC=B9=A9=20=EC=A0=91?=
+ =?UTF-8?q?=EA=B8=B0?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ index.html                               |   4 +-
+ src/App.jsx                              |  31 +-
+ src/components/NoticeCenter.jsx          |   7 +-
+ src/components/preview/SchoolPreview.jsx |  14 +-
+ src/devsite.js                           |   3 +
+ src/pages/Home.jsx                       | 460 +++++++++--------------
+ src/pages/Search.jsx                     |  44 ++-
+ src/pages/home.css                       | 233 ++++++++++++
+ src/preview.css                          |   4 +
+ src/styles.css                           | 150 ++++++--
+ 10 files changed, 634 insertions(+), 316 deletions(-)
+ create mode 100644 src/devsite.js
+ create mode 100644 src/pages/home.css
+
+diff --git a/index.html b/index.html
+index 4507e77..b89ec7d 100644
+--- a/index.html
++++ b/index.html
+@@ -47,12 +47,12 @@
+          + 학교 상세 화면 아이콘(Material Symbols). 둘 다 새로 정한 디자인
+          레퍼런스를 그대로 재현하기 위해 추가했다. -->
+     <link rel="stylesheet" media="print" onload="this.media='all'"
+-          href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Material+Symbols+Outlined:opsz,wght,FILL@20,400,0&display=swap" />
++          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL@20,400,0&display=swap" />
+     <noscript>
+       <link rel="stylesheet"
+             href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+       <link rel="stylesheet"
+-            href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Material+Symbols+Outlined:opsz,wght,FILL@20,400,0&display=swap" />
++            href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL@20,400,0&display=swap" />
+     </noscript>
+   </head>
+   <body>
+diff --git a/src/App.jsx b/src/App.jsx
+index 9afb709..014cac1 100644
+--- a/src/App.jsx
++++ b/src/App.jsx
+@@ -5,6 +5,7 @@ import { ORG } from "./org";
+ import { useAuth } from "./auth";
+ import NoticeCenter from "./components/NoticeCenter";
+ import Icon from "./Icon";
++import { IS_DEV_SITE } from "./devsite";
+ 
+ // 첫 화면에 필요 없는 페이지는 방문할 때 내려받는다 (초기 번들 축소)
+ const Search = lazy(() => import("./pages/Search"));
+@@ -156,9 +157,17 @@ function Header() {
+   useLayoutEffect(() => {
+     const el = innerRef.current;
+     if (!el) return undefined;
++    // 개선안(2026-12): scrollWidth 로 재면 알림 벨 숫자 배지(오른쪽으로 6px 삐져나옴)까지 넘침으로 세어
++    // 1440px PC 에서도 ☰ 로 접혔다. 헤더 안 항목들의 실제 폭 + 간격 합으로 잰다.
++    const need = () => {
++      const kids = [...el.children];
++      const gap = parseFloat(getComputedStyle(el).columnGap) || 0;
++      return Math.ceil(kids.reduce((w, c) => w + c.getBoundingClientRect().width, 0) + gap * Math.max(0, kids.length - 1));
++    };
+     const check = () => {
+       if (!compact) {
+-        if (el.scrollWidth > el.clientWidth + 1) { needW.current = el.scrollWidth; setCompact(true); }
++        const w = need();
++        if (w > el.clientWidth + 1) { needW.current = w; setCompact(true); }
+       } else if (el.clientWidth >= needW.current) {
+         setCompact(false);
+       }
+@@ -193,7 +202,7 @@ function Header() {
+         </button>
+ 
+         <nav className={`nav ${open ? "open" : ""}`}>
+-          <NavLink to="/" end onClick={close}>홈</NavLink>
++          <NavLink to="/" end onClick={close} className="nav-home">홈</NavLink>
+           {/* 아직 준비가 안 된 메뉴는 관리자가 내려 둘 수 있다(관리자 →
+             * 공지 관리 → 상단 메뉴). 메뉴만 감출 뿐 주소는 살아 있다 —
+             * 특강 안에 컨설팅·상담·영상 신청이 들어 있어서, 통째로 막으면
+@@ -201,7 +210,7 @@ function Header() {
+           {navOn("search") && <NavLink to="/search" onClick={close}>학교 검색</NavLink>}
+           {navOn("events") && <NavLink to="/events" onClick={close}>학교 일정</NavLink>}
+           {navOn("special") && (
+-            <NavLink to="/special" onClick={close}>온라인 직업계고 설명회</NavLink>
++            <NavLink to="/special" onClick={close}>온라인 설명회</NavLink>
+           )}
+           {navOn("interviews") && <NavLink to="/interviews" onClick={close}>학교 인터뷰</NavLink>}
+           {showShorts && <NavLink to="/shorts" onClick={close}>숏츠</NavLink>}
+@@ -232,20 +241,20 @@ function Header() {
+           {user?.role === "admin" && <NavLink to="/admin" onClick={close}>관리자</NavLink>}
+ 
+           {/* 이용 안내(첫 이용자 UX 2026-12) — 메인 메뉴가 아니라 계정·문의 옆 작은 자리에 둔다 */}
+-          <NavLink to="/guide" onClick={close}>이용 안내</NavLink>
++          <NavLink to="/guide" onClick={close} className="nav-util nav-util-first">이용 안내</NavLink>
+           {user ? (
+             <>
+               <NavLink to="/account" className="who" title="마이페이지" onClick={close}>
+                 {user.name} · {ROLE_LABEL[user.role]}
+               </NavLink>
+-              <button onClick={() => { close(); logout(); navigate("/"); }}>로그아웃</button>
++              <button className="nav-util" onClick={() => { close(); logout(); navigate("/"); }}>로그아웃</button>
+             </>
+           ) : (
+             <>
+               {/* 누구나 문의하기(2026-11-29). 로그인한 사람은 아래쪽(바닥글)에서 연다. */}
+-              <NavLink to="/contact" onClick={close}>문의하기</NavLink>
+-              <NavLink to="/login" onClick={close}>로그인</NavLink>
+-              <NavLink to="/signup" style={{ color: "var(--signal-deep)", fontWeight: 700 }} onClick={close}>회원가입</NavLink>
++              <NavLink to="/contact" onClick={close} className="nav-util">문의하기</NavLink>
++              <NavLink to="/login" onClick={close} className="nav-util">로그인</NavLink>
++              <NavLink to="/signup" className="nav-cta" onClick={close}>회원가입</NavLink>
+             </>
+           )}
+         </nav>
+@@ -263,6 +272,11 @@ export default function App() {
+   const bare = pathname.startsWith("/s/") || pathname.startsWith("/preview-report");
+   return (
+     <div className="shell">
++      {IS_DEV_SITE && (
++        <div className="dev-ribbon" role="note">
++          개발 서버(디자인 개선 시안)입니다 · 자료는 운영과 같으니 글쓰기·신청은 하지 마세요 · 운영: udjschool.ggm.kr
++        </div>
++      )}
+       {!bare && <Header />}
+ 
+       <PhoneSetupNotice />
+@@ -409,6 +423,7 @@ function visitorId() {
+ function VisitCounter() {
+   const [stats, setStats] = useState(null);
+   useEffect(() => {
++    if (IS_DEV_SITE) { api.visitStats().then(setStats).catch(() => {}); return; }
+     api.visit(visitorId()).then(setStats)
+       .catch(() => api.visitStats().then(setStats).catch(() => {}));
+   }, []);
+diff --git a/src/components/NoticeCenter.jsx b/src/components/NoticeCenter.jsx
+index e06968d..a0bfb8a 100644
+--- a/src/components/NoticeCenter.jsx
++++ b/src/components/NoticeCenter.jsx
+@@ -95,11 +95,14 @@ export default function NoticeCenter() {
+         <button
+           className="notice-bell"
+           onClick={() => setOpen((v) => !v)}
+-          aria-label="알림"
++          aria-label={data.unread > 0 ? `알림, 안 읽은 공지 ${data.unread}개` : "알림"}
+           title="알림"
+         >
+           <Icon name="bell" size={20} />
+-          {data.unread > 0 && <span className="notice-badge">{data.unread}</span>}
++          {/* 개선안: 처음 온 방문자에게 '11' 같은 숫자는 급한 일처럼 보인다 → 비로그인은 점만 */}
++          {data.unread > 0 && (getToken()
++            ? <span className="notice-badge" aria-hidden="true">{data.unread}</span>
++            : <span className="notice-badge-dot" aria-hidden="true" />)}
+         </button>
+ 
+         {open && createPortal(
+diff --git a/src/components/preview/SchoolPreview.jsx b/src/components/preview/SchoolPreview.jsx
+index ae5d6bd..e37055a 100644
+--- a/src/components/preview/SchoolPreview.jsx
++++ b/src/components/preview/SchoolPreview.jsx
+@@ -6,6 +6,7 @@ import { useAuth } from "../../auth";
+ import { pv } from "../../previewApi";
+ import { PlanBadge } from "../SchoolCard";
+ import { heroArt } from "../../heroArt";
++import { IS_DEV_SITE } from "../../devsite";
+ import "../../preview.css";
+ import PublicInfo, { Preparing, PREP } from "./PublicInfo";
+ import PublicNews from "./PublicNews";
+@@ -34,6 +35,7 @@ export default function SchoolPreview({ schoolId, onLoaded, dedicated = false })
+   const [error, setError] = useState("");
+   // 학과·설명회를 다른 탭에서 열 때 넘기는 값(예: 학과 칩 → 학교 정보의 그 학과 펼치기)
+   const [focus, setFocus] = useState({});
++  const [showAllDepts, setShowAllDepts] = useState(false);
+ 
+   const load = useCallback(() => {
+     api.school(schoolId).then((d) => { setSchool(d); onLoaded && onLoaded(d); }).catch((e) => setError(e.message));
+@@ -44,6 +46,7 @@ export default function SchoolPreview({ schoolId, onLoaded, dedicated = false })
+ 
+   // 조회수(우동직 기존)와 미리보기 유입은 화면을 열 때 한 번만.
+   useEffect(() => {
++    if (IS_DEV_SITE) return;
+     api.countSchoolView(schoolId).catch(() => {});
+     const from = params.get("from");
+     // 앱 안에서 넘어왔으면(검색·일정·즐겨찾기) 우동직 유입, 주소로 바로 들어왔으면 직접.
+@@ -110,6 +113,9 @@ export default function SchoolPreview({ schoolId, onLoaded, dedicated = false })
+   };
+   const active = tabs.list.some(([k]) => k === tab) || (tab === "senior" && tabs.seniorEntry) ? tab : "info";
+   const heroDepts = b.depts.map((d) => d.name);
++  // 개선안: 학과가 많으면 머리 부분이 화면을 다 덮는다 → 6개까지 보이고 나머지는 펼치기
++  const DEPT_SHOW = 6;
++  const shownDepts = showAllDepts ? heroDepts : heroDepts.slice(0, DEPT_SHOW);
+ 
+   const heroInner = (
+     <>
+@@ -122,9 +128,15 @@ export default function SchoolPreview({ schoolId, onLoaded, dedicated = false })
+       <p>{school.address}</p>
+       {heroDepts.length > 0 && (
+         <div className="pv-hero-depts" aria-label="개설 학과">
+-          {heroDepts.map((d) => (
++          {shownDepts.map((d) => (
+             <button key={d} onClick={() => go("info", { dept: d })} title={`${d} 자세히 보기`}>{d} ›</button>
+           ))}
++          {heroDepts.length > DEPT_SHOW && (
++            <button type="button" className="pv-dept-more" aria-expanded={showAllDepts}
++              onClick={() => setShowAllDepts((v) => !v)}>
++              {showAllDepts ? "접기" : `+${heroDepts.length - DEPT_SHOW}개 학과`}
++            </button>
++          )}
+         </div>
+       )}
+       {/* 설명회 신청·문의 버튼은 두지 않는다(12/1 대표 결정 — 탭으로 들어간다). */}
+diff --git a/src/devsite.js b/src/devsite.js
+new file mode 100644
+index 0000000..8ab4850
+--- /dev/null
++++ b/src/devsite.js
+@@ -0,0 +1,3 @@
++// 개발 서버(udjschool-dev.ggm.kr)에서 열렸는지. 개발 서버는 운영 API·DB 를 그대로 쓰므로
++// 방문자 수·학교 조회수·미리보기 유입은 세지 않는다(운영 통계에 섞이지 않게).
++export const IS_DEV_SITE = typeof window !== "undefined" && /(^|\.)udjschool-dev\./.test(window.location.hostname);
+diff --git a/src/pages/Home.jsx b/src/pages/Home.jsx
+index c21e749..aad8ed6 100644
+--- a/src/pages/Home.jsx
++++ b/src/pages/Home.jsx
+@@ -5,33 +5,44 @@ import { useAuth } from "../auth";
+ import { useSeo } from "../seo";
+ import { categoryIcon } from "../categoryIcon";
+ import HomeGuide from "../guide/HomeGuide";
++import "./home.css";
+ 
+ const PLAN_BADGE = {
+   premium: { label: "프리미엄", color: "var(--plan-premium)" },
+ };
++const PERIODS = [["today", "오늘"], ["month", "이번 달"], ["year", "올해"]];
++const KIND_LABEL = { briefing: "학교 설명회", admission: "참가 행사" };
+ 
++/* 홈 개선안(2026-12, 개발 서버): 첫 화면에서 "무엇을 하는 곳인지·어떻게 찾는지·나는 어디로" 가
++ * 스크롤 없이 보이게. 같은 랭킹을 세 번 보이던 사진 슬라이드·통계 칸은 정리하고,
++ * 지역·계열 검색을 첫 검색 방법으로 올렸다. 쓰는 API·주소는 예전과 같다. */
+ export default function Home() {
+   useSeo({ title: "", description: "전국 직업계고를 지역·계열로 검색하고, 학교 설명회와 참가 행사, 진로 적성 검사까지 한 곳에서.", path: "/" });
+   const navigate = useNavigate();
+   const { user } = useAuth();
+-  // 플랜 마크는 내부용(관리자·학교계정)에게만 보인다.
+-  // 학생·비로그인에게 보이면 '광고'처럼 인식될 수 있어 숨긴다.
++  // 플랜 마크는 내부용(관리자·학교계정)에게만 보인다. 학생·비로그인에게는 '광고'처럼 보일 수 있어 숨긴다.
+   const showPlanMark = user?.role === "admin" || user?.role === "school";
+   const [meta, setMeta] = useState({ school_count: 0, regions: [], categories: [] });
+   const [period, setPeriod] = useState("month");
+   const [ranking, setRanking] = useState([]);
+   const [rankingLoading, setRankingLoading] = useState(true);
++  const [top5, setTop5] = useState([]);
+   const [categories, setCategories] = useState([]);
+   const [articles, setArticles] = useState([]);
+-  const [quickSearch, setQuickSearch] = useState("");
+-  const [showAdvanced, setShowAdvanced] = useState(false);
+-  const [advRegion, setAdvRegion] = useState("");
+-  const [advCategory, setAdvCategory] = useState("");
++  const [events, setEvents] = useState([]);
++  const [notices, setNotices] = useState([]);
++  const [region, setRegion] = useState("");
++  const [category, setCategory] = useState("");
++  const [name, setName] = useState("");
+ 
+   useEffect(() => {
+     api.meta().then(setMeta).catch(() => {});
+     api.homeCategories().then(setCategories).catch(() => {});
+     api.articles(8).then(setArticles).catch(() => {});
++    api.allEvents({ scope: "upcoming" }).then((d) => setEvents(Array.isArray(d) ? d : [])).catch(() => setEvents([]));
++    api.notices({}).then((d) => setNotices((d?.items || []).slice(0, 3))).catch(() => setNotices([]));
++    // 히어로 옆 순위는 '이번 달' 고정(아래 목록의 기간 탭과 따로 움직인다)
++    api.homeRanking("month", 5).then((d) => setTop5(d.items || [])).catch(() => setTop5([]));
+   }, []);
+ 
+   useEffect(() => {
+@@ -42,184 +53,149 @@ export default function Home() {
+       .finally(() => setRankingLoading(false));
+   }, [period]);
+ 
+-  const [slideIdx, setSlideIdx] = useState(0);
+-  const slides = ranking.slice(0, 5);
+-  useEffect(() => setSlideIdx(0), [ranking]);
+-  useEffect(() => {
+-    if (slides.length < 2) return;
+-    const t = setInterval(() => setSlideIdx((i) => (i + 1) % slides.length), 3000);
+-    return () => clearInterval(t);
+-  }, [slides.length]);
+-
+   const goSearch = (params = {}) => {
+     const qs = new URLSearchParams(params).toString();
+     navigate(`/search${qs ? `?${qs}` : ""}`);
+   };
+ 
+-  const submitQuickSearch = (e) => {
++  const submitFind = (e) => {
+     e.preventDefault();
+-    goSearch(quickSearch.trim() ? { name: quickSearch.trim() } : {});
++    goSearch({ ...(region ? { region } : {}), ...(category ? { category } : {}) });
+   };
+-
+-  const submitAdvancedSearch = (e) => {
++  const submitName = (e) => {
+     e.preventDefault();
+-    goSearch({
+-      ...(quickSearch.trim() ? { name: quickSearch.trim() } : {}),
+-      ...(advRegion ? { region: advRegion } : {}),
+-      ...(advCategory ? { category: advCategory } : {}),
+-    });
++    goSearch(name.trim() ? { name: name.trim() } : {});
+   };
+ 
+-  const top = slides[slideIdx];
+-  const topSchool = slides[0]; // 통계 카드는 슬라이드와 별개로 1위 학교를 고정해 보여준다
++  const regionCount = meta.regions?.length || 0;
+ 
+   return (
+-    <div>
+-      {/* 1. 히어로 — 왼쪽 검색, 오른쪽에 지금 가장 많이 찾아본 학교를 사진으로 */}
+-      <section className="wrap" style={{ padding: "48px 0 40px", display: "flex", gap: 48,
+-        alignItems: "center", flexWrap: "wrap" }}>
+-        <div style={{ flex: "1 1 380px", minWidth: 0 }}>
+-          <div style={{ display: "inline-flex", alignItems: "center", gap: 6,
+-            background: "var(--color-accent-soft)", color: "var(--color-accent)",
+-            padding: "5px 12px", borderRadius: 999, fontSize: 12.5, fontWeight: 600, marginBottom: 18 }}>
+-            <span className="msi" style={{ fontSize: 15 }}>school</span> 당신의 미래를 그리는 곳
+-          </div>
+-          <h1 style={{ fontSize: 40, lineHeight: 1.2, margin: "0 0 16px" }}>
+-            내 꿈에 맞는<br /><span style={{ color: "var(--color-accent)" }}>직업계고</span> 찾기
+-          </h1>
+-          <p style={{ color: "var(--steel)", fontSize: 16, margin: "0 0 26px", maxWidth: 440, lineHeight: 1.65 }}>
+-            전국 우수 특성화고·마이스터고 정보를 한눈에. 실무 중심 교육으로 더 빠른 진로를 준비하세요.
+-          </p>
+-          <form onSubmit={submitQuickSearch} style={{ position: "relative", maxWidth: 420 }}>
+-            <span className="msi" style={{ position: "absolute", left: 16, top: "50%",
+-              transform: "translateY(-50%)", color: "var(--steel-light)" }}>search</span>
+-            {/* 서버는 학교 이름(별칭 포함)으로만 찾는다 — 학과·지역은 학교 검색 화면에서(첫 이용자 UX 2026-12) */}
+-            <input
+-              className="input"
+-              placeholder="학교 이름으로 검색해 보세요"
+-              aria-label="학교 이름으로 검색"
+-              value={quickSearch}
+-              onChange={(e) => setQuickSearch(e.target.value)}
+-              style={{ padding: "14px 100px 14px 44px", fontSize: 15, boxShadow: "var(--shadow-lift)" }}
+-            />
+-            <button type="submit" className="btn btn-signal btn-sm"
+-              style={{ position: "absolute", right: 6, top: 6, bottom: 6 }}>검색</button>
+-          </form>
+-          <div className="row" style={{ marginTop: 14, gap: 4, flexWrap: "wrap" }}>
+-            <button onClick={() => setShowAdvanced((v) => !v)} className="btn btn-ghost btn-sm">
+-              세부 검색 <span className="msi" aria-hidden="true" style={{ fontSize: 18, verticalAlign: "-4px" }}>{showAdvanced ? "expand_less" : "expand_more"}</span>
+-            </button>
+-            <button onClick={() => navigate("/quiz")} className="btn btn-ghost btn-sm">
+-              어떤 학과가 맞을지 모르겠다면? 진로 테스트 →
+-            </button>
+-          </div>
+-          {/* 검색창은 이름만 찾으므로 지역·학과로 찾는 길을 따로 알린다(첫 이용자 UX 2026-12) */}
+-          <p style={{ fontSize: 13, color: "var(--steel)", margin: "6px 0 0 12px" }}>
+-            지역·학과로 찾으려면 <Link to="/search" style={{ fontWeight: 600 }}>학교 검색 화면에서 고르기 →</Link>
++    <div className="home">
++      {/* 1. 히어로 — 지역·계열로 찾기가 첫 검색, 학교 이름은 그 아래 보조 */}
++      <section className="wrap home-hero">
++        <div className="home-hero-main">
++          <h1 className="home-title">우리 동네 직업계고,<br />지역·학과로 바로 찾아요</h1>
++          <p className="home-lead">
++            특성화고·마이스터고의 학과, 졸업 후 진로, 설명회 일정을 한곳에서 확인하세요.
+           </p>
+-          {showAdvanced && (
+-            <form onSubmit={submitAdvancedSearch} className="row" style={{ gap: 8, marginTop: 10, flexWrap: "wrap", maxWidth: 420 }}>
+-              <select className="select" value={advRegion} onChange={(e) => setAdvRegion(e.target.value)}
+-                style={{ flex: "1 1 140px" }}>
+-                <option value="">지역 전체</option>
+-                {(meta.regions || []).map((r) => (
+-                  <option key={r} value={r}>{r}</option>
+-                ))}
++
++          <form className="home-find" onSubmit={submitFind} aria-label="지역·계열로 학교 찾기">
++            <div className="home-find-field">
++              <label htmlFor="hf-region">지역</label>
++              <select id="hf-region" className="select" value={region} onChange={(e) => setRegion(e.target.value)}>
++                <option value="">전국</option>
++                {(meta.regions || []).map((r) => <option key={r} value={r}>{r}</option>)}
+               </select>
+-              <select className="select" value={advCategory} onChange={(e) => setAdvCategory(e.target.value)}
+-                style={{ flex: "1 1 140px" }}>
+-                <option value="">계열 전체</option>
+-                {(meta.categories || []).map((c) => (
+-                  <option key={c} value={c}>{c}</option>
+-                ))}
++            </div>
++            <div className="home-find-field">
++              <label htmlFor="hf-cat">계열</label>
++              <select id="hf-cat" className="select" value={category} onChange={(e) => setCategory(e.target.value)}>
++                <option value="">모든 계열</option>
++                {(meta.categories || []).map((c) => <option key={c} value={c}>{c}</option>)}
+               </select>
+-              <button type="submit" className="btn btn-signal btn-sm">검색</button>
+-            </form>
++            </div>
++            <button type="submit" className="btn btn-signal home-find-btn">
++              <span className="msi" aria-hidden="true">search</span> 학교 찾기
++            </button>
++          </form>
++
++          {/* 서버는 학교 이름(별칭 포함)으로만 찾는다 */}
++          <form className="home-name" onSubmit={submitName} role="search">
++            <label htmlFor="hf-name" className="home-name-label">학교 이름을 알고 있다면</label>
++            <div className="home-name-row">
++              <input id="hf-name" className="input" placeholder="예: 서울디자인고" value={name}
++                onChange={(e) => setName(e.target.value)} enterKeyHint="search" />
++              <button type="submit" className="btn btn-ghost">검색</button>
++            </div>
++          </form>
++
++          {meta.school_count > 0 && (
++            <p className="home-trust">
++              <span className="msi" aria-hidden="true">verified</span>
++              <span>전국 <b>{meta.school_count.toLocaleString()}</b>개교 · <b>{regionCount}</b>개 시·도 수록 — 나이스 교육정보 개방 포털 기준</span>
++            </p>
+           )}
+         </div>
+ 
+-        {top && (
+-          <div style={{ flex: "1 1 340px", minWidth: 280, height: 380, position: "relative",
+-            borderRadius: "var(--radius-lg)", overflow: "hidden",
+-            boxShadow: "var(--shadow-lift)", background: "var(--raised)" }}>
+-            {slides.map((s, i) => (
+-              <button key={s.id} onClick={() => navigate(`/schools/${s.id}`)}
+-                aria-hidden={i !== slideIdx}
+-                style={{ position: "absolute", inset: 0, width: "100%", height: "100%",
+-                  border: "none", padding: 0, cursor: "pointer", background: "none",
+-                  opacity: i === slideIdx ? 1 : 0,
+-                  transition: "opacity .8s ease",
+-                  pointerEvents: i === slideIdx ? "auto" : "none" }}>
+-                <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center",
+-                  fontSize: 64,
+-                  ...(s.hero_image
+-                    ? { backgroundImage: `url(${s.hero_image})`, backgroundSize: "cover", backgroundPosition: "center" }
+-                    : {}) }}>
+-                  {!s.hero_image && <span className="msi" aria-hidden="true" style={{ fontSize: 88, color: "#c9bcb6" }}>{categoryIcon(s.category)}</span>}
+-                </div>
+-                <div style={{ position: "absolute", inset: 0,
+-                  background: "linear-gradient(to top, rgba(0,0,0,.7), transparent 60%)" }} />
+-                <div style={{ position: "absolute", left: 20, bottom: 18, right: 20, textAlign: "left", color: "#fff" }}>
+-                  <p style={{ opacity: .8, fontSize: 12.5, margin: "0 0 4px" }}>
+-                    {{ today: "오늘", month: "이번 달", year: "올해" }[period]} 가장 많이 찾아본 학교 {i + 1}위
+-                  </p>
+-                  <h3 style={{ color: "#fff", fontSize: 22, margin: 0 }}>{s.name}</h3>
+-                </div>
+-              </button>
+-            ))}
+-            {slides.length > 1 && (
+-              <div style={{ position: "absolute", right: 16, bottom: 16, display: "flex", gap: 6, zIndex: 1 }}>
+-                {slides.map((s, i) => (
+-                  <button key={s.id} onClick={(e) => { e.stopPropagation(); setSlideIdx(i); }}
+-                    aria-label={`${i + 1}번째 학교 보기`}
+-                    style={{ width: i === slideIdx ? 18 : 7, height: 7, borderRadius: 999, border: "none",
+-                      padding: 0, cursor: "pointer", transition: "width .2s",
+-                      background: i === slideIdx ? "#fff" : "rgba(255,255,255,0.5)" }} />
+-                ))}
+-              </div>
+-            )}
+-          </div>
++        {/* PC 전용: 큰 사진 슬라이드 대신 자동으로 넘어가지 않는 순위 목록 */}
++        {top5.length > 0 && (
++          <aside className="home-top5" aria-labelledby="top5-title">
++            <h2 id="top5-title">이번 달 많이 찾아본 학교</h2>
++            <ol>
++              {top5.map((s, i) => (
++                <li key={s.id}>
++                  <Link to={`/schools/${s.id}?from=udj`}>
++                    <span className="home-rank" aria-hidden="true">{i + 1}</span>
++                    <span className="home-top5-name">{s.name}</span>
++                    <span className="home-top5-meta">{s.region} · {s.category}</span>
++                  </Link>
++                </li>
++              ))}
++            </ol>
++            <Link to="/search" className="home-more">전체 학교 보기 <span aria-hidden="true">→</span></Link>
++          </aside>
+         )}
+       </section>
+ 
+-      {/* 처음 오셨나요? 길잡이 — 고른 값은 이 브라우저에만(첫 이용자 UX 2026-12) */}
++      {/* 2. 누구신가요 — 길잡이(고른 값은 이 브라우저에만) */}
+       <HomeGuide />
+ 
+-      {/* 2. 통계 요약 — bento 카드, 마지막 칸은 실시간 랭킹 1위를 강조해 보여준다 */}
+-      <section style={{ background: "var(--raised)", padding: "56px 0" }}>
+-        <div className="wrap">
+-          <SectionHead title="한눈에 보는 직업계고" desc="실제 수록된 학교 데이터로 보여드립니다" />
+-          <div className="stat-icon-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
+-            <BentoStat icon="apartment" value={(meta.school_count || 0).toLocaleString()} unit="개교" label="전국 학교 수" />
+-            <BentoStat icon="public" value={meta.regions?.length || 0} unit="개 지역" label="전국 지역" />
+-            {topSchool ? (
+-              <div className="stat-icon-card" style={{ textAlign: "left",
+-                background: "var(--color-accent-soft)", border: "1px solid var(--color-accent)" }}>
+-                <div className="row" style={{ gap: 8, color: "var(--color-accent)", marginBottom: 10 }}>
+-                  <span className="msi">trending_up</span>
+-                  <span style={{ fontSize: 13, fontWeight: 600, color: "var(--steel)" }}>가장 많이 찾아본 학교</span>
+-                </div>
+-                <div style={{ fontWeight: 700, fontSize: 17 }}>{topSchool.name}</div>
+-              </div>
+-            ) : (
+-              <BentoStat icon="trending_up" value="—" unit="" label="집계된 조회 기록 없음" />
+-            )}
+-          </div>
+-        </div>
+-      </section>
++      <div className="wrap home-sections">
++        {/* 3. 계열별로 찾기 */}
++        {categories.length > 0 && (
++          <section aria-labelledby="sec-cat">
++            <SectionHead id="sec-cat" title="계열별로 찾기" desc="관심 있는 계열을 누르면 그 계열 학교만 모아 보여 드려요" />
++            <div className="home-chips">
++              {categories.map((c) => (
++                <button key={c.category} type="button" className="home-chip"
++                  onClick={() => goSearch({ category: c.category })}>
++                  <span className="msi" aria-hidden="true">{categoryIcon(c.category)}</span>
++                  {c.category}
++                  <span className="home-chip-count">{c.count}</span>
++                </button>
++              ))}
++            </div>
++          </section>
++        )}
+ 
+-      <div className="wrap" style={{ padding: "56px 0 60px", display: "grid", gap: 56 }}>
+-        {/* 3. 인기 학교 — 사진 대신 계열 아이콘으로 채운 카드(사진 등록은 상위 플랜 전용) */}
+-        <section>
++        {/* 4. 다가오는 일정 — 일정이 없으면 섹션을 숨긴다 */}
++        {events.length > 0 && (
++          <section aria-labelledby="sec-ev">
++            <SectionHead id="sec-ev" title="다가오는 학교 일정" desc="학교 설명회·참가 행사"
++              right={<Link to="/events" className="home-more">일정 모두 보기 <span aria-hidden="true">→</span></Link>} />
++            <ul className="home-events">
++              {events.slice(0, 3).map((e) => {
++                const d = String(e.start_date || "");
++                return (
++                  <li key={e.id}>
++                    <Link to={`/schools/${e.school_id}?event=${e.id}`}>
++                      <span className="home-ev-date" aria-hidden="true">
++                        <b>{d.slice(8, 10)}</b><small>{Number(d.slice(5, 7)) || ""}월</small>
++                      </span>
++                      <span className="home-ev-body">
++                        <span className="badge badge-cat">{KIND_LABEL[e.kind] || "일정"}</span>
++                        <span className="home-ev-title">{e.title}</span>
++                        <span className="home-ev-meta">{e.school_name} · {e.region} · {d}{e.start_time ? ` ${e.start_time}` : ""}</span>
++                      </span>
++                    </Link>
++                  </li>
++                );
++              })}
++            </ul>
++          </section>
++        )}
++
++        {/* 5. 많이 찾아본 학교 — 카드 */}
++        <section aria-labelledby="sec-rank">
+           <SectionHead
+-            title="인기 특성화고 · 마이스터고"
+-            desc="지금 가장 주목받고 있는 학교들을 확인해보세요"
++            id="sec-rank"
++            title="많이 찾아본 학교"
++            desc="방문자가 많이 살펴본 특성화고·마이스터고"
+             right={
+-              <div style={{ display: "flex", gap: 4 }}>
+-                {[["today", "오늘"], ["month", "이번 달"], ["year", "올해"]].map(([k, label]) => (
+-                  <button key={k} onClick={() => setPeriod(k)} className={`tab ${period === k ? "active" : ""}`}>
+-                    {label}
+-                  </button>
++              <div className="home-period" role="group" aria-label="기간">
++                {PERIODS.map(([k, label]) => (
++                  <button key={k} type="button" onClick={() => setPeriod(k)} aria-pressed={period === k}
++                    className={`tab ${period === k ? "active" : ""}`}>{label}</button>
+                 ))}
+               </div>
+             }
+@@ -227,105 +203,58 @@ export default function Home() {
+           {rankingLoading ? (
+             <div className="empty"><p>불러오는 중…</p></div>
+           ) : ranking.length === 0 ? (
+-            <div className="empty"><p>아직 집계된 조회 기록이 없어요. 학교를 둘러보면 랭킹이 쌓입니다.</p></div>
++            <div className="empty"><p>아직 집계된 조회 기록이 없어요. 학교를 둘러보면 순위가 쌓입니다.</p></div>
+           ) : (
+-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))", gap: 18 }}>
++            <div className="home-cards">
+               {ranking.slice(0, 8).map((s) => (
+-                <button key={s.id} onClick={() => navigate(`/schools/${s.id}`)} className="hover-lift"
+-                  style={{ display: "flex", flexDirection: "column", textAlign: "left", padding: 0,
+-                    background: "var(--surface)", border: "1px solid var(--line)",
+-                    borderRadius: "var(--radius)", overflow: "hidden", cursor: "pointer" }}>
++                <Link key={s.id} to={`/schools/${s.id}?from=udj`} className="home-card">
+                   <div className="card-photo" style={s.hero_image ? { backgroundImage: `url(${s.hero_image})` } : undefined}>
+                     {!s.hero_image && <span className="msi" aria-hidden="true">{categoryIcon(s.category)}</span>}
+                     <span className="card-photo-badge">{s.category}</span>
+                   </div>
+-                  <div style={{ padding: 16, flex: 1, display: "flex", flexDirection: "column", gap: 8 }}>
+-                    <div className="row" style={{ gap: 4, color: "var(--steel)", fontSize: 12.5 }}>
+-                      <span className="msi" style={{ fontSize: 15 }}>location_on</span>{s.region}
+-                    </div>
+-                    <div className="row" style={{ gap: 6 }}>
+-                      <b style={{ fontSize: 15.5 }}>{s.name}</b>
++                  <div className="home-card-body">
++                    <span className="home-card-region">
++                      <span className="msi" aria-hidden="true">location_on</span>{s.region}
++                    </span>
++                    <span className="home-card-name">
++                      {s.name}
+                       {showPlanMark && PLAN_BADGE[s.plan] && (
+-                        <span className="badge" style={{ background: PLAN_BADGE[s.plan].color, color: "#fff" }}>
++                        <span className="badge" style={{ background: PLAN_BADGE[s.plan].color, color: "#fff", marginLeft: 6 }}>
+                           {PLAN_BADGE[s.plan].label}
+                         </span>
+                       )}
+-                    </div>
++                    </span>
+                   </div>
+-                </button>
++                </Link>
+               ))}
+             </div>
+           )}
+         </section>
+ 
+-        {/* 4. 계열별 바로가기 */}
+-        <section>
+-          <SectionHead title="계열별로 찾기" desc="관심 있는 계열을 눌러보세요" />
+-          <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+-            {categories.map((c) => (
+-              <button
+-                key={c.category}
+-                onClick={() => goSearch({ category: c.category })}
+-                style={{
+-                  display: "flex", alignItems: "center", gap: 10,
+-                  background: "var(--surface)", border: "1px solid var(--line)",
+-                  borderRadius: "999px", padding: "10px 18px", cursor: "pointer",
+-                  fontSize: 14.5, fontWeight: 500, color: "var(--ink)",
+-                }}
+-              >
+-                <span className="msi" aria-hidden="true" style={{ fontSize: 20, color: "var(--color-accent)" }}>{categoryIcon(c.category)}</span>
+-                {c.category}
+-                <span style={{ color: "var(--steel-light)", fontSize: 12.5 }}>{c.count}</span>
+-              </button>
+-            ))}
++        {/* 6. 진로 테스트 */}
++        <section className="home-quiz" aria-labelledby="sec-quiz">
++          <div>
++            <h2 id="sec-quiz">어떤 학과가 나에게 맞을까?</h2>
++            <p>몇 가지 질문에 답하면 나에게 맞는 계열과 통학할 수 있는 학교를 찾아 드려요.</p>
+           </div>
++          <Link to="/quiz" className="btn btn-signal home-quiz-btn">진로 테스트 시작하기 <span aria-hidden="true">→</span></Link>
+         </section>
+ 
+-        {/* 5. 특성화고신문 최신 기사 */}
++        {/* 7. 학교 소식(특성화고신문) */}
+         {articles.length > 0 && (
+-          <section>
+-            <SectionHead
+-              title="학교 소식"
+-              desc="특성화고신문에 올라온 학교 소식"
+-              right={<span className="label">특성화고신문 제공</span>}
+-            />
+-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 14 }}>
++          <section aria-labelledby="sec-news">
++            <SectionHead id="sec-news" title="학교 소식" desc="특성화고신문에 올라온 직업계고 소식" />
++            <div className="home-news">
+               {articles.map((a) => (
+-                <a
+-                  key={a.id}
+-                  href={a.url}
+-                  target="_blank"
+-                  rel="noreferrer"
+-                  style={{
+-                    display: "flex", flexDirection: "column",
+-                    background: "var(--surface)", border: "1px solid var(--line)",
+-                    borderRadius: "var(--radius)", overflow: "hidden", textDecoration: "none", color: "inherit",
+-                  }}
+-                >
++                <a key={a.id} href={a.url} target="_blank" rel="noreferrer" className="home-news-item">
+                   {a.thumbnail ? (
+-                    <img
+-                      src={a.thumbnail}
+-                      alt=""
+-                      loading="lazy"
+-                      decoding="async"
+-                      style={{ height: 130, width: "100%", objectFit: "cover",
+-                               background: "var(--raised)", display: "block" }}
+-                    />
++                    <img src={a.thumbnail} alt="" loading="lazy" decoding="async" width="320" height="180" />
+                   ) : (
+-                    <div style={{ height: 130, background: "var(--raised)", display: "grid", placeItems: "center", fontSize: 30 }}><span className="msi" aria-hidden="true" style={{ fontSize: 32, color: "#b9aca6" }}>newspaper</span></div>
++                    <div className="home-news-ph"><span className="msi" aria-hidden="true">newspaper</span></div>
+                   )}
+-                  <div style={{ padding: "12px 14px", display: "flex", flexDirection: "column", gap: 6, flex: 1 }}>
+-                    <div style={{ fontWeight: 600, fontSize: 14, lineHeight: 1.4, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
+-                      {a.title}
+-                    </div>
+-                    {a.summary && (
+-                      <p style={{ fontSize: 12.5, color: "var(--steel)", margin: 0, lineHeight: 1.5, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
+-                        {a.summary}
+-                      </p>
+-                    )}
+-                    <div style={{ marginTop: "auto", display: "flex", justifyContent: "space-between", alignItems: "center", paddingTop: 6 }}>
+-                      <span className="label">특성화고신문 제공</span>
+-                    </div>
++                  <div className="home-news-body">
++                    <span className="home-news-title">{a.title}</span>
++                    <span className="label">특성화고신문 제공<span className="g-sr">(새 창)</span></span>
+                   </div>
+                 </a>
+               ))}
+@@ -333,56 +262,35 @@ export default function Home() {
+           </section>
+         )}
+ 
+-        {/* 6. 진로 테스트 배너 */}
+-        <section
+-          style={{
+-            background: "var(--color-text)",
+-            borderRadius: "var(--radius-lg)", padding: "32px 30px",
+-            display: "flex", alignItems: "center", justifyContent: "space-between",
+-            gap: 20, flexWrap: "wrap",
+-          }}
+-        >
+-          <div>
+-            <span className="label" style={{ color: "rgba(255,255,255,0.6)" }}>진로 테스트</span>
+-            <h2 style={{ color: "#fff", fontSize: 22, margin: "6px 0" }}>어떤 학과가 나에게 맞을까?</h2>
+-            <p style={{ color: "rgba(255,255,255,0.75)", fontSize: 14.5, margin: 0 }}>
+-              몇 가지 질문에 답하면 나에게 맞는 계열과 통학 가능한 학교를 찾아드려요.
+-            </p>
+-          </div>
+-          <button
+-            onClick={() => navigate("/quiz")}
+-            className="btn btn-signal"
+-            style={{ flexShrink: 0 }}
+-          >
+-            진로 테스트 시작하기 →
+-          </button>
+-        </section>
+-      </div>
+-    </div>
+-  );
+-}
+-
+-function BentoStat({ icon, value, unit, label }) {
+-  return (
+-    <div className="stat-icon-card" style={{ textAlign: "left" }}>
+-      <div className="row" style={{ gap: 8, color: "var(--color-accent)", marginBottom: 10 }}>
+-        <span className="msi">{icon}</span>
+-        <span style={{ fontSize: 13, fontWeight: 600, color: "var(--steel)" }}>{label}</span>
+-      </div>
+-      <div style={{ display: "flex", alignItems: "baseline", gap: 5 }}>
+-        <span style={{ fontFamily: "var(--font-display)", fontSize: 30, fontWeight: 800 }}>{value}</span>
+-        <span style={{ fontSize: 13, color: "var(--steel)" }}>{unit}</span>
++        {/* 8. 공지사항 */}
++        {notices.length > 0 && (
++          <section aria-labelledby="sec-notice">
++            <SectionHead id="sec-notice" title="공지사항"
++              right={<Link to="/notices" className="home-more">공지 모두 보기 <span aria-hidden="true">→</span></Link>} />
++            <ul className="home-notices">
++              {notices.map((n) => (
++                <li key={n.id}>
++                  <Link to={`/notices/${n.id}`}>
++                    {n.is_important && <span className="badge badge-important">중요</span>}
++                    <span className="home-notice-title">{n.title}</span>
++                    <span className="home-notice-date">{String(n.published_at || "").slice(0, 10).replaceAll("-", ".")}</span>
++                  </Link>
++                </li>
++              ))}
++            </ul>
++          </section>
++        )}
+       </div>
+     </div>
+   );
+ }
+ 
+-function SectionHead({ title, desc, right }) {
++function SectionHead({ id, title, desc, right }) {
+   return (
+-    <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 12, marginBottom: 20, flexWrap: "wrap" }}>
++    <div className="home-sechead">
+       <div>
+-        <h2 style={{ fontSize: 22 }}>{title}</h2>
+-        {desc && <p style={{ fontSize: 13.5, color: "var(--steel)", margin: "4px 0 0" }}>{desc}</p>}
++        <h2 id={id}>{title}</h2>
++        {desc && <p>{desc}</p>}
+       </div>
+       {right}
+     </div>
+diff --git a/src/pages/Search.jsx b/src/pages/Search.jsx
+index 77af835..9d45e85 100644
+--- a/src/pages/Search.jsx
++++ b/src/pages/Search.jsx
+@@ -150,6 +150,17 @@ export default function Search() {
+     setPage(1);
+   };
+ 
++  // 개선안: 고른 조건을 칩으로 보이고 하나씩 지울 수 있게. 시/도를 지우면 시/군/구·구도 같이 지운다.
++  const removeFilter = (key) => {
++    const drop = key === "region" ? { region: "", sigungu: "", gu: "" }
++      : key === "sigungu" ? { sigungu: "", gu: "" } : { [key]: "" };
++    setFilters((f) => ({ ...f, ...drop }));
++    setApplied((a) => ({ ...a, ...drop }));
++    setPage(1);
++  };
++  // 휴대폰에서는 학교 이름 칸만 보이고 나머지 조건은 접어 둔다(고른 조건이 있으면 펼친 채로).
++  const [moreOpen, setMoreOpen] = useState(() => Object.entries(back?.applied || initialFilters).some(([k, v]) => k !== "name" && v));
++
+   const toggleFavorite = async (school) => {
+     if (!user) {
+       // 로그인 뒤 지금 보던 검색 조건으로 돌아오게 한다(첫 이용자 UX 2026-12).
+@@ -191,6 +202,14 @@ export default function Search() {
+     () => Object.values(applied).filter(Boolean).length,
+     [applied]
+   );
++  const chips = [
++    applied.name && ["name", `이름: ${applied.name}`],
++    applied.region && ["region", applied.region],
++    applied.sigungu && ["sigungu", applied.gu ? `${applied.sigungu} ${applied.gu}` : applied.sigungu],
++    applied.category && ["category", applied.category],
++    applied.dept_field && ["dept_field", (meta.dept_fields.find((f) => f.key === applied.dept_field) || {}).label || applied.dept_field],
++    applied.coed && ["coed", applied.coed],
++  ].filter(Boolean);
+ 
+   return (
+     <>
+@@ -209,8 +228,8 @@ export default function Search() {
+           </p>
+           <button
+             onClick={() => navigate("/quiz")}
+-            className="btn btn-signal"
+-            style={{ marginTop: 20, display: "inline-flex", alignItems: "center", gap: 8 }}
++            className="btn btn-ghost search-quiz-link"
++            style={{ marginTop: 16, display: "inline-flex", alignItems: "center", gap: 8 }}
+           >
+             어떤 학과가 맞을지 모르겠다면? 진로 테스트 해보기 →
+           </button>
+@@ -218,7 +237,7 @@ export default function Search() {
+       </section>
+ 
+       <div className="wrap" style={{ marginTop: -24, position: "relative", zIndex: 5 }}>
+-        <form className="searchbar" onSubmit={submit}>
++        <form className={`searchbar${moreOpen ? "" : " is-collapsed"}`} onSubmit={submit}>
+           <div className="filter-grid">
+             <div className="field">
+               <label className="label" htmlFor="f-name">학교 이름</label>
+@@ -338,6 +357,10 @@ export default function Search() {
+ 
+           {/* 버튼은 필터 그리드 밖에 둔다. 필터가 몇 개든 항상 오른쪽 아래에 붙는다. */}
+           <div className="filter-actions">
++            <button type="button" className="btn btn-ghost filter-more" aria-expanded={moreOpen}
++              onClick={() => setMoreOpen((v) => !v)}>
++              {moreOpen ? "조건 접기" : "지역·계열 조건 열기"}
++            </button>
+             {activeCount > 0 && (
+               <button className="btn btn-ghost" type="button" onClick={reset}>
+                 초기화
+@@ -350,8 +373,8 @@ export default function Search() {
+ 
+       <main className="wrap" style={{ padding: "24px 0 60px" }}>
+         <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 14, flexWrap: "wrap" }}>
+-          <span className="label">
+-            검색 결과 {data.total.toLocaleString()}개
++          <span className="search-count" aria-live="polite">
++            검색 결과 <b>{data.total.toLocaleString()}</b>개
+           </span>
+ 
+           <div style={{ marginLeft: "auto", display: "flex", gap: 8, alignItems: "center" }}>
+@@ -385,6 +408,17 @@ export default function Search() {
+           </div>
+         </div>
+ 
++        {chips.length > 0 && (
++          <div className="filter-chips" aria-label="고른 조건">
++            {chips.map(([k, label]) => (
++              <button key={k} type="button" className="filter-chip" onClick={() => removeFilter(k)}
++                aria-label={`${label} 조건 지우기`}>
++                {label} <span className="msi" aria-hidden="true">close</span>
++              </button>
++            ))}
++            {chips.length > 1 && <button type="button" className="g-text-btn" onClick={reset}>모두 지우기</button>}
++          </div>
++        )}
+         {/* 대가를 받고 노출 순서를 정하는 사실을 알린다(표시광고법 제3조). */}
+         {sort === "recommended" && (
+           <p
+diff --git a/src/pages/home.css b/src/pages/home.css
+new file mode 100644
+index 0000000..412ae02
+--- /dev/null
++++ b/src/pages/home.css
+@@ -0,0 +1,233 @@
++/* 홈 개선안(2026-12, 개발 서버). 화면 안에 바로 적던 스타일을 여기로 모았다.
++   폭 기준점은 640 / 1024 두 개만 쓴다. */
++
++.home-hero {
++  display: grid;
++  grid-template-columns: minmax(0, 1fr);
++  gap: 32px;
++  padding: 40px 0 28px;
++  align-items: start;
++}
++@media (min-width: 1024px) {
++  .home-hero { grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr); gap: 56px; padding: 64px 0 40px; }
++}
++
++.home-title {
++  font-size: 30px;
++  line-height: 1.3;
++  font-weight: 800;
++  letter-spacing: -0.025em;
++  margin: 0 0 12px;
++  text-wrap: balance;
++}
++@media (min-width: 640px) { .home-title { font-size: 38px; } }
++
++.home-lead { color: var(--steel); font-size: 16px; line-height: 1.65; margin: 0 0 24px; max-width: 520px; }
++
++/* 지역·계열 찾기 — 모바일 2칸 + 버튼 한 줄, PC 한 줄 */
++.home-find {
++  display: grid;
++  grid-template-columns: 1fr 1fr;
++  gap: 10px;
++  padding: 16px;
++  background: var(--surface);
++  border: 1px solid var(--line);
++  border-radius: var(--radius);
++  max-width: 640px;
++}
++.home-find-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
++.home-find-field label { font-size: 14px; font-weight: 600; color: var(--steel); }
++.home-find .select { height: 48px; font-size: 16px; }
++.home-find-btn {
++  grid-column: 1 / -1;
++  height: 48px;
++  font-size: 16px;
++  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
++}
++.home-find-btn .msi { font-size: 20px; }
++@media (min-width: 640px) {
++  .home-find { grid-template-columns: 1fr 1fr auto; align-items: end; }
++  .home-find-btn { grid-column: auto; padding: 0 22px; }
++}
++
++.home-name { margin-top: 16px; max-width: 640px; }
++.home-name-label { display: block; font-size: 14px; font-weight: 600; color: var(--steel); margin-bottom: 6px; }
++.home-name-row { display: flex; gap: 8px; }
++.home-name-row .input { flex: 1; min-width: 0; height: 44px; font-size: 16px; }
++.home-name-row .btn { height: 44px; flex-shrink: 0; }
++
++.home-trust {
++  display: flex; align-items: flex-start; gap: 6px;
++  margin: 18px 0 0; font-size: 13px; color: var(--steel-light);
++}
++.home-trust b { color: var(--color-info); font-variant-numeric: tabular-nums; }
++.home-trust .msi { font-size: 18px; color: var(--color-info); }
++
++/* PC 히어로 오른쪽 순위 목록 — 모바일에서는 아래 카드 목록이 대신한다 */
++.home-top5 { display: none; }
++@media (min-width: 1024px) {
++  .home-top5 {
++    display: block;
++    background: var(--surface);
++    border: 1px solid var(--line);
++    border-radius: var(--radius);
++    padding: 22px 22px 16px;
++  }
++}
++.home-top5 h2 { font-size: 17px; margin: 0 0 10px; }
++.home-top5 ol { list-style: none; margin: 0; padding: 0; }
++.home-top5 li + li { border-top: 1px solid var(--line); }
++.home-top5 ol a {
++  display: grid;
++  grid-template-columns: 28px minmax(0, 1fr);
++  column-gap: 10px;
++  padding: 11px 4px;
++  text-decoration: none;
++  color: var(--ink);
++  border-radius: var(--radius-sm);
++}
++.home-top5 ol a:hover { background: var(--raised); }
++.home-rank {
++  grid-row: span 2;
++  width: 28px; height: 28px;
++  display: grid; place-items: center;
++  border-radius: 8px;
++  background: var(--color-info-soft); color: var(--color-info);
++  font-weight: 800; font-size: 14px; font-variant-numeric: tabular-nums;
++  align-self: center;
++}
++.home-top5 li:first-child .home-rank { background: var(--color-accent); color: #fff; }
++.home-top5-name { font-weight: 700; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
++.home-top5-meta { font-size: 13px; color: var(--steel-light); }
++
++.home-more {
++  display: inline-flex; align-items: center; gap: 4px;
++  font-size: 14px; font-weight: 600; color: var(--color-accent); text-decoration: none;
++  min-height: 32px;
++}
++.home-top5 .home-more { margin-top: 8px; }
++.home-more:hover { text-decoration: underline; }
++
++/* 섹션 */
++.home-sections { display: grid; grid-template-columns: minmax(0, 1fr); gap: 48px; padding: 40px 0 72px; }
++.home-sections > section { min-width: 0; }
++@media (min-width: 1024px) { .home-sections { gap: 64px; padding-top: 56px; } }
++.home-sechead {
++  display: flex; align-items: flex-end; justify-content: space-between;
++  gap: 12px; flex-wrap: wrap; margin-bottom: 16px;
++}
++.home-sechead h2 { font-size: 20px; margin: 0; }
++@media (min-width: 640px) { .home-sechead h2 { font-size: 24px; } }
++.home-sechead p { font-size: 14px; color: var(--steel); margin: 4px 0 0; }
++
++/* 계열 칩 — 여러 줄로 감긴다(가로 스크롤 없음) */
++.home-chips { display: flex; flex-wrap: wrap; gap: 8px; }
++.home-chip {
++  display: inline-flex; align-items: center; gap: 8px;
++  min-height: 44px; padding: 0 16px;
++  background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
++  font-size: 15px; font-weight: 600; color: var(--ink); cursor: pointer;
++  transition: border-color .15s ease, background .15s ease;
++}
++.home-chip:hover { border-color: var(--color-accent); background: var(--color-accent-soft); }
++.home-chip .msi { font-size: 20px; color: var(--color-accent); }
++.home-chip-count { font-size: 13px; font-weight: 500; color: var(--steel-light); font-variant-numeric: tabular-nums; }
++
++/* 다가오는 일정 */
++.home-events { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
++@media (min-width: 1024px) { .home-events { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
++.home-events a {
++  display: flex; gap: 14px; align-items: flex-start;
++  padding: 16px; height: 100%;
++  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
++  text-decoration: none; color: var(--ink);
++}
++.home-events a:hover { border-color: var(--color-border-strong); }
++.home-ev-date {
++  flex-shrink: 0; width: 52px; padding: 6px 0;
++  display: flex; flex-direction: column; align-items: center;
++  background: var(--color-info-soft); color: var(--color-info); border-radius: 10px;
++}
++.home-ev-date b { font-size: 22px; line-height: 1.1; font-variant-numeric: tabular-nums; }
++.home-ev-date small { font-size: 12px; font-weight: 600; }
++.home-ev-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; align-items: flex-start; }
++.home-ev-title { font-weight: 700; font-size: 15px; }
++.home-ev-meta { font-size: 13px; color: var(--steel-light); }
++
++/* 기간 탭 */
++.home-period { display: flex; gap: 2px; }
++.home-period .tab { min-height: 40px; }
++
++/* 학교 카드 — 모바일 2칸 4개, PC 4칸 8개 */
++.home-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
++.home-cards > :nth-child(n+5) { display: none; }
++@media (min-width: 1024px) {
++  .home-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
++  .home-cards > :nth-child(n+5) { display: flex; }
++}
++.home-card {
++  display: flex; flex-direction: column;
++  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
++  overflow: hidden; text-decoration: none; color: var(--ink);
++  transition: border-color .15s ease, box-shadow .15s ease;
++}
++.home-card:hover { border-color: var(--color-border-strong); box-shadow: var(--shadow-lift); }
++.home-card-body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 4px; }
++.home-card-region { display: inline-flex; align-items: center; gap: 2px; font-size: 13px; color: var(--steel-light); }
++.home-card-region .msi { font-size: 16px; }
++.home-card-name { font-weight: 700; font-size: 15px; line-height: 1.4; }
++@media (min-width: 640px) { .home-card-body { padding: 16px; } .home-card-name { font-size: 16px; } }
++
++/* 진로 테스트 띠 */
++.home-quiz {
++  display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap;
++  padding: 28px 24px;
++  background: var(--color-text); border-radius: var(--radius-lg); color: #fff;
++}
++.home-quiz h2 { color: #fff; font-size: 20px; margin: 0 0 6px; }
++.home-quiz p { color: rgba(255, 255, 255, .8); font-size: 15px; margin: 0; }
++.home-quiz-btn { min-height: 48px; padding: 0 22px; font-size: 15px; flex-shrink: 0; }
++@media (max-width: 639px) { .home-quiz-btn { width: 100%; } }
++
++/* 학교 소식 — 모바일 4개(목록형), PC 4칸 8개 */
++.home-news { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
++.home-news > :nth-child(n+5) { display: none; }
++@media (min-width: 640px) { .home-news { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
++@media (min-width: 1024px) {
++  .home-news { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
++  .home-news > :nth-child(n+5) { display: flex; }
++}
++.home-news-item {
++  display: flex; flex-direction: column;
++  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
++  overflow: hidden; text-decoration: none; color: inherit;
++}
++.home-news-item:hover { border-color: var(--color-border-strong); }
++.home-news-item img, .home-news-ph {
++  width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; display: block; background: var(--raised);
++}
++.home-news-ph { display: grid; place-items: center; }
++.home-news-ph .msi { font-size: 32px; color: var(--steel-light); }
++.home-news-body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
++.home-news-title {
++  font-weight: 600; font-size: 15px; line-height: 1.45;
++  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
++}
++.home-news-body .label { margin-top: auto; }
++@media (max-width: 639px) {
++  .home-news-item { flex-direction: row; }
++  .home-news-item img, .home-news-ph { width: 112px; aspect-ratio: 4 / 3; flex-shrink: 0; }
++  .home-news-body { padding: 10px 12px; }
++}
++
++/* 공지사항 */
++.home-notices { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
++.home-notices li + li { border-top: 1px solid var(--line); }
++.home-notices a {
++  display: flex; align-items: center; gap: 10px;
++  min-height: 56px; padding: 12px 16px;
++  text-decoration: none; color: var(--ink);
++}
++.home-notices a:hover { background: var(--raised); }
++.home-notice-title { flex: 1; min-width: 0; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
++.home-notice-date { font-size: 13px; color: var(--steel-light); flex-shrink: 0; font-variant-numeric: tabular-nums; }
+diff --git a/src/preview.css b/src/preview.css
+index 2d3a476..4c8f969 100644
+--- a/src/preview.css
++++ b/src/preview.css
+@@ -201,3 +201,7 @@ a.pv-line { text-decoration: none; }
+ .pv-notice-date { font-size: 12.5px; color: var(--steel); flex-shrink: 0; }
+ .pv-notice-body { padding: 0 2px 16px; }
+ .pv-notice-body p { margin: 0 0 10px; white-space: pre-wrap; word-break: break-word; font-size: 14.5px; line-height: 1.75; }
++/* 개선안: 학과 칩 펼치기 버튼 · 칩 글자 13px */
++.pv-hero-depts button { font-size: 13px; padding: 5px 12px; }
++.pv-hero-depts .pv-dept-more { background: #fff; color: var(--ink); border-color: #fff; }
++.pv-hero-depts .pv-dept-more:hover { background: rgba(255,255,255,.88); }
+diff --git a/src/styles.css b/src/styles.css
+index 27ac0ee..497a7a2 100644
+--- a/src/styles.css
++++ b/src/styles.css
+@@ -7,34 +7,39 @@
+ */
+ 
+ :root {
+-  --color-background: #f8f9fa;
++  /* 2026-12 개선안(개발 서버): 브랜드 주황빨강은 그대로, 분홍·갈색 무채색을 중립 회색으로.
++     흐린 글자는 배경 대비 4.5:1 이상(#6b7280 = 4.55:1). 남색은 수치·정보 강조에만. */
++  --color-background: #f7f8fa;
+   --color-surface: #ffffff;
+-  --color-text: #191c1d;
+-  --color-text-secondary: #5b413a;
+-  --color-text-muted: #8f7069;
+-  --color-border: #e3beb6;
++  --color-text: #111827;
++  --color-text-secondary: #4b5563;
++  --color-text-muted: #6b7280;
++  --color-border: #e5e7eb;
++  --color-border-strong: #d1d5db;
+   --color-primary: #b52701;
+   --color-primary-text: #ffffff;
+   --color-primary-hover: #8a1c00;
+ 
+   --color-accent: #b52701;
+-  --color-accent-soft: #ffdad2;
+-  --color-secondary-accent: #9d4300;
+-  --color-secondary-accent-soft: #ffdbca;
+-  --color-attention: #9d4300;
+-  --color-attention-soft: #ffdbca;
+-
+-  --color-success: #2f7d5c;
+-  --color-success-bg: #e4f7f0;
+-  --color-danger: #ba1a1a;
+-  --color-danger-bg: #ffdad6;
++  --color-accent-soft: #fff1ec;
++  --color-secondary-accent: #b45309;
++  --color-secondary-accent-soft: #fffbeb;
++  --color-attention: #b45309;
++  --color-attention-soft: #fffbeb;
++  --color-info: #1e3a8a;
++  --color-info-soft: #eef2ff;
++
++  --color-success: #15803d;
++  --color-success-bg: #f0fdf4;
++  --color-danger: #b91c1c;
++  --color-danger-bg: #fef2f2;
+   --color-warning: var(--color-attention);
+   --color-warning-bg: var(--color-attention-soft);
+-  --raised: #f3f4f5;
++  --raised: #f2f4f7;
+ 
+   /* 예전 이름을 쓰는 곳이 프로젝트 전체에 많아 값만 새로 잇는다 */
+   --ink: var(--color-text);
+-  --ink-soft: #3a2420;
++  --ink-soft: #1f2937;
+   --steel: var(--color-text-secondary);
+   --steel-light: var(--color-text-muted);
+   --paper: var(--color-background);
+@@ -58,7 +63,8 @@
+      그려지고 한글은 자동으로 다음 순번인 Pretendard로 넘어간다(폴백 폰트
+      스택은 브라우저가 글자 단위로 처리한다) — 그래서 폰트를 새로 추가해도
+      한글 렌더링에는 영향이 없다. */
+-  --font-display: "Plus Jakarta Sans", "Pretendard Variable", -apple-system, BlinkMacSystemFont, sans-serif;
++  /* 개선안: 한 글꼴(Pretendard)로 통일 — 한글 제목 속 숫자만 다른 글꼴로 튀지 않게 */
++  --font-display: "Pretendard Variable", -apple-system, BlinkMacSystemFont, sans-serif;
+   --font-body: "Pretendard Variable", -apple-system, sans-serif;
+   --font-mono: "Pretendard Variable", -apple-system, sans-serif;
+ 
+@@ -106,15 +112,19 @@ body {
+   font-family: var(--font-body);
+   background: var(--paper);
+   color: var(--ink);
++  line-height: 1.6;
+   -webkit-font-smoothing: antialiased;
++  word-break: keep-all;
+ }
+ 
+ h1, h2, h3 {
+   font-family: var(--font-display);
+   font-weight: 800;
+   letter-spacing: -0.02em;
++  line-height: 1.35;
+   margin: 0;
+ }
++h2, h3 { font-weight: 700; }
+ 
+ button {
+   font-family: var(--font-body);
+@@ -135,13 +145,15 @@ a {
+ }
+ 
+ /* ---------- eyebrow 라벨 ---------- */
++/* 개선안: 11px 대문자 자간 → 13px. 한글 라벨·출처·입력칸 이름으로 읽히게. */
+ .label {
+-  font-size: 11px;
+-  font-weight: 700;
+-  letter-spacing: 0.04em;
++  font-size: 13px;
++  font-weight: 600;
++  letter-spacing: 0;
+   color: var(--steel-light);
+-  text-transform: uppercase;
+ }
++/* 입력칸 이름은 한 단계 크고 진하게 */
++.field > .label, label.label, .field .ug-label-row .label { font-size: 14px; color: var(--steel); }
+ 
+ /* ---------- 레이아웃 ---------- */
+ .shell {
+@@ -1167,9 +1179,11 @@ a.btn {
+   .notice-modal-foot { padding: 12px 18px; }
+ }
+ 
++/* 개선안: hidden 은 위에 붙는 헤더(position: sticky)를 깨뜨린다 → clip(스크롤 영역을 만들지 않음) */
+ html, body {
+   max-width: 100%;
+   overflow-x: hidden;
++  overflow-x: clip;
+ }
+ 
+ img, video, canvas, svg { max-width: 100%; height: auto; }
+@@ -2067,3 +2081,95 @@ p, li, td, th, dd, .card-slogan, .notice-item-body { overflow-wrap: anywhere; }
+   .detail-hero-art .art .a2 { right: 38%; font-size: 64px; }
+   .detail-hero-art .art .a3 { display: none; }
+ }
++
++/* ========================================================
++   개선안(2026-12, 개발 서버 udjschool-dev) — 공통
++   ======================================================== */
++
++/* 헤더 메뉴: 주 메뉴는 그대로, 이용 안내·문의·로그인은 작은 보조 메뉴, 회원가입은 버튼 */
++.nav a.active { color: var(--color-accent); background: var(--color-accent-soft); font-weight: 700; }
++.nav .nav-util { font-size: 13px; color: var(--steel-light); }
++.nav .nav-util-first { margin-left: 8px; padding-left: 14px; position: relative; }
++.nav .nav-util-first::before {
++  content: ""; position: absolute; left: 2px; top: 50%; width: 1px; height: 14px;
++  background: var(--line); transform: translateY(-50%);
++}
++.nav a.nav-cta {
++  margin-left: 6px;
++  background: var(--color-accent); color: #fff; font-weight: 700;
++}
++.nav a.nav-cta:hover, .nav a.nav-cta.active { background: var(--color-primary-hover); color: #fff; }
++/* PC 가로 메뉴에서는 '홈'을 뺀다(왼쪽 로고가 홈). 접힌 메뉴에서는 보인다. */
++.header:not(.compact) .nav .nav-home { display: none; }
++@media (max-width: 720px) {
++  .header .nav .nav-home { display: block; }
++  .nav .nav-util, .nav .nav-util-first { font-size: 15px; color: var(--steel); margin-left: 0; padding-left: 14px; }
++  .nav .nav-util-first { border-top: 1px solid var(--line); margin-top: 4px; }
++  .nav .nav-util-first::before { display: none; }
++  .nav a.nav-cta { margin: 6px 0 0; text-align: center; }
++}
++.header.compact .nav .nav-util, .header.compact .nav .nav-util-first { font-size: 15px; color: var(--steel); margin-left: 0; padding-left: 14px; }
++.header.compact .nav .nav-util-first { border-top: 1px solid var(--line); margin-top: 4px; }
++.header.compact .nav .nav-util-first::before { display: none; }
++.header.compact .nav a.nav-cta { margin: 6px 0 0; text-align: center; }
++
++/* 비로그인 알림: 숫자 대신 점 */
++.notice-badge-dot {
++  position: absolute; top: 5px; right: 6px;
++  width: 8px; height: 8px; border-radius: 50%;
++  background: var(--color-accent); box-shadow: 0 0 0 2px var(--surface);
++}
++
++/* 버튼·입력칸: 누르기 쉬운 높이, 휴대폰에서 입력칸 16px(아이폰 자동 확대 방지) */
++.btn { min-height: 44px; font-size: 15px; }
++.btn-sm { min-height: 36px; font-size: 14px; }
++.input, .select, .textarea { border-color: var(--color-border-strong); }
++.input:focus, .select:focus, .textarea:focus { border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-accent-soft); outline: none; }
++@media (max-width: 720px) {
++  .input, .select, .textarea { font-size: 16px; min-height: 44px; }
++}
++
++/* 오른쪽 아래 버튼: 깜빡임 없애고, 모바일은 작게 + 본문 끝이 가리지 않게 여백 */
++.fab::before { animation: none; }
++@media (max-width: 720px) {
++  .fab { right: 12px; bottom: 12px; padding: 5px 5px 5px 14px; gap: 8px; }
++  .fab-label { font-size: 13px; max-width: 52vw; }
++  .fab-circle { width: 34px; height: 34px; font-size: 15px; }
++  #main { padding-bottom: 64px; }
++}
++
++/* 학교 상세 머리: 모바일에서 화면을 덜 차지하게 */
++@media (max-width: 720px) {
++  .detail-hero-photo, .detail-hero-art { min-height: 220px; }
++}
++
++/* 푸터: 작은 글자도 13px, 대비 AA */
++footer [style*="font-size: 12px"] { font-size: 13px !important; }
++
++/* 개발 서버 표시 띠 */
++.dev-ribbon {
++  background: #1e3a8a; color: #fff; text-align: center;
++  font-size: 13px; font-weight: 600; padding: 6px 12px; line-height: 1.4;
++}
++
++/* 학교 검색: 결과 수·고른 조건 칩·휴대폰 조건 접기 */
++.search-count { font-size: 14px; color: var(--steel); }
++.search-count b { color: var(--ink); font-variant-numeric: tabular-nums; }
++.filter-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 10px; }
++.filter-chip {
++  display: inline-flex; align-items: center; gap: 2px;
++  min-height: 34px; padding: 0 8px 0 12px;
++  background: var(--color-accent-soft); color: var(--color-accent);
++  border: 1px solid transparent; border-radius: 999px;
++  font-size: 14px; font-weight: 600; cursor: pointer;
++}
++.filter-chip:hover { border-color: var(--color-accent); }
++.filter-chip .msi { font-size: 16px; }
++.filter-more { display: none; }
++@media (max-width: 640px) {
++  .filter-more { display: inline-flex; align-items: center; justify-content: center; }
++  .searchbar.is-collapsed .filter-grid > .field:not(:first-child) { display: none; }
++  .searchbar.is-collapsed .filter-grid { grid-template-columns: 1fr; }
++  .filter-actions { flex-wrap: wrap; }
++  .filter-actions .filter-more { flex: 1 1 100%; order: -1; }
++}
+-- 
+2.55.0.windows.5
+
