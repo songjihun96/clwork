@@ -78,7 +78,9 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     },
     "limits": {"max_concurrency": 2, "daily_agent_calls": 60, "max_rework": 1,
                "max_retries": 2, "agent_timeout_s": 1800, "stale_after_s": 180,
-               "schedule_interval_min": 10},
+               "schedule_interval_min": 10,
+               # 병렬 개발: 동시에 일하는 개발자 수(기본 2, 복잡한 업무는 최대 3) — 관리자가 바꿀 수 있다
+               "dev_parallel": 2, "dev_parallel_max": 3},
     "schedule": {"time": "09:00", "tz": "Asia/Seoul"},
     "google": {"doc_id": None, "request_heading_regex": None},
     "models": {"cheap": "haiku", "default": "sonnet", "strong": "opus"},

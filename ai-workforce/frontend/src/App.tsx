@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Agent, api, elapsed, hhmm, STATUS_KO, TASK_KO, useApi, useLive, VERIFY_KO } from "./api";
+import { Agent, AgentWork, api, elapsed, hhmm, STATUS_KO, TASK_KO, useApi, useLive, VERIFY_KO } from "./api";
 import OfficeCanvas from "./office/OfficeCanvas";
 import { Chat, Departments, Employees, GoogleDocs, Hire, Meetings, OfficeEditor, Performance, Settings, TaskDetail, Tasks } from "./pages";
 
@@ -193,6 +193,7 @@ function AgentPanel({ agent, openTask, snap, go }: { agent: Agent | null; openTa
         <dt>도구 호출</dt><dd>{run ? `${run.tool_calls}회` : "—"}</dd>
         <dt>협업 직원</dt><dd>{data?.collaborators?.length ? data.collaborators.map((c: string) => snap.agents.find((a: Agent) => a.id === c)?.name ?? c).join(", ") : "없음"}</dd>
       </dl>
+      {agent.work && <WorkBox w={agent.work} snap={snap} openTask={openTask} />}
       <h4>최근 활동</h4>
       <ul className="recent">
         {(data?.events ?? []).filter((e: any) => e.type !== "agent_heartbeat").slice(0, 6).map((e: any) => (
@@ -202,6 +203,26 @@ function AgentPanel({ agent, openTask, snap, go }: { agent: Agent | null; openTa
       </ul>
       {data?.qa?.length > 0 && (<><h4>최근 테스트</h4><ul className="recent">{data.qa.slice(0, 3).map((q: any) => <li key={q.id}><span className={`r-${q.result}`}>{q.result}</span> {q.name}</li>)}</ul></>)}
       <button className="ghost wide" onClick={() => go("employees")}>직원 관리에서 상세 보기 ›</button>
+    </div>
+  );
+}
+
+function WorkBox({ w, snap, openTask }: { w: AgentWork; snap: any; openTask: (id: string) => void }) {
+  // 실제로 실행 중인 직원만 서버가 work 를 준다(멈춘 직원은 '작업 중'으로 보이지 않음)
+  const nm = (id: string) => snap.agents.find((a: Agent) => a.id === id)?.name ?? id;
+  const pct = w.progress ? Math.round((w.progress.done / w.progress.total) * 100) : null;
+  return (
+    <div className="workbox">
+      <h4>지금 맡은 작업{w.key ? ` · ${w.key}` : ""} <small>({w.purpose})</small></h4>
+      <dl>
+        <dt>프로젝트</dt><dd>{w.project_id ?? "—"}</dd>
+        <dt>업무</dt><dd>{w.root_id ? <button className="link" onClick={() => openTask(w.root_id!)}>{(w.root_title || w.root_id).slice(0, 40)}</button> : "—"}{w.key && w.task_title ? <div className="muted">{w.task_title.slice(0, 60)}</div> : null}</dd>
+        <dt>맡은 파일</dt><dd>{w.files.length ? <ul className="files">{w.files.map((f) => <li key={f}><code>{f}</code></li>)}</ul> : "범위 지정 없음"}</dd>
+        <dt>고치는 중</dt><dd>{w.files_touched.length ? <ul className="files">{w.files_touched.map((f) => <li key={f}><code>{f}</code></li>)}</ul> : "아직 고친 파일 없음"}</dd>
+        <dt>진행률</dt><dd>{w.progress ? <span className="bar inline"><i style={{ width: `${pct}%` }} /> {w.progress.done}/{w.progress.total} 작업 ({pct}%)</span> : "—"}</dd>
+        <dt>협업 직원</dt><dd>{w.collaborators.length ? w.collaborators.map(nm).join(", ") : "혼자 작업 중"}</dd>
+        <dt>업무 상태</dt><dd>{TASK_KO[w.status] ?? (w.status || "—")}</dd>
+      </dl>
     </div>
   );
 }

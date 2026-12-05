@@ -360,7 +360,7 @@ export function GoogleDocs({ refresh }: { refresh: () => void }) {
       clearInterval(t); reload(); refresh();
       if (j.status === "error") { setMsg(`실패: ${typeof j.result === "string" ? j.result : "오류"}`); return; }
       const r = j.result || {};
-      setMsg(`끝남: ${r.status ?? j.status}${Array.isArray(r.summary?.ingest?.new) ? ` · 신규 요청 ${r.summary.ingest.new.length}건` : ""}${r.summary?.error ? ` · ${r.summary.error}` : ""}`);
+      setMsg(`끝남: ${r.status ?? j.status}${Array.isArray(r.summary?.ingest?.new) ? ` · 신규 요청 ${r.summary.ingest.new.length}건` : ""}${r.summary?.doc_changes?.changed ? ` · 달라진 줄 ${r.summary.doc_changes.changed}개(새 요청 ${r.summary.doc_changes.new?.length ?? 0}·보충 ${(r.summary.doc_changes.updated?.length ?? 0) + (r.summary.doc_changes.detail?.length ?? 0)}${r.summary.doc_changes.error ? " · " + r.summary.doc_changes.error : ""})` : ""}${r.summary?.error ? ` · ${r.summary.error}` : ""}`);
       if (r.report) setRep(String(r.report).split(/[\\/]/).pop() || null);
     }, 1500);
   };
@@ -400,6 +400,7 @@ const LIMIT_LABELS: Record<string, string> = {
   max_concurrency: "동시에 일하는 직원 수", daily_agent_calls: "하루 직원 호출 한도", max_rework: "QA 실패 시 재작업 횟수",
   max_retries: "실패·막힌 업무 재시도 횟수", agent_timeout_s: "직원 1회 최대 시간(초)", stale_after_s: "응답 없음 판정(초)",
   schedule_interval_min: "문서 확인 간격(분, 최소 5)",
+  dev_parallel: "동시에 일하는 개발자(보통 업무)", dev_parallel_max: "복잡한 업무 때 최대 개발자",
 };
 const hm = (iso?: string | null) => (iso ? iso.slice(5, 16).replace("T", " ") : "—");
 

@@ -54,6 +54,8 @@ def main() -> None:
 
     os.chdir(BACKEND)
     sys.path.insert(0, str(BACKEND))
+    from app.winproc import install
+    install()   # 하위 프로그램(git·claude)을 띄울 때 cmd 창이 떴다 사라지지 않게
     import uvicorn
 
     uvicorn.run("app.main:app", host="127.0.0.1", port=8710, log_config=None, access_log=False)

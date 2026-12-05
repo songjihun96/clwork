@@ -23,6 +23,7 @@ from . import models as M
 from .core import TERMINAL, emit, get_setting, set_task_status, toggle
 from .db import now, session
 from .google_ws.parser import RequestItem, _bigrams, parse_document
+from . import devteam
 from .runner import RunBlocked, RunResult, run_agent
 from . import workspace as W
 
@@ -58,6 +59,10 @@ def _update_task(task_id: str, **fields) -> None:
 def _source(task_id: str) -> M.TaskSource | None:
     with session() as s:
         return s.scalar(select(M.TaskSource).where(M.TaskSource.task_id == task_id, M.TaskSource.current.is_(True)))
+
+
+# 직원을 부르기 전에 막힌 업무(CLI 상태·하루 한도 등, 비용 없음) → 다음 문서 확인 때 자동으로 다시 시도
+AUTO_RETRY = "다음 문서 확인 때 자동으로 다시 시도(직원 실행 조건이 풀리면 이어서 처리)"
 
 
 def _block(task_id: str, reason: str, next_action: str = "") -> None:
@@ -129,7 +134,7 @@ def ingest(doc: dict, *, dry: bool = False, today: date | None = None) -> dict:
     for sec in sections:
         out["sections"].append({"date": sec.date, "title": sec.title, "tab": sec.tab_title, "items": len(sec.items)})
         for it in sec.items:
-            proj, tag = guess_project(it.text)
+            proj, tag = guess_project(f"[{it.label}] {it.text}" if it.label else it.text)
             info = {"text": it.text, "date": it.section_date, "tab": it.tab_title, "category_guess": rule_classify(it.text),
                     "project_tag": tag, "project_id": proj, "detail_match": it.detail_match,
                     "assignee_guess": ASSIGNEE_BY_CATEGORY.get(rule_classify(it.text))}
@@ -259,7 +264,7 @@ def analyze(task_id: str) -> dict | None:
                    + f"\n\n등록 프로젝트:\n{_project_brief()}", task_id=task_id, purpose="plan", cwd=cwd,
                    allowed_tools=READ_ONLY, activity="요구사항 분석")
     except RunBlocked as e:
-        _block(task_id, str(e), "직원 실행 조건을 갖춘 뒤 retry")
+        _block(task_id, str(e), AUTO_RETRY if e.transient else "직원 실행 조건을 갖춘 뒤 retry")
         return None
     if not pr.ok:
         _block(task_id, f"기획 분석 실패: {pr.error}", "retry") if pr.blocked else set_task_status(
@@ -274,7 +279,7 @@ def analyze(task_id: str) -> dict | None:
                                                              ensure_ascii=False, indent=1),
                    task_id=task_id, purpose="plan", cwd=cwd, allowed_tools=READ_ONLY, activity="업무 배정 계획")
     except RunBlocked as e:
-        _block(task_id, str(e), "retry")
+        _block(task_id, str(e), AUTO_RETRY if e.transient else "retry")
         return None
     if not lr.ok:
         set_task_status(task_id, "FAILED", reason=f"팀장 계획 실패: {lr.error}")
@@ -378,11 +383,24 @@ def hold_meeting(task_id: str | None, purpose: str, agenda: str, participants: l
 # ======================================================================= 4. 작업·QA·보안·승인
 def _packet(task: M.Task, sub: M.Task, ws: W.Workspace | None) -> str:
     d = json.loads(sub.detail or "{}")
-    return json.dumps({"task_id": sub.id, "parent": task.id, "request": task.title, "goal": d.get("goal"),
-                       "inputs": d.get("inputs"), "deliverable": d.get("deliverable"),
-                       "constraints": d.get("constraints"), "done_criteria": d.get("done_criteria"),
-                       "files": d.get("files"), "workdir": str(ws.project_dir) if ws else None,
-                       "rule": "작업 폴더 밖은 고치지 말 것. git push/배포 금지."}, ensure_ascii=False, indent=1)
+    plan = _task(task.id).plan or {}
+    out = {"task_id": sub.id, "parent": task.id, "request": task.title, "goal": d.get("goal"),
+           "inputs": d.get("inputs"), "deliverable": d.get("deliverable"),
+           "constraints": d.get("constraints"), "done_criteria": d.get("done_criteria"),
+           "files": d.get("files"), "workdir": str(ws.project_dir) if ws else None,
+           "rule": "작업 폴더 밖은 고치지 말 것. git push/배포 금지."}
+    # 병렬 개발: 함께 일하는 개발자·담당 파일·공통 파일 담당·API 약속·DB 협의
+    team = [{"key": x.key, "assignee": x.assignee_id, "goal": x.title[:120], "files": x.files}
+            for x in subtasks(task.id) if x.id != sub.id and x.assignee_id in devteam.writer_ids()]
+    if team:
+        out["team"] = team
+        out["rule"] += " 다른 개발자가 동시에 자기 작업 공간에서 일한다 — 너의 files 밖·남의 담당 파일은 고치지 말 것."
+    if plan.get("shared_files"):
+        out["shared_files"] = plan["shared_files"]
+    for k in ("contract", "db_agreement"):
+        if (plan.get(k) or {}).get("agreement"):
+            out[k] = plan[k]["agreement"]
+    return json.dumps(out, ensure_ascii=False, indent=1)
 
 
 def _work_sub(task: M.Task, sub: M.Task, ws: W.Workspace | None, feedback: str = "") -> RunResult | None:
@@ -518,8 +536,26 @@ def execute(task_id: str) -> str:
         set_task_status(task_id, "COLLABORATING", actor="team-leader")
         emit("collaboration_started", task_id=task_id, agent_id="team-leader",
              message="협업 시작: " + ", ".join(assignees), data={"participants": ["team-leader", *assignees]})
-    # 병렬: 같은 파일을 만지지 않는 그룹만 동시에
-    groups = plan.get("parallel_groups") or [[s.key] for s in subs]
+    writers_ids = devteam.writer_ids()
+    writers = [s for s in subs if s.assignee_id in writers_ids]
+    multi = len(writers) >= 2
+    integration: dict | None = None
+    dev_ws: dict = {}
+    if multi:
+        # 여러 개발자: 읽기 직원(디자인·기획 등) 먼저 → 협의(API·DB) → 개발자별 작업 공간에서 병렬 개발 → 합치기·통합 검토
+        for s_ in subs:
+            if s_ not in writers:
+                _work_sub(task, s_, ws)
+        ctx = devteam.agree(task, plan, subs, str(ws.project_dir), _call, post_message)
+        if ctx:
+            plan = {**plan, **ctx}
+            _update_task(task_id, plan=plan)
+        integration, dev_ws = devteam.develop(task, proj, ws, writers, plan, work=_work_sub, call=_call,
+                                              set_fields=_update_task)
+        groups = []
+    else:
+        # 병렬: 같은 파일을 만지지 않는 그룹만 동시에
+        groups = plan.get("parallel_groups") or [[s.key] for s in subs]
     by_key = {s.key: s for s in subs}
     done_keys: set[str] = set()
     for g in groups:
@@ -536,7 +572,7 @@ def execute(task_id: str) -> str:
             _work_sub(task, s_, ws)
         done_keys |= {s_.key for s_ in batch}
     for s_ in subs:  # 그룹에 빠진 하위 작업
-        if s_.key not in done_keys:
+        if not multi and s_.key not in done_keys:
             _work_sub(task, s_, ws)
     # 변경·경로 검사
     files = W.changed_files(ws)
@@ -558,7 +594,11 @@ def execute(task_id: str) -> str:
     while not passed and attempt <= max_rework:
         attempt += 1
         set_task_status(task_id, "IN_PROGRESS", actor="team-leader", reason="QA 실패 → 재작업")
-        for s_ in subtasks(task_id):
+        if multi:   # 개발자별 작업 공간에서 고친 뒤 다시 합치고 통합 검토
+            integration, dev_ws = devteam.develop(task, proj, ws, writers, plan, work=_work_sub, call=_call,
+                                                  set_fields=_update_task, dev_ws=dev_ws,
+                                                  pending={s_.key: "QA 실패:\n" + qa_log[-3000:] for s_ in writers})
+        for s_ in ([] if multi else subtasks(task_id)):
             if s_.assignee_id and (s_.files or s_.status in ("REVIEW_REQUIRED", "PARTIAL", "FAILED")):
                 with session() as s:
                     x = s.get(M.Task, s_.id)
@@ -569,6 +609,9 @@ def execute(task_id: str) -> str:
         files = W.changed_files(ws)
         _update_task(task_id, files=files)
         passed, qa_log = _run_qa(task, proj, ws, attempt)
+    if multi and integration and not integration.get("passed"):
+        passed = False   # 통합 검토를 통과하지 못하면 QA 통과로 보지 않는다
+        qa_log += "\n\n[통합] 통합 검토 미통과: " + str((integration.get("integrator") or {}).get("summary", ""))[:500]
     sec_ok, sec_summary = _run_security(task, ws)
     if collab:
         emit("collaboration_ended", task_id=task_id, message="협업 종료")
@@ -592,11 +635,18 @@ def execute(task_id: str) -> str:
     if files:
         try:
             commit = W.commit_work(ws, task_id, task.title[:60])
+            if not commit and multi:   # 병합 커밋만 있고 남은 변경이 없을 때
+                commit = W._git(ws.worktree, "rev-parse", "HEAD").stdout.strip()
         except W.WorkspaceError as e:
             decision["reason"] += f" / 커밋 실패: {e}"
+    rollback = W.rollback_instructions(ws)
+    if dev_ws:
+        dev_branches = devteam.cleanup(dev_ws)   # 개발자 작업 폴더는 지우고 브랜치는 남김
+        rollback += "\n" + "\n".join(f"git -C {ws.repo_root} branch -D {b}" for b in dev_branches)
     result = {"approval": decision, "qa_passed": passed, "security_passed": sec_ok, "files": files,
               "branch": ws.branch, "commit": commit, "worktree": str(ws.worktree),
-              "rollback": W.rollback_instructions(ws), "subtasks": sub_states}
+              "rollback": rollback, "subtasks": sub_states,
+              **({"integration": integration, "developer_branches": [w.branch for w in dev_ws.values()]} if multi else {})}
     set_task_status(task_id, final if final in ("DONE", "PARTIAL", "BLOCKED", "FAILED") else "PARTIAL",
                     actor="team-leader", reason=decision.get("reason", "")[:500], result=result,
                     next_action="; ".join(map(str, decision.get("remaining", [])))[:500])
@@ -782,15 +832,23 @@ def run_pipeline(mode: str = "run-now", *, trigger: str = "manual", doc_json: st
             doc = _read_doc(doc_json)
             dry = mode == "dry-run" or not toggle("doc_auto_read") and trigger == "scheduled"
             ing = ingest(doc, dry=dry)
+            summary["dry"] = dry
             summary["ingest"] = {k: v for k, v in ing.items()}
             summary["doc_revision"] = ing["revision"]
+            # 정해진 모양 밖에서 달라진 줄 → 기획 담당이 판단(새 요청·보충·메모)
+            from . import doc_changes
+            summary["doc_changes"] = doc_changes.review(doc, dry=dry, allow_agent=toggle("task_auto_analyze"),
+                                                        projects=_project_brief())
             if mode == "dry-run":
                 if with_agents:
                     summary["plans"] = _dry_plans(ing["new"] + ing["modified"])
             elif toggle("task_auto_analyze"):
+                from .runner import can_run_now
+                cond = M.Task.status.in_(list(ACTIVE))
+                if can_run_now():   # 조건이 아직 안 풀렸으면 막힌 업무는 건드리지 않는다(상태 기록이 쌓이지 않게)
+                    cond = cond | ((M.Task.status == "BLOCKED") & (M.Task.next_action == AUTO_RETRY))
                 with session() as s:
-                    before = {t.id: t.status for t in s.scalars(select(M.Task).where(
-                        M.Task.parent_id.is_(None), M.Task.status.in_(list(ACTIVE))))}
+                    before = {t.id: t.status for t in s.scalars(select(M.Task).where(M.Task.parent_id.is_(None), cond))}
                 summary["processed"] = _process(list(before))
             else:
                 summary["note"] = "'업무 자동 분석'이 꺼져 있어 등록까지만 함"
@@ -803,7 +861,11 @@ def run_pipeline(mode: str = "run-now", *, trigger: str = "manual", doc_json: st
         summary["error"] = err
     finally:
         LOCK.unlink(missing_ok=True)
-    if quiet and status == "success" and prev_rev and summary.get("doc_revision") == prev_rev and all(
+    dc = summary.get("doc_changes") or {}
+    ing_changed = not summary.get("dry") and (
+        any(summary.get("ingest", {}).get(k) for k in ("new", "modified", "marked_done"))
+        or any(dc.get(k) for k in ("new", "updated", "detail", "ignored")))
+    if quiet and status == "success" and prev_rev and summary.get("doc_revision") == prev_rev and not ing_changed and all(
             p.get("status") == before.get(p.get("task_id")) for p in summary.get("processed", [])):
         with session() as s:   # 바뀐 것 없음 → 기록을 남기지 않는다(10분마다 쌓이지 않게)
             sr = s.get(M.SchedulerRun, run_no)
@@ -850,7 +912,8 @@ def _process(ids: list[str]) -> list[dict]:
     for tid in ids:
         t = _task(tid)
         if t.status in ("FAILED", "BLOCKED"):
-            _update_task(tid, retries=t.retries + 1)
+            if t.next_action != AUTO_RETRY:   # 자동 재시도(직원 부르기 전 막힘)는 재시도 횟수에 넣지 않는다
+                _update_task(tid, retries=t.retries + 1)
             planned = bool(t.plan) and not t.plan.get("needs_clarification") and subtasks(tid)
             # 계획이 이미 있고 막힌 이유가 실행 조건이면 다시 분석하지 않고 배정 단계로
             set_task_status(tid, "QUEUED" if planned else "ANALYZING", reason=f"재시도 {t.retries + 1}")

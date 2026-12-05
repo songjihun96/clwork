@@ -127,3 +127,71 @@ def resolve_project(project_id: str | None) -> M.Project | None:
         return None
     with session() as s:
         return s.get(M.Project, project_id)
+
+
+# ---------------------------------------------------------------- 개발자별 작업 공간(병렬 개발)
+def open_dev_workspace(project: M.Project, task_id: str, key: str, integ: Workspace) -> Workspace:
+    """통합 브랜치(integ.branch)에서 갈라진 개발자 전용 worktree·브랜치. 이미 있으면 그대로 쓴다."""
+    branch = f"{integ.branch}-{key.lower()}"
+    wt = config.WORKTREES / project.id / f"{task_id}-{key}"
+    if not (wt.exists() and (wt / ".git").exists()):
+        wt.parent.mkdir(parents=True, exist_ok=True)
+        if _git(integ.repo_root, "rev-parse", "--verify", branch, check=False).returncode == 0:
+            _git(integ.repo_root, "worktree", "add", str(wt), branch)
+        else:
+            _git(integ.repo_root, "worktree", "add", "-b", branch, str(wt), integ.branch)
+    return Workspace(project.id, integ.repo_root, wt, integ.subdir, branch, integ.branch)
+
+
+def own_changes(ws: Workspace) -> list[str]:
+    """이 개발자가 통합 브랜치와 갈라진 뒤 바꾼 파일(커밋 전 변경 포함). 저장소 루트 기준."""
+    mb = _git(ws.worktree, "merge-base", "HEAD", ws.base, check=False).stdout.strip() or ws.base
+    out = set(_git(ws.worktree, "diff", "--name-only", mb).stdout.split())
+    out |= set(_git(ws.worktree, "ls-files", "--others", "--exclude-standard").stdout.split())
+    return sorted(out)
+
+
+def commit_all(ws: Workspace, message: str) -> str:
+    """바뀐 게 있으면 커밋(충돌 해결 중이면 병합 커밋이 된다). 커밋 해시, 없으면 ''."""
+    _git(ws.worktree, "add", "-A")
+    if not _git(ws.worktree, "status", "--porcelain").stdout.strip() and \
+            _git(ws.worktree, "rev-parse", "-q", "--verify", "MERGE_HEAD", check=False).returncode != 0:
+        return ""
+    _git(ws.worktree, "commit", "-m", message + "\n\nCo-Authored-By: Claude <noreply@anthropic.com>")
+    return _git(ws.worktree, "rev-parse", "HEAD").stdout.strip()
+
+
+def merge_into(integ: Workspace, branch: str) -> tuple[bool, list[str]]:
+    """개발자 브랜치를 통합 작업 공간에 합친다. 충돌이면 되돌리고 (False, 충돌 파일)."""
+    r = _git(integ.worktree, "merge", "--no-ff", "--no-edit", "-m", f"통합: {branch}", branch, check=False)
+    if r.returncode == 0:
+        return True, []
+    conflicts = _git(integ.worktree, "diff", "--name-only", "--diff-filter=U", check=False).stdout.split()
+    _git(integ.worktree, "merge", "--abort", check=False)
+    return False, conflicts or ["(병합 실패) " + (r.stderr or r.stdout).strip()[:200]]
+
+
+def sync_from_integration(ws: Workspace) -> list[str]:
+    """통합 브랜치의 최신 내용을 개발자 작업 공간으로 가져온다. 충돌 파일은 표시(<<<<<<<)를 남겨 개발자가 풀게 한다."""
+    r = _git(ws.worktree, "merge", "--no-edit", ws.base, check=False)
+    if r.returncode == 0:
+        return []
+    return _git(ws.worktree, "diff", "--name-only", "--diff-filter=U", check=False).stdout.split()
+
+
+def has_conflict_markers(ws: Workspace, files: list[str]) -> list[str]:
+    bad = []
+    for f in files:
+        p = ws.worktree / f
+        try:
+            t = p.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        if "<<<<<<< " in t and ">>>>>>> " in t:
+            bad.append(f)
+    return bad
+
+
+def remove_worktree(ws: Workspace) -> None:
+    """작업 폴더만 지운다(브랜치는 남겨 기록·되돌리기에 쓴다)."""
+    _git(ws.repo_root, "worktree", "remove", "--force", str(ws.worktree), check=False)

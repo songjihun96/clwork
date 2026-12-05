@@ -11,6 +11,8 @@
 - 없으면 섹션 안 글머리표 문단 전부가 항목(단 '[정한 것]' 같은 상세 아래 글머리표 구분을 위해,
   HEADING_2 가 있으면 HEADING_2 제목들이 항목이 된다)
 - 둘 다 없으면 본문 문단 하나하나가 항목
+- 덧붙인 요청: 정리된 본문 아래에 '출근해 요청사항'·'추가 요청' 같은 짧은 이름 줄을 쓰고 그 아래에 적은 문단들
+  (글머리표가 없어도)은 각각 항목. 이름 줄의 서비스 이름('출근해')을 항목의 머리말로 쓴다.
 위치 인덱스는 추측하지 않고 문서가 준 startIndex/endIndex 를 그대로 쓴다.
 """
 from __future__ import annotations
@@ -27,6 +29,10 @@ DATE_PATTERNS = [
 ]
 REQUEST_WORD = re.compile(r"요청|수정\s*요청|지시")
 SUMMARY_HEADING = re.compile(r"한눈에\s*보기|요약|요청\s*목록")
+# 덧붙인 요청 묶음의 이름 줄: '출근해 요청사항', '[우동직] 추가 요청:', '추가 요청사항' (짧고 '요청'으로 끝남)
+# '로그인 화면 수정 요청' 같은 요청 문장과 헷갈리지 않게 '요청사항'·'추가 요청'·'요청:' 꼴만 이름 줄로 본다.
+EXTRA_LABEL = re.compile(r"^\s*\[?(?P<svc>[^\[\]\n]{0,20}?)\]?\s*"
+                         r"(?:추가\s*요청(?:\s*사항)?|요청\s*사항|요청\s*[:：])\s*[:：]?\s*$")
 # 사람이 문서에 직접 남기는 '끝냄' 표시. 취소선 대신 요청 끝에 '→ 처리함(12/5 운영 반영)' 처럼 붙인다.
 # 화살표 뒤에 처리·완료·반영 낱말이 올 때만 본다(요청 문장 안의 '→' 설명과 헷갈리지 않게).
 DONE_MARK = re.compile(r"\s*(?:→|->|=>)\s*(?:처리\s*(?:함|했음|완료|됨)|완료(?:함|됨)?|반영\s*(?:함|완료|됨))[^→]*$")
@@ -67,7 +73,8 @@ class RequestItem:
     already_struck: bool
     detail: str = ""
     done_mark: str = ""     # 요청 끝의 사람이 남긴 끝냄 표시(있으면 이미 처리된 요청)
-    detail_match: str = ""  # order|heading|none
+    detail_match: str = ""  # order|heading|none|extra
+    label: str = ""         # 덧붙인 요청 묶음의 서비스 이름(예 '출근해'). 프로젝트 맞추기에 쓴다
     fingerprint: str = ""
     text_norm: str = ""
 
@@ -83,6 +90,8 @@ class Section:
     title: str
     items: list[RequestItem] = field(default_factory=list)
     body_text: str = ""
+    # 섹션의 글 있는 문단 전부(지난번과 달라진 줄을 찾는 데 쓴다): {"text","start","end","struck"}
+    lines: list[dict] = field(default_factory=list)
 
 
 def normalize(text: str) -> str:
@@ -169,8 +178,42 @@ def _level(p: Para) -> int | None:
     return HEADING_LEVEL.get(p.style)
 
 
-def _items_from(paras: list[Para]) -> tuple[list[Para], dict[int, str], str]:
-    """섹션 문단 → (항목 문단, 항목별 상세, 상세 매칭 방식)."""
+def _extra_blocks(paras: list[Para]) -> tuple[list[Para], list[tuple[Para, str, str]]]:
+    """덧붙인 요청 묶음을 떼어 낸다 → (나머지 문단, [(항목 문단, 서비스 이름, 이름 줄)])."""
+    rest: list[Para] = []
+    extra: list[tuple[Para, str, str]] = []
+    label: Para | None = None
+    for p in paras:
+        m = EXTRA_LABEL.match(p.text) if p.text.strip() and not p.bullet and len(p.text.strip()) <= 30 else None
+        if m and not SUMMARY_HEADING.search(p.text):
+            label = p
+            continue
+        if label is not None and _level(p) is not None:
+            label = None            # 다음 제목에서 묶음 끝
+        if label is None:
+            rest.append(p)
+            continue
+        t = p.text.strip()
+        if t and not t.startswith(("✔", "✓", "※")):
+            svc = (EXTRA_LABEL.match(label.text).group("svc") or "").strip(" ·-")
+            extra.append((p, svc, label.text.strip()))
+    return rest, extra
+
+
+def _items_from(paras: list[Para]) -> tuple[list[Para], dict[int, str], str, dict[int, str]]:
+    """섹션 문단 → (항목 문단, 항목별 상세, 상세 매칭 방식, 항목별 서비스 이름)."""
+    paras, extra = _extra_blocks(paras)
+    items, details, how = _main_items(paras)
+    labels: dict[int, str] = {}
+    for p, svc, title in extra:
+        k = len(items)
+        items.append(p)
+        details[k] = f"(문서의 '{title}' 아래 덧붙인 요청)"
+        labels[k] = svc
+    return items, details, how, labels
+
+
+def _main_items(paras: list[Para]) -> tuple[list[Para], dict[int, str], str]:
     # 1) 요약 제목 아래 글머리표
     for i, p in enumerate(paras):
         if _level(p) is not None and SUMMARY_HEADING.search(p.text):
@@ -249,7 +292,12 @@ def parse_document(doc: dict, *, today: date | None = None, heading_regex: str |
         for sd, title, sp in found:
             sec = Section(tab_id=tab_id, tab_title=tab_title, date=sd, title=title,
                           body_text="\n".join(x.text for x in sp if x.text.strip()))
-            items, details, how = _items_from(sp)
+            for x in sp:
+                t = x.text.strip()
+                if t:
+                    st = x.text_start + utf16_len(x.text[:len(x.text) - len(x.text.lstrip())])
+                    sec.lines.append({"text": t, "start": st, "end": st + utf16_len(t), "struck": x.struck})
+            items, details, how, labels = _items_from(sp)
             for k, p in enumerate(items):
                 # 끝냄 표시는 요청 글에서 떼어 둔다: 지문(fingerprint)·취소선 범위가 표시 유무로 바뀌지 않게
                 text, mark = split_done_mark(p.text.strip())
@@ -259,7 +307,9 @@ def parse_document(doc: dict, *, today: date | None = None, heading_regex: str |
                                  section_title=title, item_index=k, text=text,
                                  start_index=start, end_index=start + utf16_len(text),
                                  already_struck=p.struck, detail=details.get(k, ""), detail_match=how,
-                                 done_mark=mark)
+                                 done_mark=mark, label=labels.get(k, ""))
+                if k in labels:
+                    it.detail_match = "extra"
                 it.text_norm = normalize(text)
                 it.fingerprint = fingerprint(doc_id, tab_id, sd, text)
                 sec.items.append(it)

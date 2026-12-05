@@ -82,6 +82,21 @@ def build_report(start: datetime | None = None, end: datetime | None = None, sum
                 L.append(f"    {x['note']}")
             elif not x.get("project_id"):
                 L.append("    위험/필요 권한: 프로젝트 경로 등록 전에는 코드 수정 불가(BLOCKED 예정)")
+    dc = (summary or {}).get("doc_changes") or {}
+    if dc.get("changed") or dc.get("baseline"):
+        L += ["", f"[문서에서 달라진 줄] {dc.get('changed', 0)}줄" + (f" — {dc['note']}" if dc.get("note") else "")]
+        if dc.get("error"):
+            L.append(f"  {dc['error']}")
+        names = {"new": "새 요청", "updated": "요구 변경", "detail": "설명 보충", "ignored": "요청 아님/메모"}
+        for k, label in names.items():
+            for x in dc.get(k, []) or []:
+                L.append(f"- [{label}] {x.get('task_id') or ''} | {x.get('text', '')[:70]}"
+                         + (f" ({x['note']})" if x.get("note") else "") + (f" — {x['reason'][:60]}" if x.get("reason") else ""))
+        for t in dc.get("unclassified", []) or []:
+            L.append(f"- [판단 빠짐] {t[:70]}")
+        if not any(dc.get(k) for k in names) and dc.get("lines") and not dc.get("error"):
+            for t in dc["lines"][:10]:
+                L.append(f"- (판단 전) {t[:70]}")
     for p in (summary or {}).get("plans", []) or []:
         L.append(f"  팀장 계획: {p['text'][:40]} → {json.dumps(p['plan'], ensure_ascii=False)[:300] if p['plan'] else '실패: ' + p['error']}")
     if summary and summary.get("note"):

@@ -134,7 +134,44 @@ def _agent_view(a: M.Agent, s) -> dict:
         d["task"] = {"id": t.id, "title": t.title, "status": t.status} if t else None
     else:
         d["task"] = None
+    d["work"] = _work_view(a, run, s) if run and run.status == "running" else None
     return d
+
+
+PURPOSE_KO = {"plan": "계획", "work": "개발", "qa": "테스트", "security": "보안 검토", "approve": "승인 검토",
+              "meeting": "협의", "verify": "검증", "rework": "재작업"}
+
+
+def _short_path(p: str, cwd: str) -> str:
+    p2, c2 = p.replace("\\", "/"), (cwd or "").replace("\\", "/").rstrip("/")
+    if c2 and p2.lower().startswith(c2.lower() + "/"):
+        return p2[len(c2) + 1:]
+    return "/".join(p2.split("/")[-3:])
+
+
+def _work_view(a: M.Agent, run: M.AgentRun, s) -> dict:
+    """실제로 실행 중인 직원의 작업 정보: 프로젝트·업무·파일·진행률·협업 직원·상태."""
+    t = s.get(M.Task, run.task_id) if run.task_id else None
+    root = s.get(M.Task, t.parent_id) if t and t.parent_id else t
+    subs = list(s.scalars(select(M.Task).where(M.Task.parent_id == root.id))) if root else []
+    touched: list[str] = []
+    for e in s.scalars(select(M.AgentEvent).where(M.AgentEvent.run_id == run.id, M.AgentEvent.type == "agent_progress")
+                       .order_by(M.AgentEvent.seq.desc()).limit(300)):
+        f = (e.data or {}).get("file")
+        if f:
+            sp = _short_path(f, run.cwd)
+            if sp not in touched:
+                touched.append(sp)
+    others = s.scalars(select(M.AgentRun).where(M.AgentRun.status == "running", M.AgentRun.agent_id != a.id))
+    coll = sorted({r.agent_id for r in others if r.task_id and root and r.task_id.startswith(root.id)})
+    done = sum(x.status in ("REVIEW_REQUIRED", "DONE") for x in subs)
+    return {"project_id": (t or root).project_id if (t or root) else None,
+            "task_id": t.id if t else None, "task_title": t.title if t else "",
+            "root_id": root.id if root else None, "root_title": root.title if root else "",
+            "key": t.key if t and t.parent_id else "", "purpose": PURPOSE_KO.get(run.purpose, run.purpose),
+            "files": list((t.files if t and t.parent_id else []) or [])[:8], "files_touched": touched[:6],
+            "progress": {"done": done, "total": len(subs)} if subs else None,
+            "collaborators": coll, "status": t.status if t else ""}
 
 
 @app.get("/api/snapshot")

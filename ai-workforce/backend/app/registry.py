@@ -28,14 +28,19 @@ DEPARTMENTS = [
 CORE_AGENTS = [
     ("team-leader", "AI 팀장", "총괄 관리자", "팀장", "management", False, False),
     ("planner", "기획 담당", "기획·요구사항 분석", "선임", "planning", False, False),
-    ("frontend-developer", "프론트엔드 개발자", "프론트엔드 개발", "선임", "development", True, True),
-    ("backend-developer", "백엔드 개발자", "백엔드 개발", "선임", "development", True, True),
+    ("frontend-developer", "개발자 A · 프론트엔드", "프론트엔드 개발", "선임", "development", True, True),
+    ("backend-developer", "개발자 B · 백엔드/API", "백엔드·API 개발", "선임", "development", True, True),
+    ("data-developer", "개발자 C · DB/인프라", "데이터베이스·인프라 개발", "선임", "development", True, True),
+    ("integrator", "통합 담당", "개발 결과 통합·검토", "선임", "development", False, True),
     ("uiux-designer", "UI/UX 디자이너", "UI/UX 디자인", "선임", "design", False, False),
     ("qa-tester", "QA 테스터", "QA 테스트", "선임", "qa", False, True),
     ("security-reviewer", "보안 담당", "보안·코드 검토", "선임", "security", False, False),
     ("document-manager", "문서 관리 담당", "문서 관리", "사원", "operations", False, False),
     ("infrastructure-operator", "운영 담당", "인프라·운영", "사원", "operations", False, True),
 ]
+
+# 예전 기본 이름 → 새 기본 이름(사람이 바꾼 이름은 건드리지 않는다)
+RENAMED = {"프론트엔드 개발자": "개발자 A · 프론트엔드", "백엔드 개발자": "개발자 B · 백엔드/API"}
 
 HAIR = ["#2b1d14", "#5a3a22", "#1d1d2b", "#7a4a2a", "#3b2a1a", "#c99a5b", "#222", "#6b3e26", "#40302a"]
 SHIRT = ["#e8eef9", "#f6a5c0", "#4b8bfb", "#56c596", "#9d7bf2", "#f2c14e", "#3fb6c9", "#f08a5d", "#e86ab4"]
@@ -90,6 +95,8 @@ def sync_agents() -> list[str]:
                             appearance=appearance_for(aid))
                 s.add(a)
                 changed.append(aid)
+            if a.name in RENAMED and aid in core:
+                a.name, a.role = core[aid][1], core[aid][2]
             if a.config_hash != h:
                 if a.config_hash:
                     a.config_version += 1

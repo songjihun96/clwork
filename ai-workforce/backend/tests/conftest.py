@@ -122,7 +122,8 @@ def git_project(tmp_path):
 
 
 def make_doc(items: list[str], *, details: list[tuple[str, list[str]]] | None = None, tab_title="12월5일 요청사항",
-             struck: set[int] | None = None, revision="rev1", doc_id="DOC1") -> dict:
+             struck: set[int] | None = None, revision="rev1", doc_id="DOC1",
+             extra: list[tuple[str, list[str]]] | None = None, tail: list[str] | None = None) -> dict:
     """실제 문서와 같은 모양: 탭 제목이 날짜, '한눈에 보기' 아래 글머리표, 그 뒤 H2 상세."""
     content, idx = [], 1
 
@@ -148,6 +149,13 @@ def make_doc(items: list[str], *, details: list[tuple[str, list[str]]] | None = 
         para(h, "HEADING_2")
         for b in body:
             para(b)
+    for ln in tail or []:              # 이름 줄 없이 아무렇게나 덧붙인 문단
+        para(ln)
+    for label, lines in extra or []:   # 정리된 본문 아래 사람이 덧붙인 요청(글머리표 없음)
+        para("")
+        para(label)
+        for ln in lines:
+            para(ln)
     return {"documentId": doc_id, "title": "업무 문서", "revisionId": revision,
             "tabs": [{"tabProperties": {"tabId": "t.main", "title": "업무처리 확인탭"},
                       "documentTab": {"body": {"content": [{"startIndex": 1, "endIndex": 10, "paragraph": {

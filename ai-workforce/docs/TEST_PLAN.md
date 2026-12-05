@@ -1,6 +1,6 @@
 # 시험 계획·결과 (2026-12-05)
 
-`cd backend; .venv\Scripts\python.exe -m pytest -q` → **26 passed**
+`cd backend; .venv\Scripts\python.exe -m pytest -q` → **35 passed**
 
 시험은 실제 Claude 대신 **프로세스 한 겹만** 가짜로 바꿉니다(stream-json 줄을 돌려주는 가짜 `claude`).
 파서·DB·상태 전이·이벤트·git worktree·경로 검사·QA 명령 실행·취소선 범위 계산은 진짜로 돕니다.
@@ -28,6 +28,9 @@ Google 은 범위·revision 을 검사하는 가짜 클라이언트입니다.
 | 18 | 권한 없는 작업·배포 차단 | PASS | `.env` 수정 → FAILED, auto_deploy 403, 미등록 프로젝트 BLOCKED |
 | 19 | 예약 중복 방지·누락 복구 | PASS(잠금·토글) | 누락 복구 문구는 코드만, 실제 OS 스케줄러 시험 NOT RUN |
 | 20 | 문서 → 코드 → QA → 승인 → 문서 반영 E2E | PASS(가짜 직원·가짜 Google, 진짜 git) | 실제 Claude·Google 로는 NOT RUN |
+| 20b | 다중 개발자: 병합 충돌·공통 파일 담당 위반 → 그 개발자에게 되돌림 | PASS(가짜 직원, 진짜 git) | 되돌려 받은 개발자가 통합 브랜치를 받아 고친 뒤 통과 |
+| 20c | 개발자 수: 설정·난이도 따라 1~3명 | PASS | |
+| 20d | 사무실: 실행 중인 개발자만 작업 정보(파일·진행률·협업) 표시 | PASS | 끝난 실행은 작업 중으로 안 보임 |
 | – | 성과: 자료 부족이면 점수 없음 | PASS | 화면에서 발견한 0 나눗셈 오류 회귀 시험 |
 
 ## 브라우저 확인

@@ -9,6 +9,12 @@ export type Agent = {
   employment: string; current_task_id: string | null; current_activity: string; last_heartbeat: string | null;
   verified: string; verify_detail: string; model: string; tools: string[]; appearance: any;
   config_version: number; run: any; task: { id: string; title: string; status: string } | null;
+  work?: AgentWork | null;
+};
+export type AgentWork = {
+  project_id: string | null; task_id: string | null; task_title: string; root_id: string | null; root_title: string;
+  key: string; purpose: string; files: string[]; files_touched: string[];
+  progress: { done: number; total: number } | null; collaborators: string[]; status: string;
 };
 export type Snapshot = {
   company: string; now: string; stats: any; agents: Agent[]; departments: any[]; tasks: any[]; events: Ev[];

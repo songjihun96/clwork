@@ -76,6 +76,8 @@ def tick(at: datetime | None = None) -> dict | None:
         STATE["last_result"] = r.get("status", "")
         if r.get("summary", {}).get("error"):
             STATE["last_result"] = "failed: " + str(r["summary"]["error"])[:120]
+        elif (r.get("summary", {}).get("doc_changes") or {}).get("error"):
+            STATE["last_result"] = "문서 변경 " + str(r["summary"]["doc_changes"]["error"])[:120]
     except Exception as e:  # noqa: BLE001  (예: Google 연결 끊김) — 다음 간격에 다시 시도
         STATE["last_result"] = f"error: {type(e).__name__}: {e}"[:160]
         r = {"status": "error"}

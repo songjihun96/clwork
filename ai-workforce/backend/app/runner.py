@@ -39,7 +39,15 @@ ALWAYS_DENY = ["Bash(git push:*)", "Bash(git remote:*)", "Bash(git reset --hard:
 
 
 class RunBlocked(RuntimeError):
-    """실행 전 막힘(로그인 안 됨·한도 초과·퇴사 직원 등). 업무는 BLOCKED 가 된다."""
+    """실행 전 막힘(로그인 안 됨·한도 초과·퇴사 직원 등). 업무는 BLOCKED 가 된다.
+
+    transient=True: 시간이 지나면 풀리는 조건(CLI 상태·하루 한도·예산). 직원을 부르기 전이라 비용이 없으므로
+    다음 문서 확인 때 자동으로 다시 시도한다.
+    """
+
+    def __init__(self, msg: str, *, transient: bool = False):
+        super().__init__(msg)
+        self.transient = transient
 
 
 @dataclass
@@ -64,7 +72,32 @@ def claude_bin() -> str | None:
     return shutil.which(config.CLAUDE_BIN) or (config.CLAUDE_BIN if Path(config.CLAUDE_BIN).exists() else None)
 
 
+_auth_lock = threading.Lock()
+
+
 def cli_status(force: bool = False) -> dict:
+    # 여러 스레드가 동시에 `claude auth status` 를 띄우지 않게 한 번에 하나만 확인한다
+    with _auth_lock:
+        return _cli_status(force)
+
+
+def _auth_status_json(b: str) -> dict:
+    """`claude auth status` 결과. 서버가 막 켜진 직후 등에 가끔 비정상 종료(0xC000013A)해서 한 번 더 해 본다."""
+    err = ""
+    for i in range(2):
+        r = subprocess.run([b, "auth", "status"], capture_output=True, text=True, timeout=30, encoding="utf-8",
+                           stdin=subprocess.DEVNULL)
+        out = (r.stdout or "").strip()
+        if out.startswith("{"):
+            return json.loads(out)
+        # 빈 출력·오류 문구는 '로그아웃'이 아니라 '확인 실패'다
+        err = (r.stderr or out or f"exit {r.returncode}").strip()[:120]
+        if i == 0:
+            time.sleep(3)
+    raise ValueError(err)
+
+
+def _cli_status(force: bool = False) -> dict:
     if not force and _auth_cache["v"] and time.time() - _auth_cache["t"] < 60:
         return _auth_cache["v"]
     b = claude_bin()
@@ -75,12 +108,7 @@ def cli_status(force: bool = False) -> dict:
         try:
             st["version"] = subprocess.run([b, "--version"], capture_output=True, text=True, timeout=30,
                                            encoding="utf-8").stdout.strip()
-            r = subprocess.run([b, "auth", "status"], capture_output=True, text=True, timeout=30, encoding="utf-8")
-            out = (r.stdout or "").strip()
-            if not out.startswith("{"):
-                # 빈 출력·오류 문구는 '로그아웃'이 아니라 '확인 실패'다
-                raise ValueError((r.stderr or out or f"exit {r.returncode}").strip()[:120])
-            j = json.loads(out)
+            j = _auth_status_json(b)
             st["logged_in"] = bool(j.get("loggedIn"))
             st["auth_method"] = j.get("authMethod", "")
             st["detail"] = "정상" if st["logged_in"] or st["api_key_env"] else "로그인 필요: 터미널에서 `claude auth login`"
@@ -110,6 +138,18 @@ def _semaphore() -> threading.BoundedSemaphore:
         return _sem
 
 
+def can_run_now() -> bool:
+    """자동 재시도 전에 가볍게 본다: CLI 준비됨 + 오늘 호출 한도 안."""
+    if not cli_status()["ready"]:
+        return False
+    lim = get_setting("limits")
+    start = now().replace(hour=0, minute=0, second=0, microsecond=0)
+    with session() as s:
+        calls = s.scalar(select(func.count()).select_from(M.AgentRun).where(
+            M.AgentRun.started_at >= start, M.AgentRun.purpose != "verify")) or 0
+    return calls < int(lim.get("daily_agent_calls", 60))
+
+
 def _check_budget(agent: M.Agent) -> None:
     lim = get_setting("limits")
     start = now().replace(hour=0, minute=0, second=0, microsecond=0)
@@ -117,12 +157,12 @@ def _check_budget(agent: M.Agent) -> None:
         calls = s.scalar(select(func.count()).select_from(M.AgentRun).where(
             M.AgentRun.started_at >= start, M.AgentRun.purpose != "verify")) or 0
         if calls >= int(lim.get("daily_agent_calls", 60)):
-            raise RunBlocked(f"오늘 호출 한도({lim.get('daily_agent_calls')}회)에 닿았습니다")
+            raise RunBlocked(f"오늘 호출 한도({lim.get('daily_agent_calls')}회)에 닿았습니다", transient=True)
         if agent.daily_budget_usd is not None:
             spent = s.scalar(select(func.coalesce(func.sum(M.AgentRun.cost_usd), 0.0)).where(
                 M.AgentRun.agent_id == agent.id, M.AgentRun.started_at >= start)) or 0.0
             if spent >= agent.daily_budget_usd:
-                raise RunBlocked(f"{agent.name} 오늘 예산(${agent.daily_budget_usd})을 다 썼습니다")
+                raise RunBlocked(f"{agent.name} 오늘 예산(${agent.daily_budget_usd})을 다 썼습니다", transient=True)
 
 
 # ---------------------------------------------------------------- 결과 JSON
@@ -210,7 +250,7 @@ def run_agent(agent_id: str, prompt: str, *, purpose: str, task_id: str | None =
     _check_budget(agent)
     st = cli_status()
     if not st["ready"]:
-        raise RunBlocked(f"Claude CLI 사용 불가: {st['detail']}")
+        raise RunBlocked(f"Claude CLI 사용 불가: {st['detail']}", transient=True)
     b = claude_bin()
     assert b
     cwd = str(cwd or config.ROOT)
@@ -298,7 +338,10 @@ def _drive(run_id: str, agent: M.Agent, cmd: list[str], cwd: str, prompt: str, t
                         target = inp.get("file_path") or inp.get("pattern") or inp.get("command") or ""
                         emit("agent_progress", agent_id=agent.id, task_id=task_id, run_id=run_id,
                              message=f"{c.get('name')} {str(target)[:120]}",
-                             data={"tool": c.get("name"), "tool_calls": tool_calls})
+                             data={"tool": c.get("name"), "tool_calls": tool_calls,
+                                   **({"file": str(inp["file_path"])[-240:]}
+                                      if c.get("name") in ("Edit", "Write", "MultiEdit", "NotebookEdit")
+                                      and inp.get("file_path") else {})})
                     elif c.get("type") == "text" and time.time() - last_progress > 5:
                         last_progress = time.time()
                         txt = [ln.strip() for ln in c.get("text", "").splitlines()

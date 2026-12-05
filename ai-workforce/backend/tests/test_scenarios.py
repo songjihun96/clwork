@@ -48,6 +48,136 @@ def test_02b_heading_style_section_inside_tab():
     assert secs and secs[0].date == "2026-12-06"
 
 
+def test_02c_plain_lines_added_under_request_label_are_items(git_project):
+    """정리된 본문 아래 '출근해 요청사항' 줄 + 글머리표 없는 문단 → 각각 [출근해] 요청(2026-12-05 실제 문서 모양)."""
+    extra = [("출근해 요청사항", ["현장실습 회사 이름을 현장실습 및 취업한 회사 이름으로 바꿔줘",
+                                  "이력관리 탭을 만들어도 좋을 것 같아", "✔ 처리함 · 메모"])]
+    doc = make_doc(ITEMS, details=DETAILS, extra=extra)
+    it = parse_document(doc)[0].items
+    assert [i.text for i in it[:3]] == ITEMS and "채택" in it[1].detail   # 기존 요약·상세는 그대로
+    assert [i.text for i in it[3:]] == extra[0][1][:2]                     # ✔ 메모 줄은 요청 아님
+    assert all(i.label == "출근해" and i.detail_match == "extra" for i in it[3:])
+    for i in it:
+        assert text_at(doc, i.tab_id, i.start_index, i.end_index) == i.text
+    assert O.guess_project("[출근해] " + it[3].text)[0] == "chulgeun"
+    out = O.ingest(doc)
+    added = {x["text"]: x["project_id"] for x in out["new"]}
+    assert added[extra[0][1][0]] == "chulgeun" and added[extra[0][1][1]] == "chulgeun"
+
+
+def test_02d_frequent_check_keeps_record_when_new_items_even_if_analyze_off(monkeypatch):
+    from app import scheduler as S
+    put_setting("toggles", {"schedule": True, "doc_auto_read": True})
+    doc = make_doc(ITEMS)
+    doc["revisionId"] = "same"
+    monkeypatch.setattr(O, "_read_doc", lambda doc_json: doc)
+    assert S.scheduled_run(quiet=True)["status"] == "success"
+    doc2 = make_doc(ITEMS, extra=[("추가 요청", ["새로 적은 요청"])])
+    doc2["revisionId"] = "same"            # 판 번호가 같아도 새 요청이 생기면 기록을 남긴다
+    monkeypatch.setattr(O, "_read_doc", lambda doc_json: doc2)
+    r = S.scheduled_run(quiet=True)
+    assert r["status"] == "success" and count(M.SchedulerRun) == 2 and count(M.Task) == 4
+
+
+def test_02e_cli_hiccup_blocks_then_auto_retries_next_check(monkeypatch, fake):
+    """서버가 막 켜진 직후 CLI 상태 확인 실패 → BLOCKED(자동 재시도) → 다음 확인 때 재시도 횟수 안 쓰고 다시 분석."""
+    from app import scheduler as S
+    put_setting("toggles", {"schedule": True, "doc_auto_read": True, "task_auto_analyze": True})
+    doc = make_doc(ITEMS[:1])
+    monkeypatch.setattr(O, "_read_doc", lambda doc_json: doc)
+    bad = {"ready": False, "installed": True, "detail": "상태 확인 실패: ValueError exit 3221225786"}
+    monkeypatch.setattr(runner, "cli_status", lambda force=False: bad)
+    S.scheduled_run(quiet=True)
+    with session() as s:
+        t = s.scalars(select(M.Task)).one()
+        assert t.status == "BLOCKED" and t.next_action == O.AUTO_RETRY and t.retries == 0
+    calls = fake(lambda agent, prompt, cwd, cmd: stream(block({"summary": "모호함", "clear": False,
+                                                                "ambiguities": ["무엇을 바꿀지"]})))
+    assert S.scheduled_run(quiet=True)["status"] == "quiet"          # 아직 안 풀림 → 건드리지 않음
+    assert calls == []
+    monkeypatch.setattr(runner, "cli_status", lambda force=False: {"ready": True, "installed": True, "detail": "정상"})
+    S.scheduled_run(quiet=True)
+    assert calls and calls[0]["agent"] == "planner"                  # 풀리면 이어서 분석
+    with session() as s:
+        t = s.scalars(select(M.Task)).one()
+        assert t.retries == 0 and t.next_action != O.AUTO_RETRY
+
+
+def _planner_decides(fake, decisions):
+    def script(agent, prompt, cwd, cmd):
+        if "doc-change-review" in prompt:
+            return stream(block({"decisions": decisions, "summary": "판단함"}))
+        return stream(block({"summary": "모호함", "clear": False, "ambiguities": ["확인"]}))
+    return fake(script)
+
+
+def test_02f_any_change_is_reviewed_by_planner(fake, git_project, monkeypatch):
+    """모양과 상관없이 달라진 줄 → 기획 담당이 판단 → 새 요청만 업무로, 설명은 그 업무에 붙임, 나머지는 기록만."""
+    from app import doc_changes as D
+    put_setting("toggles", {"doc_auto_read": True, "task_auto_analyze": True})
+    doc = make_doc(ITEMS, details=DETAILS)
+    monkeypatch.setattr(O, "_read_doc", lambda doc_json: doc)
+    calls = _planner_decides(fake, [])
+    r = O.run_pipeline("run-now")
+    rv = lambda: [c for c in calls if "doc-change-review" in c["prompt"]]  # noqa: E731
+    assert r["summary"]["doc_changes"]["baseline"] and rv() == []          # 처음엔 기준만 저장
+    tail = ["현장실습 회사 이름을 현장실습 및 취업한 회사 이름으로 바꿔줘",
+            "출근해 학생 화면 맨 위 칸 말하는 거야", "참고 사진"]
+    doc2 = make_doc(ITEMS, details=DETAILS, tail=tail)
+    monkeypatch.setattr(O, "_read_doc", lambda doc_json: doc2)
+    calls = _planner_decides(fake, [
+        {"lines": [1], "kind": "new_request", "project": "출근해", "request": "회사 이름 칸 문구 변경", "reason": "새 일"},
+        {"lines": [2], "kind": "detail", "detail_of": 1},
+        {"lines": [3], "kind": "not_request"}])
+    r = O.run_pipeline("run-now")
+    rv = lambda: [c for c in calls if "doc-change-review" in c["prompt"]]  # noqa: E731
+    dc = r["summary"]["doc_changes"]
+    assert dc["changed"] == 3 and len(rv()) == 1 and rv()[0]["agent"] == "planner"
+    sent = json.loads(rv()[0]["prompt"].split("자료:\n", 1)[1].split("\n\n### 결과", 1)[0])
+    lines = [x["text"] for sec in sent for x in sec["changed_lines"]]
+    assert lines == tail                                                 # 이미 업무 항목인 줄은 묻지 않음
+    assert len(dc["new"]) == 1 and len(dc["detail"]) == 1 and len(dc["ignored"]) == 1
+    tid = dc["new"][0]["task_id"]
+    with session() as s:
+        t = s.get(M.Task, tid)
+        assert t.project_id == "chulgeun" and t.title == "회사 이름 칸 문구 변경" and "맨 위 칸" in t.detail
+        src = s.scalars(select(M.TaskSource).where(M.TaskSource.task_id == tid)).one()
+    assert text_at(doc2, src.tab_id, src.start_index, src.end_index) == tail[0]   # 나중에 취소선 그을 자리
+    r = O.run_pipeline("run-now")                                         # 그대로면 다시 묻지 않음
+    assert r["summary"]["doc_changes"]["changed"] == 0 and len(rv()) == 1
+
+
+def test_02g_update_reopens_blocked_task_and_blocked_review_retries(fake, git_project, monkeypatch):
+    put_setting("toggles", {"doc_auto_read": True, "task_auto_analyze": True})
+    doc = make_doc(ITEMS[:1])
+    monkeypatch.setattr(O, "_read_doc", lambda doc_json: doc)
+    _planner_decides(fake, [])
+    O.run_pipeline("run-now")                                            # 기준 저장 + 항목 1건 분석 → 모호 → BLOCKED
+    with session() as s:
+        t = s.scalars(select(M.Task)).one()
+        tid, st = t.id, t.status
+    assert st == "BLOCKED"
+    doc2 = make_doc(ITEMS[:1], tail=["금요일이 5번인 달은 5칸으로 해 줘"])
+    monkeypatch.setattr(O, "_read_doc", lambda doc_json: doc2)
+    bad = {"ready": False, "installed": True, "detail": "상태 확인 실패"}
+    monkeypatch.setattr(runner, "cli_status", lambda force=False: bad)
+    r = O.run_pipeline("run-now")
+    assert "다음 확인 때 다시" in r["summary"]["doc_changes"]["error"]        # 못 물어봄 → 저장본 그대로
+    monkeypatch.setattr(runner, "cli_status", lambda force=False: {"ready": True, "installed": True, "detail": "정상"})
+    _planner_decides(fake, [{"lines": [1], "kind": "update_request", "task_id": tid}])
+    put_setting("toggles", {"doc_auto_read": True, "task_auto_analyze": False})
+    r = O.run_pipeline("run-now")
+    assert r["summary"]["doc_changes"]["changed"] == 1 and "판단하지 않음" in r["summary"]["doc_changes"]["note"]
+    put_setting("toggles", {"doc_auto_read": True, "task_auto_analyze": True})
+    r = O.run_pipeline("run-now")
+    assert r["summary"]["doc_changes"]["updated"][0]["task_id"] == tid
+    with session() as s:
+        t = s.get(M.Task, tid)
+        assert "5칸" in t.detail
+        reopened = s.scalars(select(M.AuditLog).where(M.AuditLog.target == tid, M.AuditLog.note.contains("요구가 바뀜"))).all()
+    assert reopened and reopened[0].after == {"status": "NEW"}            # BLOCKED → NEW → 다시 분석
+
+
 # 3 ------------------------------------------------------------------------------
 def test_03_duplicates_not_created_and_modified_becomes_new_version():
     doc = make_doc(ITEMS)
@@ -136,6 +266,12 @@ def leader_script(dev_writes=True, qa_pass=True, approve=True, two_devs=True, me
             return stream(block({"decisions": [{"text": "이번 달 방식", "basis": "문서 [정한 것]"}],
                                  "disagreements": [{"topic": "제목", "positions": "planner: 이번 달 / uiux: 월별"}],
                                  "open_items": [], "followups": []}))
+        if "mode=agree" in prompt:
+            return stream(block({"agreement": {"endpoints": [{"method": "GET", "path": "/api/weeks", "response": {"weeks": "int"}}]},
+                                 "concerns": [], "agree": True}))
+        if agent == "integrator":
+            return stream(block({"passed": True, "checks": [{"name": "API 호환", "result": "pass", "detail": ""}],
+                                 "rework": [], "summary": "통합 이상 없음"}))
         if agent in ("backend-developer", "frontend-developer"):
             if dev_writes:
                 name = "feature.py" if agent == "backend-developer" else "ui.py"
@@ -175,8 +311,15 @@ def test_05_08_analyze_assign_collaborate_messages(fake, toggles_on, git_project
         runs = list(s.scalars(select(M.AgentRun)))
         assert all(r.cost_usd == 0.001 and r.status == "done" for r in runs)
     # 개발 직원은 worktree 에서, acceptEdits 로, git push 금지 목록과 함께 실행됨
-    dev = next(c for c in calls if c["agent"] == "backend-developer")
+    dev = next(c for c in calls if c["agent"] == "backend-developer" and "작업 패킷" in c["prompt"])
     assert "worktrees" in dev["cwd"] and "acceptEdits" in dev["cmd"] and "Bash(git push:*)" in dev["cmd"]
+    # 명세 20: 개발자마다 자기 작업 공간, 작업 전에 API 약속, 끝나면 통합 검토
+    fe = next(c for c in calls if c["agent"] == "frontend-developer" and "작업 패킷" in c["prompt"])
+    assert dev["cwd"].endswith("-s1") and fe["cwd"].endswith("-s2") and dev["cwd"] != fe["cwd"]
+    order = [(c["agent"], "mode=agree" in c["prompt"]) for c in calls]
+    assert order.index(("backend-developer", True)) < order.index(("backend-developer", False))
+    assert '"contract"' in dev["prompt"] and "/api/weeks" in dev["prompt"]
+    assert any(c["agent"] == "integrator" for c in calls)
 
 
 def test_08_meeting_persisted_with_disagreement(fake, toggles_on, git_project):
@@ -229,9 +372,106 @@ def test_10_move_department_moves_desk_and_17_expansion_no_overlap():
             s.add(M.Agent(id=f"dev-{i:02d}", name=f"개발{i}", role="개발", department_id="development"))
     lay = office.auto_place()
     keys = [(d["floor"], d["x"], d["y"]) for d in lay["desks"]]
-    assert len(keys) == len(set(keys)) == 39
+    assert len(keys) == len(set(keys)) == len(registry.CORE_AGENTS) + 30
     office._validate(lay)
     assert sum(1 for f in lay["floors"] for z in f["zones"] if z.get("dept") == "development") > 1
+
+
+def _parallel_script(shared_owner: str | None):
+    """두 개발자가 같은 파일(app/common.py)을 고침 → 통합 때 충돌/공통 파일 위반 → 다시 맡김 → 해결."""
+    base = leader_script()
+    seen: dict[str, int] = {}
+
+    def script(agent, prompt, cwd, cmd):
+        if agent == "team-leader" and "mode=plan" in prompt:
+            plan = {"category": "기능 개발", "priority": "normal", "difficulty": 3, "risk": "low", "needs_clarification": False,
+                    "questions": [], "developers_needed": 2, "parallel_groups": [["s1", "s2"]], "meeting": {"needed": False},
+                    "subtasks": [{"key": "s1", "assignee": "backend-developer", "goal": "API", "files": ["app/feature.py", "app/common.py"]},
+                                 {"key": "s2", "assignee": "frontend-developer", "goal": "화면", "files": ["app/ui.py"]}]}
+            if shared_owner:
+                plan["shared_files"] = [{"path": "app/common.py", "owner": shared_owner}]
+            return stream(block(plan))
+        if agent in ("backend-developer", "frontend-developer") and "작업 패킷" in prompt:
+            n = seen[agent] = seen.get(agent, 0) + 1
+            p = Path(cwd, "app", "common.py")
+            if agent == "backend-developer":
+                Path(cwd, "app", "feature.py").write_text("x = 1\n", encoding="utf-8")
+                p.write_text("API = 'v1'\n", encoding="utf-8")
+            elif n == 1:
+                Path(cwd, "app", "ui.py").write_text("y = 1\n", encoding="utf-8")
+                p.write_text("UI = 'v1'\n", encoding="utf-8")       # 남의 담당 파일·같은 줄 → 충돌
+            else:
+                assert "<<<<<<<" in p.read_text(encoding="utf-8") or "되돌려라" in prompt or "합치지 못함" in prompt
+                p.write_text("API = 'v1'\n", encoding="utf-8")      # 통합 내용 그대로 두고 충돌 해결
+            return stream(block({"status": "done", "summary": f"{agent} {n}차", "changed_files": [], "checks_run": [],
+                                 "notes": "", "questions": []}))
+        return base(agent, prompt, cwd, cmd)
+    return script
+
+
+@pytest.mark.parametrize("owner", [None, "s1"])
+def test_20b_parallel_conflict_or_shared_file_goes_back_to_developer(fake, toggles_on, git_project, owner):
+    calls = fake(_parallel_script(owner))
+    put_setting("limits", {"max_rework": 2})
+    tid = _first_chulgeun_task()
+    O.analyze(tid)
+    assert O.execute(tid) == "DONE"
+    with session() as s:
+        t = s.get(M.Task, tid)
+        rounds = t.result["integration"]["rounds"]
+    first = rounds[0]
+    if owner:   # 공통 파일 담당(s1)이 아닌 s2 가 고침 → 위반으로 돌려보냄
+        assert first["violations"] and first["violations"][0]["key"] == "s2" and "공통 파일" in first["violations"][0]["reason"]
+    else:       # 담당 지정 없음 → 합칠 때 충돌 → s2 에게 다시
+        assert first["conflicts"] and first["conflicts"][0]["key"] == "s2"
+    assert [m["key"] for m in rounds[-1]["merged"]] == ["s2"] and rounds[-1]["integrator"]["passed"]
+    fe = [c for c in calls if c["agent"] == "frontend-developer" and "작업 패킷" in c["prompt"]]
+    assert len(fe) == 2 and ("되돌려라" in fe[1]["prompt"] or "합치지 못함" in fe[1]["prompt"])
+    integ = Path(t.result["worktree"]) / "app"
+    assert (integ / "common.py").read_text(encoding="utf-8") == "API = 'v1'\n" and (integ / "ui.py").exists()
+    assert not Path(fe[0]["cwd"]).exists()                      # 개발자 작업 폴더는 정리(브랜치는 남음)
+    br = subprocess.run(["git", "-C", str(git_project), "branch", "--list", "aiw/*"], capture_output=True, text=True).stdout
+    assert "-s1" in br and "-s2" in br
+
+
+def test_20c_developer_count_follows_settings_and_difficulty():
+    from app import devteam
+    assert devteam.dev_cap({"difficulty": 2, "developers_needed": 2}) == 2
+    assert devteam.dev_cap({"difficulty": 4}) == 3 and devteam.dev_cap({"developers_needed": 3}) == 3
+    put_setting("limits", {"dev_parallel": 1, "dev_parallel_max": 2})
+    assert devteam.dev_cap({"difficulty": 1}) == 1 and devteam.dev_cap({"difficulty": 5}) == 2
+    assert {"frontend-developer", "backend-developer", "data-developer"} <= devteam.writer_ids()
+    assert "integrator" not in devteam.writer_ids()
+
+
+def test_20d_office_shows_running_developer_work_only():
+    from app import main as A
+    from app.core import emit
+    with session() as s:
+        s.add(M.Task(id="T-20261205-aaaaaa", title="출근해 출석 화면", status="IN_PROGRESS", project_id=None))
+        s.add(M.Task(id="T-20261205-aaaaaa-s1", parent_id="T-20261205-aaaaaa", key="s1", title="화면",
+                     status="IN_PROGRESS", files=["frontend/src/Att.tsx"], assignee_id="frontend-developer"))
+        s.add(M.Task(id="T-20261205-aaaaaa-s2", parent_id="T-20261205-aaaaaa", key="s2", title="API",
+                     status="DONE", files=["backend/att.py"], assignee_id="backend-developer"))
+    with session() as s:
+        s.add(M.AgentRun(id="R1", agent_id="frontend-developer", task_id="T-20261205-aaaaaa-s1", purpose="work",
+                         status="running", cwd="C:/wt/T-1-s1"))
+        s.add(M.AgentRun(id="R2", agent_id="backend-developer", task_id="T-20261205-aaaaaa-s2", purpose="work",
+                         status="running", cwd="C:/wt/T-1-s2"))
+        s.add(M.AgentRun(id="R3", agent_id="data-developer", task_id="T-20261205-aaaaaa", purpose="work",
+                         status="done", cwd="C:/wt/x"))
+    emit("agent_progress", agent_id="frontend-developer", task_id="T-20261205-aaaaaa-s1", run_id="R1",
+         message="Edit", data={"tool": "Edit", "file": "C:\\wt\\T-1-s1\\frontend\\src\\Att.tsx"})
+    emit("agent_progress", agent_id="frontend-developer", task_id="T-20261205-aaaaaa-s1", run_id="R1",
+         message="Read", data={"tool": "Read"})
+    with session() as s:
+        fe = A._agent_view(s.get(M.Agent, "frontend-developer"), s)
+        dd = A._agent_view(s.get(M.Agent, "data-developer"), s)
+    w = fe["work"]
+    assert w["key"] == "s1" and w["root_id"] == "T-20261205-aaaaaa" and w["purpose"] == "개발"
+    assert w["files"] == ["frontend/src/Att.tsx"] and w["files_touched"] == ["frontend/src/Att.tsx"]
+    assert w["progress"] == {"done": 1, "total": 2} and w["collaborators"] == ["backend-developer"]
+    assert dd["work"] is None            # 끝난 실행은 '작업 중'으로 보이지 않는다
 
 
 # 11 -----------------------------------------------------------------------------
