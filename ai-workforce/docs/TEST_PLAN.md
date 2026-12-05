@@ -1,6 +1,6 @@
 # 시험 계획·결과 (2026-12-05)
 
-`cd backend; .venv\Scripts\python.exe -m pytest -q` → **25 passed**
+`cd backend; .venv\Scripts\python.exe -m pytest -q` → **26 passed**
 
 시험은 실제 Claude 대신 **프로세스 한 겹만** 가짜로 바꿉니다(stream-json 줄을 돌려주는 가짜 `claude`).
 파서·DB·상태 전이·이벤트·git worktree·경로 검사·QA 명령 실행·취소선 범위 계산은 진짜로 돕니다.

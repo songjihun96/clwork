@@ -6,7 +6,8 @@
   Edge·Chrome 주소창의 '앱 설치' 로 설치해도 됩니다(`manifest.webmanifest`, 아이콘 `scripts/make_icons.py`).
 - 백엔드는 Windows **로그인 때 창 없이 자동 시작**(작업 스케줄러 `AIWorkforce-Server`, `scripts/run_server.py`).
   꺼지면 1분 뒤 다시 켬(최대 3번). 로그 `data/logs/server.log`·`server.out.log`.
-- 등록/지우기: `powershell -ExecutionPolicy Bypass -File scriptsegister_autostart.ps1 [-Remove]`
+- 등록/지우기: `powershell -ExecutionPolicy Bypass -File scripts
+egister_autostart.ps1 [-Remove]`
 - 코드를 고친 뒤: 화면은 `cd frontend; npm run build`, 백엔드는 `Stop-ScheduledTask AIWorkforce-Server; Start-ScheduledTask AIWorkforce-Server`
 - 이 작업이 8710 을 쓰고 있으면 개발용 `aiw-backend`(launch.json)는 포트가 겹쳐 뜨지 않습니다 — 개발 땐 작업을 멈추세요.
 - Claude CLI 는 PATH 에 없으면 Claude 데스크톱 앱 안의 `claude.exe` 를 찾아 씁니다(`AIW_CLAUDE_BIN` 으로 지정 가능).
@@ -47,7 +48,9 @@ DEMO 화면(분리된 `data/demo.db`, 실제 실행 없음, 화면에 'DEMO 데�
 2. `auth-google` → `dry-run` 으로 요청 목록 확인
 3. 기준 브랜치 커밋 → `config/projects.yaml` → `projects` 로 연결 확인
 4. 토글: 문서 자동 읽기 → 업무 자동 분석 → 자동 배정 → (시험 프로젝트로) 코드 자동 수정 → QA → 보안 → 마지막에 Google Docs 자동 업데이트
-5. 예약 실행: `scripts/register_windows_task.ps1` 실행 + '예약 실행' 토글 켬
+5. 예약 실행: '예약 실행' 토글만 켜면 된다. 백엔드 서버(로그인 때 자동 시작)가 `schedule_interval_min`(기본 10분, 최소 5분, 설정 화면 '실행 한도'에서 바꿈)마다 문서를 확인한다.
+   문서 판(revision)이 그대로고 처리 중 업무 상태도 그대로면 '최근 실행'·보고서를 남기지 않는다. 설정 화면 '문서 자동 확인'에 마지막·다음 확인 시각이 보인다.
+   서버 없이 돌릴 때만 `scripts/register_windows_task.ps1`(매일 한 번) — 서버와 함께 쓰면 같은 일을 두 번 하므로 등록하지 않는다.
 
 ## 결과물 확인·되돌리기
 

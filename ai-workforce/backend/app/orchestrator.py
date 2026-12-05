@@ -754,19 +754,27 @@ def _read_doc(doc_json: str | None) -> dict:
 
 
 def run_pipeline(mode: str = "run-now", *, trigger: str = "manual", doc_json: str | None = None,
-                 with_agents: bool = False) -> dict:
-    """mode: run-now | dry-run | scheduled | retry"""
+                 with_agents: bool = False, quiet: bool = False) -> dict:
+    """mode: run-now | dry-run | scheduled | retry
+
+    quiet: 자주 도는 예약 확인용. 문서 판(revision)이 지난 기록과 같고 처리한 업무 상태도 그대로면
+    실행 기록·보고서를 남기지 않는다({"status": "quiet"}).
+    """
     from .report import write_report
     _acquire_lock()
     with session() as s:
         last_ok = s.scalar(select(M.SchedulerRun.started_at).where(M.SchedulerRun.status == "success",
                                                                     M.SchedulerRun.mode != "dry-run")
                            .order_by(M.SchedulerRun.id.desc()))
+        prev_rev = s.scalar(select(M.SchedulerRun.doc_revision).where(
+            M.SchedulerRun.status == "success", M.SchedulerRun.mode.in_(["scheduled", "run-now"]),
+            M.SchedulerRun.doc_revision != "").order_by(M.SchedulerRun.id.desc()))
         sr = M.SchedulerRun(mode=mode, trigger=trigger, since=last_ok)
         s.add(sr)
         s.flush()
         run_no = sr.id
     summary: dict = {"mode": mode, "since": last_ok.isoformat() if last_ok else None}
+    before: dict[str, str] = {}
     try:
         if mode == "retry":
             summary["processed"] = _process(_retry_targets())
@@ -781,9 +789,9 @@ def run_pipeline(mode: str = "run-now", *, trigger: str = "manual", doc_json: st
                     summary["plans"] = _dry_plans(ing["new"] + ing["modified"])
             elif toggle("task_auto_analyze"):
                 with session() as s:
-                    ids = [t.id for t in s.scalars(select(M.Task).where(M.Task.parent_id.is_(None),
-                                                                        M.Task.status.in_(list(ACTIVE))))]
-                summary["processed"] = _process(ids)
+                    before = {t.id: t.status for t in s.scalars(select(M.Task).where(
+                        M.Task.parent_id.is_(None), M.Task.status.in_(list(ACTIVE))))}
+                summary["processed"] = _process(list(before))
             else:
                 summary["note"] = "'업무 자동 분석'이 꺼져 있어 등록까지만 함"
         status = "success"
@@ -795,6 +803,13 @@ def run_pipeline(mode: str = "run-now", *, trigger: str = "manual", doc_json: st
         summary["error"] = err
     finally:
         LOCK.unlink(missing_ok=True)
+    if quiet and status == "success" and prev_rev and summary.get("doc_revision") == prev_rev and all(
+            p.get("status") == before.get(p.get("task_id")) for p in summary.get("processed", [])):
+        with session() as s:   # 바뀐 것 없음 → 기록을 남기지 않는다(10분마다 쌓이지 않게)
+            sr = s.get(M.SchedulerRun, run_no)
+            if sr is not None:
+                s.delete(sr)
+        return {"status": "quiet", "run": None, "report": None, "summary": summary}
     path = write_report(summary, mode=mode)
     with session() as s:
         sr = s.get(M.SchedulerRun, run_no)

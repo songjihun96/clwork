@@ -393,16 +393,25 @@ export function GoogleDocs({ refresh }: { refresh: () => void }) {
 const TOGGLES: [string, string][] = [
   ["doc_auto_read", "문서 자동 읽기"], ["task_auto_analyze", "업무 자동 분석"], ["task_auto_assign", "업무 자동 배정"],
   ["code_auto_edit", "코드 자동 수정"], ["qa_auto", "QA 자동 실행"], ["security_auto", "보안 검토 자동 실행"],
-  ["docs_auto_update", "Google Docs 자동 업데이트"], ["schedule", "예약 실행(매일 09:00)"], ["auto_deploy", "자동 배포(이 시스템에서 켤 수 없음)"],
+  ["docs_auto_update", "Google Docs 자동 업데이트"], ["schedule", "예약 실행(문서 자동 확인)"], ["auto_deploy", "자동 배포(이 시스템에서 켤 수 없음)"],
 ];
+
+const LIMIT_LABELS: Record<string, string> = {
+  max_concurrency: "동시에 일하는 직원 수", daily_agent_calls: "하루 직원 호출 한도", max_rework: "QA 실패 시 재작업 횟수",
+  max_retries: "실패·막힌 업무 재시도 횟수", agent_timeout_s: "직원 1회 최대 시간(초)", stale_after_s: "응답 없음 판정(초)",
+  schedule_interval_min: "문서 확인 간격(분, 최소 5)",
+};
+const hm = (iso?: string | null) => (iso ? iso.slice(5, 16).replace("T", " ") : "—");
 
 export function Settings({ refresh }: { refresh: () => void }) {
   const { data, reload } = useApi<any>("/api/system");
   const { msg, run } = useAction();
   const [limits, setLimits] = useState<any>(null);
-  useEffect(() => { if (data) setLimits(data.limits); }, [data]);
+  useEffect(() => { if (data && !limits) setLimits(data.limits); }, [data, limits]);
+  useEffect(() => { const id = window.setInterval(reload, 30_000); return () => window.clearInterval(id); }, [reload]);
   if (!data) return null;
   const t = data.toggles;
+  const sc = data.schedule || {};
   return (
     <Page title="시스템 설정" desc="운영 모드 토글은 하나씩 켤 수 있습니다. 최초 실행은 모두 꺼진 DRY RUN 상태입니다.">
       <div className="split">
@@ -412,12 +421,12 @@ export function Settings({ refresh }: { refresh: () => void }) {
             <label key={k} className="toggle">
               <input type="checkbox" checked={!!t[k]} disabled={k === "auto_deploy"}
                 onChange={(e) => run(() => api("/api/settings/toggles", { method: "PUT", json: { ...t, [k]: e.target.checked } }).then(() => { reload(); refresh(); }), `${label} ${e.target.checked ? "켬" : "끔"}`)} />
-              <span>{label}</span>
+              <span>{k === "schedule" ? `예약 실행(${sc.interval_min ?? 10}분마다 문서 확인)` : label}</span>
             </label>))}
           {msg && <p className="flash">{msg}</p>}
           <h3>실행 한도</h3>
           {limits && Object.entries(limits).map(([k, v]) => (
-            <label key={k} className="lim">{k}<input type="number" value={v as number} onChange={(e) => setLimits({ ...limits, [k]: +e.target.value })} /></label>))}
+            <label key={k} className="lim" title={k}>{LIMIT_LABELS[k] ?? k}<input type="number" value={v as number} onChange={(e) => setLimits({ ...limits, [k]: +e.target.value })} /></label>))}
           <button className="ghost" onClick={() => run(() => api("/api/settings/limits", { method: "PUT", json: limits }).then(reload), "한도 저장")}>한도 저장</button>
         </div>
         <div className="panel">
@@ -427,6 +436,11 @@ export function Settings({ refresh }: { refresh: () => void }) {
           <p className="muted">설정 파일 {data.projects_file} {data.projects_file_exists ? "" : "(없음 — config/projects.example.yaml 을 복사해 경로를 직접 적으세요)"}</p>
           <ul className="recent">{data.projects.map((p: any) => <li key={p.id}><b>{p.name}</b> {p.path} <span className={p.connected === "ok" ? "ok" : "warn"}>{p.connected}</span> <small>{p.connect_detail}</small></li>)}
             {!data.projects.length && <li className="muted">등록된 프로젝트 없음 → 코드 수정 업무는 BLOCKED</li>}</ul>
+          <h3>문서 자동 확인</h3>
+          {sc.enabled
+            ? <p>{sc.interval_min}분마다 · 마지막 {hm(sc.last_check)} · 다음 {hm(sc.next_check)} {sc.last_result && <small className={/fail|error/.test(sc.last_result) ? "err" : "muted"}>{sc.last_result === "quiet" ? "바뀐 것 없음" : sc.last_result}</small>}
+              {!t.doc_auto_read && <><br /><small className="warn">'문서 자동 읽기'가 꺼져 있어 확인만 하고 업무로 등록하지 않습니다(DRY RUN)</small></>}</p>
+            : <p className="muted">꺼짐 — '예약 실행'을 켜면 서버가 {sc.interval_min ?? 10}분마다 문서를 확인합니다. 바뀐 것이 없으면 기록을 남기지 않습니다.</p>}
           <h3>최근 실행</h3>
           <ul className="recent">{data.scheduler_runs.map((r: any) => <li key={r.id}>#{r.id} {r.mode} · {r.status} · {r.started_at.slice(5, 16)} {r.error && <small className="err">{r.error.slice(0, 80)}</small>}</li>)}</ul>
           <h3>감사 로그</h3>

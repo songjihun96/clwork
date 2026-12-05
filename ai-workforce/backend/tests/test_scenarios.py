@@ -364,6 +364,40 @@ def test_19_lock_prevents_duplicate_and_schedule_toggle(tmp_path):
         O.LOCK.unlink(missing_ok=True)
 
 
+def test_19b_frequent_check_records_only_when_doc_changes(monkeypatch):
+    """10분마다 확인: 문서 판이 그대로면 실행 기록·보고서를 남기지 않고, 바뀌면 남긴다."""
+    from datetime import timedelta
+    from app import scheduler as S
+    put_setting("toggles", {"schedule": True, "doc_auto_read": True})
+    doc = make_doc(ITEMS)
+    doc["revisionId"] = "rev-1"
+    monkeypatch.setattr(O, "_read_doc", lambda doc_json: doc)
+    first = S.scheduled_run(quiet=True)
+    assert first["status"] == "success" and count(M.SchedulerRun) == 1 and count(M.Task) == 3
+    again = S.scheduled_run(quiet=True)
+    assert again["status"] == "quiet" and again["report"] is None
+    assert count(M.SchedulerRun) == 1 and count(M.Task) == 3          # 기록·업무 그대로
+    doc["revisionId"] = "rev-2"
+    assert S.scheduled_run(quiet=True)["status"] == "success" and count(M.SchedulerRun) == 2
+    # 다른 실행이 도는 중이면 조용히 건너뜀(기록 없음)
+    O._acquire_lock()
+    try:
+        assert S.scheduled_run(quiet=True)["status"] == "skipped" and count(M.SchedulerRun) == 2
+    finally:
+        O.LOCK.unlink(missing_ok=True)
+    # 간격: 기본 10분, 최소 5분
+    S.STATE.update(last_check=None, next_check=None, last_result="")
+    from app.db import now
+    t0 = now()
+    assert S.tick(t0) is not None
+    assert S.tick(t0 + timedelta(minutes=9)) is None
+    assert S.tick(t0 + timedelta(minutes=10)) is not None
+    put_setting("limits", {"schedule_interval_min": 1})
+    assert S.interval_min() == 5
+    put_setting("toggles", {"schedule": False})
+    assert S.tick(t0 + timedelta(hours=1)) is None and S.state()["enabled"] is False
+
+
 # 상태 전이 -------------------------------------------------------------------------
 def test_state_machine_rejects_skips():
     with pytest.raises(TransitionError):

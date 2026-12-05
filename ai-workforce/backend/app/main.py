@@ -20,6 +20,7 @@ from .core import (STATUSES, bus, emit, event_dict, get_setting, put_setting, se
 from .db import init_db, now, session
 from .google_ws import client as gclient
 from .runner import cli_status, mark_interrupted_on_startup, sweep_stale
+from .scheduler import state as sched_state
 
 
 def row(o) -> dict:
@@ -51,9 +52,21 @@ async def lifespan(app: FastAPI):
             except Exception:  # noqa: BLE001
                 pass
 
+    async def schedule_loop():
+        # '예약 실행' 토글이 켜져 있으면 limits.schedule_interval_min(기본 10분)마다 문서를 확인한다
+        from .scheduler import tick
+        while True:
+            await asyncio.sleep(30)
+            try:
+                await asyncio.to_thread(tick)
+            except Exception:  # noqa: BLE001
+                pass
+
     t = asyncio.create_task(sweeper())
+    t2 = asyncio.create_task(schedule_loop())
     yield
     t.cancel()
+    t2.cancel()
 
 
 app = FastAPI(title="AI Workforce", lifespan=lifespan)
@@ -488,7 +501,7 @@ def system():
         audits = [row(a) for a in s.scalars(select(M.AuditLog).order_by(M.AuditLog.id.desc()).limit(30))]
     return {"cli": cli_status(), "projects": projects, "projects_file": str(config.PROJECTS_FILE),
             "projects_file_exists": config.PROJECTS_FILE.exists(), "scheduler_runs": runs, "audit": audits,
-            "limits": get_setting("limits"), "toggles": get_setting("toggles"), "db": config.DB_URL.split("///")[-1]}
+            "limits": get_setting("limits"), "toggles": get_setting("toggles"), "schedule": sched_state(), "db": config.DB_URL.split("///")[-1]}
 
 
 @app.get("/api/reports")

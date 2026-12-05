@@ -72,7 +72,7 @@
 
 ## 7. 실행 방식 선택
 
-- Windows → 예약 실행은 **Windows 작업 스케줄러**(`scripts/register_windows_task.ps1`, 사용자가 직접 등록). Linux 는 systemd timer 예시 제공
+- Windows → 예약 실행은 백엔드 서버 안의 반복 확인(기본 10분, 2026-12-05 변경). 서버 없이 쓸 때만 **Windows 작업 스케줄러**(`scripts/register_windows_task.ps1`, 매일 한 번). Linux 는 systemd timer 예시 제공
 - Claude Code 자체 예약(클라우드 routine)은 로컬 저장소·로컬 DB 접근이 보장되지 않아 쓰지 않음
 - 실시간: FastAPI WebSocket + `/api/events?after=` 로 놓친 이벤트 복구
 
