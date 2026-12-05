@@ -29,6 +29,15 @@
       "port": 5173
     },
     {
+      "name": "udj-backend-clwork",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "cd /d C:\\Users\\user\\clwork\\hs-portal\\backend && set PYTHONPATH=.venv\\Lib\\site-packages&& C:\\Python314\\python.exe -X utf8 -m uvicorn app.main:app --port 8000"
+      ],
+      "port": 8000
+    },
+    {
       "name": "udj-frontend",
       "runtimeExecutable": "cmd",
       "runtimeArgs": [
@@ -502,6 +511,52 @@
         "cd /d C:/Users/user/clwork/hs-portal/frontend-chulgeun && npm run dev"
       ],
       "port": 5198
+    },
+    {
+      "name": "aiw-backend",
+      "runtimeExecutable": "ai-workforce/backend/.venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "-m",
+        "uvicorn",
+        "app.main:app",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "8710",
+        "--app-dir",
+        "ai-workforce/backend"
+      ],
+      "port": 8710
+    },
+    {
+      "name": "aiw-frontend",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "ai-workforce/frontend",
+        "run",
+        "dev"
+      ],
+      "port": 5210
+    },
+    {
+      "name": "aiw-demo-backend",
+      "runtimeExecutable": "ai-workforce/backend/.venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "ai-workforce/scripts/run_demo_server.py"
+      ],
+      "port": 8711
+    },
+    {
+      "name": "aiw-demo-frontend",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "ai-workforce/frontend",
+        "run",
+        "dev:demo"
+      ],
+      "port": 5212
     }
   ]
 }
