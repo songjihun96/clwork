@@ -15,13 +15,13 @@ from fastapi.responses import Response
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from . import board
+from . import board, notify
 from .auth import log_access, require_teacher
 from .common import (company_of, current_week, ensure_school_open, fmt_phone, iso_kst, need_text, new_code,
                      phone_of, today_kst, week_no)
 from .content import ETC, GOODS, RISKS_SHORT
 from .database import get_db
-from .models import Alert, Answer, Counselor, Member, Post, Record, School, StaffInvite, WeeklyCheck
+from .models import Alert, Answer, Counselor, Member, Post, Record, School, StaffInvite, TeacherComment, WeeklyCheck
 
 router = APIRouter(prefix="/api/t", tags=["teacher"])
 ASTATE = ["확인 전", "연락함", "해결"]
@@ -43,14 +43,40 @@ def _weeks(n: int = 4) -> List:
     return [w - timedelta(days=7 * i) for i in range(n - 1, -1, -1)]
 
 
+def _month_weeks() -> List:
+    """'이번 달' 칸(2026-12-05 강승구 요청): 기준 주(current_week)의 금요일이 든 달에서, 금요일이 그 달에 드는 주 전부.
+    금요일이 4번인 달은 4칸, 5번인 달은 5칸. 오래된 주 → 마지막 주."""
+    fri = current_week() + timedelta(days=4)
+    d = fri.replace(day=1)
+    d += timedelta(days=(4 - d.weekday()) % 7)        # 그 달 첫 금요일
+    out = []
+    while d.month == fri.month:
+        out.append(d - timedelta(days=4))
+        d += timedelta(days=7)
+    return out
+
+
+def _month_label() -> str:
+    fri = current_week() + timedelta(days=4)
+    return f"{fri.month}월"
+
+
 def _history(db: Session, member_ids: List[int], weeks: List) -> Dict[int, list]:
+    """주마다 [날씨, 점수] / 'x' 미응답 / 'f' 아직 오지 않은 주."""
     rows = db.query(WeeklyCheck).filter(WeeklyCheck.member_id.in_(member_ids or [-1]),
                                         WeeklyCheck.week_start >= weeks[0]).all()
     got = {(c.member_id, c.week_start): c for c in rows}
+    cur = current_week()
     out = {}
     for mid in member_ids:
-        out[mid] = [([got[(mid, w)].weather, got[(mid, w)].score] if (mid, w) in got else "x") for w in weeks]
+        out[mid] = [([got[(mid, w)].weather, got[(mid, w)].score] if (mid, w) in got else ("f" if w > cur else "x"))
+                    for w in weeks]
     return out
+
+
+def _month_meta() -> dict:
+    return {"month_label": _month_label(), "month_weeks": [f"{(w + timedelta(days=4)).month}/{(w + timedelta(days=4)).day}"
+                                                            for w in _month_weeks()]}
 
 
 def _picked(c: WeeklyCheck) -> str:
@@ -105,7 +131,7 @@ def summary(request: Request, db: Session = Depends(get_db), m: Member = Depends
     open_alerts = (db.query(Alert, Member).join(Member, Member.id == Alert.member_id)
                    .filter(Alert.school_id == m.school_id, Alert.status == 0)
                    .order_by(Alert.created_at.desc()).limit(10).all())
-    hist4 = _history(db, [mm.id for _, mm in open_alerts], _weeks(4))
+    hist4 = _history(db, [mm.id for _, mm in open_alerts], _month_weeks())
     open_count = db.query(Alert).filter(Alert.school_id == m.school_id, Alert.status == 0).count()
     s = db.get(School, m.school_id)
     ws = weeks[-1]
@@ -118,7 +144,7 @@ def summary(request: Request, db: Session = Depends(get_db), m: Member = Depends
         "alerts": [_alert_out(a, mm, hist4[mm.id]) for a, mm in open_alerts],
         "goods": sorted([{"label": GOODS[i], "count": n} for i, n in enumerate(goods) if i != ETC],
                         key=lambda x: -x["count"]),
-        "board": _board_counts(db, m.school_id),
+        "board": _board_counts(db, m.school_id), **_month_meta(),
     }
 
 
@@ -141,9 +167,9 @@ def alert_list(request: Request, status: int = -1, db: Session = Depends(get_db)
     if status in (0, 1, 2):
         q = q.filter(Alert.status == status)
     rows = q.order_by(Alert.created_at.desc()).limit(300).all()
-    hist = _history(db, list({mm.id for _, mm in rows}), _weeks(4))
+    hist = _history(db, list({mm.id for _, mm in rows}), _month_weeks())
     log_access(db, m, "alerts", "", request)
-    return {"items": [_alert_out(a, mm, hist[mm.id]) for a, mm in rows],
+    return {"items": [_alert_out(a, mm, hist[mm.id]) for a, mm in rows], **_month_meta(),
             "counts": {"all": sum(counts.values()), "0": counts[0], "1": counts[1], "2": counts[2]}}
 
 
@@ -166,15 +192,17 @@ def alert_update(aid: int, body: dict = Body(...), db: Session = Depends(get_db)
 
 
 # ── 고민 게시판(우리 학교 글 전부, 이름 보임) ─────────────────
-def _board_item(db: Session, p: Post, stu: Member, full: bool) -> dict:
+def _board_item(db: Session, p: Post, stu: Member, full: bool, viewer_id: int = None) -> dict:
     rows = (db.query(Answer, Counselor).join(Counselor, Counselor.id == Answer.counselor_id)
             .filter(Answer.post_id == p.id, Answer.hidden.is_(False)).order_by(Answer.id).all())
     n = len(rows)
     out = {"id": p.id, "student": f"{stu.name} ({stu.class_name})" if stu.class_name else stu.name,
            "title": p.title, "created_at": iso_kst(p.created_at), "state": board.state(p, n),
            "answer_count": n, "days": board.days_since(p.clock_at), "danger": bool(p.danger),
-           "can_recommend": board.can_recommend(p) and n > 0, "adopted_by": p.adopted_by or ""}
+           "can_recommend": board.can_recommend(p) and n > 0, "adopted_by": p.adopted_by or "",
+           "comment_count": board.comment_count(db, p.id)}
     if full:
+        out["comments"] = board.comments(db, p.id, viewer_id)
         counts = board.adopt_counts(db, [c.id for _, c in rows])
         out.update({"body": p.body, "ai_state": p.ai_state, "ai_answer": p.ai_answer or "",
                     "answers": [board.answer_out(a, c, counts, p.adopted_answer_id) for a, c in rows]})
@@ -200,7 +228,7 @@ def posts(db: Session = Depends(get_db), m: Member = Depends(_teacher)):
 def post_detail(pid: int, request: Request, db: Session = Depends(get_db), m: Member = Depends(_teacher)):
     p = _school_post(db, m, pid)
     log_access(db, m, "post", str(pid), request)
-    return _board_item(db, p, db.get(Member, p.member_id), True)
+    return _board_item(db, p, db.get(Member, p.member_id), True, m.id)
 
 
 @router.post("/posts/{pid}/recommend")
@@ -214,18 +242,57 @@ def recommend(pid: int, body: dict = Body(...), db: Session = Depends(get_db), m
         raise HTTPException(status_code=404, detail="답변을 찾지 못했어요.")
     p.adopted_answer_id, p.adopted_by, p.adopted_at = a.id, "teacher", datetime.utcnow()
     db.commit()
-    return _board_item(db, p, db.get(Member, p.member_id), True)
+    return _board_item(db, p, db.get(Member, p.member_id), True, m.id)
+
+
+# 담당 선생님 코멘트(2026-12-05 강승구 요청): 채택 대상 아님, 채택 수·인증마크에 넣지 않음, 쓰면 학생에게 알림.
+@router.post("/posts/{pid}/comments")
+def comment_add(pid: int, body: dict = Body(...), db: Session = Depends(get_db), m: Member = Depends(_teacher)):
+    p = _school_post(db, m, pid)
+    text = need_text(body.get("body"), "코멘트", board.COMMENT_MAX)
+    now = datetime.utcnow()
+    db.add(TeacherComment(post_id=p.id, member_id=m.id, body=text, created_at=now, updated_at=now))
+    db.commit()
+    notify.teacher_comment(p.member_id)
+    return _board_item(db, p, db.get(Member, p.member_id), True, m.id)
+
+
+def _my_comment(db: Session, m: Member, p: Post, cid: int) -> TeacherComment:
+    c = db.get(TeacherComment, cid)
+    if not c or c.post_id != p.id or c.deleted_at or c.member_id != m.id:
+        raise HTTPException(status_code=404, detail="내가 쓴 코멘트만 고치거나 지울 수 있어요.")
+    return c
+
+
+@router.put("/posts/{pid}/comments/{cid}")
+def comment_edit(pid: int, cid: int, body: dict = Body(...), db: Session = Depends(get_db),
+                 m: Member = Depends(_teacher)):
+    p = _school_post(db, m, pid)
+    c = _my_comment(db, m, p, cid)
+    c.body, c.updated_at = need_text(body.get("body"), "코멘트", board.COMMENT_MAX), datetime.utcnow()
+    db.commit()
+    return _board_item(db, p, db.get(Member, p.member_id), True, m.id)
+
+
+@router.delete("/posts/{pid}/comments/{cid}")
+def comment_delete(pid: int, cid: int, db: Session = Depends(get_db), m: Member = Depends(_teacher)):
+    p = _school_post(db, m, pid)
+    c = _my_comment(db, m, p, cid)
+    c.deleted_at = datetime.utcnow()
+    db.commit()
+    return _board_item(db, p, db.get(Member, p.member_id), True, m.id)
 
 
 # ── 학생 현황 ─────────────────────────────────────────────
 def _student_rows(db: Session, school_id: int) -> list:
     studs = _students(db, school_id)
     ids = [s.id for s in studs]
-    weeks = _weeks(4)
-    hist = _history(db, ids, weeks)
+    hist = _history(db, ids, _month_weeks())
+    last2 = _history(db, ids, _weeks(2))              # 2주 연속 미응답은 달과 상관없이 최근 2주로 본다
+    cur = current_week()
     this = {c.member_id: c for c in db.query(WeeklyCheck).filter(WeeklyCheck.member_id.in_(ids or [-1]),
-                                                                  WeeklyCheck.week_start == weeks[-1]).all()}
-    ws, we = weeks[-1], weeks[-1] + timedelta(days=4)
+                                                                  WeeklyCheck.week_start == cur).all()}
+    ws, we = cur, cur + timedelta(days=4)
     work = dict(db.query(Record.member_id, func.count(func.distinct(Record.entry_date)))
                 .filter(Record.member_id.in_(ids or [-1]), Record.kind == "work",
                         Record.entry_date >= ws, Record.entry_date <= we)
@@ -236,7 +303,7 @@ def _student_rows(db: Session, school_id: int) -> list:
         out.append({"id": s.id, "name": s.name, "class_name": s.class_name or "", "company": company_of(s),
                     "phone": fmt_phone(phone_of(s)), "week_no": week_no(s), "hist": h,
                     "picked": _picked(this[s.id]) if s.id in this else "-", "work_days": int(work.get(s.id, 0)),
-                    "miss2": all(x == "x" for x in h[-2:]),
+                    "miss2": all(x == "x" for x in last2[s.id]),
                     "joined_at": iso_kst(s.joined_at)})
     return out
 
@@ -244,20 +311,21 @@ def _student_rows(db: Session, school_id: int) -> list:
 @router.get("/students")
 def students(request: Request, db: Session = Depends(get_db), m: Member = Depends(_teacher)):
     log_access(db, m, "students", "", request)
-    return {"items": _student_rows(db, m.school_id)}
+    return {"items": _student_rows(db, m.school_id), **_month_meta()}
 
 
 @router.get("/export.csv")
 def export_csv(request: Request, db: Session = Depends(get_db), m: Member = Depends(_teacher)):
-    """결과 자료 내려받기: 학생별 최근 4주 체크·이번 주 고른 일·업무일지 일수 + 이번 주 알림."""
+    """결과 자료 내려받기: 학생별 이번 달 체크·이번 주 고른 일·업무일지 일수 + 최근 4주 알림."""
     rows = _student_rows(db, m.school_id)
-    weeks = _weeks(4)
+    weeks = _month_weeks()
     buf = io.StringIO()
     w = csv.writer(buf)
-    w.writerow(["학생", "반", "회사", "휴대폰"] + [f"{d.month}/{d.day} 주" for d in weeks]
+    w.writerow(["학생", "반", "회사", "휴대폰"] + [f"{(d + timedelta(days=4)).month}/{(d + timedelta(days=4)).day} 금요일 체크" for d in weeks]
                + ["이번 주 고른 일", "이번 주 업무일지(일)", "2주 연속 미응답"])
     for r in rows:
-        cells = ["미응답" if x == "x" else ("맑음" if x[0] == "s" else "흐림") + f" {x[1]}점" for x in r["hist"]]
+        cells = ["미응답" if x == "x" else "" if x == "f" else ("맑음" if x[0] == "s" else "흐림") + f" {x[1]}점"
+                 for x in r["hist"]]
         w.writerow([r["name"], r["class_name"], r["company"], r["phone"]] + cells
                    + [r["picked"], r["work_days"], "예" if r["miss2"] else ""])
     w.writerow([])

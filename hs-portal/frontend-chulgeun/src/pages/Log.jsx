@@ -14,12 +14,66 @@ const SPARK = (
   </svg>
 );
 
+// 탭마다 '내가 쓴 기록 모아 보기'(2026-12-05 강승구 요청): 날짜순 목록, 누르면 다시 보기·고치기, Word 내려받기와 연결.
+function MyList({ K, kind, meta, items, err, onOpen, onWrite, onDownload }) {
+  const [asc, setAsc] = useState(false);
+  if (!items) return <Loading error={err} />;
+  const rows = [...items].sort((a, b) => (asc ? 1 : -1) * (a.entry_date.localeCompare(b.entry_date) || a.id - b.id));
+  const tag = Object.fromEntries(meta.ncs.map((t) => [t.key, t.hashtag]));
+  const months = [];
+  rows.forEach((r) => {
+    const m = r.entry_date.slice(0, 7);
+    if (!months.length || months[months.length - 1].m !== m) months.push({ m, rows: [] });
+    months[months.length - 1].rows.push(r);
+  });
+  return (
+    <section className="card col" style={{ gap: 14 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+        <h2>내가 쓴 {K.label} {items.length}편</h2>
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          <button className={"chip" + (!asc ? " on" : "")} aria-pressed={!asc} onClick={() => setAsc(false)}>최근 날짜부터</button>
+          <button className={"chip" + (asc ? " on" : "")} aria-pressed={asc} onClick={() => setAsc(true)}>처음 날짜부터</button>
+        </div>
+      </div>
+      {items.length ? months.map((g) => (
+        <div key={g.m} className="col" style={{ gap: 0 }}>
+          <span className="mylist-month">{Number(g.m.slice(0, 4))}년 {Number(g.m.slice(5, 7))}월 · {g.rows.length}편</span>
+          {g.rows.map((r) => {
+            const k2 = K.fields[1]?.key;
+            return (
+              <button key={r.id} className="mylist-item" onClick={() => onOpen(r)}>
+                <span className="small">{mdDow(r.entry_date)}</span>
+                <b>{r.title || "(내용 없음)"}</b>
+                {k2 && r.content[k2] && <span className="mylist-sub">{K.fields[1].label}: {r.content[k2]}</span>}
+                {r.ncs.length > 0 && <span className="small" style={{ color: "#2453D4" }}>{r.ncs.map((t) => tag[t]).filter(Boolean).join(" ")}</span>}
+              </button>
+            );
+          })}
+        </div>
+      )) : (
+        <div className="col" style={{ gap: 10 }}>
+          <p className="sub">아직 쓴 {K.label}가 없어요.</p>
+          <button className="btn line" style={{ alignSelf: "flex-start" }} onClick={onWrite}>첫 {K.label} 쓰기</button>
+        </div>
+      )}
+      {items.length > 0 && (
+        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", borderTop: "1px solid #EEF0F5", paddingTop: 14 }}>
+          <button className="btn line" onClick={onDownload}>{K.label} 전체 Word로 내려받기</button>
+          <span className="small">기간을 골라 받으려면 오른쪽 'Word로 내려받기'를 써요.</span>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export default function Log() {
   const toast = useToast();
   const [sp, setSp] = useSearchParams();
   const [meta] = useLoad(() => api.get("/s/records/meta"));
   const [list, listErr, reloadList] = useLoad(() => api.get("/s/records", { limit: 8 }));
   const kind = sp.get("k") || "work";
+  const view = sp.get("v") === "list" ? "list" : "write";
+  const [mine, mineErr, reloadMine] = useLoad(() => api.get("/s/records", { kind, limit: 200 }), [kind]);
   const [editId, setEditId] = useState(null);
   const [date, setDate] = useState(todayIso());
   const [content, setContent] = useState({});
@@ -48,7 +102,8 @@ export default function Log() {
   const K = useMemo(() => meta?.kinds.find((x) => x.key === kind), [meta, kind]);
   if (!meta || !K) return <Loading error={listErr} />;
 
-  const switchKind = (k) => { setEditId(null); setSp({ k }); };
+  const switchKind = (k) => { setEditId(null); setSp(view === "list" ? { k, v: "list" } : { k }); };
+  const setView = (v) => { if (v === view) return; setEditId(null); setSp(v === "list" ? { k: kind, v: "list" } : { k: kind }); };
   const toggleTag = (t) => { const s = new Set(tags); s.has(t) ? s.delete(t) : s.add(t); setTags(s); };
   const auto = async () => {
     try {
@@ -67,11 +122,11 @@ export default function Log() {
       toast(`${K.label}를 저장했어요`);
       setEditId(null);
       setContent({}); setTags(new Set()); setNote("");
-      reloadList();
+      reloadList(); reloadMine();
     } catch (x) { toast(x.message); } finally { setBusy(false); }
   };
   const openRecord = (r) => {
-    setSp({ k: r.kind });
+    setSp({ k: r.kind });   // 쓰기 화면에서 다시 보기·고치기
     setEditId(r.id);
     setDate(r.entry_date);
     setContent(r.content);
@@ -81,11 +136,15 @@ export default function Log() {
   };
   const remove = async () => {
     if (!window.confirm("이 기록을 지울까요? 지우면 되돌릴 수 없어요.")) return;
-    try { await api.del(`/s/records/${editId}`); toast("지웠어요"); setEditId(null); reloadList(); } catch (x) { toast(x.message); }
+    try { await api.del(`/s/records/${editId}`); toast("지웠어요"); setEditId(null); reloadList(); reloadMine(); } catch (x) { toast(x.message); }
   };
   const doDownload = async () => {
     try { await download("/s/records/export", dl, "출근해_기록.docx"); } catch (x) { toast(x.message); }
   };
+  const kindDownload = async () => {
+    try { await download("/s/records/export", { kind, period: "all" }, `출근해_${K.label}.docx`); } catch (x) { toast(x.message); }
+  };
+  const count = list?.counts?.[kind];
 
   return (
     <>
@@ -97,6 +156,13 @@ export default function Log() {
               <button key={l.key} className={"tab" + (kind === l.key ? " on" : "")} role="tab" aria-selected={kind === l.key} onClick={() => switchKind(l.key)}>{l.label}</button>
             ))}
           </div>
+          <div className="seg" role="group" aria-label={K.label + " 보기"}>
+            <button className={view === "write" ? "on" : ""} aria-pressed={view === "write"} onClick={() => setView("write")}>{editId ? "다시 보기·고치기" : "새로 쓰기"}</button>
+            <button className={view === "list" ? "on" : ""} aria-pressed={view === "list"} onClick={() => setView("list")}>내가 쓴 {K.label}{count != null ? ` ${count}` : ""}</button>
+          </div>
+          {view === "list" ? (
+            <MyList K={K} kind={kind} meta={meta} items={mine?.items} err={mineErr} onOpen={openRecord} onWrite={() => setView("write")} onDownload={kindDownload} />
+          ) : (
           <section className="card col" style={{ gap: 16 }}>
             <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
               <h2>{K.label} · {mdDow(date)}{editId ? " 고치기" : ""}</h2>
@@ -130,8 +196,10 @@ export default function Log() {
               <button className="btn" disabled={busy} onClick={save}>{busy ? "저장하는 중…" : "저장하기"}</button>
               {editId && <button className="btn ghost" onClick={() => setEditId(null)}>새로 쓰기</button>}
               {editId && <button className="btn ghost" onClick={remove}>지우기</button>}
+              {editId && <button className="btn ghost" onClick={() => setView("list")}>목록으로</button>}
             </div>
           </section>
+          )}
         </div>
         <aside className="side">
           <section className="card col"><h2>최근 기록</h2>

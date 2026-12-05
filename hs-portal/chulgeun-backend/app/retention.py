@@ -11,7 +11,7 @@ from datetime import datetime, timedelta
 from sqlalchemy.orm import Session
 
 from .common import today_kst
-from .models import AccessLog, Alert, Answer, Member, NotifyLog, Post, RateEvent, Reask, Record, School, WeeklyCheck
+from .models import AccessLog, Alert, Answer, Member, NotifyLog, Post, RateEvent, Reask, Record, School, TeacherComment, WeeklyCheck
 
 KEEP_AFTER_END_DAYS = 365
 ACCESS_LOG_DAYS = 730
@@ -23,8 +23,9 @@ def purge_member(db: Session, m: Member) -> None:
     if post_ids:
         db.query(Answer).filter(Answer.post_id.in_(post_ids)).delete(synchronize_session=False)
         db.query(Reask).filter(Reask.post_id.in_(post_ids)).delete(synchronize_session=False)
+        db.query(TeacherComment).filter(TeacherComment.post_id.in_(post_ids)).delete(synchronize_session=False)
         db.query(Post).filter(Post.id.in_(post_ids)).delete(synchronize_session=False)
-    for model in (Alert, WeeklyCheck, Record, NotifyLog):
+    for model in (Alert, WeeklyCheck, Record, NotifyLog, TeacherComment):   # TeacherComment: 선생님이 쓴 코멘트
         db.query(model).filter(model.member_id == m.id).delete(synchronize_session=False)
     db.delete(m)
     db.commit()

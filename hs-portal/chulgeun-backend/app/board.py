@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from . import llm, privacy
 from .common import company_of
 from .database import SessionLocal
-from .models import Answer, Counselor, Member, Post, School
+from .models import Answer, Counselor, Member, Post, School, TeacherComment
 
 REMIND_DAYS = 3
 RECOMMEND_DAYS = 7
@@ -115,6 +115,25 @@ def answer_out(a: Answer, c: Optional[Counselor], counts: Dict[int, int], adopte
     return {"id": a.id, "body": a.body, "counselor": (c.name if c else "") or "강사",
             "certified": bool(c and c.certified), "adopt_count": n, "badge": badge(n),
             "adopted": a.id == adopted_id, "created_at": a.created_at.isoformat(timespec="minutes") + "Z"}
+
+
+# ── 담당 선생님 코멘트(채택·인증마크와 상관없음) ──────────────
+COMMENT_MAX = 1000
+
+
+def comments(db: Session, post_id: int, viewer_id: Optional[int] = None) -> List[dict]:
+    rows = (db.query(TeacherComment, Member).join(Member, Member.id == TeacherComment.member_id)
+            .filter(TeacherComment.post_id == post_id, TeacherComment.deleted_at.is_(None))
+            .order_by(TeacherComment.id).all())
+    return [{"id": c.id, "body": c.body, "teacher": (t.name or "담당") + " 선생님",
+             "created_at": c.created_at.isoformat(timespec="minutes") + "Z",
+             "edited": bool(c.updated_at and c.updated_at > c.created_at),
+             "mine": viewer_id is not None and c.member_id == viewer_id} for c, t in rows]
+
+
+def comment_count(db: Session, post_id: int) -> int:
+    return (db.query(TeacherComment).filter(TeacherComment.post_id == post_id, TeacherComment.deleted_at.is_(None))
+            .count())
 
 
 # ── AI 첫 답변 ─────────────────────────────────────────────

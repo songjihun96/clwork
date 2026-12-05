@@ -52,30 +52,34 @@ export function Loading({ error }) {
   return <p className="sub">불러오는 중이에요…</p>;
 }
 
-// ── 한 주 체크 4주 칸(교사 화면) ─────────────────────────
-export const wxTxt = (x) => (x === "x" ? "미응답" : (x[0] === "s" ? "맑음 " : "흐림 ") + x[1] + "점");
+// ── 한 주 체크 '이번 달' 칸(교사 화면) — 그 달 금요일 수만큼 4칸·5칸(2026-12-05) ──
+export const wxTxt = (x) => (x === "x" ? "미응답" : x === "f" ? "아직 안 옴" : (x[0] === "s" ? "맑음 " : "흐림 ") + x[1] + "점");
 
-export function WxChip({ x }) {
-  if (x === "x") return <i className="wx wm">미응답</i>;
+export function WxChip({ x, title }) {
+  if (x === "f") return <i className="wx wf" title={title}>예정</i>;
+  if (x === "x") return <i className="wx wm" title={title}>미응답</i>;
   const cls = x[0] === "s" ? "ws" : x[1] >= 4 ? "wbad" : "wc";
-  return <i className={"wx " + cls}>{x[0] === "s" ? "☀" : "☁"} {x[1]}</i>;
+  return <i className={"wx " + cls} title={title}>{x[0] === "s" ? "☀" : "☁"} {x[1]}</i>;
 }
 
-export function Dots({ hist }) {
+/** weeks: 칸마다 그 주 금요일("12/4") — 있으면 칸에 마우스를 올렸을 때·화면 읽기 프로그램에 날짜를 알려 준다. */
+export function Dots({ hist, weeks }) {
+  const label = hist.map((x, i) => (weeks?.[i] ? weeks[i] + " " : "") + wxTxt(x)).join(", ");
   return (
-    <span className="dots" aria-label={"최근 4주 체크(오래된 순): " + hist.map(wxTxt).join(", ")}>
-      {hist.map((x, i) => <WxChip key={i} x={x} />)}
+    <span className="dots" role="img" aria-label={"이번 달 체크: " + label}>
+      {hist.map((x, i) => <WxChip key={i} x={x} title={weeks?.[i] ? `${weeks[i]} 금요일 · ${wxTxt(x)}` : undefined} />)}
     </span>
   );
 }
 
-export function Legend() {
+export function Legend({ month, weeks }) {
   return (
     <div className="legend">
       <span><WxChip x={["s", 4]} /> 맑음 · 좋음 점수 (5가 가장 좋음)</span>
       <span><WxChip x={["c", 2]} /> 흐림 · 나쁨 점수 (5가 가장 나쁨)</span>
       <span><WxChip x={["c", 4]} /> 흐림 4점 이상</span>
-      <span>왼쪽이 4주 전, 오른쪽이 이번 주</span>
+      <span><WxChip x="f" /> 아직 오지 않은 주</span>
+      <span>{month ? `${month} 금요일 ${weeks?.length || ""}번` : "이번 달 금요일"}{weeks?.length ? ` (${weeks.join(" · ")})` : ""}, 왼쪽부터 차례로</span>
     </div>
   );
 }

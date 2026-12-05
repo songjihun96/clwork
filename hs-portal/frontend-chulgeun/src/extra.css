@@ -2,3 +2,21 @@
 .top-in .chip { flex-shrink: 0; }
 button:disabled { opacity: .7; cursor: not-allowed; }
 .warm[role="alert"] { margin: 0; }
+
+/* 담당 선생님 코멘트(2026-12-05) — 강사 답변(.ans)과 구분되게 초록 왼쪽 줄 */
+.tcm{background:#F2FAF7;border:1px solid #CDE9DF;border-left:4px solid #0F7A6B;border-radius:16px;padding:18px 20px;gap:12px}
+.tcm-item{display:flex;flex-direction:column;gap:6px;padding-bottom:12px;border-bottom:1px solid #DCEFE8}
+.tcm-item:last-of-type{border-bottom:none;padding-bottom:0}
+.tcm-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:15px}
+.tcm-tag{background:#0F7A6B;color:#fff;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px}
+.tcm textarea{width:100%;box-sizing:border-box}
+
+/* 기록 쓰기: 새로 쓰기 / 내가 쓴 기록 (2026-12-05) */
+.seg{display:inline-flex;gap:4px;padding:4px;background:#E9ECF3;border-radius:12px;align-self:flex-start;flex-wrap:wrap}
+.seg button{min-height:40px;padding:0 16px;border:none;border-radius:9px;background:none;color:#343C52;font-size:14px;font-weight:500;cursor:pointer}
+.seg button.on{background:#fff;color:#1A2238;font-weight:700;box-shadow:0 1px 3px rgba(26,34,56,.12)}
+.mylist-month{font-size:13px;font-weight:700;color:#5B6478;padding:10px 0 6px;border-bottom:1px solid #E6E9F1}
+.mylist-item{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:12px 4px;border:none;border-bottom:1px solid #EEF0F5;background:none;text-align:left;cursor:pointer;width:100%;border-radius:0}
+.mylist-item:hover{background:#F7F9FF}
+.mylist-item b{font-size:15px;color:#1A2238}
+.mylist-sub{font-size:14px;color:#5B6478;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}

@@ -168,6 +168,20 @@ class Answer(Base):
     updated_at = Column(DateTime, default=datetime.utcnow)
 
 
+class TeacherComment(Base):
+    """고민 글에 담당 선생님이 남기는 코멘트(2026-12-05 강승구 요청).
+    강사 답변이 아니라서 채택 대상이 아니고, 강사 채택 수·인증마크에도 넣지 않는다. 강사 화면에는 보이지 않는다."""
+    __tablename__ = "teacher_comments"
+
+    id = Column(Integer, primary_key=True)
+    post_id = Column(Integer, ForeignKey("posts.id"), nullable=False, index=True)
+    member_id = Column(Integer, ForeignKey("members.id"), nullable=False, index=True)   # 쓴 선생님
+    body = Column(Text, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow)
+    deleted_at = Column(DateTime, nullable=True)
+
+
 class Reask(Base):
     """학생의 '답변 다시 받기'."""
     __tablename__ = "reasks"

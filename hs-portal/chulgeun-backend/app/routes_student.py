@@ -281,10 +281,11 @@ def post_out(db: Session, p: Post, full: bool = True) -> dict:
            "state": board.state(p, n), "answer_count": n, "days": board.days_since(p.clock_at),
            "adopted_by": p.adopted_by or "", "reasking": bool(last_reask and last_reask.created_at >= p.clock_at
                                                               and not p.adopted_answer_id and not p.closed_at
-                                                              and last_reask.created_at > p.created_at)}
+                                                              and last_reask.created_at > p.created_at),
+           "comment_count": board.comment_count(db, p.id)}
     if full:
         out.update({"body": p.body, "danger": bool(p.danger), "ai_state": p.ai_state, "ai_answer": p.ai_answer or "",
-                    "answers": ans})
+                    "answers": ans, "comments": board.comments(db, p.id)})
     return out
 
 
@@ -328,8 +329,8 @@ def post_create(body: dict = Body(...), db: Session = Depends(get_db), m: Member
 @router.delete("/posts/{pid}")
 def post_delete(pid: int, db: Session = Depends(get_db), m: Member = Depends(_student)):
     p = _my_post(db, m, pid)
-    if db.query(Answer).filter(Answer.post_id == p.id).count():
-        raise HTTPException(status_code=400, detail="답변이 달린 글은 지울 수 없어요.")
+    if db.query(Answer).filter(Answer.post_id == p.id).count() or board.comment_count(db, p.id):
+        raise HTTPException(status_code=400, detail="답변이나 선생님 코멘트가 달린 글은 지울 수 없어요.")
     p.deleted_at = datetime.utcnow()
     db.commit()
     return {"ok": True}

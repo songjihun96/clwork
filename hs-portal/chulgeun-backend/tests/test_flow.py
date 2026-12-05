@@ -157,7 +157,9 @@ def test_03_teacher_screens():
     assert s["goods"][0]["count"] == 1
     al = c.get("/api/t/alerts", headers=t1).json()
     aid = al["items"][0]["id"]
-    assert al["items"][0]["hist"][-1] == ["c", 5]
+    # '이번 달' 칸: 기준 주 금요일(12/4)이 든 12월의 금요일 4번 → 4칸, 첫 칸이 이번 주, 나머지는 아직 안 온 주
+    assert al["month_label"] == "12월" and al["month_weeks"] == ["12/4", "12/11", "12/18", "12/25"]
+    assert al["items"][0]["hist"] == [["c", 5], "f", "f", "f"]
     r = c.patch(f"/api/t/alerts/{aid}", headers=t1, json={"status": 1, "memo": "17:50 통화"})
     assert r.json()["status_label"] == "연락함"
     # 다른 학교 선생님은 못 본다
@@ -238,6 +240,57 @@ def test_06_counselor_answer_adopt():
     st = c.get("/api/c/stats", headers=co).json()
     assert st["adopt_count"] == 1 and st["next"]["name"] == "반딧불"
     assert c.post(f"/api/c/posts/{S['pid']}/answer", headers=co, json={"body": "x" * 30}).status_code == 400
+
+
+def test_06b_teacher_comment():
+    """담당 선생님 코멘트(2026-12-05): 우리 학교 선생님만, 학생에게 알림, 채택·인증마크와 상관없음, 강사 화면엔 없음."""
+    t1, t2, pid = S["t1"], S["t2"], S["pid"]
+    assert c.post(f"/api/t/posts/{pid}/comments", headers=t1, json={"body": "  "}).status_code == 400
+    assert c.post(f"/api/t/posts/{pid}/comments", headers=t2, json={"body": "다른 학교"}).status_code == 404
+    before = len(mails())
+    r = c.post(f"/api/t/posts/{pid}/comments", headers=t1, json={"body": "내일 교무실에서 같이 이야기해 보자."})
+    assert r.status_code == 200, r.text
+    cm = r.json()["comments"]
+    assert len(cm) == 1 and cm[0]["teacher"] == "박선생 선생님" and cm[0]["mine"] is True and cm[0]["edited"] is False
+    assert len(mails()) == before + 1                     # 학생에게 알림 메일
+    import email
+    from email.header import decode_header, make_header
+    msg = email.message_from_bytes(mails()[-1].read_bytes())
+    assert "코멘트" in str(make_header(decode_header(msg["Subject"]))) and msg["To"] == "kim@s.kr"
+    mine = c.get(f"/api/s/posts/{pid}", headers=S["kim"]).json()
+    assert mine["comments"][0]["body"].startswith("내일 교무실") and "mine" in mine["comments"][0]
+    assert mine["comments"][0]["mine"] is False
+    assert c.get("/api/s/posts", headers=S["kim"]).json()["items"][0]["comment_count"] >= 0
+    cid = cm[0]["id"]
+    # 고치기·지우기는 쓴 선생님만
+    assert c.put(f"/api/t/posts/{pid}/comments/{cid}", headers=t2, json={"body": "x"}).status_code == 404
+    r = c.put(f"/api/t/posts/{pid}/comments/{cid}", headers=t1, json={"body": "내일 점심시간에 교무실로 와."})
+    assert r.json()["comments"][0]["edited"] is True
+    assert len(mails()) == before + 1                     # 고칠 때는 다시 알리지 않는다
+    # 강사 화면에는 코멘트가 없고, 채택 수도 그대로
+    co = clogin("coach@g.kr")
+    cp = c.get(f"/api/c/posts/{pid}", headers=co).json()
+    assert "comments" not in cp and "교무실" not in json.dumps(cp, ensure_ascii=False)
+    assert c.get("/api/c/stats", headers=co).json()["adopt_count"] == 1
+    r = c.post(f"/api/t/posts/{pid}/comments", headers=t1, json={"body": "지울 코멘트"})
+    cid2 = r.json()["comments"][-1]["id"]
+    assert len(c.delete(f"/api/t/posts/{pid}/comments/{cid2}", headers=t1).json()["comments"]) == 1
+    assert c.get("/api/t/posts", headers=t1).json()["items"][0]["comment_count"] in (0, 1)
+
+
+def test_06c_month_weeks_five_fridays():
+    from datetime import date
+    from app import routes_teacher as rt
+    old = rt.current_week
+    try:
+        rt.current_week = lambda: date(2027, 1, 11)       # 2027년 1월: 금요일 1·8·15·22·29일 → 5칸
+        assert [str(w) for w in rt._month_weeks()] == ["2026-12-28", "2027-01-04", "2027-01-11", "2027-01-18",
+                                                        "2027-01-25"]
+        assert rt._month_label() == "1월"
+        rt.current_week = lambda: date(2027, 2, 1)        # 2027년 2월: 금요일 5·12·19·26일 → 4칸
+        assert len(rt._month_weeks()) == 4
+    finally:
+        rt.current_week = old
 
 
 def test_07_recommend_remind_close():

@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, download } from "../api.js";
-import { ASTATE, Badge, Dots, Head, Legend, Loading, useLoad, useToast, whenText } from "../ui.jsx";
+import { ASTATE, Badge, Dots, Head, Legend, Loading, shortDate, useLoad, useToast, whenText } from "../ui.jsx";
 
 function StBtn({ a, onChange }) {
   const toast = useToast();
@@ -107,19 +107,19 @@ export function TAlerts() {
         <section className="card wide" style={{ gap: 12 }}>
           <div style={{ overflowX: "auto" }}>
             <table className="tbl">
-              <thead><tr><th>학생</th><th>내용</th><th>최근 4주</th><th>받은 때</th><th>처리</th></tr></thead>
+              <thead><tr><th>학생</th><th>내용</th><th>이번 달 ({d.month_label})</th><th>받은 때</th><th>처리</th></tr></thead>
               <tbody>
                 {d.items.length ? d.items.map((x) => (
                   <tr key={x.id} className={a && x.id === a.id ? "sel" : ""}>
                     <td><button className="chip" style={{ fontWeight: 700 }} onClick={() => setSel(x.id)}>{x.name}{x.class_name ? ` (${x.class_name})` : ""}</button></td>
-                    <td>{x.reason}</td><td><Dots hist={x.hist} /></td><td className="small">{whenText(x.created_at)}</td>
+                    <td>{x.reason}</td><td><Dots hist={x.hist} weeks={d.month_weeks} /></td><td className="small">{whenText(x.created_at)}</td>
                     <td><StBtn a={x} onChange={replace} /></td>
                   </tr>
                 )) : <tr><td colSpan={5} className="small">해당하는 알림이 없어요.</td></tr>}
               </tbody>
             </table>
           </div>
-          <Legend />
+          <Legend month={d.month_label} weeks={d.month_weeks} />
         </section>
         {a && (
           <aside className="side">
@@ -128,7 +128,7 @@ export function TAlerts() {
               <h2>{a.name}{a.class_name ? ` (${a.class_name})` : ""}</h2>
               <p style={{ fontSize: 15 }}>{a.reason}</p>
               {a.source === "post" && <Link to={`/t/board?p=${a.ref_id}`} style={{ fontSize: 14, fontWeight: 700 }}>고민 글 보기</Link>}
-              <span className="small" style={{ fontWeight: 700 }}>최근 4주 체크</span><Dots hist={a.hist} />
+              <span className="small" style={{ fontWeight: 700 }}>이번 달({d.month_label}) 체크</span><Dots hist={a.hist} weeks={d.month_weeks} />
               <div style={{ display: "flex", gap: 8, alignItems: "center" }}><span className="small" style={{ fontWeight: 700 }}>처리 상태</span><StBtn a={a} onChange={replace} /></div>
               <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                 <span className="small" style={{ fontWeight: 700 }}>학생 휴대폰</span>
@@ -153,6 +153,58 @@ function boardStat(b) {
   return ["채택 대기", "s-blue"];
 }
 
+// 담당 선생님 코멘트(2026-12-05): 강사 답변과 따로, 채택·인증마크와 상관없음. 남기면 학생에게 알림이 간다.
+function TComments({ p, setP, reloadList }) {
+  const toast = useToast();
+  const [text, setText] = useState("");
+  const [edit, setEdit] = useState(null);          // { id, body }
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { setText(""); setEdit(null); }, [p.id]);
+  const run = async (fn, msg) => {
+    setBusy(true);
+    try { setP(await fn()); reloadList(); toast(msg); return true; } catch (x) { toast(x.message); return false; } finally { setBusy(false); }
+  };
+  const add = async () => { if (await run(() => api.post(`/t/posts/${p.id}/comments`, { body: text }), "코멘트를 남겼어요. 학생에게 알림이 가요.")) setText(""); };
+  const save = async () => { if (await run(() => api.put(`/t/posts/${p.id}/comments/${edit.id}`, { body: edit.body }), "코멘트를 고쳤어요")) setEdit(null); };
+  const del = (c) => { if (window.confirm("이 코멘트를 지울까요?")) run(() => api.del(`/t/posts/${p.id}/comments/${c.id}`), "지웠어요"); };
+  return (
+    <section className="tcm col" aria-labelledby="tcm-h">
+      <h2 id="tcm-h" style={{ fontSize: 16 }}>담당 선생님 코멘트{p.comments.length ? ` ${p.comments.length}개` : ""}</h2>
+      {p.comments.map((c) => (
+        <div key={c.id} className="tcm-item">
+          <div className="tcm-meta"><span className="tcm-tag">담당 선생님</span><b>{c.teacher}</b><span className="small">{shortDate(c.created_at)}{c.edited ? " · 고침" : ""}</span></div>
+          {edit?.id === c.id ? (
+            <>
+              <textarea rows={3} maxLength={1000} value={edit.body} onChange={(e) => setEdit({ ...edit, body: e.target.value })} aria-label="코멘트 고치기" />
+              <div style={{ display: "flex", gap: 8 }}>
+                <button className="btn" style={{ height: 40 }} disabled={busy || !edit.body.trim()} onClick={save}>저장</button>
+                <button className="btn ghost" style={{ height: 40 }} onClick={() => setEdit(null)}>취소</button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p style={{ fontSize: 15, lineHeight: 1.7, color: "#343C52", whiteSpace: "pre-wrap" }}>{c.body}</p>
+              {c.mine && (
+                <div style={{ display: "flex", gap: 6 }}>
+                  <button className="chip" onClick={() => setEdit({ id: c.id, body: c.body })}>고치기</button>
+                  <button className="chip" onClick={() => del(c)}>지우기</button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      ))}
+      <label className="field"><span>학생에게 코멘트 남기기</span>
+        <textarea rows={3} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} placeholder="예) 내일 점심시간에 교무실로 와서 같이 이야기해 보자. 혼자 고민하지 않아도 돼." />
+      </label>
+      <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+        <button className="btn" style={{ height: 40 }} disabled={busy || !text.trim()} onClick={add}>{busy ? "남기는 중…" : "코멘트 남기기"}</button>
+        <span className="small">남기면 학생에게 알림이 가요. 강사님 답변과 달리 채택 대상이 아니에요.</span>
+      </div>
+    </section>
+  );
+}
+
 export function TBoard() {
   const toast = useToast();
   const [list, err, reloadList] = useLoad(() => api.get("/t/posts"));
@@ -174,7 +226,7 @@ export function TBoard() {
             const s = boardStat(b);
             return (
               <button key={b.id} className={"qitem" + (sel === b.id ? " on" : "")} onClick={() => setSel(b.id)}>
-                <span className="small">{b.student}{b.danger ? " · 걱정되는 글" : ""}</span>
+                <span className="small">{b.student}{b.danger ? " · 걱정되는 글" : ""}{b.comment_count ? ` · 선생님 코멘트 ${b.comment_count}` : ""}</span>
                 <span style={{ fontSize: 15, fontWeight: 700 }}>{b.title}</span>
                 <span style={{ display: "flex", justifyContent: "space-between", width: "100%" }}>
                   <span className="small">{b.state === "answered" || b.state === "waiting" ? b.days + 1 + "일째" : ""}</span>
@@ -210,6 +262,7 @@ export function TBoard() {
               </section>
             )) : <section className="card"><p className="sub">아직 강사님 답변이 없어요. 위험한 내용이면 한 주 체크 알림처럼 학생에게 먼저 연락해 주세요.</p></section>}
             {p.answers.length > 0 && p.state === "answered" && !p.can_recommend && <p className="small">교사 추천은 {list.recommend_days}일이 지나면 열려요. (지금 {p.days + 1}일째)</p>}
+            <TComments p={p} setP={setP} reloadList={reloadList} />
           </div>
         )}
       </div>
@@ -226,14 +279,14 @@ export function TStudents() {
       <section className="card col">
         <div style={{ overflowX: "auto" }}>
           <table className="tbl">
-            <thead><tr><th>학생</th><th>회사</th><th>휴대폰</th><th>최근 4주 체크</th><th>이번 주 고른 일</th><th>이번 주 업무일지</th><th></th></tr></thead>
+            <thead><tr><th>학생</th><th>회사</th><th>휴대폰</th><th>이번 달 체크 ({d.month_label})</th><th>이번 주 고른 일</th><th>이번 주 업무일지</th><th></th></tr></thead>
             <tbody>
               {d.items.length ? d.items.map((s) => (
                 <tr key={s.id}>
                   <td><b>{s.name}</b> {s.class_name && <span className="small">({s.class_name})</span>}</td>
                   <td>{s.company}</td>
                   <td>{s.phone ? <a href={`tel:${s.phone}`}>{s.phone}</a> : <span className="small">-</span>}</td>
-                  <td><Dots hist={s.hist} /></td>
+                  <td><Dots hist={s.hist} weeks={d.month_weeks} /></td>
                   <td className="small" style={{ minWidth: 140 }}>{s.picked}</td>
                   <td>{s.work_days} / 5일</td>
                   <td>{s.miss2 && <span className="stat s-warm">2주 연속 미응답</span>}</td>
@@ -242,7 +295,7 @@ export function TStudents() {
             </tbody>
           </table>
         </div>
-        <Legend />
+        <Legend month={d.month_label} weeks={d.month_weeks} />
       </section>
     </>
   );

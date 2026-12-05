@@ -69,7 +69,7 @@ export default function Board({ me }) {
 
   return (
     <>
-      <Head title="고민 게시판" sub="고민을 올리면 전문 강사님들이 답해 줘요. 내 글은 나와 우리 학교 담당 선생님만 볼 수 있어요." />
+      <Head title="고민 게시판" sub="고민을 올리면 전문 강사님들이 답해 줘요. 내 글은 나와 우리 학교 담당 선생님만 볼 수 있고, 담당 선생님도 코멘트를 남길 수 있어요." />
       <div className="row">
         <aside className="side" style={{ flex: "1 1 280px" }}>
           <button className="btn" onClick={() => setWriting(!writing)}>{writing ? "쓰기 닫기" : "새 고민 쓰기"}</button>
@@ -80,7 +80,7 @@ export default function Board({ me }) {
               <button key={x.id} className={"qitem" + (sel === x.id && !writing ? " on" : "")} onClick={() => { setWriting(false); setSel(x.id); }}>
                 <span style={{ fontSize: 15, fontWeight: 700 }}>{x.title}</span>
                 <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%" }}>
-                  <span className="small">{shortDate(x.created_at)}</span><span className={"stat " + s[1]}>{s[0]}</span>
+                  <span className="small">{shortDate(x.created_at)}{x.comment_count ? " · 선생님 코멘트 " + x.comment_count : ""}</span><span className={"stat " + s[1]}>{s[0]}</span>
                 </span>
               </button>
             );
@@ -117,8 +117,20 @@ export default function Board({ me }) {
                 <span className="small">{shortDate(post.created_at)} · 담당 선생님도 볼 수 있어요</span>
                 <h2 style={{ fontSize: 21, lineHeight: 1.5 }}>{post.title}</h2>
                 <p style={{ fontSize: 15, lineHeight: 1.7, color: "#343C52", whiteSpace: "pre-wrap" }}>{post.body}</p>
-                {post.answer_count === 0 && <button className="chip" style={{ alignSelf: "flex-start" }} onClick={del}>글 지우기</button>}
+                {post.answer_count === 0 && !post.comments?.length && <button className="chip" style={{ alignSelf: "flex-start" }} onClick={del}>글 지우기</button>}
               </section>
+              {post.comments?.length > 0 && (
+                <section className="tcm col" aria-labelledby="tcm-h">
+                  <h2 id="tcm-h" style={{ fontSize: 16 }}>담당 선생님 코멘트 {post.comments.length}개</h2>
+                  {post.comments.map((c) => (
+                    <div key={c.id} className="tcm-item">
+                      <div className="tcm-meta"><span className="tcm-tag">담당 선생님</span><b>{c.teacher}</b><span className="small">{shortDate(c.created_at)}{c.edited ? " · 고침" : ""}</span></div>
+                      <p style={{ fontSize: 15, lineHeight: 1.7, color: "#343C52", whiteSpace: "pre-wrap" }}>{c.body}</p>
+                    </div>
+                  ))}
+                  <span className="small">우리 학교 담당 선생님이 남긴 말이에요. 강사님 답변처럼 채택하는 글은 아니에요.</span>
+                </section>
+              )}
               {post.danger && (
                 <section className="warm col" style={{ gap: 8 }}>
                   <b>담당 선생님께 바로 알렸어요</b>

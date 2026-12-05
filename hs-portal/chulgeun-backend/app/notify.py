@@ -78,6 +78,13 @@ def answer_arrived(student_id: int) -> None:
          f"고민 게시판에 강사님 답변이 달렸어요. 마음에 드는 답변을 채택해 주세요.\n\n{url}", "")
 
 
+def teacher_comment(student_id: int) -> None:
+    url = site("/board")
+    send([student_id], "comment", "[출근해] 담당 선생님이 내 고민에 코멘트를 남겼어요",
+         f"고민 게시판의 내 글에 담당 선생님 코멘트가 달렸어요. 출근해에 들어와 확인해 주세요.\n\n{url}",
+         f"[출근해] 담당 선생님이 내 고민에 코멘트를 남겼어요. 확인: {url}")
+
+
 def adopt_remind(student_id: int) -> None:
     url = site("/board")
     send([student_id], "adopt_remind", "[출근해] 도움이 된 답변을 채택해 주세요",

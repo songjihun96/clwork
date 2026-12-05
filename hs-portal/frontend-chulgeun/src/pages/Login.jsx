@@ -42,7 +42,7 @@ export default function Login({ onLogin }) {
             </div>
             <p className="small" style={{ lineHeight: 1.6 }}>
               {tab === "member"
-                ? "우리동네 직업계고(준비해·기록해와 같은 계정) 이메일과 비밀번호로 들어와요."
+                ? "우리동네 직업계고 통합 계정(준비해·기록해와 같은 계정) 이메일과 비밀번호로 들어와요."
                 : "강사잇다에 등록한 강사 계정으로 들어와요. 학생 이름·학교·회사는 보이지 않아요."}
             </p>
             <form className="col" style={{ gap: 12 }} onSubmit={submit}>
@@ -56,7 +56,17 @@ export default function Login({ onLogin }) {
               <button className="btn" disabled={busy}>{busy ? "확인하는 중…" : "로그인"}</button>
             </form>
             {tab === "member" ? (
-              <span className="small">계정이 없나요? <a href={LINKS.udjSignup} target="_blank" rel="noreferrer">우리동네 직업계고에서 가입하기</a> · <a href={LINKS.udjFind} target="_blank" rel="noreferrer">비밀번호 찾기</a></span>
+              <div className="col" style={{ gap: 8 }}>
+                <span className="small">계정이 없나요? <a href={LINKS.udjSignup} target="_blank" rel="noreferrer">통합 계정 만들기</a> · <a href={LINKS.udjFind} target="_blank" rel="noreferrer">비밀번호 찾기</a></span>
+                <details className="small" style={{ background: "#F3F6FD", borderRadius: 12, padding: "10px 14px", lineHeight: 1.65 }}>
+                  <summary style={{ cursor: "pointer", fontWeight: 700 }}>왜 통합 계정인가요?</summary>
+                  <p style={{ marginTop: 8 }}>
+                    우리동네 직업계고·준비해·기록해·출근해는 계정 하나로 함께 써요. 지금 한 곳만 쓰고 있어도 그 계정 그대로 로그인하면 되고,
+                    1학년 준비해 → 2학년 기록해 → 3학년 출근해로 넘어갈 때 다시 가입하지 않아도 돼요.
+                  </p>
+                  <p style={{ marginTop: 6 }}>계정이 없다면 '통합 계정 만들기'를 누르세요. 가입은 우리동네 직업계고 화면에서 한 번만 해요.</p>
+                </details>
+              </div>
             ) : (
               <span className="small">강사 등록은 <a href={LINKS.gangsa} target="_blank" rel="noreferrer">강사잇다</a>에서 해요.</span>
             )}

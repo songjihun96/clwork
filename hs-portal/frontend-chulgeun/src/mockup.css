@@ -111,7 +111,7 @@ body.teacher .nav a.on{background:#E3F4F0;color:#0B5E52}
 .dots{display:flex;gap:4px}
 .dots i{width:14px;height:14px;border-radius:4px;display:block}
 .dots i.wx,.legend i.wx{width:auto;height:auto;padding:2px 7px;font-style:normal;font-size:12px;font-weight:700;border-radius:6px;white-space:nowrap}
-.ws{background:#E3F4F0;color:#0B5E52}.wc{background:#EEF0F5;color:#4A5468}.wbad{background:#FFF1E3;color:#9A3412}.wm{background:#fff;color:#6B7488;border:1px dashed #9AA3B5}
+.ws{background:#E3F4F0;color:#0B5E52}.wc{background:#EEF0F5;color:#4A5468}.wbad{background:#FFF1E3;color:#9A3412}.wm{background:#fff;color:#6B7488;border:1px dashed #9AA3B5}.wf{background:#F6F7FA;color:#8A93A6}
 .m0{background:#4C9A6A}.m1{background:#A8C9B4}.m2{background:#E5A96B}.m3{background:#C2410C}.mx{background:#fff;border:1.5px dashed #9AA3B5}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#5B6478;align-items:center}
 .legend span{display:flex;align-items:center;gap:4px}
