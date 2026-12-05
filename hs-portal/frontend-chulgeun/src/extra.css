@@ -19,4 +19,15 @@ button:disabled { opacity: .7; cursor: not-allowed; }
 .mylist-item{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:12px 4px;border:none;border-bottom:1px solid #EEF0F5;background:none;text-align:left;cursor:pointer;width:100%;border-radius:0}
 .mylist-item:hover{background:#F7F9FF}
 .mylist-item b{font-size:15px;color:#1A2238}
+/* 자기소개서 항목 카테고리 선택(업무일지·자기개발일지, 2026-12-06) — 기록해와 같은 구성, 색은 출근해 칩(.chip.on)과 맞춤 */
+.resume-cats{gap:8px}
+.resume-cats-title{font-size:14px;font-weight:700}
+.resume-cats-desc{line-height:1.6;margin:0}
+.resume-cats-list{display:grid;gap:6px}
+.resume-cat{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid #DDE1EA;border-radius:12px;background:#fff;font-size:14px;line-height:1.55;color:#343C52;cursor:pointer}
+.resume-cat:hover{border-color:#5B6478}
+.resume-cat.on{border-color:#2453D4;background:#EEF2FF;color:#1A3FA8}
+.resume-cat input{margin:3px 0 0;accent-color:#2453D4;flex-shrink:0;width:16px;height:16px}
+.resume-cat-no{flex-shrink:0;width:20px;height:20px;border-radius:50%;background:#E9ECF3;color:#5B6478;font-size:11px;font-weight:700;display:grid;place-items:center;margin-top:1px}
+.resume-cat.on .resume-cat-no{background:#2453D4;color:#fff}
 .mylist-sub{font-size:14px;color:#5B6478;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
