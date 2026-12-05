@@ -27,9 +27,10 @@ const STATUS_LABEL = {
   pending: "분석 전", processing: "분석 중", completed: "찾음",
   needs_review: "확인 필요", failed: "실패", confirmed: "확정",
 };
+// 배지 색 뜻: 초록=끝남·공개, 주황(badge-warn)=사람이 볼 것, 빨강=실패, 회색=진행 중·꺼짐
 const STATUS_CLASS = {
-  completed: "badge-cat", confirmed: "badge-cat",
-  needs_review: "badge-dorm", failed: "badge-dorm", processing: "badge-dorm",
+  completed: "badge-dorm", confirmed: "badge-dorm",
+  needs_review: "badge-warn", failed: "badge-important", processing: "badge-muted",
 };
 
 export function fmtTime(sec) {
@@ -273,11 +274,11 @@ function SettingsBar({ stt, publicOn, setPublicOn, confirmAt, setConfirmAt, setM
   return (
     <div className="panel" style={{ marginTop: 14, padding: "12px 14px" }}>
       <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-        <span className={`badge ${publicOn ? "badge-cat" : "badge-dorm"}`}>
+        <span className={`badge ${publicOn ? "badge-dorm" : "badge-muted"}`}>
           {publicOn ? "학생에게 공개 중" : "관리자만 보임"}
         </span>
         {stt && (
-          <span className={`badge ${stt.fingerprint ? "badge-cat" : "badge-dorm"}`}>
+          <span className={`badge ${stt.fingerprint ? "badge-dorm" : "badge-muted"}`}>
             소리 지문 {stt.fingerprint ? "켜짐" : "꺼짐"}
           </span>
         )}
@@ -510,9 +511,9 @@ function VideoRow({ video, open, onToggle, onRemove, longforms, shortsCount,
           <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
             <strong style={{ fontSize: 15 }}>{video.title}</strong>
             {video.is_public
-              ? <span className="badge badge-cat">공개</span>
-              : <span className="badge badge-dorm">비공개</span>}
-            {!video.file_url && <span className="badge badge-dorm">영상 없음</span>}
+              ? <span className="badge badge-dorm">공개</span>
+              : <span className="badge badge-muted">비공개</span>}
+            {!video.file_url && <span className="badge badge-warn">영상 없음</span>}
           </div>
 
           {video.description && (
@@ -644,8 +645,8 @@ function ShortsItem({ shorts, longform, longforms, open, onToggle,
         <div style={{ flex: "1 1 160px", minWidth: 0 }}>
           <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
             <strong style={{ fontSize: 14 }}>{shorts.title}</strong>
-            {!shorts.is_public && <span className="badge badge-dorm">비공개</span>}
-            <span className={`badge ${STATUS_CLASS[m?.status] || "badge-dorm"}`}>
+            {!shorts.is_public && <span className="badge badge-muted">비공개</span>}
+            <span className={`badge ${STATUS_CLASS[m?.status] || "badge-muted"}`}>
               {STATUS_LABEL[m?.status] || "분석 전"}
             </span>
           </div>

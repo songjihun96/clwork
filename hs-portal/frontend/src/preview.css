@@ -201,3 +201,7 @@ a.pv-line { text-decoration: none; }
 .pv-notice-date { font-size: 12.5px; color: var(--steel); flex-shrink: 0; }
 .pv-notice-body { padding: 0 2px 16px; }
 .pv-notice-body p { margin: 0 0 10px; white-space: pre-wrap; word-break: break-word; font-size: 14.5px; line-height: 1.75; }
+/* 개선안: 학과 칩 펼치기 버튼 · 칩 글자 13px */
+.pv-hero-depts button { font-size: 13px; padding: 5px 12px; }
+.pv-hero-depts .pv-dept-more { background: #fff; color: var(--ink); border-color: #fff; }
+.pv-hero-depts .pv-dept-more:hover { background: rgba(255,255,255,.88); }

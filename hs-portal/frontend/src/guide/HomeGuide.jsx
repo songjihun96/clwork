@@ -26,7 +26,8 @@ export function resetHomeGuide(uid) {
   window.dispatchEvent(new Event("guide:changed"));
 }
 
-export default function HomeGuide() {
+// bare: 바깥 .wrap 없이(G 홈 왼쪽 칸 안에 넣을 때, 2026-12-05)
+export default function HomeGuide({ bare = false }) {
   const { user } = useAuth();
   const uid = user?.id ?? null;
   const [path, setPath] = useGuideFlag(SVC, uid, "home_path");
@@ -43,7 +44,7 @@ export default function HomeGuide() {
 
   if (isClosed) {
     return (
-      <div className="wrap ug-line">
+      <div className={`${bare ? "" : "wrap "}ug-line`}>
         <span>처음 오셨나요?</span>
         <button type="button" className="g-text-btn" onClick={() => setClosed("0")}>길잡이 보기</button>
         <span aria-hidden="true">·</span>
@@ -57,7 +58,7 @@ export default function HomeGuide() {
     .filter((s) => !(user && s.to === "/login")) : [];   // 이미 로그인했으면 '로그인' 단계는 뺀다
 
   return (
-    <div className="wrap">
+    <div className={bare ? "ug-inline" : "wrap"}>
       <section className="ug-box" aria-labelledby="ug-title">
         <div className="ug-head">
           <div className="ug-title">
@@ -67,7 +68,7 @@ export default function HomeGuide() {
                 <span aria-hidden="true">←</span> 뒤로
               </button>
             )}
-            <h2 id="ug-title">{p ? p.title : "처음 오셨나요? 누구신지 골라 주세요"}</h2>
+            <h2 id="ug-title">{p ? p.title : "처음 오셨나요?"}</h2>
           </div>
           <button type="button" className="g-text-btn" onClick={() => setClosed("1")}>닫기</button>
         </div>
@@ -78,7 +79,7 @@ export default function HomeGuide() {
                 <button key={k} type="button" className="g-btn" onClick={() => setPath(k)}>{HOME_PATHS[k].label}</button>
               ))}
             </div>
-            <p className="ug-sub">고르면 할 일을 순서대로 알려 드려요. 고른 값은 이 기기에만 저장돼요.</p>
+            <p className="ug-sub">버튼을 선택하시면 사용법을 안내해드려요. 선택한 값은 이 기기에만 저장돼요.</p>
           </>
         ) : (
           <>

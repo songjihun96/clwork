@@ -6,6 +6,7 @@ import { useAuth } from "../../auth";
 import { pv } from "../../previewApi";
 import { PlanBadge } from "../SchoolCard";
 import { heroArt } from "../../heroArt";
+import { IS_DEV_SITE } from "../../devsite";
 import "../../preview.css";
 import PublicInfo, { Preparing, PREP } from "./PublicInfo";
 import PublicNews from "./PublicNews";
@@ -34,6 +35,7 @@ export default function SchoolPreview({ schoolId, onLoaded, dedicated = false })
   const [error, setError] = useState("");
   // 학과·설명회를 다른 탭에서 열 때 넘기는 값(예: 학과 칩 → 학교 정보의 그 학과 펼치기)
   const [focus, setFocus] = useState({});
+  const [showAllDepts, setShowAllDepts] = useState(false);
 
   const load = useCallback(() => {
     api.school(schoolId).then((d) => { setSchool(d); onLoaded && onLoaded(d); }).catch((e) => setError(e.message));
@@ -44,6 +46,7 @@ export default function SchoolPreview({ schoolId, onLoaded, dedicated = false })
 
   // 조회수(우동직 기존)와 미리보기 유입은 화면을 열 때 한 번만.
   useEffect(() => {
+    if (IS_DEV_SITE) return;
     api.countSchoolView(schoolId).catch(() => {});
     const from = params.get("from");
     // 앱 안에서 넘어왔으면(검색·일정·즐겨찾기) 우동직 유입, 주소로 바로 들어왔으면 직접.
@@ -77,14 +80,16 @@ export default function SchoolPreview({ schoolId, onLoaded, dedicated = false })
       ["story", "선배 이야기", b.f.story],
       ["video", "우리학교 영상", b.f.content || videos.length > 0],
       ["session", "학교설명회", b.f.session],
-      ["test", "학과 찾기 테스트", b.f.content && testableDepts(b.depts).length >= 2],
+      // 2026-12-05 사용자 "학과찾기 빠졌어": 학과가 둘 이상이면 탭은 늘 보이고, 테스트 계열이 덜 채워졌으면 '준비 중'.
+      ["test", "학과 찾기 테스트", b.f.content],
       ["lib", "자료실", b.f.content],
       // 2026-12-03 사용자 "자료실 탭 오른쪽에 학교공지사항 탭"
       ["notice", "학교 공지사항", b.f.content],
     ].filter((x) => x[2]);
     const empty = { story: b.stories.length === 0, video: videos.length === 0,
                     session: b.sessions.length === 0, lib: b.library.length === 0,
-                    notice: (b.notices || []).length === 0 };
+                    notice: (b.notices || []).length === 0,
+                    test: testableDepts(b.depts).length < 2 };
     // 재학생·졸업생 탭은 공용 아이디가 있고 공개된 선배 이야기가 1편 이상일 때만(대표 점검 3-3).
     // 아이디만 있고 글이 없으면 탭 대신 아래에 작은 로그인 입구만 둔다. 아이디가 없으면 입구도 없다.
     if (b.f.story && b.senior_account && b.stories.length > 0) list.push(["senior", "재학생·졸업생", true]);
@@ -110,6 +115,9 @@ export default function SchoolPreview({ schoolId, onLoaded, dedicated = false })
   };
   const active = tabs.list.some(([k]) => k === tab) || (tab === "senior" && tabs.seniorEntry) ? tab : "info";
   const heroDepts = b.depts.map((d) => d.name);
+  // 개선안: 학과가 많으면 머리 부분이 화면을 다 덮는다 → 6개까지 보이고 나머지는 펼치기
+  const DEPT_SHOW = 6;
+  const shownDepts = showAllDepts ? heroDepts : heroDepts.slice(0, DEPT_SHOW);
 
   const heroInner = (
     <>
@@ -122,9 +130,15 @@ export default function SchoolPreview({ schoolId, onLoaded, dedicated = false })
       <p>{school.address}</p>
       {heroDepts.length > 0 && (
         <div className="pv-hero-depts" aria-label="개설 학과">
-          {heroDepts.map((d) => (
+          {shownDepts.map((d) => (
             <button key={d} onClick={() => go("info", { dept: d })} title={`${d} 자세히 보기`}>{d} ›</button>
           ))}
+          {heroDepts.length > DEPT_SHOW && (
+            <button type="button" className="pv-dept-more" aria-expanded={showAllDepts}
+              onClick={() => setShowAllDepts((v) => !v)}>
+              {showAllDepts ? "접기" : `+${heroDepts.length - DEPT_SHOW}개 학과`}
+            </button>
+          )}
         </div>
       )}
       {/* 설명회 신청·문의 버튼은 두지 않는다(12/1 대표 결정 — 탭으로 들어간다). */}

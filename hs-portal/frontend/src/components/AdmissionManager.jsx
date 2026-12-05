@@ -736,7 +736,7 @@ function StatForm({ year, stat, vocational, dept, scopeLabel, onSaved, setMsg })
         <button className="btn btn-signal" disabled={busy || f.total_graduates === "" || !!over} onClick={save}>
           {busy ? "저장 중…" : "저장"}
         </button>
-        {stat && <button className="btn btn-ghost" onClick={remove}>이 연도 통계 삭제</button>}
+        {stat && <button className="btn btn-danger-outline" style={{ marginLeft: "auto" }} onClick={remove}>이 연도 통계 삭제</button>}
       </div>
     </div>
   );

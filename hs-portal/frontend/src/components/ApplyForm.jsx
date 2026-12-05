@@ -87,7 +87,7 @@ export default function ApplyForm({ kind, title, intro, applicantLabels,
   // 반드시 눈에 걸려야 한다.
   if (done) {
     return (
-      <div className="ui-modal-backdrop" style={{ zIndex: 90 }}
+      <div className="ui-modal-backdrop"
         onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
       {/* 짧으면 가운데, 길면 위에서부터(.ui-modal-backdrop — 휴대폰에서 위가 잘리지 않게) */}
       <div className="panel ui-modal" style={{ textAlign: "center", maxWidth: 420 }}>

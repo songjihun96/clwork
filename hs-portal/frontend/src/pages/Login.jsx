@@ -1,3 +1,4 @@
+import FamilyAccountBox from "../components/FamilyAccountBox";
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import SchoolAccountNotice from "../components/SchoolAccountNotice";
@@ -63,6 +64,8 @@ export default function Login() {
       </p>
 
       <SchoolAccountNotice style={{ marginTop: 20 }} />
+
+      <FamilyAccountBox mode="login" />
     </div>
   );
 }

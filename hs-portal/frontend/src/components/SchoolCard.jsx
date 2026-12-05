@@ -35,10 +35,15 @@ export function QuickInquiryBadge({ available }) {
   );
 }
 
+// 기숙사: 있음 / 없음(확인된 곳만) / 미확인(학교알리미에서 못 찾았거나 아직 안 채움). 2026-12-05 사용자 "없으면 없음으로"
+export function dormText(value) {
+  return value === true ? "있음" : value === false ? "없음" : "미확인";
+}
+
 export function DormBadge({ value }) {
-  // 기숙사가 있는 경우에만 표시한다.
-  if (value === true) return <span className="badge badge-dorm">기숙사</span>;
-  return null;
+  if (value === true) return <span className="badge badge-dorm">있음</span>;
+  if (value === false) return <span className="badge badge-muted">없음</span>;
+  return <span className="badge badge-unknown" title="학교알리미 공시에서 확인하지 못했어요">미확인</span>;
 }
 
 export default function SchoolCard({ school, onOpen, onToggleFavorite, showFavorite, showPlanMark }) {
@@ -82,12 +87,10 @@ export default function SchoolCard({ school, onOpen, onToggleFavorite, showFavor
             <b>공학</b>
             {school.coed}
           </span>
-          {school.dormitory === true && (
-            <span className="spec">
-              <b>기숙사</b>
-              있음
-            </span>
-          )}
+          <span className="spec">
+            <b>기숙사</b>
+            {dormText(school.dormitory)}
+          </span>
           {school.phone && (
             <span className="spec">
               <b>전화</b>

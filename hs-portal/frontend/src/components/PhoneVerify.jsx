@@ -177,7 +177,7 @@ export default function PhoneVerify({
         </span>
       )}
       {msg && !error && (
-        <span style={{ fontSize: 12, color: verified ? "var(--signal-deep)" : "var(--steel-light)" }}>
+        <span style={{ fontSize: 12, color: verified ? "var(--color-success)" : "var(--steel-light)", fontWeight: verified ? 600 : undefined }}>
           {msg}
         </span>
       )}

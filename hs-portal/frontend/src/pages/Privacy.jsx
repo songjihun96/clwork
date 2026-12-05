@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ORG } from "../org";
+import { IS_DEV_SITE } from "../devsite";
 
 const cellHead = { border: "1px solid var(--line)", padding: "8px 10px", textAlign: "left", fontWeight: 700 };
 const cell = { border: "1px solid var(--line)", padding: "8px 10px", verticalAlign: "top" };
@@ -13,6 +14,9 @@ const NEXT_DATE = "2026-12-28";
 // 2026-12-01 사용자: "오픈일은 오늘이야" → 오늘 바로 적용(7일 전 공지 없이). 12-28 개정(v2)과는 따로 켜진다.
 // 비워 두면 화면에 아무것도 안 보인다. 검토용으로는 /privacy?draft=preview 로 개정안을 볼 수 있다.
 const PV_DATE = "2026-12-01";
+// 패밀리 사이트 통합 로그인 개정(2026-12-05 사용자 지시: 가입·로그인 화면 '계정 하나로 패밀리 사이트' 안내와 함께).
+// 공지하는 날 + 7일을 넣는다(불리한 변경 아님). 비워 두면 운영엔 안 보이고, 개발 서버·/privacy?draft=family 에서만 미리 본다.
+const FAM_DATE = "2026-12-12";
 function kstToday() {
   return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
 }
@@ -33,13 +37,31 @@ export default function Privacy() {
   // 바로 앞 방침이 시작된 날(맨 아래 '이전 방침' 문구용)
   const prevStart = v2 && v3 ? (PV_DATE && PV_DATE <= NEXT_DATE ? PV_DATE : NEXT_DATE) : ORG.privacyEffectiveDate;
   const officer = v2 ? ORG.privacyOfficer2 : null;
+  const draftFam = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("draft") === "family";
+  const famLive = !!FAM_DATE && kstToday() >= FAM_DATE;
+  const [preview4, setPreview4] = useState(draftFam);
+  const v4 = famLive || preview4;
+  const famDateText = FAM_DATE || "공지일부터 7일 뒤";
   return (
     <div className="wrap" style={{ maxWidth: 820, padding: "40px 0 70px" }}>
       <span className="label" style={{ color: "var(--signal-deep)" }}>개인정보처리방침</span>
       <h1 style={{ fontSize: 28, margin: "8px 0 6px" }}>{ORG.serviceName} 개인정보처리방침</h1>
       <p style={{ color: "var(--steel)", fontSize: 14, marginTop: 0 }}>
-        시행일: {effective}{(preview && !live) || (preview3 && !pvLive) ? " (시행 예정)" : ""} · 운영: {ORG.operator}
+        시행일: {v4 && !famLive ? famDateText : effective}{(preview && !live) || (preview3 && !pvLive) || (preview4 && !famLive) ? " (시행 예정)" : ""} · 운영: {ORG.operator}
       </p>
+
+      {!famLive && (FAM_DATE || draftFam || IS_DEV_SITE) && (
+        <div style={{ marginTop: 18, padding: "14px 16px", border: "1px solid var(--signal-deep)", borderRadius: 10, fontSize: 14.5, lineHeight: 1.7 }}>
+          <b>개인정보처리방침이 {famDateText}부터 바뀝니다(패밀리 사이트 통합 로그인).</b>
+          <p style={{ margin: "4px 0 10px" }}>
+            우리동네 직업계고 계정으로 같은 운영자의 패밀리 사이트(기록해·준비해·출근해)에 로그인하는 것과,
+            이때 함께 쓰는 회원 정보를 밝힙니다. 시행일 전까지는 지금 방침이 적용됩니다.
+          </p>
+          <button type="button" className="btn btn-sm" onClick={() => setPreview4((v) => !v)}>
+            {preview4 ? "지금 방침 보기" : "바뀌는 방침 보기"}
+          </button>
+        </div>
+      )}
 
       {!pvLive && (PV_DATE || draft) && (
         <div style={{ marginTop: 18, padding: "14px 16px", border: "1px solid var(--signal-deep)", borderRadius: 10, fontSize: 14.5, lineHeight: 1.7 }}>
@@ -81,6 +103,7 @@ export default function Privacy() {
           <ul>
             <li>
               <b>회원가입(학생·학교 계정):</b> 이메일, 비밀번호, 이름, 생년월일, 휴대폰번호<br />휴대폰번호는 본인확인(SMS 인증)과 아이디·비밀번호 찾기에 사용되는 필수 항목입니다.<br />만 14세 미만 아동의 경우 법정대리인의 전자우편 주소를 추가로 수집합니다.
+              {v4 && <><br />이 계정으로 운영자가 함께 운영하는 패밀리 사이트(기록해·준비해·출근해)에 따로 가입하지 않고 로그인할 수 있습니다(아래 3·5번).</>}
             </li>
             <li>
               <b>학교 문의하기:</b> 문의 내용, 그리고 답변을 받기 위한 연락처로
@@ -186,6 +209,14 @@ export default function Privacy() {
                 방문 통계
               </li>
             )}
+            {v4 && (
+              <li>
+                패밀리 사이트 통합 로그인: 같은 이메일·비밀번호로 기록해·준비해·출근해에 로그인하고, 회원을 알아보는 데
+                회원 정보(이메일, 이름, 휴대폰번호, 생년월일, 회원 종류, 소속 학교·학과·학년·반, 재학생 인증 상태)를 함께 씁니다.
+                비밀번호는 우리동네 직업계고에만 암호화해 저장합니다. 각 사이트에서 따로 수집·이용하는 정보는 그 사이트의
+                개인정보처리방침을 따릅니다.
+              </li>
+            )}
             <li>서비스 운영·개선 및 통계</li>
           </ul>
         </Section>
@@ -274,6 +305,12 @@ export default function Privacy() {
             <b> 문의 대상 학교(학교 계정)</b>에 제공됩니다. 이는 이용자가 문의를 남길 때
             별도로 동의한 범위에서만 이루어지며, 답변 발송 외의 목적으로 이용되지 않습니다.
           </p>
+          {v4 && (
+            <p style={{ marginTop: 10 }}>
+              패밀리 사이트(기록해·준비해·출근해)는 같은 운영자({ORG.operator})가 운영하므로, 통합 로그인을 위해 회원 정보를
+              함께 쓰는 것은 제3자 제공이 아닙니다.
+            </p>
+          )}
           {v3 && (
             <>
               <p style={{ marginTop: 10 }}>

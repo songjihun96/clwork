@@ -322,7 +322,10 @@ function ExternalIds({ id }) {
       {rows.length > 0 && (
         <ul style={{ margin: "0 0 6px", paddingLeft: 18, fontSize: 13 }}>
           {rows.map((r) => <li key={r.id}>{r.provider} · {r.external_id} {r.note && `(${r.note})`}{" "}
-            <button className="btn btn-ghost btn-sm" onClick={() => api.adminDeleteExternalId(r.id).then(load).catch(err)}>삭제</button></li>)}
+            <button className="btn btn-ghost btn-sm" onClick={() => {
+              if (!window.confirm(`외부 ID '${r.provider} · ${r.external_id}' 연결을 삭제할까요?`)) return;
+              api.adminDeleteExternalId(r.id).then(load).catch(err);
+            }}>삭제</button></li>)}
         </ul>
       )}
       <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>

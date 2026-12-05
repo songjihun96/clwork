@@ -99,7 +99,7 @@ export default function MapView({ items, onOpen }) {
                 <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 3 }}>{s.name}</div>
                 <div style={{ fontSize: 12, color: "#5d6e7e", marginBottom: 7 }}>
                   {s.category} · {s.coed}
-                  {s.dormitory === true && " · 기숙사"}
+                  {` · 기숙사 ${s.dormitory === true ? "있음" : s.dormitory === false ? "없음" : "미확인"}`}
                   <br />
                   {s.address}
                 </div>

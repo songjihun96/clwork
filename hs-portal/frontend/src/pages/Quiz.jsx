@@ -377,7 +377,7 @@ function Quizzing({ meta, step, answers, onPick, onBack, loading }) {
       </h2>
 
       <div style={{ display: "grid", gap: 10 }}>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", gap: 8 }}>
+        <div className="keep-grid" style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", gap: 8 }}>
           {q.scale.map((opt) => (
             <button
               key={opt.value}
@@ -385,7 +385,8 @@ function Quizzing({ meta, step, answers, onPick, onBack, loading }) {
               className="panel"
               style={{
                 minHeight: 92,
-                padding: "14px 8px",
+                padding: "14px 4px",
+                wordBreak: "keep-all",
                 textAlign: "center",
                 cursor: "pointer",
                 fontSize: 13,
@@ -520,7 +521,7 @@ function Result({ result, cardRef, onSaveImage, onRestart, onOpenSchool, navigat
                   {Object.entries(result.sub_scores?.[axis] || {})
                     .sort((a, b) => b[1] - a[1])
                     .map(([label, score]) => (
-                      <div key={label} style={{ display: "grid", gridTemplateColumns: "112px 1fr 30px", gap: 8, alignItems: "center" }}>
+                      <div key={label} className="keep-grid" style={{ display: "grid", gridTemplateColumns: "112px 1fr 30px", gap: 8, alignItems: "center" }}>
                         <span style={{ fontSize: 11.5, color: "var(--steel)" }}>{label}</span>
                         <div style={{ height: 8, background: "rgba(0,0,0,0.06)", borderRadius: 999, overflow: "hidden" }}>
                           <div style={{ width: `${score}%`, height: "100%", background: AXIS_COLOR[axis] || "var(--signal)", borderRadius: 999 }} />
@@ -591,8 +592,9 @@ function Result({ result, cardRef, onSaveImage, onRestart, onOpenSchool, navigat
           </div>
         ) : (
           <div className="card-list">
+            {/* 학생 화면 카드는 플랜과 상관없이 모두 같은 모양 — SchoolCard 의 showPlanMark 정책과 같게(2026-12-05) */}
             {result.schools.map((s) => (
-              <button key={s.id} className={`school-card plan-${s.plan}`} onClick={() => onOpenSchool(s.id)}>
+              <button key={s.id} className="school-card plan-free" onClick={() => onOpenSchool(s.id)}>
                 <div className="card-photo">
                   <span className="msi" aria-hidden="true">{categoryIcon(s.category)}</span>
                   <span className="card-photo-badge">{s.category}</span>
@@ -600,7 +602,6 @@ function Result({ result, cardRef, onSaveImage, onRestart, onOpenSchool, navigat
                 <div className="card-main">
                   <div className="card-top">
                     <span className="card-name">{s.name}</span>
-                    {s.plan === "premium" && <span className="badge badge-top"><span>추천</span></span>}
                   </div>
                   <div className="card-specs" style={{ marginTop: 6 }}>
                     <span className="spec"><b>위치</b>{s.region} · {s.address.replace(/^[^ ]+ /, "")}</span>

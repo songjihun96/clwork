@@ -64,7 +64,7 @@ export function Login() {
       <div className="auth-side">
         <form className="auth-card form" onSubmit={submit}>
           <h2>로그인</h2>
-          <div className="hint">우리동네 직업계고·기록해 계정이 있으면 따로 가입하지 않고 그 이메일·비밀번호로 바로 로그인하세요.</div>
+          <div className="hint">우리동네 직업계고 통합 계정으로 들어와요. 우리동네 직업계고·기록해 계정이 있으면 따로 가입하지 않고 그 이메일·비밀번호로 바로 로그인하세요.</div>
           <label className="field" htmlFor="lEmail">이메일
             <input type="email" id="lEmail" required autoComplete="email" value={form.email}
               onChange={(e) => setForm({ ...form, email: e.target.value })} />
@@ -76,9 +76,18 @@ export function Login() {
           {err ? <p className="err" role="alert">{err}</p> : null}
           <button className="btn primary" type="submit" disabled={busy}>{busy ? "확인하는 중…" : "로그인"}</button>
           <div className="auth-links">
-            <Link to={code ? `/join?code=${encodeURIComponent(code)}` : "/join"}>계정이 없어요 · 가입하기</Link>
+            <Link to={code ? `/join?code=${encodeURIComponent(code)}` : "/join"}>계정이 없어요 · 통합 계정 만들기</Link>
             <Link to="/forgot">비밀번호 찾기</Link>
           </div>
+          {/* 통합 계정 설명(2026-12-05 강승구 선생님 의견, 출근해·기록해와 같은 내용) */}
+          <details className="small" style={{ background: "rgba(0,0,0,.04)", borderRadius: 12, padding: "10px 14px", lineHeight: 1.65 }}>
+            <summary style={{ cursor: "pointer", fontWeight: 700 }}>왜 통합 계정인가요?</summary>
+            <p style={{ margin: "8px 0 0" }}>
+              우리동네 직업계고·준비해·기록해·출근해는 계정 하나로 함께 써요. 지금 한 곳만 쓰고 있어도 그 계정 그대로 로그인하면 되고,
+              1학년 준비해 → 2학년 기록해 → 3학년 출근해로 넘어갈 때 다시 가입하지 않아도 돼요.
+            </p>
+            <p style={{ margin: "6px 0 0" }}>계정이 없다면 '통합 계정 만들기'를 누르세요. 여기서 한 번 가입하면 네 곳 모두 그 계정으로 로그인해요.</p>
+          </details>
           {code ? <p className="small muted" style={{ margin: 0 }}>로그인하면 학교 코드 {code} 등록 화면으로 이어져요.</p> : null}
           <p className="small muted" style={{ margin: 0 }}>선생님 계정은 학교 총괄 선생님(또는 준비해 운영팀)이 만들어 드려요. 메일로 받은 링크에서 비밀번호를 정한 뒤 로그인해 주세요.</p>
           {/* 학교 도입 문의를 눈에 띄게(2026-11-21): 문장 속 링크 대신 버튼으로 */}

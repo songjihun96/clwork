@@ -1332,7 +1332,7 @@ function SuspendForm({ user, onCancel, onDone }) {
       </div>
       {err ? <div className="notice notice-error">{err}</div> : null}
       <div style={{ display: "flex", gap: 6 }}>
-        <button className="btn btn-signal btn-sm" disabled={busy} onClick={submit}>{busy ? "정지하는 중…" : "정지하기"}</button>
+        <button className="btn btn-danger btn-sm" disabled={busy} onClick={submit}>{busy ? "정지하는 중…" : "정지하기"}</button>
         <button className="btn btn-ghost btn-sm" onClick={onCancel}>취소</button>
       </div>
     </div>

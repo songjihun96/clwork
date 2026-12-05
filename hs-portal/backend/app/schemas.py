@@ -318,6 +318,8 @@ class SchoolListItem(BaseModel):
     is_favorite: bool = False
     # 학교 계정 + SMTP 등록이 되어 '빠른 문의'(이메일 답변)가 가능한 상태인지.
     can_quick_inquiry: bool = False
+    # 누적 조회 수(학교 상세를 연 횟수). 홈 '조건에 맞는 학교'를 클릭 많은 순으로 보여 줄 때 쓴다(2026-12-05).
+    view_count: int = 0
 
     class Config:
         from_attributes = True

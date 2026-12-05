@@ -463,12 +463,10 @@ export default function SchoolDetailView({ schoolId, embedded, onLoaded }) {
               <span className="label">남녀공학</span>
               <dd>{school.coed}</dd>
             </div>
-            {school.dormitory === true && (
-              <div>
-                <span className="label">기숙사</span>
-                <dd><DormBadge value={school.dormitory} /></dd>
-              </div>
-            )}
+            <div>
+              <span className="label">기숙사</span>
+              <dd><DormBadge value={school.dormitory} /></dd>
+            </div>
             <div>
               <span className="label">설립</span>
               <dd>

@@ -5,6 +5,7 @@ import { ORG } from "./org";
 import { useAuth } from "./auth";
 import NoticeCenter from "./components/NoticeCenter";
 import Icon from "./Icon";
+import { IS_DEV_SITE } from "./devsite";
 
 // 첫 화면에 필요 없는 페이지는 방문할 때 내려받는다 (초기 번들 축소)
 const Search = lazy(() => import("./pages/Search"));
@@ -156,9 +157,17 @@ function Header() {
   useLayoutEffect(() => {
     const el = innerRef.current;
     if (!el) return undefined;
+    // 개선안(2026-12): scrollWidth 로 재면 알림 벨 숫자 배지(오른쪽으로 6px 삐져나옴)까지 넘침으로 세어
+    // 1440px PC 에서도 ☰ 로 접혔다. 헤더 안 항목들의 실제 폭 + 간격 합으로 잰다.
+    const need = () => {
+      const kids = [...el.children];
+      const gap = parseFloat(getComputedStyle(el).columnGap) || 0;
+      return Math.ceil(kids.reduce((w, c) => w + c.getBoundingClientRect().width, 0) + gap * Math.max(0, kids.length - 1));
+    };
     const check = () => {
       if (!compact) {
-        if (el.scrollWidth > el.clientWidth + 1) { needW.current = el.scrollWidth; setCompact(true); }
+        const w = need();
+        if (w > el.clientWidth + 1) { needW.current = w; setCompact(true); }
       } else if (el.clientWidth >= needW.current) {
         setCompact(false);
       }
@@ -193,7 +202,7 @@ function Header() {
         </button>
 
         <nav className={`nav ${open ? "open" : ""}`}>
-          <NavLink to="/" end onClick={close}>홈</NavLink>
+          <NavLink to="/" end onClick={close} className="nav-home">홈</NavLink>
           {/* 아직 준비가 안 된 메뉴는 관리자가 내려 둘 수 있다(관리자 →
             * 공지 관리 → 상단 메뉴). 메뉴만 감출 뿐 주소는 살아 있다 —
             * 특강 안에 컨설팅·상담·영상 신청이 들어 있어서, 통째로 막으면
@@ -201,7 +210,7 @@ function Header() {
           {navOn("search") && <NavLink to="/search" onClick={close}>학교 검색</NavLink>}
           {navOn("events") && <NavLink to="/events" onClick={close}>학교 일정</NavLink>}
           {navOn("special") && (
-            <NavLink to="/special" onClick={close}>온라인 직업계고 설명회</NavLink>
+            <NavLink to="/special" onClick={close}>온라인 설명회</NavLink>
           )}
           {navOn("interviews") && <NavLink to="/interviews" onClick={close}>학교 인터뷰</NavLink>}
           {showShorts && <NavLink to="/shorts" onClick={close}>숏츠</NavLink>}
@@ -232,20 +241,20 @@ function Header() {
           {user?.role === "admin" && <NavLink to="/admin" onClick={close}>관리자</NavLink>}
 
           {/* 이용 안내(첫 이용자 UX 2026-12) — 메인 메뉴가 아니라 계정·문의 옆 작은 자리에 둔다 */}
-          <NavLink to="/guide" onClick={close}>이용 안내</NavLink>
+          <NavLink to="/guide" onClick={close} className="nav-util nav-util-first">이용 안내</NavLink>
           {user ? (
             <>
               <NavLink to="/account" className="who" title="마이페이지" onClick={close}>
                 {user.name} · {ROLE_LABEL[user.role]}
               </NavLink>
-              <button onClick={() => { close(); logout(); navigate("/"); }}>로그아웃</button>
+              <button className="nav-util" onClick={() => { close(); logout(); navigate("/"); }}>로그아웃</button>
             </>
           ) : (
             <>
               {/* 누구나 문의하기(2026-11-29). 로그인한 사람은 아래쪽(바닥글)에서 연다. */}
-              <NavLink to="/contact" onClick={close}>문의하기</NavLink>
-              <NavLink to="/login" onClick={close}>로그인</NavLink>
-              <NavLink to="/signup" style={{ color: "var(--signal-deep)", fontWeight: 700 }} onClick={close}>회원가입</NavLink>
+              <NavLink to="/contact" onClick={close} className="nav-util">문의하기</NavLink>
+              <NavLink to="/login" onClick={close} className="nav-util">로그인</NavLink>
+              <NavLink to="/signup" className="nav-cta" onClick={close}>회원가입</NavLink>
             </>
           )}
         </nav>
@@ -263,6 +272,11 @@ export default function App() {
   const bare = pathname.startsWith("/s/") || pathname.startsWith("/preview-report");
   return (
     <div className="shell">
+      {IS_DEV_SITE && (
+        <div className="dev-ribbon" role="note">
+          개발 서버(디자인 개선 시안)입니다 · 자료는 운영과 같으니 글쓰기·신청은 하지 마세요 · 운영: udjschool.ggm.kr
+        </div>
+      )}
       {!bare && <Header />}
 
       <PhoneSetupNotice />
@@ -409,6 +423,7 @@ function visitorId() {
 function VisitCounter() {
   const [stats, setStats] = useState(null);
   useEffect(() => {
+    if (IS_DEV_SITE) { api.visitStats().then(setStats).catch(() => {}); return; }
     api.visit(visitorId()).then(setStats)
       .catch(() => api.visitStats().then(setStats).catch(() => {}));
   }, []);

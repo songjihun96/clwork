@@ -1194,6 +1194,7 @@ def to_list_item(school: School, fav: bool, db: Session = None) -> dict:
         "is_visible": school.is_visible,
         "is_favorite": fav,
         "can_quick_inquiry": quick_ok,
+        "view_count": school.view_count or 0,
     }
 
 

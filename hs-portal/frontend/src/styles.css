@@ -7,34 +7,39 @@
 */
 
 :root {
-  --color-background: #f8f9fa;
+  /* 2026-12 개선안(개발 서버): 브랜드 주황빨강은 그대로, 분홍·갈색 무채색을 중립 회색으로.
+     흐린 글자는 배경 대비 4.5:1 이상(#6b7280 = 4.55:1). 남색은 수치·정보 강조에만. */
+  --color-background: #f7f8fa;
   --color-surface: #ffffff;
-  --color-text: #191c1d;
-  --color-text-secondary: #5b413a;
-  --color-text-muted: #8f7069;
-  --color-border: #e3beb6;
+  --color-text: #111827;
+  --color-text-secondary: #4b5563;
+  --color-text-muted: #6b7280;
+  --color-border: #e5e7eb;
+  --color-border-strong: #d1d5db;
   --color-primary: #b52701;
   --color-primary-text: #ffffff;
   --color-primary-hover: #8a1c00;
 
   --color-accent: #b52701;
-  --color-accent-soft: #ffdad2;
-  --color-secondary-accent: #9d4300;
-  --color-secondary-accent-soft: #ffdbca;
-  --color-attention: #9d4300;
-  --color-attention-soft: #ffdbca;
+  --color-accent-soft: #fff1ec;
+  --color-secondary-accent: #b45309;
+  --color-secondary-accent-soft: #fffbeb;
+  --color-attention: #b45309;
+  --color-attention-soft: #fffbeb;
+  --color-info: #1e3a8a;
+  --color-info-soft: #eef2ff;
 
-  --color-success: #2f7d5c;
-  --color-success-bg: #e4f7f0;
-  --color-danger: #ba1a1a;
-  --color-danger-bg: #ffdad6;
+  --color-success: #15803d;
+  --color-success-bg: #f0fdf4;
+  --color-danger: #b91c1c;
+  --color-danger-bg: #fef2f2;
   --color-warning: var(--color-attention);
   --color-warning-bg: var(--color-attention-soft);
-  --raised: #f3f4f5;
+  --raised: #f2f4f7;
 
   /* 예전 이름을 쓰는 곳이 프로젝트 전체에 많아 값만 새로 잇는다 */
   --ink: var(--color-text);
-  --ink-soft: #3a2420;
+  --ink-soft: #1f2937;
   --steel: var(--color-text-secondary);
   --steel-light: var(--color-text-muted);
   --paper: var(--color-background);
@@ -58,7 +63,8 @@
      그려지고 한글은 자동으로 다음 순번인 Pretendard로 넘어간다(폴백 폰트
      스택은 브라우저가 글자 단위로 처리한다) — 그래서 폰트를 새로 추가해도
      한글 렌더링에는 영향이 없다. */
-  --font-display: "Plus Jakarta Sans", "Pretendard Variable", -apple-system, BlinkMacSystemFont, sans-serif;
+  /* 개선안: 한 글꼴(Pretendard)로 통일 — 한글 제목 속 숫자만 다른 글꼴로 튀지 않게 */
+  --font-display: "Pretendard Variable", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-body: "Pretendard Variable", -apple-system, sans-serif;
   --font-mono: "Pretendard Variable", -apple-system, sans-serif;
 
@@ -106,15 +112,19 @@ body {
   font-family: var(--font-body);
   background: var(--paper);
   color: var(--ink);
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
+  word-break: keep-all;
 }
 
 h1, h2, h3 {
   font-family: var(--font-display);
   font-weight: 800;
   letter-spacing: -0.02em;
+  line-height: 1.35;
   margin: 0;
 }
+h2, h3 { font-weight: 700; }
 
 button {
   font-family: var(--font-body);
@@ -135,13 +145,15 @@ a {
 }
 
 /* ---------- eyebrow 라벨 ---------- */
+/* 개선안: 11px 대문자 자간 → 13px. 한글 라벨·출처·입력칸 이름으로 읽히게. */
 .label {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
   color: var(--steel-light);
-  text-transform: uppercase;
 }
+/* 입력칸 이름은 한 단계 크고 진하게 */
+.field > .label, label.label, .field .ug-label-row .label { font-size: 14px; color: var(--steel); }
 
 /* ---------- 레이아웃 ---------- */
 .shell {
@@ -330,6 +342,14 @@ a.btn {
   border-color: var(--line);
 }
 .btn-ghost:hover { background: var(--raised); border-color: var(--steel-light); color: var(--ink); }
+
+/* 되돌릴 수 없는 동작(탈퇴·정지 확정)은 빨강 채움, 지우기를 시작하는 버튼은 빨간 테두리.
+   예전엔 저장과 같은 주황 채움이라 구별되지 않았다(2026-12-05). 게시판·미리보기 확인창은
+   자기 범위 안에서 따로 덮어쓴다(board.css, preview-admin.css). */
+.btn-danger { background: var(--color-danger); border-color: var(--color-danger); color: #fff; }
+.btn-danger:hover:not(:disabled) { background: #93000a; border-color: #93000a; }
+.btn-danger-outline { background: var(--surface); border-color: var(--color-danger); color: var(--color-danger); }
+.btn-danger-outline:hover:not(:disabled) { background: var(--color-danger-bg); border-color: var(--color-danger); color: var(--color-danger); }
 
 .btn-sm { padding: 7px 13px; font-size: 13px; }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -561,6 +581,8 @@ a.btn {
 }
 
 .badge-dorm { background: var(--color-success-bg); color: var(--color-success); }
+/* 사람이 확인·처리할 상태(확인 필요·접수 등). 실패·정지는 .badge-important(빨강). */
+.badge-warn { background: var(--color-attention-soft); color: var(--color-attention); font-weight: 700; }
 .badge-unknown { background: var(--raised); color: var(--steel-light); border-style: dashed; border-color: var(--line); }
 
 .badge-quick { background: var(--color-success-bg); color: var(--color-success); font-weight: 700; }
@@ -608,7 +630,8 @@ a.btn {
   position: fixed;
   inset: 0;
   background: rgba(24, 24, 24, 0.4);
-  z-index: 60;
+  /* 떠 있는 설명회 신청 버튼(.fab 90)보다 위 — 60이면 학교 비교 창 위로 그 버튼이 올라왔다(2026-12-05). Modal.jsx 와 같은 100. */
+  z-index: 100;
   display: grid;
   place-items: center;
   padding: 20px;
@@ -885,7 +908,8 @@ a.btn {
 }
 
 .notice-error { background: var(--color-danger-bg); border-color: #e6cfcc; color: var(--color-danger); }
-.notice-ok { background: var(--color-success-bg); border-color: #cfe6df; color: var(--color-success); }
+/* notice-success 는 학교 계정 신청·문의 완료 화면이 쓰던 이름 — 정의가 없어 회색 상자로 보였다. */
+.notice-ok, .notice-success { background: var(--color-success-bg); border-color: #cfe6df; color: var(--color-success); }
 .notice-info { background: var(--color-accent-soft); border-color: #d3ddf7; color: var(--color-accent); }
 
 .map-box {
@@ -1167,9 +1191,11 @@ a.btn {
   .notice-modal-foot { padding: 12px 18px; }
 }
 
+/* 개선안: hidden 은 위에 붙는 헤더(position: sticky)를 깨뜨린다 → clip(스크롤 영역을 만들지 않음) */
 html, body {
   max-width: 100%;
   overflow-x: hidden;
+  overflow-x: clip;
 }
 
 img, video, canvas, svg { max-width: 100%; height: auto; }
@@ -1178,7 +1204,9 @@ p, li, td, th, dd, .card-slogan, .notice-item-body { overflow-wrap: anywhere; }
 
 @media (max-width: 720px) {
   .wrap { width: min(1200px, 100% - 24px); }
-  [style*="grid-template-columns"] { grid-template-columns: 1fr !important; }
+  /* 인라인으로 칸을 나눈 곳은 휴대폰에서 한 줄로 접는다. 다만 1~5점 응답·막대 그래프 줄·번호 목록처럼
+     옆으로 나란히 있어야 뜻이 통하는 곳은 .keep-grid 로 빼 둔다(2026-12-05: 진로 테스트 응답 5개가 세로로 쌓였다). */
+  [style*="grid-template-columns"]:not(.keep-grid) { grid-template-columns: 1fr !important; }
   .table-scroll, .panel { overflow-x: auto; }
   .table { min-width: 520px; }
   .panel button, .event-row, .card-wrap { max-width: 100%; }
@@ -1995,9 +2023,12 @@ p, li, td, th, dd, .card-slogan, .notice-item-body { overflow-wrap: anywhere; }
 @media (max-width: 600px) { .univ-area-row { grid-template-columns: 96px minmax(0, 1fr) 64px; } }
 
 /* 개발자에게 보내기(2026-11-21, 기록해와 같은 화면) — 이 화면에서만 쓰는 작은 도구 */
-.dv .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+/* .row·.meta 는 홈·대학 정보·관리 화면 여러 곳이 쓰는데 예전엔 이 화면(.dv)과 게시판
+   안에서만 정의돼 있어, 밖에서는 줄 배치가 안 걸려 세부 검색 칸이 세로로 쌓였다
+   (2026-12-05 UI 일관성 점검). 사이트 전체 공용으로 둔다. */
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.meta { font-size: 13px; color: var(--steel); }
 .dv .spacer { flex: 1; }
-.dv .meta { font-size: 13px; color: var(--steel); }
 .dv .panel { margin-bottom: 16px; }
 .dv .badge-new { background: #fff4e0; color: #9a5b00; }
 .dv .field { margin-bottom: 12px; }
@@ -2066,4 +2097,96 @@ p, li, td, th, dd, .card-slogan, .notice-item-body { overflow-wrap: anywhere; }
   .detail-hero-art .art .a1 { font-size: 130px; right: -10px; }
   .detail-hero-art .art .a2 { right: 38%; font-size: 64px; }
   .detail-hero-art .art .a3 { display: none; }
+}
+
+/* ========================================================
+   개선안(2026-12, 개발 서버 udjschool-dev) — 공통
+   ======================================================== */
+
+/* 헤더 메뉴: 주 메뉴는 그대로, 이용 안내·문의·로그인은 작은 보조 메뉴, 회원가입은 버튼 */
+.nav a.active { color: var(--color-accent); background: var(--color-accent-soft); font-weight: 700; }
+.nav .nav-util { font-size: 13px; color: var(--steel-light); }
+.nav .nav-util-first { margin-left: 8px; padding-left: 14px; position: relative; }
+.nav .nav-util-first::before {
+  content: ""; position: absolute; left: 2px; top: 50%; width: 1px; height: 14px;
+  background: var(--line); transform: translateY(-50%);
+}
+.nav a.nav-cta {
+  margin-left: 6px;
+  background: var(--color-accent); color: #fff; font-weight: 700;
+}
+.nav a.nav-cta:hover, .nav a.nav-cta.active { background: var(--color-primary-hover); color: #fff; }
+/* PC 가로 메뉴에서는 '홈'을 뺀다(왼쪽 로고가 홈). 접힌 메뉴에서는 보인다. */
+.header:not(.compact) .nav .nav-home { display: none; }
+@media (max-width: 720px) {
+  .header .nav .nav-home { display: block; }
+  .nav .nav-util, .nav .nav-util-first { font-size: 15px; color: var(--steel); margin-left: 0; padding-left: 14px; }
+  .nav .nav-util-first { border-top: 1px solid var(--line); margin-top: 4px; }
+  .nav .nav-util-first::before { display: none; }
+  .nav a.nav-cta { margin: 6px 0 0; text-align: center; }
+}
+.header.compact .nav .nav-util, .header.compact .nav .nav-util-first { font-size: 15px; color: var(--steel); margin-left: 0; padding-left: 14px; }
+.header.compact .nav .nav-util-first { border-top: 1px solid var(--line); margin-top: 4px; }
+.header.compact .nav .nav-util-first::before { display: none; }
+.header.compact .nav a.nav-cta { margin: 6px 0 0; text-align: center; }
+
+/* 비로그인 알림: 숫자 대신 점 */
+.notice-badge-dot {
+  position: absolute; top: 5px; right: 6px;
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--color-accent); box-shadow: 0 0 0 2px var(--surface);
+}
+
+/* 버튼·입력칸: 누르기 쉬운 높이, 휴대폰에서 입력칸 16px(아이폰 자동 확대 방지) */
+.btn { min-height: 44px; font-size: 15px; }
+.btn-sm { min-height: 36px; font-size: 14px; }
+.input, .select, .textarea { border-color: var(--color-border-strong); }
+.input:focus, .select:focus, .textarea:focus { border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-accent-soft); outline: none; }
+@media (max-width: 720px) {
+  .input, .select, .textarea { font-size: 16px; min-height: 44px; }
+}
+
+/* 오른쪽 아래 버튼: 깜빡임 없애고, 모바일은 작게 + 본문 끝이 가리지 않게 여백 */
+.fab::before { animation: none; }
+@media (max-width: 720px) {
+  .fab { right: 12px; bottom: 12px; padding: 5px 5px 5px 14px; gap: 8px; }
+  .fab-label { font-size: 13px; max-width: 52vw; }
+  .fab-circle { width: 34px; height: 34px; font-size: 15px; }
+  #main { padding-bottom: 64px; }
+}
+
+/* 학교 상세 머리: 모바일에서 화면을 덜 차지하게 */
+@media (max-width: 720px) {
+  .detail-hero-photo, .detail-hero-art { min-height: 220px; }
+}
+
+/* 푸터: 작은 글자도 13px, 대비 AA */
+footer [style*="font-size: 12px"] { font-size: 13px !important; }
+
+/* 개발 서버 표시 띠 */
+.dev-ribbon {
+  background: #1e3a8a; color: #fff; text-align: center;
+  font-size: 13px; font-weight: 600; padding: 6px 12px; line-height: 1.4;
+}
+
+/* 학교 검색: 결과 수·고른 조건 칩·휴대폰 조건 접기 */
+.search-count { font-size: 14px; color: var(--steel); }
+.search-count b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.filter-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 10px; }
+.filter-chip {
+  display: inline-flex; align-items: center; gap: 2px;
+  min-height: 34px; padding: 0 8px 0 12px;
+  background: var(--color-accent-soft); color: var(--color-accent);
+  border: 1px solid transparent; border-radius: 999px;
+  font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.filter-chip:hover { border-color: var(--color-accent); }
+.filter-chip .msi { font-size: 16px; }
+.filter-more { display: none; }
+@media (max-width: 640px) {
+  .filter-more { display: inline-flex; align-items: center; justify-content: center; }
+  .searchbar.is-collapsed .filter-grid > .field:not(:first-child) { display: none; }
+  .searchbar.is-collapsed .filter-grid { grid-template-columns: 1fr; }
+  .filter-actions { flex-wrap: wrap; }
+  .filter-actions .filter-more { flex: 1 1 100%; order: -1; }
 }

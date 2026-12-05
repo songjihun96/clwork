@@ -11,8 +11,9 @@ import { errMsg, okMsg } from "../toast";
  * 적어 둘 데가 없으면 결국 따로 엑셀을 만들게 된다.
  */
 
+// 배지 색 뜻: 주황=처리할 것(접수), 강조=입금 확인, 초록=완료, 회색=취소
 const STATUS_CLASS = {
-  received: "badge-dorm", paid: "badge-cat", done: "badge-cat", cancelled: "badge-dorm",
+  received: "badge-warn", paid: "badge-cat", done: "badge-dorm", cancelled: "badge-muted",
 };
 
 /** 서버 시각을 보는 사람의 시간대로 보여 준다.
@@ -183,7 +184,7 @@ export function ApplicationsPanel() {
             <div key={a.id} className="panel" style={{ padding: 0, overflow: "hidden" }}>
               <div style={{ display: "flex", gap: 10, alignItems: "center",
                 flexWrap: "wrap", padding: 12 }}>
-                <span className={`badge ${STATUS_CLASS[a.status] || "badge-dorm"}`}>
+                <span className={`badge ${STATUS_CLASS[a.status] || "badge-muted"}`}>
                   {a.status_label}
                 </span>
                 <div style={{ flex: "1 1 200px", minWidth: 0 }}>

@@ -150,6 +150,17 @@ export default function Search() {
     setPage(1);
   };
 
+  // 개선안: 고른 조건을 칩으로 보이고 하나씩 지울 수 있게. 시/도를 지우면 시/군/구·구도 같이 지운다.
+  const removeFilter = (key) => {
+    const drop = key === "region" ? { region: "", sigungu: "", gu: "" }
+      : key === "sigungu" ? { sigungu: "", gu: "" } : { [key]: "" };
+    setFilters((f) => ({ ...f, ...drop }));
+    setApplied((a) => ({ ...a, ...drop }));
+    setPage(1);
+  };
+  // 휴대폰에서는 학교 이름 칸만 보이고 나머지 조건은 접어 둔다(고른 조건이 있으면 펼친 채로).
+  const [moreOpen, setMoreOpen] = useState(() => Object.entries(back?.applied || initialFilters).some(([k, v]) => k !== "name" && v));
+
   const toggleFavorite = async (school) => {
     if (!user) {
       // 로그인 뒤 지금 보던 검색 조건으로 돌아오게 한다(첫 이용자 UX 2026-12).
@@ -191,6 +202,14 @@ export default function Search() {
     () => Object.values(applied).filter(Boolean).length,
     [applied]
   );
+  const chips = [
+    applied.name && ["name", `이름: ${applied.name}`],
+    applied.region && ["region", applied.region],
+    applied.sigungu && ["sigungu", applied.gu ? `${applied.sigungu} ${applied.gu}` : applied.sigungu],
+    applied.category && ["category", applied.category],
+    applied.dept_field && ["dept_field", (meta.dept_fields.find((f) => f.key === applied.dept_field) || {}).label || applied.dept_field],
+    applied.coed && ["coed", applied.coed],
+  ].filter(Boolean);
 
   return (
     <>
@@ -209,8 +228,8 @@ export default function Search() {
           </p>
           <button
             onClick={() => navigate("/quiz")}
-            className="btn btn-signal"
-            style={{ marginTop: 20, display: "inline-flex", alignItems: "center", gap: 8 }}
+            className="btn btn-ghost search-quiz-link"
+            style={{ marginTop: 16, display: "inline-flex", alignItems: "center", gap: 8 }}
           >
             어떤 학과가 맞을지 모르겠다면? 진로 테스트 해보기 →
           </button>
@@ -218,7 +237,7 @@ export default function Search() {
       </section>
 
       <div className="wrap" style={{ marginTop: -24, position: "relative", zIndex: 5 }}>
-        <form className="searchbar" onSubmit={submit}>
+        <form className={`searchbar${moreOpen ? "" : " is-collapsed"}`} onSubmit={submit}>
           <div className="filter-grid">
             <div className="field">
               <label className="label" htmlFor="f-name">학교 이름</label>
@@ -338,6 +357,10 @@ export default function Search() {
 
           {/* 버튼은 필터 그리드 밖에 둔다. 필터가 몇 개든 항상 오른쪽 아래에 붙는다. */}
           <div className="filter-actions">
+            <button type="button" className="btn btn-ghost filter-more" aria-expanded={moreOpen}
+              onClick={() => setMoreOpen((v) => !v)}>
+              {moreOpen ? "조건 접기" : "지역·계열 조건 열기"}
+            </button>
             {activeCount > 0 && (
               <button className="btn btn-ghost" type="button" onClick={reset}>
                 초기화
@@ -350,8 +373,8 @@ export default function Search() {
 
       <main className="wrap" style={{ padding: "24px 0 60px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 14, flexWrap: "wrap" }}>
-          <span className="label">
-            검색 결과 {data.total.toLocaleString()}개
+          <span className="search-count" aria-live="polite">
+            검색 결과 <b>{data.total.toLocaleString()}</b>개
           </span>
 
           <div style={{ marginLeft: "auto", display: "flex", gap: 8, alignItems: "center" }}>
@@ -385,6 +408,17 @@ export default function Search() {
           </div>
         </div>
 
+        {chips.length > 0 && (
+          <div className="filter-chips" aria-label="고른 조건">
+            {chips.map(([k, label]) => (
+              <button key={k} type="button" className="filter-chip" onClick={() => removeFilter(k)}
+                aria-label={`${label} 조건 지우기`}>
+                {label} <span className="msi" aria-hidden="true">close</span>
+              </button>
+            ))}
+            {chips.length > 1 && <button type="button" className="g-text-btn" onClick={reset}>모두 지우기</button>}
+          </div>
+        )}
         {/* 대가를 받고 노출 순서를 정하는 사실을 알린다(표시광고법 제3조). */}
         {sort === "recommended" && (
           <p

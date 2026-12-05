@@ -43,6 +43,7 @@ export const PREP = {
   video: { title: "우리학교 영상", body: "학교와 학과를 소개하는 영상을 준비하고 있어요." },
   session: { title: "학교설명회", body: "학교설명회 일정을 준비하고 있어요. 일정이 정해지면 여기에서 바로 신청할 수 있어요." },
   lib: { title: "자료실", body: "입학 안내 자료와 학과 소개 자료를 준비하고 있어요." },
+  test: { title: "학과 찾기 테스트", body: "이 학교 학과에 맞춘 테스트를 준비하고 있어요. 준비되면 몇 가지 질문에 답하고 나와 잘 맞는 학과를 찾아볼 수 있어요." },
   notice: { title: "학교 공지사항", body: "아직 올라온 공지가 없어요. 학교가 공지를 올리면 여기에서 볼 수 있어요." },
 };
 
@@ -99,7 +100,7 @@ export default function PublicInfo({ school, b, go, focus }) {
             <div><span className="label">남녀공학</span><dd>{school.coed || "—"}</dd></div>
             <div><span className="label">설립</span><dd>{school.foundation || "—"}{school.established_year ? ` · ${school.established_year}년` : ""}</dd></div>
             {school.student_count != null && <div><span className="label">재학생</span><dd>{school.student_count.toLocaleString()}명</dd></div>}
-            {school.dormitory === true && <div><span className="label">기숙사</span><dd><DormBadge value={school.dormitory} /></dd></div>}
+            <div><span className="label">기숙사</span><dd><DormBadge value={school.dormitory} /></dd></div>
             <div><span className="label">학교 유형</span><dd>{school.category}</dd></div>
             {school.employment_rate != null && <div><span className="label">졸업생 취업률</span><dd>{school.employment_rate}%</dd></div>}
           </div>

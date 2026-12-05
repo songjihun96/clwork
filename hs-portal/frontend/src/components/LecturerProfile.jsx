@@ -102,7 +102,7 @@ export default function LecturerProfile({
         }}>
           <div style={{ display: "grid", gap: 6 }}>
             {careers.map((c, i) => (
-              <div key={i} style={{
+              <div key={i} className="keep-grid" style={{
                 display: "grid", gridTemplateColumns: "1.6em 1fr",
                 gap: 6, alignItems: "start",
                 fontSize: narrow ? 12.5 : 13.5, lineHeight: 1.6,
