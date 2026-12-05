@@ -14,6 +14,33 @@ const SPARK = (
   </svg>
 );
 
+// 자기소개서 항목 카테고리는 업무일지·자기개발일지에만(회의록 제외). 문구는 기록해 ResumeCategoryPicker 와 같게.
+const RESUME_KINDS = new Set(["work", "selfdev"]);
+function ResumeCategoryPicker({ categories, selected, onToggle }) {
+  if (!categories.length) return null;
+  return (
+    <section className="resume-cats col" aria-labelledby="resume-cats-title">
+      <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
+        <span id="resume-cats-title" className="resume-cats-title">자기소개서 항목 카테고리 선택</span>
+        <span className="small">{selected.size ? `${selected.size}개 선택` : "선택 안 함"}</span>
+      </div>
+      <p className="small resume-cats-desc">
+        나중에 자기소개서를 작성할 때 오늘 작성한 내용이 어느 항목에서 사용되면 좋을지
+        선택하여 저장합니다. 여러 개를 고를 수 있습니다.
+      </p>
+      <div className="resume-cats-list">
+        {categories.map((c, i) => (
+          <label key={c.key} className={"resume-cat" + (selected.has(c.key) ? " on" : "")}>
+            <input type="checkbox" checked={selected.has(c.key)} onChange={() => onToggle(c.key)} />
+            <span className="resume-cat-no">{i + 1}</span>
+            <span>{c.label}</span>
+          </label>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 // 탭마다 '내가 쓴 기록 모아 보기'(2026-12-05 강승구 요청): 날짜순 목록, 누르면 다시 보기·고치기, Word 내려받기와 연결.
 function MyList({ K, kind, meta, items, err, onOpen, onWrite, onDownload }) {
   const [asc, setAsc] = useState(false);
@@ -78,6 +105,7 @@ export default function Log() {
   const [date, setDate] = useState(todayIso());
   const [content, setContent] = useState({});
   const [tags, setTags] = useState(new Set());
+  const [cats, setCats] = useState(new Set());
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [dl, setDl] = useState({ kind: "", period: "month", start: "", end: "" });
@@ -89,15 +117,17 @@ export default function Log() {
       const raw = JSON.parse(localStorage.getItem(draftKey(kind)) || "null");
       setContent(raw?.content || {});
       setTags(new Set(raw?.tags || []));
-    } catch { setContent({}); setTags(new Set()); }
+      // 예전 임시 글에는 resume_categories 가 없을 수 있음
+      setCats(new Set(Array.isArray(raw?.resume_categories) ? raw.resume_categories : []));
+    } catch { setContent({}); setTags(new Set()); setCats(new Set()); }
     setDate(todayIso());
     setNote("");
   }, [kind, editId]);
   useEffect(() => {
     if (editId) return;
-    const has = Object.values(content).some((v) => v && v.trim()) || tags.size;
-    if (has) localStorage.setItem(draftKey(kind), JSON.stringify({ content, tags: [...tags] }));
-  }, [content, tags, kind, editId]);
+    const has = Object.values(content).some((v) => v && v.trim()) || tags.size || cats.size;
+    if (has) localStorage.setItem(draftKey(kind), JSON.stringify({ content, tags: [...tags], resume_categories: [...cats] }));
+  }, [content, tags, cats, kind, editId]);
 
   const K = useMemo(() => meta?.kinds.find((x) => x.key === kind), [meta, kind]);
   if (!meta || !K) return <Loading error={listErr} />;
@@ -105,6 +135,9 @@ export default function Log() {
   const switchKind = (k) => { setEditId(null); setSp(view === "list" ? { k, v: "list" } : { k }); };
   const setView = (v) => { if (v === view) return; setEditId(null); setSp(v === "list" ? { k: kind, v: "list" } : { k: kind }); };
   const toggleTag = (t) => { const s = new Set(tags); s.has(t) ? s.delete(t) : s.add(t); setTags(s); };
+  const toggleCat = (c) => { const s = new Set(cats); s.has(c) ? s.delete(c) : s.add(c); setCats(s); };
+  const resumeCats = meta.resume_categories || [];
+  const showCats = RESUME_KINDS.has(kind);
   const auto = async () => {
     try {
       const r = await api.post("/s/records/suggest-ncs", { content });
@@ -116,12 +149,14 @@ export default function Log() {
   const save = async () => {
     setBusy(true);
     try {
-      const body = { kind, entry_date: date, content, ncs: [...tags] };
+      // 정해진 순서로 보냄. 회의록은 항상 빈 목록.
+      const resume_categories = showCats ? resumeCats.map((c) => c.key).filter((k) => cats.has(k)) : [];
+      const body = { kind, entry_date: date, content, ncs: [...tags], resume_categories };
       if (editId) await api.put(`/s/records/${editId}`, body);
       else { await api.post("/s/records", body); localStorage.removeItem(draftKey(kind)); }
       toast(`${K.label}를 저장했어요`);
       setEditId(null);
-      setContent({}); setTags(new Set()); setNote("");
+      setContent({}); setTags(new Set()); setCats(new Set()); setNote("");
       reloadList(); reloadMine();
     } catch (x) { toast(x.message); } finally { setBusy(false); }
   };
@@ -131,6 +166,7 @@ export default function Log() {
     setDate(r.entry_date);
     setContent(r.content);
     setTags(new Set(r.ncs));
+    setCats(new Set(Array.isArray(r.resume_categories) ? r.resume_categories : []));
     setNote("");
     window.scrollTo(0, 0);
   };
@@ -191,6 +227,7 @@ export default function Log() {
                 <span className="small" role="status">{note}</span>
               </div>
             </div>
+            {showCats && <ResumeCategoryPicker categories={resumeCats} selected={cats} onToggle={toggleCat} />}
             <div className="warm">회사 기밀(도면, 고객사 이름, 단가 등)은 쓰지 마세요. 내려받아 다른 회사에 낼 수 있는 내용만 적어요.</div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               <button className="btn" disabled={busy} onClick={save}>{busy ? "저장하는 중…" : "저장하기"}</button>
