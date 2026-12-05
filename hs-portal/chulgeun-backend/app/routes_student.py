@@ -9,7 +9,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
-from . import alerts, board, ncs
+from . import alerts, board, ncs, resume_categories
 from .auth import require_student
 from .common import (check_window, ensure_school_open, monday, need_text, today_kst)
 from .content import (ETC, FIELD_LIMIT, GOODS, HELPS, KIND_FIELDS, KIND_LABEL, QUOTES, RECORD_KINDS, RISKS)
@@ -120,14 +120,15 @@ def _record_out(r: Record) -> dict:
     first = next((content.get(k) for k, *_ in KIND_FIELDS.get(r.kind, []) if content.get(k)), "")
     return {"id": r.id, "kind": r.kind, "kind_label": KIND_LABEL.get(r.kind, r.kind),
             "entry_date": r.entry_date.isoformat(), "content": content,
-            "title": (first or "").split("\n")[0][:40], "ncs": json.loads(r.ncs or "[]")}
+            "title": (first or "").split("\n")[0][:40], "ncs": json.loads(r.ncs or "[]"),
+            "resume_categories": resume_categories.load(r.resume_categories) if r.kind in resume_categories.KINDS else []}
 
 
 @router.get("/records/meta")
 def records_meta():
     return {"kinds": [{"key": k, "label": n, "fields": [{"key": f, "label": lb, "example": ex, "rows": rows}
                                                          for f, lb, ex, rows in fs]} for k, n, fs in RECORD_KINDS],
-            "ncs": ncs.competencies()}
+            "ncs": ncs.competencies(), "resume_categories": resume_categories.meta()}
 
 
 @router.get("/records")
@@ -171,7 +172,8 @@ def record_create(body: dict = Body(...), db: Session = Depends(get_db), m: Memb
     kind = body.get("kind")
     content = _clean_content(kind, body.get("content"))
     r = Record(member_id=m.id, kind=kind, entry_date=_date(body.get("entry_date")),
-               content=json.dumps(content, ensure_ascii=False), ncs=json.dumps(ncs.clean(body.get("ncs"))))
+               content=json.dumps(content, ensure_ascii=False), ncs=json.dumps(ncs.clean(body.get("ncs"))),
+               resume_categories=resume_categories.dump(kind, body.get("resume_categories")))
     db.add(r)
     db.commit()
     db.refresh(r)
@@ -191,6 +193,8 @@ def record_update(rid: int, body: dict = Body(...), db: Session = Depends(get_db
     r.content = json.dumps(_clean_content(r.kind, body.get("content")), ensure_ascii=False)
     if "ncs" in body:
         r.ncs = json.dumps(ncs.clean(body.get("ncs")))
+    if "resume_categories" in body:
+        r.resume_categories = resume_categories.dump(r.kind, body.get("resume_categories"))
     if body.get("entry_date"):
         r.entry_date = _date(body.get("entry_date"))
     r.updated_at = datetime.utcnow()
