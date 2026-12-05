@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>개인정보처리방침 · AI Workforce</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand"><a href="./">AI Workforce</a> · 우리동네소프트</div>
+    <h1>개인정보처리방침</h1>
+    <p class="meta">시행일: 2026년 12월 5일</p>
+  </header>
+
+  <p>
+    우리동네소프트(이하 "회사")는 사내 업무 자동화 도구 AI Workforce(이하 "도구")를 운영하면서
+    Google 계정으로 접근하는 정보를 아래와 같이 처리합니다.
+    도구는 회사 직원만 자기 컴퓨터에서 쓰며, 일반 이용자에게 제공하지 않습니다.
+  </p>
+
+  <h2>1. 접근하는 Google 정보</h2>
+  <ul>
+    <li><b>Google Docs:</b> 회사가 설정에 지정한 업무 요청 문서의 본문·탭·서식·수정 버전</li>
+    <li><b>Google Drive 댓글:</b> 그 문서에 달린 댓글과 답글(도구가 쓴 댓글을 다시 찾기 위해)</li>
+    <li><b>OAuth 토큰:</b> 위 접근을 위해 Google 이 발급한 인증 토큰</li>
+  </ul>
+  <p>
+    도구는 지정한 문서 외의 Drive 파일을 목록으로 보거나 읽지 않습니다.
+    이름·이메일 같은 계정 프로필 정보는 따로 요청하지 않습니다.
+  </p>
+
+  <h2>2. 사용 목적</h2>
+  <ul>
+    <li>문서의 날짜별 업무 요청을 읽어 업무 목록으로 만들기</li>
+    <li>처리가 끝난 요청 문장에 취소선 긋기</li>
+    <li>처리 결과(상태·바뀐 내용·확인 결과)를 그 문서에 댓글로 남기기</li>
+  </ul>
+  <p>이 목적 밖으로 쓰지 않으며, 광고·판매·프로필 작성에 쓰지 않습니다.</p>
+
+  <h2>3. 저장 위치와 보관 기간</h2>
+  <ul>
+    <li>인증 토큰과 문서에서 만든 업무 기록은 도구를 실행하는 회사 컴퓨터 안에만 저장합니다.
+      회사 서버나 다른 곳으로 올리지 않습니다.</li>
+    <li>업무 기록은 업무 이력 관리를 위해 회사가 필요한 동안 보관하고, 필요가 없어지면 지웁니다.</li>
+    <li>인증 토큰은 연결을 끊거나(아래 5항) 토큰 파일을 지우면 즉시 쓸 수 없게 됩니다.</li>
+  </ul>
+
+  <h2>4. 외부 제공과 처리 위탁</h2>
+  <ul>
+    <li>업무 요청 문장과 상세 설명은 분석과 작업을 위해 AI 서비스
+      <b>Anthropic(Claude)</b> 에 전송됩니다. 전송되는 것은 업무 요청 내용뿐이며 인증 토큰은 전송하지 않습니다.</li>
+    <li>그 밖의 제3자에게 제공하거나 판매하지 않습니다. 법령에 따라 요구되는 경우는 예외로 합니다.</li>
+  </ul>
+
+  <h2>5. 연결 끊기와 삭제 요청</h2>
+  <ul>
+    <li>Google 계정의 <a href="https://myaccount.google.com/permissions">서드 파티 앱 및 서비스</a>
+      화면에서 AI Workforce 의 접근을 언제든지 해제할 수 있습니다.</li>
+    <li>도구에 저장된 기록의 삭제는 아래 연락처로 요청하시면 지체 없이 처리합니다.</li>
+  </ul>
+
+  <h2>6. Google API 서비스 사용자 데이터 정책 준수</h2>
+  <p>
+    도구가 Google API 에서 받은 정보를 쓰고 다른 앱으로 옮기는 일은
+    <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>
+    와 그 제한적 사용(Limited Use) 요건을 따릅니다.
+  </p>
+
+  <h2>7. 안전 조치</h2>
+  <ul>
+    <li>인증 토큰은 버전 관리(git)와 로그에 남기지 않고, 실행 컴퓨터의 비공개 폴더에만 둡니다.</li>
+    <li>도구의 관리 화면은 그 컴퓨터 안(127.0.0.1)에서만 열립니다.</li>
+    <li>요청하는 권한은 위 목적에 필요한 범위로 제한합니다.</li>
+  </ul>
+
+  <h2>8. 문의</h2>
+  <div class="box">
+    운영: 우리동네소프트<br>
+    이메일: <a href="mailto:contact@udjschool.ggm.kr">contact@udjschool.ggm.kr</a>
+  </div>
+
+  <h2>English summary</h2>
+  <p>
+    AI Workforce is an internal tool used only by Woori Dongne Soft staff on their own computers.
+    With the user's Google authorization it reads one designated Google Docs document, applies strikethrough
+    to completed request text, and posts result comments on that document. It does not list or read other
+    Drive files. OAuth tokens and derived task records are stored only on the operator's local computer.
+    Request text is sent to Anthropic (Claude) for analysis; no data is sold or used for advertising.
+    Use of information received from Google APIs adheres to the Google API Services User Data Policy,
+    including the Limited Use requirements. Access can be revoked at any time at
+    myaccount.google.com/permissions. Contact: contact@udjschool.ggm.kr
+  </p>
+
+  <footer><a href="./">AI Workforce</a> · <a href="terms.html">이용약관</a></footer>
+</main>
+</body>
+</html>

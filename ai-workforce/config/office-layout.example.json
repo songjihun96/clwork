@@ -1,0 +1,153 @@
+{
+ "tile": 16,
+ "floors": [
+  {
+   "floor": 1,
+   "width": 40,
+   "height": 26,
+   "zones": [
+    {
+     "id": "lounge",
+     "kind": "lounge",
+     "name": "휴게 공간",
+     "x": 1,
+     "y": 1,
+     "w": 12,
+     "h": 6
+    },
+    {
+     "id": "management",
+     "kind": "dept",
+     "dept": "management",
+     "name": "PM 데스크",
+     "x": 14,
+     "y": 1,
+     "w": 12,
+     "h": 6
+    },
+    {
+     "id": "meeting",
+     "kind": "meeting",
+     "name": "회의실",
+     "x": 27,
+     "y": 1,
+     "w": 12,
+     "h": 6
+    },
+    {
+     "id": "planning",
+     "kind": "dept",
+     "dept": "planning",
+     "name": "기획팀",
+     "x": 1,
+     "y": 9,
+     "w": 12,
+     "h": 7
+    },
+    {
+     "id": "development",
+     "kind": "dept",
+     "dept": "development",
+     "name": "개발팀",
+     "x": 14,
+     "y": 9,
+     "w": 12,
+     "h": 7
+    },
+    {
+     "id": "design",
+     "kind": "dept",
+     "dept": "design",
+     "name": "디자인팀",
+     "x": 27,
+     "y": 9,
+     "w": 12,
+     "h": 7
+    },
+    {
+     "id": "qa",
+     "kind": "dept",
+     "dept": "qa",
+     "name": "QA팀",
+     "x": 1,
+     "y": 18,
+     "w": 12,
+     "h": 7
+    },
+    {
+     "id": "security",
+     "kind": "dept",
+     "dept": "security",
+     "name": "보안팀",
+     "x": 14,
+     "y": 18,
+     "w": 12,
+     "h": 7
+    },
+    {
+     "id": "operations",
+     "kind": "dept",
+     "dept": "operations",
+     "name": "운영팀",
+     "x": 27,
+     "y": 18,
+     "w": 12,
+     "h": 7
+    }
+   ],
+   "furniture": [
+    {
+     "type": "sofa",
+     "x": 2,
+     "y": 2
+    },
+    {
+     "type": "plant",
+     "x": 11,
+     "y": 2
+    },
+    {
+     "type": "shelf",
+     "x": 6,
+     "y": 1
+    },
+    {
+     "type": "table",
+     "x": 31,
+     "y": 3
+    },
+    {
+     "type": "plant",
+     "x": 37,
+     "y": 2
+    },
+    {
+     "type": "board",
+     "x": 28,
+     "y": 1
+    },
+    {
+     "type": "vending",
+     "x": 9,
+     "y": 4
+    },
+    {
+     "type": "plant",
+     "x": 13,
+     "y": 16
+    },
+    {
+     "type": "plant",
+     "x": 26,
+     "y": 16
+    },
+    {
+     "type": "water",
+     "x": 38,
+     "y": 24
+    }
+   ]
+  }
+ ],
+ "desks": []
+}
