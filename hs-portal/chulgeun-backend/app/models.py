@@ -127,6 +127,8 @@ class Record(Base):
     entry_date = Column(Date, nullable=False, index=True)
     content = Column(Text, default="{}")              # {칸 키: 글}
     ncs = Column(Text, default="[]")                  # 고른 NCS 능력 키 JSON
+    # 고른 자기소개서 항목 키 JSON(업무일지·자기개발일지만, 회의록은 []). 예전 줄은 NULL 일 수 있다.
+    resume_categories = Column(Text, nullable=True, default="[]", server_default="[]")
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow)
 
