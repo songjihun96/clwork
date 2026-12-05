@@ -44,7 +44,7 @@ export default function MyInfo({ me, onChange }) {
       <Head title="내 정보" sub={`${me.name} · ${me.email}${me.school ? " · " + me.school.name : ""}`} />
       <form className="card col" style={{ maxWidth: 760, gap: 16 }} onSubmit={save}>
         {stu && <>
-          <label className="field"><span>현장실습 회사 이름</span><input value={f.company} maxLength={80} onChange={set("company")} /></label>
+          <label className="field"><span>현장실습 및 취업한 회사 이름</span><input value={f.company} maxLength={80} onChange={set("company")} /></label>
           <p className="small" style={{ marginTop: -8 }}>나와 담당 선생님만 봐요. 회사를 옮기면 여기서 바꿔 주세요.</p>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
             <label className="field" style={{ flex: "1 1 160px" }}><span>반</span><input value={f.class_name} maxLength={20} onChange={set("class_name")} /></label>

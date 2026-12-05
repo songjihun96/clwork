@@ -35,7 +35,7 @@ export default function Join({ me, onDone }) {
         <label className="field"><span>학교 코드</span>
           <input value={f.code} onChange={set("code")} placeholder="예) K7M2QD" maxLength={10} required style={{ textTransform: "uppercase", letterSpacing: 2 }} />
         </label>
-        <label className="field"><span>현장실습 회사 이름</span>
+        <label className="field"><span>현장실습 및 취업한 회사 이름</span>
           <input value={f.company} onChange={set("company")} placeholder="예) 한빛정밀" maxLength={80} required />
         </label>
         <p className="small" style={{ marginTop: -8 }}>회사 이름은 나와 우리 학교 담당 선생님만 봐요. 고민 게시판 강사님께는 보이지 않아요.</p>
