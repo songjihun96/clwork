@@ -10,6 +10,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .counsel import marks_map
 from .models import (Application, Article, Booking, Cert, Instructor, InstructorPlan, Posting, ProfileView, Review,
                      Slot, StoredFile, Teacher, User)
 from .services import (BANDS, career_str, fields_map, file_meta, get_setting, inst_etc, inst_fields, is_pro,
@@ -133,6 +134,8 @@ def build_profile(db: Session, viewer: User, p: Instructor, record: bool = True)
                           "mine": role == "teacher" and any(b.teacher_id == viewer.id and b.status != "불가" for b in bs)})
 
     out = {
+        # 학생 고민 답변 마크 {name, level}|None(출근해+기록해 채택 합 30·60·100, 2026-12-06). 채택 수는 안 내려줌
+        "lightMark": marks_map(db, [p.user_id])[p.user_id],
         "id": p.user_id, "name": p.name, "photo": photo_url(p.photo_file_id), "pro": pro,
         "career": career_str(p.start_year), "startYear": p.start_year, "biz": p.biz,
         "fields": [{"id": f, "name": fm[f].name, "tr": fm[f].track} for f in inst_fields(p, track) if f in fm],

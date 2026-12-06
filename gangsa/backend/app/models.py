@@ -101,6 +101,21 @@ class Instructor(Base):
                                                            order_by="InstructorVideo.sort")
 
 
+class InstructorAdoptCount(Base):
+    """학생 고민 답변 채택 수(2026-12-06 DB 협의). 강사·서비스(chulgeun|diary)마다 한 줄.
+
+    보낸 쪽(출근해·기록해)이 같은 학생 3회 상한·선생님 추천을 적용해 센 값을 덮어쓴다(더하기 아님 → 중복·유실에 안전).
+    줄이 없으면 0 으로 본다. 마크(반딧불·가로등·등대)는 합으로 읽을 때 계산하고 저장하지 않는다(app/counsel.py).
+    새 표뿐이라 서버 시작 때 create_all 이 만든다(ALTER 없음).
+    """
+    __tablename__ = "instructor_adopt_counts"
+    instructor_id: Mapped[int] = mapped_column(ForeignKey("instructors.user_id", ondelete="CASCADE"), primary_key=True)
+    source: Mapped[str] = mapped_column(String(10), primary_key=True)  # 'chulgeun' | 'diary'
+    adopt_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    answer_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    synced_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # UTC
+
+
 class InstructorField(Base):
     __tablename__ = "instructor_fields"
     id: Mapped[int] = mapped_column(primary_key=True)

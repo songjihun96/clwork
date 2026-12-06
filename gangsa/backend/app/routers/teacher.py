@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from .. import mailer
 from ..badges import pending_review_apps
 from ..config import PUBLIC_BASE_URL
+from ..counsel import marks_map
 from ..db import get_db
 from ..models import (Application, Booking, Cert, CertRecommendation, CertSkip, Field, Instructor, InstructorField,
                       InstructorPlan, Posting, PressRelease, Program, Review, Settlement, Slot, Teacher, User)
@@ -111,6 +112,7 @@ def search_list(db: Session, u: User, field: str = "", region: str = "", q: str 
     cf = cert_fields_bulk(db, ids)
     plan_n = dict(db.execute(select(InstructorPlan.instructor_id, func.count()).where(InstructorPlan.instructor_id.in_(ids))
                              .group_by(InstructorPlan.instructor_id)).all()) if ids else {}
+    marks = marks_map(db, ids)  # 학생 고민 답변 마크(반딧불·가로등·등대, 2026-12-06)
     ql = (q or "").strip().lower()
     out = []
     for p in insts:
@@ -128,6 +130,7 @@ def search_list(db: Session, u: User, field: str = "", region: str = "", q: str 
         if cert and not rank:
             continue
         card = inst_card(p, fm, t.track, stats, mycert, sc, plan_n.get(p.user_id, 0))
+        card["lightMark"] = marks.get(p.user_id)
         card["_rank"] = rank
         card["_avg"] = stats.get(p.user_id, {}).get("avg", 0) if stats.get(p.user_id, {}).get("n") else 0
         card["_cy"] = career_years(p.start_year) or 0
@@ -183,11 +186,14 @@ def best_list(db: Session, track: str | None, field: int | None, show_score: boo
     if field is None or field not in counts:
         field = next((f.id for f in opts if counts[f.id]), opts[0].id if opts else None)
     items = []
-    for p, s in (top(field) if field else []):
+    chosen = top(field) if field else []
+    marks = marks_map(db, [p.user_id for p, _ in chosen])  # 학생 고민 답변 마크(2026-12-06)
+    for p, s in chosen:
         items.append({"id": p.user_id, "name": p.name, "photo": photo_url(p.photo_file_id), "pro": is_pro(p),
                       "career": career_str(p.start_year), "region": region_str(p),
                       "cert": is_pro(p) and field in cf.get(p.user_id, []),
-                      "score": ({"avg": s["avg"], "n": s["n"]} if show_score else None)})
+                      "score": ({"avg": s["avg"], "n": s["n"]} if show_score else None),
+                      "lightMark": marks.get(p.user_id)})
     return {"field": field, "counts": counts, "items": items, "minReviews": minr}
 
 

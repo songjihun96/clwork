@@ -54,3 +54,16 @@ MAIL_FROM = env("MAIL_FROM", SMTP_USER or "no-reply@localhost")
 MAIL_DEV_ECHO = (not IS_PRODUCTION) and env("MAIL_DEV_ECHO", "1") == "1"
 
 TIMEZONE = env("TZ_NAME", "Asia/Seoul")
+
+
+# ── 학생 고민 답변(출근해 연결, 2026-12-06) ──────────────────────────
+# 요청마다 다시 읽는다(시험·운영 중 값을 바꿔도 반영). 비어 있으면 그 기능만 꺼지고 서비스는 그대로 돈다.
+def chulgeun_api_base() -> str:
+    """강사잇다 → 출근해 창구 주소(예: https://chulgeunhae.ggm.kr). 비어 있으면 출근해를 부르지 않는다."""
+    return env("CHULGEUN_API_BASE").rstrip("/")
+
+
+def chulgeun_call_secret() -> str:
+    """강사잇다 → 출근해 /api/bridge/gangsa/* 전용 비밀값(머리글 X-Bridge-Secret). 출근해 .env 의 GANGSA_BRIDGE_SECRET 과
+    같은 값을 넣는다. 비어 있으면 출근해를 부르지 않는다(화면은 '연결 안 됨'+마지막 저장값)."""
+    return env("GANGSA_TO_CHULGEUN_SECRET")
