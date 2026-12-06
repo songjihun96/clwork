@@ -32,16 +32,64 @@ export function RetryPopupOnce() {
   return null
 }
 
+/* ---------- 프로필 완성 안내 (서버에 저장된 값 기준) ---------- */
+const GUIDE_ITEMS = [
+  ['fields', '전문분야', true], ['regions', '강의 가능 지역', true], ['startYear', '강의 시작 연도', true], ['birth6', '생년월일 앞 6자리', true],
+  ['photo', '프로필 사진', false], ['appeal', '나를 어필하는 한 문장', false], ['strengths', '나의 강점', false], ['careers', '주요 경력', false],
+]
+function guideState(d, fields) {
+  const s = (v) => String(v || '').trim() !== ''
+  const hasTr = (tr) => (d.fields || []).some((id) => fields.find((x) => x.id === id)?.tr === tr) || (d.etc?.[tr] || []).some(s)
+  const mid = hasTr('mid'), voc = hasTr('voc')
+  const done = {
+    fields: mid || voc, regions: !!d.regionsAll || (d.regions || []).length > 0, startYear: d.startYear != null && d.startYear !== '',
+    birth6: /^\d{6}$/.test(d.birth6 || ''), photo: !!d.photo, appeal: s(d.appeal), strengths: s(d.strengths), careers: (d.careers || []).some(s),
+  }
+  const items = GUIDE_ITEMS.map(([key, label, required]) => ({ key, label, required, done: done[key] }))
+  const n = items.filter((x) => x.done).length
+  return { items, percent: n * 12.5, fresh: typeof d.profileSaved === 'boolean' ? !d.profileSaved : d.startYear == null, mid, voc } // 8개 같은 비중(각 12.5%), 처음 가입 = 프로필을 한 번도 저장 안 함
+}
+function ProfileGuide({ d, uid }) {
+  const { fields } = useApp()
+  const key = 'gangsa.pfGuide.fold.' + uid
+  const [fold, setFold] = useState(() => { try { return localStorage.getItem(key) === '1' } catch (e) { return false } })
+  const g = useMemo(() => guideState(d, fields), [d, fields])
+  if (g.percent >= 100) return null
+  const toggle = () => { const v = !fold; setFold(v); try { v ? localStorage.setItem(key, '1') : localStorage.removeItem(key) } catch (e) { /* 저장 안 돼도 괜찮음 */ } }
+  const go = (k) => {
+    const el = document.getElementById('pf-' + k); if (!el) return
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    try { el.animate([{ boxShadow: '0 0 0 4px var(--acc)', background: 'var(--accL)' }, { boxShadow: '0 0 0 4px var(--acc)', background: 'var(--accL)', offset: 0.6 }, { boxShadow: '0 0 0 0 transparent', background: 'transparent' }], { duration: 2200, easing: 'ease-out' }) } catch (e) { /* 강조 없이 이동만 */ }
+    const inp = el.querySelector('input:not([disabled]):not([type=file]), textarea'); if (inp) setTimeout(() => inp.focus({ preventScroll: true }), 500)
+  }
+  const missReq = g.items.some((x) => x.required && !x.done)
+  const warn = !g.mid && !g.voc ? '아직 선생님께 보이지 않아요. 전문분야를 골라 저장하면 선생님 검색에 나와요.' : missReq ? '필수 항목을 채워 주세요.' : ''
+  const oneTr = g.mid !== g.voc ? `${TRACKS[g.mid ? 'voc' : 'mid']} 선생님께는 보이지 않아요. ${TRACKS[g.mid ? 'voc' : 'mid']}용 분야도 고르면 함께 보여요.` : ''
+  return <div className="card" style={{ marginBottom: 14, borderColor: 'var(--pri)' }} aria-label="프로필 완성 안내">
+    <div className="row between" style={{ flexWrap: 'nowrap', gap: 10 }}>
+      <div style={{ minWidth: 0 }}><b>{g.fresh ? '👋 강사잇다에 오신 걸 환영해요! 프로필부터 채워 볼까요?' : '조금만 더 채워 볼까요?'}</b>
+        <div className="tiny muted">프로필 완성도 <b style={{ color: 'var(--pri)' }}>{g.percent}%</b> · 저장한 내용 기준</div></div>
+      <button type="button" className="btn sm" onClick={toggle} aria-expanded={!fold}>{fold ? '펼치기' : '접기'}</button></div>
+    <div className="pbar" style={{ marginTop: 10 }}><i style={{ width: g.percent + '%' }} /></div>
+    {!fold && <>
+      {warn && <div className="small" style={{ marginTop: 10, color: 'var(--red)', fontWeight: 700 }}>⚠️ {warn}</div>}
+      {oneTr && <div className="small muted" style={{ marginTop: 6 }}>ℹ️ {oneTr}</div>}
+      <div className="grid g2" style={{ marginTop: 10, gap: 6 }}>{g.items.map((x) => <button key={x.key} type="button" className="btn sm" onClick={() => go(x.key)} aria-label={`${x.label}${x.required ? ' (필수)' : ''} ${x.done ? '완료' : '아직 안 채움'} · 그 칸으로 이동`} style={{ textAlign: 'left', ...(x.done ? { color: 'var(--sub)' } : {}) }}>
+        <span aria-hidden="true">{x.done ? '✅' : '⬜'}</span> <span style={x.done ? { textDecoration: 'line-through' } : null}>{x.label}</span>{x.required && <em style={{ color: 'var(--red)', fontStyle: 'normal' }}> *</em>}</button>)}</div>
+      <div className="tiny muted" style={{ marginTop: 8 }}>항목을 누르면 그 칸으로 이동해요. 채운 뒤 <b>프로필 저장</b>을 눌러야 반영돼요.</div></>}
+  </div>
+}
+
 /* ---------- 내 프로필 ---------- */
 export function IProfile() {
-  const { fields, regions, settings, refreshMe } = useApp()
+  const { fields, regions, settings, refreshMe, me } = useApp()
   const nav = useNavigate()
   const [d, reload, err] = useLoad('/api/instructor/profile')
   const [f, setF] = useState(null)
   const [tab, setTab] = useState('mid')
   const [busy, run] = useBusy()
   const MAX = settings.limits.maxFields
-  useEffect(() => { if (d) setF({ ...d, etc: { mid: [...d.etc.mid], voc: [...d.etc.voc] }, videos: [...d.videos, '', '', ''].slice(0, settings.limits.proVideos) }) }, [d]) // eslint-disable-line
+  useEffect(() => { if (d) setF({ ...d, birth6: d.birth6 || '', etc: { mid: [...d.etc.mid], voc: [...d.etc.voc] }, videos: [...d.videos, '', '', ''].slice(0, settings.limits.proVideos) }) }, [d]) // eslint-disable-line
   if (!d || !f) return <Loading err={err} />
   const pro = d.pro
   const cnt = (tr) => f.fields.filter((id) => fields.find((x) => x.id === id)?.tr === tr).length + f.etc[tr].filter((x) => x.trim()).length
@@ -62,14 +110,15 @@ export function IProfile() {
     toast('프로필을 저장했어요'); reload(); refreshMe()
   })
   return <><NoticeBar list={d.notices} />
+    <ProfileGuide d={d} uid={me?.id ?? d.id} />
     {!pro && <div className="banner info">👀 이번 주 선생님 <b>{d.weekViews}명</b>이 내 프로필을 봤어요. <Link to="/i/stats">통계 보기 →</Link></div>}
     <div className="page-title"><h1>내 프로필</h1><button className="btn" onClick={() => openProfile(0, 'instructor')}>선생님께 보이는 화면 미리보기</button></div>
     <div className="card">
-      <div className="row" style={{ alignItems: 'flex-start', gap: 18 }}><Avatar p={{ photo: d.photo }} size={96} /><div><label className="f" style={{ margin: 0 }}><span>프로필 사진</span><input type="file" accept="image/jpeg,image/png" onChange={photo} /></label><div className="help">정면 사진 권장 · jpg·png · 자동으로 800px로 줄여서 저장해요</div></div></div>
+      <div id="pf-photo" className="row" style={{ alignItems: 'flex-start', gap: 18, borderRadius: 10 }}><Avatar p={{ photo: d.photo }} size={96} /><div><label className="f" style={{ margin: 0 }}><span>프로필 사진</span><input type="file" accept="image/jpeg,image/png" onChange={photo} /></label><div className="help">정면 사진 권장 · jpg·png · 자동으로 800px로 줄여서 저장해요</div></div></div>
       <div className="grid g2" style={{ marginTop: 16 }}><Field label="이름" req><input className="in" value={f.name} onChange={set('name')} /></Field>
         <Field label="로그인 이메일" help="로그인에 쓰는 주소예요. 선생님께 보이는 연락 메일은 아래 연락처에서 바꿀 수 있어요."><input className="in" value={d.loginEmail} disabled /></Field></div>
 
-      <div className="f"><span>전문분야 <em>*</em> <span className="muted" style={{ fontWeight: 400 }}>(중학교·직업계고 탭마다 최대 {MAX}개)</span></span><div className="field-tip">💡 다재다능하신 거 다 알아요! 그래도 <b>"이건 내가 제일 잘한다"</b> 싶은 분야를 탭마다 딱 {MAX}개만 골라주세요. 중학교 탭에서 고른 분야는 <b>중학교 선생님</b>에게, 직업계고 탭에서 고른 분야는 <b>직업계고 선생님</b>에게 보여요 😉</div>
+      <div id="pf-fields" className="f" style={{ borderRadius: 10 }}><span>전문분야 <em>*</em> <span className="muted" style={{ fontWeight: 400 }}>(중학교·직업계고 탭마다 최대 {MAX}개)</span></span><div className="field-tip">💡 다재다능하신 거 다 알아요! 그래도 <b>"이건 내가 제일 잘한다"</b> 싶은 분야를 탭마다 딱 {MAX}개만 골라주세요. 중학교 탭에서 고른 분야는 <b>중학교 선생님</b>에게, 직업계고 탭에서 고른 분야는 <b>직업계고 선생님</b>에게 보여요 😉</div>
         <div className="tr-seg pf-seg" style={{ margin: '10px 0' }}>{['mid', 'voc'].map((tr) => <button type="button" key={tr} className={tab === tr ? 'on' : ''} onClick={() => setTab(tr)}>{TRACK_IC[tr]} {TRACKS[tr]}용 분야 <b className="pf-cnt">{cnt(tr)}</b>/{MAX}</button>)}</div>
         <div className="pf-grp"><div className="checks">{fields.filter((x) => x.tr === tab).map((x) => <Chk key={x.id} on={f.fields.includes(x.id)} onChange={(v) => togField(x.id, tab, v)}>{x.name}</Chk>)}</div>
           <div className="etc-box"><div className="small" style={{ marginBottom: 8 }}><b>✏️ 기타 (직접 입력)</b> <span className="tiny muted">목록에 없는 {TRACKS[tab]} 분야를 여러 개 적을 수 있어요</span></div>
@@ -78,15 +127,16 @@ export function IProfile() {
         <div className="tiny muted" style={{ marginTop: 6 }}>✏️ 기타 분야도 탭마다 {MAX}개 안에 함께 세요. 선생님은 검색창으로 찾을 수 있고, 많이 쓰이는 분야는 운영진이 정식 분야로 추가해드려요. 인증강사 심사는 정식 분야만 받을 수 있어요.</div>
         <div className="tiny muted" style={{ marginTop: 6 }}>{['mid', 'voc'].map((tr) => `${TRACKS[tr]}: ${[...f.fields.filter((id) => fields.find((x) => x.id === id)?.tr === tr).map((id) => fields.find((x) => x.id === id).name), ...f.etc[tr].filter((x) => x.trim()).map((n) => '기타: ' + n)].join(', ') || '아직 없음'}`).join(' · ')}</div></div>
 
-      <div className="grid g2"><Field label="강의 시작 연도" req><input className="in" type="number" min="1970" max={new Date().getFullYear()} placeholder="예: 2015" value={f.startYear || ''} onChange={set('startYear')} /><span className="calc">{cy != null && cy >= 0 && f.startYear > 1950 ? `강의경력 ${cy < 1 ? '1년 미만' : cy + '년'}` : '시작 연도를 넣으면 경력이 계산돼요'}</span></Field>
+      <div className="grid g2"><Field id="pf-startYear" label="강의 시작 연도" req><input className="in" type="number" min="1970" max={new Date().getFullYear()} placeholder="예: 2015" value={f.startYear || ''} onChange={set('startYear')} /><span className="calc">{cy != null && cy >= 0 && f.startYear > 1950 ? `강의경력 ${cy < 1 ? '1년 미만' : cy + '년'}` : '시작 연도를 넣으면 경력이 계산돼요'}</span></Field>
+        <Field id="pf-birth6" label="생년월일 앞 6자리" req help="예: 850312 · 본인 확인(동명이인 구분)에만 쓰고 선생님께는 보이지 않아요"><input className="in" inputMode="numeric" autoComplete="off" maxLength={6} placeholder="YYMMDD" value={f.birth6} onChange={(e) => setF({ ...f, birth6: e.target.value.replace(/\D/g, '').slice(0, 6) })} /></Field>
         <div className="f"><span>사업자 여부 <em>*</em></span><div className="checks"><Chk type="radio" name="pf-biz" on={f.biz === 'biz'} onChange={() => setF({ ...f, biz: 'biz' })}>사업자</Chk><Chk type="radio" name="pf-biz" on={f.biz !== 'biz'} onChange={() => setF({ ...f, biz: 'nonbiz' })}>비사업자</Chk></div></div></div>
 
-      <div className="f"><span>강의 가능 지역 <em>*</em></span><div className="checks"><label className={'ck ' + (f.regionsAll ? 'on' : '')} style={{ fontWeight: 700 }}><input type="checkbox" checked={f.regionsAll} onChange={(e) => setF({ ...f, regionsAll: e.target.checked, regions: e.target.checked ? [] : f.regions })} /> 전국</label>
+      <div id="pf-regions" className="f" style={{ borderRadius: 10 }}><span>강의 가능 지역 <em>*</em></span><div className="checks"><label className={'ck ' + (f.regionsAll ? 'on' : '')} style={{ fontWeight: 700 }}><input type="checkbox" checked={f.regionsAll} onChange={(e) => setF({ ...f, regionsAll: e.target.checked, regions: e.target.checked ? [] : f.regions })} /> 전국</label>
         {regions.map((r) => <Chk key={r} cls="reg" disabled={f.regionsAll} on={!f.regionsAll && f.regions.includes(r)} onChange={(v) => setF({ ...f, regions: v ? [...f.regions, r] : f.regions.filter((x) => x !== r) })}>{r}</Chk>)}</div><div className="help">전국을 선택하면 시도 선택은 비활성화돼요.</div></div>
 
-      <Field label="나를 어필하는 한 문장" help="검색 결과 카드에 크게 보여요 (80자)"><input className="in" maxLength={80} placeholder="예: 고등학생이 “해보고 싶다”고 말하게 만드는 강의" value={f.appeal} onChange={set('appeal')} /></Field>
-      <Field label="나의 강점"><textarea className="in" placeholder="수업 방식, 준비물, 특별한 경험 등" value={f.strengths} onChange={set('strengths')} /></Field>
-      <div className="f"><span style={{ display: 'block', fontWeight: 700, fontSize: 13.5, marginBottom: 6 }}>주요 경력 (최대 10개)</span><div className="grid g2">{f.careers.map((c, k) => <input key={k} className="in" placeholder={`경력 ${k + 1}`} value={c} onChange={(e) => setF({ ...f, careers: f.careers.map((x, j) => j === k ? e.target.value : x) })} />)}</div></div>
+      <Field id="pf-appeal" label="나를 어필하는 한 문장" help="검색 결과 카드에 크게 보여요 (80자)"><input className="in" maxLength={80} placeholder="예: 고등학생이 “해보고 싶다”고 말하게 만드는 강의" value={f.appeal} onChange={set('appeal')} /></Field>
+      <Field id="pf-strengths" label="나의 강점"><textarea className="in" placeholder="수업 방식, 준비물, 특별한 경험 등" value={f.strengths} onChange={set('strengths')} /></Field>
+      <div id="pf-careers" className="f" style={{ borderRadius: 10 }}><span style={{ display: 'block', fontWeight: 700, fontSize: 13.5, marginBottom: 6 }}>주요 경력 (최대 10개)</span><div className="grid g2">{f.careers.map((c, k) => <input key={k} className="in" placeholder={`경력 ${k + 1}`} value={c} onChange={(e) => setF({ ...f, careers: f.careers.map((x, j) => j === k ? e.target.value : x) })} />)}</div></div>
 
       <div className="sec"><div className="row between"><b>현장 강의 영상 (1분, 유튜브 링크)</b><span className={'badge ' + (pro ? 'pro' : 'ok')}>{pro ? `프로 · 1~${settings.limits.proVideos}개` : '프로 회원 전용'}</span></div>
         <div className="field-tip" style={{ margin: '10px 0' }}>🎬 사진보다 1분 영상이 훨씬 강해요! 선생님들은 영상으로 <b>실제 모습·목소리 톤·수업 분위기</b>를 확인하고 섭외하세요. 영상이 있는 강사가 먼저 선택받아요.</div>
