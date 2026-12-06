@@ -37,12 +37,16 @@ async function raw(path, { method = "GET", body, params } = {}) {
   if (!res.ok) {
     let data = null;
     try { data = await res.json(); } catch { data = null; }
+    // 오류 본문: {detail: "문장", code?} 가 기본. {detail: {code, message}} 모양도 받아 준다.
+    const dObj = data?.detail && typeof data.detail === "object" && !Array.isArray(data.detail) ? data.detail : null;
     const detail = typeof data?.detail === "string" ? data.detail
+      : typeof dObj?.message === "string" ? dObj.message
       : Array.isArray(data?.detail) ? "입력한 값을 다시 확인해 주세요." : `요청에 실패했어요 (${res.status})`;
     if (res.status === 401 && token) onUnauthorized();
     const err = new Error(detail);
     err.status = res.status;
-    err.data = data;   // 오류 본문 전체(예: AI 한도 초과 때 ai_quota) — 화면은 detail 을 그대로 보인다
+    err.code = data?.code || dObj?.code || "";   // ai_limit·ai_consent_required·not_shared·stale 등
+    err.data = dObj ? { ...dObj, ...data, code: err.code } : data;   // 오류 본문 전체(예: AI 한도 초과 때 ai_quota) — 화면은 detail 을 그대로 보인다
     throw err;
   }
   return res;

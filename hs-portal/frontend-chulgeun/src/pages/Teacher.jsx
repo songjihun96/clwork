@@ -526,7 +526,14 @@ export function TResumes() {
         : await api.del(`${base}/${cid}`);
       if (r) setD(r);
       toast(msg); return true;
-    } catch (x) { toast(x.message); return false; }
+    } catch (x) {
+      toast(x.message);
+      // 학생이 그 사이 보이기를 껐으면 지금 보이는 내용으로 다시 읽는다(다 꺼졌으면 안내 문장이 나온다)
+      if (x.code === "not_shared") {
+        api.get(`/t/resumes/${sel}`).then(setD).catch((e) => { setD(null); setDErr(e.message); });
+      }
+      return false;
+    }
   };
   const cm = d?.comments || [];
   const qs = d?.questions || [];
