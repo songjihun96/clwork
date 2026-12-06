@@ -401,7 +401,7 @@ def remove_staff(sid: int, db: Session = Depends(get_db), m: Member = Depends(_t
 
 
 # ── 2·3차 범위(2026-12-06, T-20261206-75e91c) ───────────────────────────
-# 학교 일정 · 출근길 한마디 · 노동법/영상 통계. 스위치가 꺼져 있으면 404(routes_plan.feature_gate).
+# 학교 일정 · 출근길 한마디 · 노동법/영상 통계. 스위치가 꺼져 있으면 403(routes_plan.feature_gate).
 # 통계 응답에는 학생 이름·ID 를 넣지 않는다(개수만).
 SCHOOL_EVENTS_LIMIT = 300
 SCHOOL_EVENT_MAX = 120   # 표 칸 String(120)

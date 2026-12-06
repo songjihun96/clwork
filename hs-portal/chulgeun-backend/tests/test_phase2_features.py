@@ -124,7 +124,7 @@ def test_00_setup():
         S["school_id"] = db.query(School).filter(School.name == SCHOOL).first().id
 
 
-# ── 스위치가 꺼져 있으면 404 ───────────────────────────────
+# ── 스위치가 꺼져 있으면 403 '아직 열리지 않은 기능이에요.'(API 약속) ──────────
 OFF_ROUTES = [
     ("get", "/api/s/plan", "s1"), ("put", "/api/s/plan", "s1"), ("post", "/api/s/plan/events", "s1"),
     ("get", "/api/t/school-events", "t"), ("post", "/api/t/school-events", "t"),
@@ -144,14 +144,14 @@ def _call(method, path, who, **kw):
     return getattr(c, method)(path, headers=h, **kw)
 
 
-def test_01_all_off_404():
+def test_01_all_off_403():
     set_features()
     for method, path, who in OFF_ROUTES:
         r = _call(method, path, who)
-        assert r.status_code == 404 and r.json() == {"detail": "Not Found"}, (method, path, r.status_code, r.text)
-        # 로그인 없이도 똑같이 404(없는 주소와 구별되지 않게)
+        assert r.status_code == 403 and r.json() == {"detail": "아직 열리지 않은 기능이에요."}, (method, path, r.status_code, r.text)
+        # 로그인 없이 부르면 스위치보다 로그인 확인이 먼저(401) — 꺼짐 여부가 드러나지 않는다
         r = _call(method, path, None)
-        assert r.status_code == 404, (method, path, r.status_code)
+        assert r.status_code == 401, (method, path, r.status_code)
 
 
 def test_02_env_switch_overrides(monkeypatch):
@@ -160,7 +160,7 @@ def test_02_env_switch_overrides(monkeypatch):
     assert c.get("/api/s/labor/meta", headers=S["s1"]).status_code == 200
     monkeypatch.setenv("FEATURE_LABOR", "0")
     set_features(labor=True)
-    assert c.get("/api/s/labor/meta", headers=S["s1"]).status_code == 404
+    assert c.get("/api/s/labor/meta", headers=S["s1"]).status_code == 403
 
 
 # ── 인생플랜 · 학교 일정 ───────────────────────────────────
@@ -291,10 +291,13 @@ def test_31_labor_flow():
     s1 = S["s1"]
     meta = c.get("/api/s/labor/meta", headers=s1).json()
     assert meta["hotline"]["phone"] == "1350" and meta["ai_ready"] is True and len(meta["topics"]) == 8
-    # 동의 없으면 400
+    # 동의 없으면 400 — 고민 게시판 AI 동의(ai_ok)만으로는 안 되고 노동법 AI 동의(labor_ai_ok)가 있어야 한다
+    assert c.post("/api/s/labor/ask", headers=s1, json={"question": "야근 수당을 안 줘요"}).status_code == 400
+    assert c.patch("/api/me", headers=s1, json={"ai_ok": True}).json()["labor_ai_ok"] is False
     assert c.post("/api/s/labor/ask", headers=s1, json={"question": "야근 수당을 안 줘요"}).status_code == 400
     for h in (S["s1"], S["s2"], S["s3"]):
-        assert c.patch("/api/me", headers=h, json={"ai_ok": True}).status_code == 200
+        r = c.patch("/api/me", headers=h, json={"labor_ai_ok": True})
+        assert r.status_code == 200 and r.json()["labor_ai_ok"] is True
     assert c.post("/api/s/labor/ask", headers=s1, json={"question": "짧아"}).status_code == 400
     # 근거 있음 → 답 + 자료 묶음의 주소만
     AI_CALLS.clear()

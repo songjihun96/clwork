@@ -3,7 +3,7 @@
 준비해 readyhae-backend routes_student.py 의 3년 플랜 API 를 그대로 옮기되,
   · 상·하반기(half) 칸은 없고 단계목표 1·3·5년(steps)을 둔다.
   · 학교 일정은 담당 선생님이 넣는다(routes_teacher.py /api/t/school-events). 학생 달력에는 [학교]로 함께 내려간다.
-기능 스위치(settings_flags 'life_plan')가 꺼져 있으면 없는 주소와 같은 404 {"detail":"Not Found"} 를 낸다.
+기능 스위치(settings_flags 'life_plan')가 꺼져 있으면 403 {"detail":"아직 열리지 않은 기능이에요."} 를 낸다(API 약속).
 
 feature_gate 는 다른 2·3차 라우터(노동법·영상·자기소개서·한마디)도 같이 쓴다.
 """
@@ -17,19 +17,23 @@ from fastapi import APIRouter, Body, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from . import settings_flags
-from .auth import require_student
+from .auth import current_member, require_student
 from .common import ensure_school_open, iso_kst, need_text
 from .database import get_db
 from .models import LifePlan, Member, PlanEvent, SchoolEvent
 
 
 # ── 기능 스위치 공통 장치 ───────────────────────────────────
+FEATURE_OFF = "아직 열리지 않은 기능이에요."
+
+
 def feature_gate(key: str):
-    """꺼져 있으면 없는 주소와 똑같이 404 'Not Found'(회의 결정: 이유 값은 넣지 않음).
-    라우트의 dependencies=[Depends(feature_gate(..))] 로 달면 로그인 확인보다 먼저 돈다."""
-    def _dep(db: Session = Depends(get_db)) -> None:
+    """꺼져 있으면 403 '아직 열리지 않은 기능이에요.'(API 약속 error_rule).
+    로그인 확인(current_member, 401)을 먼저 하고 스위치를 본다 — 로그인 없이 부르면 401 이라 꺼짐 여부가 드러나지 않는다.
+    라우트의 dependencies=[Depends(feature_gate(..))] 로 단다(current_member 는 한 요청에서 한 번만 돈다)."""
+    def _dep(db: Session = Depends(get_db), _m: Member = Depends(current_member)) -> None:
         if not settings_flags.is_on(db, key):
-            raise HTTPException(status_code=404, detail="Not Found")
+            raise HTTPException(status_code=403, detail=FEATURE_OFF)
     return _dep
 
 

@@ -2,7 +2,7 @@
 
 영상 3개는 시청해에 있다. 주소는 설정 값(settings 'videos', settings_flags.videos)이고 비어 있으면 '준비 중'(ready=false).
 '시청해에서 보기'를 누르면 바깥 링크를 열기 전에 POST /open 을 불러 (학생, 영상) 한 번만 남긴다 — 선생님 통계는 학생 수(중복 제외).
-스위치(settings_flags 'videos')가 꺼져 있으면 404. 시청해 주소가 정해질 때까지 꺼 둔다.
+스위치(settings_flags 'videos')가 꺼져 있으면 403 '아직 열리지 않은 기능이에요.' 시청해 주소가 정해질 때까지 꺼 둔다.
 """
 
 from datetime import datetime
