@@ -4,35 +4,47 @@ import { isSubscribed, pushSupported, subscribe, unsubscribe, vapidKey } from ".
 import { Head, useToast } from "../ui.jsx";
 
 // 알림 채널: 메일·문자(지금처럼) + 웹 푸시·카카오(더하는 통로). 서버에서 꺼진 채널은 '준비 중'으로만 보인다.
-// 웹 푸시는 서버 VAPID 키가 있을 때만 버튼이 보이고, 카카오는 서버 스위치(features.notify_kakao)가 켜질 때까지 준비 중.
-function PushRow({ me, onChange }) {
+// 웹 푸시·카카오를 쓸 수 있는지·켜 두었는지는 서버가 실제로 내려주는 GET /api/me/notify
+// {push_ok, kakao_ok, push_ready, kakao_ready} 로 정하고, 바꿀 때는 PUT /api/me/notify 로 저장한다.
+// 이 주소를 못 받으면(서버에 아직 없음 등) 두 통로 모두 '준비 중'으로 둔다.
+const NotReady = ({ label, why = "준비 중" }) => (
+  <div className="chk" style={{ cursor: "default", opacity: 0.7 }} aria-disabled="true">
+    <span className="box" /><span>{label} <span className="small">· {why}</span></span>
+  </div>
+);
+
+function PushRow({ nt, onNotify }) {
   const toast = useToast();
   const [key, setKey] = useState(null);           // null=확인 중, ""=서버 미설정
   const [sub, setSub] = useState(false);
   const [busy, setBusy] = useState(false);
+  const serverReady = !!nt?.push_ready;
   useEffect(() => {
+    if (!serverReady) return undefined;
     let alive = true;
     vapidKey().then((k) => alive && setKey(k));
     isSubscribed().then((s) => alive && setSub(s));
     return () => { alive = false; };
-  }, []);
-  const ready = key && pushSupported();
-  const on = !!me.push_ok && sub;
+  }, [serverReady]);
+  if (!serverReady) return <NotReady label="브라우저 푸시 알림" />;
+  if (key === null) return null;
+  if (!key) return <NotReady label="브라우저 푸시 알림" />;
+  if (!pushSupported()) return <NotReady label="브라우저 푸시 알림" why="이 브라우저에서는 쓸 수 없어요" />;
+  const on = !!nt.push_ok && sub;
   const flip = async () => {
     setBusy(true);
     try {
-      if (on) { await unsubscribe(); setSub(false); onChange(await api.patch("/me", { push_ok: false })); toast("이 기기 푸시 알림을 껐어요"); }
-      else { await subscribe(key); setSub(true); onChange(await api.patch("/me", { push_ok: true })); toast("이 기기에서 푸시 알림을 받아요"); }
+      if (on) {
+        await unsubscribe(); setSub(false);
+        onNotify(await api.put("/me/notify", { push_ok: false }));
+        toast("이 기기 푸시 알림을 껐어요");
+      } else {
+        await subscribe(key); setSub(true);
+        onNotify(await api.put("/me/notify", { push_ok: true }));
+        toast("이 기기에서 푸시 알림을 받아요");
+      }
     } catch (x) { toast(x.message); } finally { setBusy(false); }
   };
-  if (key === null) return null;
-  if (!ready) {
-    return (
-      <div className="chk" style={{ cursor: "default", opacity: 0.7 }} aria-disabled="true">
-        <span className="box" /><span>브라우저 푸시 알림 <span className="small">· {key ? "이 브라우저에서는 쓸 수 없어요" : "준비 중"}</span></span>
-      </div>
-    );
-  }
   return (
     <button type="button" className={"chk" + (on ? " on" : "")} aria-pressed={on} disabled={busy} onClick={flip}>
       <span className="box">{on ? "✓" : ""}</span><span>브라우저 푸시 알림으로도 받을게요 (이 기기)</span>
@@ -43,12 +55,22 @@ function PushRow({ me, onChange }) {
 export default function MyInfo({ me, onChange }) {
   const toast = useToast();
   const stu = me.role === "student";
-  const kakaoReady = featureOn(me, "notify_kakao");
-  const laborOn = stu && featureOn(me, "labor");
+  // nt: undefined=불러오는 중, null=못 받음(준비 중으로 둠), 객체=서버 값
+  const [nt, setNt] = useState(undefined);
+  const kakaoReady = !!nt?.kakao_ready;
+  // 노동법 AI 동의 칸은 서버가 labor_ai_ok 를 내려줄 때만 보인다(아직이면 위 'AI 첫 답변' 동의를 같이 씀).
+  const laborOn = stu && featureOn(me, "labor") && "labor_ai_ok" in me;
   const [f, setF] = useState({ class_name: me.class_name, company: me.company, start_date: me.start_date || "",
     phone: me.phone, sms_ok: me.sms_ok, email_ok: me.email_ok, ai_ok: me.ai_ok,
-    kakao_ok: !!me.kakao_ok, labor_ai_ok: !!me.labor_ai_ok });
+    kakao_ok: false, labor_ai_ok: !!me.labor_ai_ok });
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    api.get("/me/notify")
+      .then((n) => { if (!alive) return; setNt(n); setF((o) => ({ ...o, kakao_ok: !!n?.kakao_ok })); })
+      .catch(() => alive && setNt(null));
+    return () => { alive = false; };
+  }, []);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const Chk = ({ k, children }) => (
     <button type="button" className={"chk" + (f[k] ? " on" : "")} aria-pressed={f[k]} onClick={() => setF({ ...f, [k]: !f[k] })}>
@@ -61,12 +83,11 @@ export default function MyInfo({ me, onChange }) {
     try {
       const { kakao_ok, labor_ai_ok, ...base } = f;
       const body = stu ? base : { phone: f.phone, sms_ok: f.sms_ok, email_ok: f.email_ok };
-      if (kakaoReady) {
-        if (kakao_ok && !String(f.phone || "").trim()) { toast("카카오 알림을 받으려면 휴대폰 번호를 넣어 주세요."); return; }
-        body.kakao_ok = kakao_ok;
-      }
+      if (kakaoReady && kakao_ok && !String(f.phone || "").trim()) { toast("카카오 알림을 받으려면 휴대폰 번호를 넣어 주세요."); return; }
       if (laborOn) body.labor_ai_ok = labor_ai_ok;
       onChange(await api.patch("/me", body));
+      // 휴대폰 번호를 먼저 저장한 뒤 카카오 설정을 저장한다(서버가 번호를 확인함).
+      if (kakaoReady && kakao_ok !== !!nt?.kakao_ok) setNt(await api.put("/me/notify", { kakao_ok }));
       toast("저장했어요");
     } catch (x) { toast(x.message); } finally { setBusy(false); }
   };
@@ -103,12 +124,10 @@ export default function MyInfo({ me, onChange }) {
           <Chk k="email_ok">메일로 받을게요 ({me.email})</Chk>
           <label className="field"><span>휴대폰 번호</span><input type="tel" value={f.phone} onChange={set("phone")} placeholder="010-0000-0000" /></label>
           <Chk k="sms_ok">문자로도 받을게요</Chk>
-          {kakaoReady ? <Chk k="kakao_ok">카카오톡 알림으로도 받을게요 (휴대폰 번호로 보내요)</Chk> : (
-            <div className="chk" style={{ cursor: "default", opacity: 0.7 }} aria-disabled="true">
-              <span className="box" /><span>카카오톡 알림 <span className="small">· 준비 중</span></span>
-            </div>
-          )}
-          <PushRow me={me} onChange={onChange} />
+          {nt !== undefined && (kakaoReady
+            ? <Chk k="kakao_ok">카카오톡 알림으로도 받을게요 (휴대폰 번호로 보내요)</Chk>
+            : <NotReady label="카카오톡 알림" />)}
+          {nt !== undefined && <PushRow nt={nt} onNotify={setNt} />}
           <p className="small">브라우저 푸시 알림은 누르는 즉시 이 기기에 켜지고 꺼져요. 메일·문자 알림은 그대로 함께 와요.</p>
           {stu && <p className="small">휴대폰 번호는 담당 선생님도 봐요(급할 때 연락).</p>}
         </section>
