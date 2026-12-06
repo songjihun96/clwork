@@ -125,7 +125,7 @@ def test_00_setup():
         S["school_id"] = db.query(School).filter(School.name == SCHOOL).first().id
 
 
-# ── 스위치가 꺼져 있으면 404, 본문은 없는 주소와 똑같다(완료 조건·회의 결정) ──────────
+# ── 스위치가 꺼져 있으면 403 '아직 열리지 않은 기능이에요.'(API 약속서 error_rule) ──────────
 OFF_ROUTES = [
     ("get", "/api/s/plan", "s1"), ("put", "/api/s/plan", "s1"), ("post", "/api/s/plan/events", "s1"),
     ("get", "/api/t/school-events", "t"), ("post", "/api/t/school-events", "t"),
@@ -145,14 +145,13 @@ def _call(method, path, who, **kw):
     return getattr(c, method)(path, headers=h, **kw)
 
 
-def test_01_all_off_404():
+def test_01_all_off_403():
     set_features()
-    nf = c.get("/api/s/no-such-path", headers=S["s1"])
-    assert nf.status_code == 404
     for method, path, who in OFF_ROUTES:
         r = _call(method, path, who)
-        assert r.status_code == 404 and r.json() == nf.json(), (method, path, r.status_code, r.text)
-        # 로그인 없이 부르면 스위치보다 로그인 확인이 먼저(401) — 꺼짐 여부가 드러나지 않는다
+        assert r.status_code == 403, (method, path, r.status_code, r.text)
+        assert r.json() == {"detail": "아직 열리지 않은 기능이에요."}, (method, path, r.text)
+        # 로그인 없이 부르면 스위치보다 로그인 확인이 먼저(401)
         r = _call(method, path, None)
         assert r.status_code == 401, (method, path, r.status_code)
 
@@ -163,7 +162,7 @@ def test_02_env_switch_overrides(monkeypatch):
     assert c.get("/api/s/labor/meta", headers=S["s1"]).status_code == 200
     monkeypatch.setenv("FEATURE_LABOR", "0")
     set_features(labor=True)
-    assert c.get("/api/s/labor/meta", headers=S["s1"]).status_code == 404
+    assert c.get("/api/s/labor/meta", headers=S["s1"]).status_code == 403
 
 
 # ── 인생플랜 · 학교 일정 ───────────────────────────────────
@@ -225,15 +224,14 @@ def test_11_school_events():
     # 다시 누르면 풀리고, 또 누르면 다시 완료(줄 넣기/지우기)
     assert c.post(f"/api/s/plan/school-events/{ev['id']}/toggle", headers=s1).json()["school_events"][0]["done"] is False
     assert c.post(f"/api/s/plan/school-events/{ev['id']}/toggle", headers=s1).json()["school_events"][0]["done"] is True
-    # 플랜을 저장해도 학교 일정 완료 표시는 그대로, stages 에는 1y·3y·5y 만 남는다(DB 협의)
+    # 플랜을 저장해도 학교 일정 완료 표시는 그대로(stages JSON 의 _school_done 에 남는다)
     r = c.put("/api/s/plan", headers=s1, json={"steps": {"1y": "적응"}})
     assert r.json()["school_events"][0]["done"] is True
-    SED = getattr(models, "SchoolEventDone", None)
+    assert r.json()["steps"]["1y"] == "적응"
     with SessionLocal() as db:
         mid = db.query(Member).filter(Member.email == "p2-s1@s.kr").first().id
-        if SED is not None:
-            assert db.query(SED).filter(SED.school_event_id == ev["id"]).count() == 1
-            assert set(json.loads(db.get(models.LifePlan, mid).stages)) <= {"1y", "3y", "5y"}
+        st = json.loads(db.get(models.LifePlan, mid).stages)
+        assert set(st) <= {"1y", "3y", "5y", "_school_done"} and st["_school_done"] == [ev["id"]]
     # 다른 학교 학생·선생님은 못 본다/못 고친다
     assert c.get("/api/s/plan", headers=S["o"]).json()["school_events"] == []
     assert c.post(f"/api/s/plan/school-events/{ev['id']}/toggle", headers=S["o"]).status_code == 404
@@ -246,9 +244,10 @@ def test_11_school_events():
     assert c.get("/api/t/school-events?from=2026-12-18", headers=t).json()["items"] == []
     assert c.delete(f"/api/t/school-events/{ev['id']}", headers=t).json() == {"ok": True}
     assert c.get("/api/s/plan", headers=s1).json()["school_events"] == []
-    if SED is not None:   # 학교 일정을 지우면 학생 완료 표시 줄도 먼저 지워진다
-        with SessionLocal() as db:
-            assert db.query(SED).filter(SED.school_event_id == ev["id"]).count() == 0
+    # 학교 일정을 지우면 학생 플랜의 완료 표시 목록에서도 빠진다(지운 id 재사용 대비)
+    with SessionLocal() as db:
+        st = json.loads(db.get(models.LifePlan, mid).stages)
+        assert st.get("_school_done") == [] and st["1y"] == "적응"
 
 
 # ── 출근길 한마디 ─────────────────────────────────────────

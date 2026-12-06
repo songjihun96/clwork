@@ -1,6 +1,6 @@
 """노동법 궁금해요 API(2·3차 범위, 2026-12-06 T-20261206-75e91c). 원칙은 labor.py 머리말.
 
-스위치(settings_flags 'labor')가 꺼져 있으면 모두 404(없는 주소와 같은 본문). 노무사 검수 전에는 켜지 않는다.
+스위치(settings_flags 'labor')가 꺼져 있으면 모두 403 '아직 열리지 않은 기능이에요.'(API 약속서 error_rule). 노무사 검수 전에는 켜지 않는다.
 질문 원문·학생 ID 는 저장하지 않으므로 '내 질문 기록'은 서버에 없다(화면이 기기 안에만 둔다).
 """
 
@@ -48,6 +48,9 @@ def consent_ok(db: Session, m: Member) -> bool:
 def set_consent(db: Session, m: Member, on: bool) -> None:
     """커밋은 부르는 쪽이 한다."""
     if _PREF:
+        # 같은 요청에서 알림 설정(apply_prefs)이 방금 넣은 notify_prefs 줄이 있을 수 있어 먼저 flush 한다
+        # (안 하면 db.get 이 못 보고 같은 member_id 줄을 또 넣어 UNIQUE 오류)
+        db.flush()
         p = db.get(NotifyPref, m.id)
         if not p:
             if not on:

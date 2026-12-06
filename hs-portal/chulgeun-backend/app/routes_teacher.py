@@ -472,7 +472,7 @@ def school_event_edit(eid: int, body: dict = Body(...), db: Session = Depends(ge
 @router.delete("/school-events/{eid}", dependencies=[Depends(feature_gate("plan"))])
 def school_event_delete(eid: int, db: Session = Depends(get_db), m: Member = Depends(_teacher)):
     ev = _my_sevent(db, m, eid)
-    delete_school_event_done(db, ev.id)   # 학생 완료 표시 줄을 먼저 지운다(DB 협의)
+    delete_school_event_done(db, ev.id)   # 학생 플랜의 완료 표시 목록에서 먼저 뺀다
     db.delete(ev)
     db.commit()
     return {"ok": True}
