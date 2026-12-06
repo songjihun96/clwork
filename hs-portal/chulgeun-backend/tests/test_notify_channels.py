@@ -216,7 +216,26 @@ def test_switches_on_adds_push_kakao_to_friday_only(sent, people, monkeypatch):
              ("check_remind", "push", people["b"], True), ("check_remind", "kakao", people["a"], True)]
     assert logs() == sorted(expected_all(people) + extra)
     assert len(sent["push"]) == 3 and sent["kakao"] == [("01012345678", "TPL1")]
-    assert '"url"' in sent["push"][0][1] and "a@x.kr" not in sent["push"][0][1]
+    import json as _json
+    for _, payload in sent["push"]:
+        p = _json.loads(payload)
+        assert p["url"] == "/checkin"            # sw.js 는 '/' 로 시작하는 상대 경로만 연다
+        assert "a@x.kr" not in payload and "http" not in payload
+
+
+def test_push_payload_url_is_relative(sent, monkeypatch):
+    """바깥 주소·'//' 주소가 들어와도 푸시에는 '/' 로 바꿔 보낸다(sw.js 규칙)."""
+    _switch_on(monkeypatch)
+    s = Session()
+    try:
+        monkeypatch.setattr(push, "active_subs", lambda db, mid: [type("S", (), {"id": 1, "fail_count": 0})()])
+        for given, want in (("/checkin", "/checkin"), ("https://evil.example/x", "/"), ("//evil.example", "/"),
+                            ("", "/")):
+            sent["push"].clear()
+            push.send(s, 1, "제목", "본문", given)
+            assert __import__("json").loads(sent["push"][0][1])["url"] == want
+    finally:
+        s.close()
 
 
 @need_s1
@@ -255,12 +274,17 @@ def test_push_gone_disables_device(sent, people, monkeypatch):
 # ── 3. 설정·기기 등록 주소 ────────────────────────────────────
 @need_s1
 def test_routes(sent, people, monkeypatch):
-    from fastapi import FastAPI
+    """실제 서버 앱(app.main.app)에 주소가 등록돼 있는지까지 본다(main.py 등록은 s2 담당)."""
     from fastapi.testclient import TestClient
 
-    from app import routes_notify
     from app.auth import current_member
     from app.database import get_db
+    from app.main import app as api
+
+    paths = {(m, r.path) for r in api.routes for m in getattr(r, "methods", set()) or set()}
+    for need in (("GET", "/api/push/vapid-key"), ("POST", "/api/me/push"), ("DELETE", "/api/me/push"),
+                 ("GET", "/api/me/notify"), ("PUT", "/api/me/notify")):
+        assert need in paths, f"app.main.app 에 {need} 가 없음 — main.py 에 routes_notify 등록 필요(s2)"
 
     who = {"id": people["b"]}
 
@@ -278,11 +302,16 @@ def test_routes(sent, people, monkeypatch):
         s.close()
         return m
 
-    api = FastAPI()
-    api.include_router(routes_notify.router)
     api.dependency_overrides[get_db] = _db
     api.dependency_overrides[current_member] = _me
-    c = TestClient(api)
+    try:
+        _routes_body(TestClient(api), who, people, sent, monkeypatch)
+    finally:
+        api.dependency_overrides.pop(get_db, None)
+        api.dependency_overrides.pop(current_member, None)
+
+
+def _routes_body(c, who, people, sent, monkeypatch):
 
     assert c.get("/api/push/vapid-key").json() == {"public_key": ""}       # 꺼져 있으면 빈 글
     r = c.get("/api/me/notify").json()
