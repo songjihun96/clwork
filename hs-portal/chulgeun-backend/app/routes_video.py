@@ -58,7 +58,11 @@ def open_video(key: str, db: Session = Depends(get_db), m: Member = Depends(_stu
     if row:
         row.last_at = now
     else:
-        db.add(VideoView(member_id=m.id, school_id=m.school_id, video_key=key, first_at=now, last_at=now))
+        row = VideoView(member_id=m.id, video_key=key, first_at=now, last_at=now)
+        # DB 협의: video_views 에 학교 칸을 두지 않는다. 과도기(s1 models.py 합치기 전 school_id NOT NULL)만 채운다.
+        if hasattr(VideoView, "school_id"):
+            row.school_id = m.school_id
+        db.add(row)
     try:
         db.commit()
     except IntegrityError:   # 두 번 빠르게 눌러 같은 줄이 동시에 들어간 경우 — 이미 셌다

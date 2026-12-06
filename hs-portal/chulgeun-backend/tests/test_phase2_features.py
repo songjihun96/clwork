@@ -10,7 +10,8 @@ test_flow.py·test_resume_categories.py 와 한 번에 돌려도 흔들지 않�
 import os
 import sys
 import tempfile
-from datetime import datetime
+import json
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -28,7 +29,7 @@ sys.path.insert(0, str(ROOT))
 from fastapi import HTTPException  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app import common, labor, llm, settings_flags, udj  # noqa: E402
+from app import common, labor, llm, models, settings_flags, udj  # noqa: E402
 from app.database import SessionLocal  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import LaborQuestion, Member, School  # noqa: E402
@@ -219,6 +220,18 @@ def test_11_school_events():
     r = c.post(f"/api/s/plan/school-events/{ev['id']}/toggle", headers=s1)
     assert r.json()["school_events"][0]["done"] is True
     assert c.get("/api/s/plan", headers=S["s2"]).json()["school_events"][0]["done"] is False
+    # 다시 누르면 풀리고, 또 누르면 다시 완료(줄 넣기/지우기)
+    assert c.post(f"/api/s/plan/school-events/{ev['id']}/toggle", headers=s1).json()["school_events"][0]["done"] is False
+    assert c.post(f"/api/s/plan/school-events/{ev['id']}/toggle", headers=s1).json()["school_events"][0]["done"] is True
+    # 플랜을 저장해도 학교 일정 완료 표시는 그대로, stages 에는 1y·3y·5y 만 남는다(DB 협의)
+    r = c.put("/api/s/plan", headers=s1, json={"steps": {"1y": "적응"}})
+    assert r.json()["school_events"][0]["done"] is True
+    SED = getattr(models, "SchoolEventDone", None)
+    with SessionLocal() as db:
+        mid = db.query(Member).filter(Member.email == "p2-s1@s.kr").first().id
+        if SED is not None:
+            assert db.query(SED).filter(SED.school_event_id == ev["id"]).count() == 1
+            assert set(json.loads(db.get(models.LifePlan, mid).stages)) <= {"1y", "3y", "5y"}
     # 다른 학교 학생·선생님은 못 본다/못 고친다
     assert c.get("/api/s/plan", headers=S["o"]).json()["school_events"] == []
     assert c.post(f"/api/s/plan/school-events/{ev['id']}/toggle", headers=S["o"]).status_code == 404
@@ -231,6 +244,9 @@ def test_11_school_events():
     assert c.get("/api/t/school-events?from=2026-12-18", headers=t).json()["items"] == []
     assert c.delete(f"/api/t/school-events/{ev['id']}", headers=t).json() == {"ok": True}
     assert c.get("/api/s/plan", headers=s1).json()["school_events"] == []
+    if SED is not None:   # 학교 일정을 지우면 학생 완료 표시 줄도 먼저 지워진다
+        with SessionLocal() as db:
+            assert db.query(SED).filter(SED.school_event_id == ev["id"]).count() == 0
 
 
 # ── 출근길 한마디 ─────────────────────────────────────────
@@ -328,7 +344,16 @@ def test_31_labor_flow():
     assert r.status_code == 503 and r.json()["detail"].startswith("AI 서버에")
     # 서버 기록에는 질문 원문·학생 ID 가 없다
     cols = {col.name for col in LaborQuestion.__table__.columns}
-    assert cols == {"id", "school_id", "topic", "grounded", "created_at"}
+    # DB 협의: 시각 대신 한국 날짜(asked_on). s1 models.py 합치기 전 작업 공간은 created_at
+    assert cols in ({"id", "school_id", "topic", "grounded", "asked_on"}, {"id", "school_id", "topic", "grounded", "created_at"})
+    if "asked_on" in cols:
+        with SessionLocal() as db:
+            assert {d for (d,) in db.query(LaborQuestion.asked_on).filter(LaborQuestion.school_id == S["school_id"])} \
+                == {common.today_kst()}
+    else:   # 시각은 일 단위로 줄여 저장(그날 한국 0시 = UTC 15:00, 분·초 없음)
+        with SessionLocal() as db:
+            ts = [t for (t,) in db.query(LaborQuestion.created_at).filter(LaborQuestion.school_id == S["school_id"])]
+        assert ts and all((t.hour, t.minute, t.second, t.microsecond) == (15, 0, 0, 0) for t in ts)
     assert c.get("/api/s/labor/history", headers=s1).json() == {"items": [], "stored": False}
 
 
@@ -346,6 +371,13 @@ def test_33_labor_stats_anonymous():
         db.query(LaborQuestion).filter(LaborQuestion.school_id == S["school_id"]).delete()
         db.add_all([LaborQuestion(school_id=S["school_id"], topic="wage", grounded=True) for _ in range(5)]
                    + [LaborQuestion(school_id=S["school_id"], topic="hours", grounded=False) for _ in range(2)])
+        old = [LaborQuestion(school_id=S["school_id"], topic="contract", grounded=True) for _ in range(4)]
+        for row in old:   # 40일 전 질문 4개: month 에는 안 들고 3months·all 에만
+            if hasattr(LaborQuestion, "asked_on"):
+                row.asked_on = common.today_kst() - timedelta(days=40)
+            else:
+                row.created_at = datetime.utcnow() - timedelta(days=40)
+        db.add_all(old)
         db.commit()
     r = c.get("/api/t/stats/labor?period=month", headers=S["t"])
     assert r.status_code == 200, r.text
@@ -357,6 +389,9 @@ def test_33_labor_stats_anonymous():
     for name in ("홍길순", "박영희", "최철수"):
         assert name not in text
     assert "member_id" not in text and "student" not in text
+    st3 = c.get("/api/t/stats/labor?period=3months", headers=S["t"]).json()
+    assert st3["total"] == 11 and {x["key"]: x["count"] for x in st3["topics"]}["contract"] == 4
+    assert c.get("/api/t/stats/labor?period=weird", headers=S["t"]).json()["period"] == "month"
     # 다른 학교 선생님은 우리 학교 수를 못 본다
     assert c.get("/api/t/stats/labor", headers=S["t2"]).json()["total"] == 0
     # 학생은 선생님 통계를 못 본다
@@ -383,6 +418,21 @@ def test_40_videos():
     assert st["students_total"] == 3
     assert {x["key"]: x["students"] for x in st["items"]} == {"newcomer": 2, "cyber_univ": 0, "work_then_study": 0}
     assert "홍길순" not in str(st)
+    # 학교를 옮긴 학생은 옛 학교 통계에서 빠진다(members.school_id 기준, DB 협의)
+    with SessionLocal() as db:
+        s2 = db.query(Member).filter(Member.email == "p2-s2@s.kr").first()
+        other = db.query(School).filter(School.name == OTHER).first()
+        s2.school_id = other.id
+        db.commit()
+    try:
+        st = c.get("/api/t/stats/videos", headers=S["t"]).json()
+        assert st["students_total"] == 2
+        assert {x["key"]: x["students"] for x in st["items"]}["newcomer"] == 1
+    finally:
+        with SessionLocal() as db:
+            s2 = db.query(Member).filter(Member.email == "p2-s2@s.kr").first()
+            s2.school_id = S["school_id"]
+            db.commit()
 
 
 # ── 이직용 자기소개서 ──────────────────────────────────────
