@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 
 from . import config
 from .db import Base, SessionLocal, engine
-from .routers import admin, auth, bridge, common, files, instructor, ops, teacher
+from .routers import admin, auth, bridge, common, eta, files, instructor, ops, teacher
 from .services import ensure_fields
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -51,7 +51,8 @@ async def _any(request: Request, exc: Exception):
 
 
 for r in (auth.router, teacher.router, instructor.router, admin.router, common.router, files.router, ops.router,
-          bridge.router):  # bridge: 출근해 강사 로그인 확인(2026-12-03, 서버끼리만)
+          bridge.router,  # bridge: 출근해 강사 로그인 확인(2026-12-03, 서버끼리만)
+          eta.router, eta.admin_router):  # 교사에타·강사에타·1:1 대화·관리자 에타 신고함(2026-12-06)
     app.include_router(r)
 
 
