@@ -238,6 +238,12 @@ def seed_eta(db, T, I):
     from .models import EtaChat, EtaComment, EtaLike, EtaMessage, EtaPost, EtaReport
     t1, t2, i1, i2 = T["t1"], T["t2"], I["i1"], I["i2"]
     i1.home_region, i2.home_region = "경기", "서울"
+    # 지금 API(routers/eta.py)는 강사 지역을 settings 'eta_rg:<user_id>' 에서 읽으므로 같은 값을 넣는다.
+    # 'at' 은 이틀 전으로 두어 개발 중 바로 지역을 바꿔 볼 수 있게 한다.
+    from .services import set_setting
+    for ins, rg in ((i1, "경기"), (i2, "서울")):
+        set_setting(db, f"eta_rg:{ins.user_id}", {"region": rg,
+                                                  "at": (now() - timedelta(days=2)).strftime("%Y-%m-%dT%H:%M:%S")})
     ago = lambda days, hours=0: now() - timedelta(days=days, hours=hours)  # noqa: E731
 
     def post(board, uid, track, cat, region, title, body, days, nick="", badge=""):

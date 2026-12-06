@@ -143,11 +143,11 @@ def purge_eta_messages(db: Session, at: datetime | None = None, keep_days: int |
 def purge_eta(db: Session, at: datetime | None = None) -> dict:
     """에타 1년 보관 정리(DB 협의 9번).
     a) 지운 지 보관 기간 지난 글·댓글 완전 삭제(댓글·공감은 FK CASCADE)
-    b) 오래된 1:1 메시지 삭제, 메시지가 없고 두 사람 모두 나간 대화방 삭제
+    b) 오래된 1:1 메시지 삭제, 메시지가 없고 두 사람 모두 나간 대화방 삭제(그 방의 공개 정보 EtaReveal·settings eta_rv 도)
     c) 처리 끝난 신고(status != open) 중 처리한 지 보관 기간 지난 것 삭제(snapshot 에 개인정보가 있어서)
     d) 기간 끝난 에타 이용 정지 삭제
     탈퇴만 하고 지우지 않은 글은 남긴다('탈퇴한 회원' 표시)."""
-    from .models import EtaChat, EtaComment, EtaMessage, EtaPost, EtaReport, EtaSanction
+    from .models import EtaChat, EtaComment, EtaMessage, EtaPost, EtaReport, EtaReveal, EtaSanction, Setting
     at = at or now()
     keep = eta_keep_days(db)
     cutoff = at - timedelta(days=keep)
@@ -159,8 +159,19 @@ def purge_eta(db: Session, at: datetime | None = None) -> dict:
     db.commit()
     out["messages"] = purge_eta_messages(db, at, keep)
     has_msg = exists().where(EtaMessage.chat_id == EtaChat.id)
-    out["chats"] = db.query(EtaChat).filter(EtaChat.a_left.is_(True), EtaChat.b_left.is_(True),
-                                            ~has_msg).delete(synchronize_session=False)
+    dead = [cid for (cid,) in db.query(EtaChat.id).filter(EtaChat.a_left.is_(True), EtaChat.b_left.is_(True),
+                                                          ~has_msg).all()]
+    # 공개한 정보는 대화방과 함께 지운다. FK CASCADE 는 SQLite PRAGMA·DB 설정에 달려 있어 직접 지운다.
+    # 표(EtaReveal)와 지금 API 가 쓰는 settings 'eta_rv:<chat_id>:<user_id>' 를 모두 정리한다.
+    out["reveals"] = 0
+    for i in range(0, len(dead), 500):
+        part = dead[i:i + 500]
+        out["reveals"] += db.query(EtaReveal).filter(EtaReveal.chat_id.in_(part)).delete(synchronize_session=False)
+        for cid in part:
+            out["reveals"] += db.query(Setting).filter(Setting.key.like(f"eta\\_rv:{cid}:%", escape="\\")) \
+                                .delete(synchronize_session=False)
+        db.query(EtaChat).filter(EtaChat.id.in_(part)).delete(synchronize_session=False)
+    out["chats"] = len(dead)
     out["reports"] = db.query(EtaReport).filter(EtaReport.status != "open", EtaReport.handled_at.is_not(None),
                                                 EtaReport.handled_at < cutoff).delete(synchronize_session=False)
     out["sanctions"] = db.query(EtaSanction).filter(EtaSanction.until.is_not(None),

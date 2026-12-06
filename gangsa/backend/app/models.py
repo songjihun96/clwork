@@ -3,7 +3,7 @@ from datetime import date, datetime
 
 from sqlalchemy import (JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text,
                         UniqueConstraint, Index)
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship, synonym
 
 from .db import Base
 from .util import now
@@ -496,6 +496,16 @@ class PageViewDaily(Base):
 # 익명: user_id·sender_id·reporter_id·author_id 는 서버 안에서만 쓰고 이용자 응답에 내보내지 않는다.
 # 탈퇴는 소프트 삭제(users.deleted)라 FK SET NULL 이 저절로 돌지 않는다 → auth.withdraw(s2)가 직접 NULL 로 바꾼다.
 # 값 목록(board·category·reason 등)은 eta_rules.py(s2)에서 정한다. 아래 주석은 DB 협의 기준 값.
+#
+# [미사용 칸 — 2026-12-06 통합 검토 반영] routers/eta.py(s2)는 아래 칸을 읽거나 쓰지 않고 다른 값으로 뜻을 나타낸다.
+# 표에는 남겨 두되(이미 만든 개발 DB 와 맞추려고, 기본값이 있어 넣을 때 문제 없음) 새 코드에서 쓰지 않는다.
+#   EtaPost.hidden / EtaComment.hidden  → 관리자 숨김은 deleted=True 이고 deleted_by='admin'
+#   EtaPost.cleared / EtaComment.cleared → '문제없음'은 그 대상의 EtaReport.status='kept'
+#   EtaChat.closed                       → a_left·b_left 또는 상대가 탈퇴·정지(API 가 그때그때 계산)
+#   EtaMessage.read_at                   → 읽음은 EtaChat.a_read_at·b_read_at
+#   EtaInstructorRegion(Instructor.home_region) → 지금 API 는 settings 'eta_rg:<user_id>' {"region","at"} 를 쓴다
+#   EtaReveal                            → 지금 API 는 settings 'eta_rv:<chat_id>:<user_id>' 를 쓴다
+# 이 칸·표를 다시 쓰기로 하면 s2 와 같이 바꾸고, jobs.purge_eta 는 두 방식을 모두 정리한다.
 
 
 class EtaInstructorRegion(Base):
@@ -517,13 +527,14 @@ class EtaPost(Base):
     title: Mapped[str] = mapped_column(String(120))
     body: Mapped[str] = mapped_column(Text)
     nickname: Mapped[str] = mapped_column(String(20), default="")  # anon=false 일 때만. ''=익명. 탈퇴하면 지움
+    nick = synonym("nickname")  # routers/eta.py(s2)는 'nick' 이름으로 읽고 쓴다(hasattr 확인) — 같은 칸
     badge: Mapped[str] = mapped_column(String(20), default="")  # 쓴 순간의 표시(나중에 바뀌어도 그대로)
     like_count: Mapped[int] = mapped_column(Integer, default=0)
     comment_count: Mapped[int] = mapped_column(Integer, default=0)
     report_count: Mapped[int] = mapped_column(Integer, default=0)  # 중복 없는 신고한 사람 수
     blinded: Mapped[bool] = mapped_column(Boolean, default=False)
-    hidden: Mapped[bool] = mapped_column(Boolean, default=False)  # 관리자 숨김(이용자에게 404)
-    cleared: Mapped[bool] = mapped_column(Boolean, default=False)  # 관리자 '문제없음'(블라인드 안 함)
+    hidden: Mapped[bool] = mapped_column(Boolean, default=False)  # 미사용: 관리자 숨김은 deleted_by='admin'
+    cleared: Mapped[bool] = mapped_column(Boolean, default=False)  # 미사용: '문제없음'은 EtaReport.status='kept'
     deleted: Mapped[bool] = mapped_column(Boolean, default=False)
     deleted_by: Mapped[str] = mapped_column(String(6), default="")  # '' / user / admin
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
@@ -544,8 +555,8 @@ class EtaComment(Base):
     badge: Mapped[str] = mapped_column(String(20), default="")
     report_count: Mapped[int] = mapped_column(Integer, default=0)
     blinded: Mapped[bool] = mapped_column(Boolean, default=False)
-    hidden: Mapped[bool] = mapped_column(Boolean, default=False)
-    cleared: Mapped[bool] = mapped_column(Boolean, default=False)
+    hidden: Mapped[bool] = mapped_column(Boolean, default=False)  # 미사용: 관리자 숨김은 deleted_by='admin'
+    cleared: Mapped[bool] = mapped_column(Boolean, default=False)  # 미사용: '문제없음'은 EtaReport.status='kept'
     deleted: Mapped[bool] = mapped_column(Boolean, default=False)
     deleted_by: Mapped[str] = mapped_column(String(6), default="")
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
@@ -601,7 +612,7 @@ class EtaChat(Base):
     b_blocked: Mapped[bool] = mapped_column(Boolean, default=False)
     a_read_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     b_read_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-    closed: Mapped[bool] = mapped_column(Boolean, default=False)  # 한쪽이 탈퇴·정지
+    closed: Mapped[bool] = mapped_column(Boolean, default=False)  # 미사용: 닫힘은 a_left·b_left·상대 상태로 계산
     last_at: Mapped[datetime] = mapped_column(DateTime, default=now, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
     __table_args__ = (UniqueConstraint("board", "user_a", "user_b", name="uq_eta_chat_pair"),
@@ -616,14 +627,16 @@ class EtaMessage(Base):
     chat_id: Mapped[int] = mapped_column(ForeignKey("eta_chats.id", ondelete="CASCADE"), index=True)
     sender_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     body: Mapped[str] = mapped_column(String(1000))
-    read_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # 미사용: 읽음은 EtaChat.*_read_at
     deleted: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now, index=True)
     __table_args__ = (Index("ix_eta_messages_chat_at", "chat_id", "created_at"),)
 
 
 class EtaReveal(Base):
-    """1:1 대화에서 내가 공개한 정보(되돌릴 수 없음). 공개한 순간의 이름·소개를 복사해 둔다. 탈퇴하면 지운다."""
+    """1:1 대화에서 내가 공개한 정보(되돌릴 수 없음). 공개한 순간의 이름·소개를 복사해 둔다. 탈퇴하면 지운다.
+    지금 API 는 이 표 대신 settings 'eta_rv:<chat_id>:<user_id>' 를 쓴다(위 '미사용 칸' 참고).
+    대화방을 지울 때 jobs.purge_eta 가 이 표와 settings 줄을 함께 직접 지운다(FK CASCADE 에만 기대지 않음)."""
     __tablename__ = "eta_reveals"
     id: Mapped[int] = mapped_column(primary_key=True)
     chat_id: Mapped[int] = mapped_column(ForeignKey("eta_chats.id", ondelete="CASCADE"), index=True)
