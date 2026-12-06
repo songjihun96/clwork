@@ -503,9 +503,9 @@ class PageViewDaily(Base):
 #   EtaPost.cleared / EtaComment.cleared → '문제없음'은 그 대상의 EtaReport.status='kept'
 #   EtaChat.closed                       → a_left·b_left 또는 상대가 탈퇴·정지(API 가 그때그때 계산)
 #   EtaMessage.read_at                   → 읽음은 EtaChat.a_read_at·b_read_at
-#   EtaInstructorRegion(Instructor.home_region) → 지금 API 는 settings 'eta_rg:<user_id>' {"region","at"} 를 쓴다
-#   EtaReveal                            → 지금 API 는 settings 'eta_rv:<chat_id>:<user_id>' 를 쓴다
-# 이 칸·표를 다시 쓰기로 하면 s2 와 같이 바꾸고, jobs.purge_eta 는 두 방식을 모두 정리한다.
+# EtaInstructorRegion(Instructor.home_region)·EtaReveal 은 routers/eta.py 가 실제로 쓴다(예전 개발판의 settings
+# 'eta_rg:*'·'eta_rv:*' 방식은 쓰지 않음 — jobs.purge_eta 는 남아 있을 수 있는 eta_rv 줄도 함께 정리한다).
+# 이 칸·표를 다시 쓰기로 하면 s2 와 같이 바꾼다.
 
 
 class EtaInstructorRegion(Base):
@@ -527,7 +527,7 @@ class EtaPost(Base):
     title: Mapped[str] = mapped_column(String(120))
     body: Mapped[str] = mapped_column(Text)
     nickname: Mapped[str] = mapped_column(String(20), default="")  # anon=false 일 때만. ''=익명. 탈퇴하면 지움
-    nick = synonym("nickname")  # routers/eta.py(s2)는 'nick' 이름으로 읽고 쓴다(hasattr 확인) — 같은 칸
+    nick = synonym("nickname")  # 같은 칸의 다른 이름(예전 코드 호환용, 지금 routers/eta.py 는 nickname 을 씀)
     badge: Mapped[str] = mapped_column(String(20), default="")  # 쓴 순간의 표시(나중에 바뀌어도 그대로)
     like_count: Mapped[int] = mapped_column(Integer, default=0)
     comment_count: Mapped[int] = mapped_column(Integer, default=0)
@@ -635,7 +635,7 @@ class EtaMessage(Base):
 
 class EtaReveal(Base):
     """1:1 대화에서 내가 공개한 정보(되돌릴 수 없음). 공개한 순간의 이름·소개를 복사해 둔다. 탈퇴하면 지운다.
-    지금 API 는 이 표 대신 settings 'eta_rv:<chat_id>:<user_id>' 를 쓴다(위 '미사용 칸' 참고).
+    routers/eta.py 의 '내 정보 공개'가 이 표에 쓴다(대화방마다 한 사람 한 줄).
     대화방을 지울 때 jobs.purge_eta 가 이 표와 settings 줄을 함께 직접 지운다(FK CASCADE 에만 기대지 않음)."""
     __tablename__ = "eta_reveals"
     id: Mapped[int] = mapped_column(primary_key=True)
