@@ -2,13 +2,14 @@
 
 from datetime import date, datetime
 
-from fastapi import APIRouter, Body, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from . import board, udj
-from .auth import require_super
-from .common import DEFAULT_RULES, alert_rules, iso_kst, need_text, new_code, set_setting
+from .auth import log_access, require_super
+from .common import (DEFAULT_RULES, alert_rules, apply_staff_edit, is_locked, iso_kst, need_text, new_code,
+                     set_setting)
 from .database import get_db
 from .models import Alert, Answer, Counselor, Member, NotifyLog, Post, School, StaffInvite, WeeklyCheck
 
@@ -105,6 +106,40 @@ def staff_remove(sid: int, email: str, db: Session = Depends(get_db), m: Member 
         t.tokens_after = datetime.utcnow().replace(microsecond=0)
     db.commit()
     return _school_out(db, db.get(School, sid))
+
+
+# ── 학생(학과·반·현장실습 시작일·졸업 연도 고치기) ─────────────
+# 회사 이름·휴대폰은 넣지 않는다(회사 이름은 학생과 담당 선생님만 본다, 2026-12-03 결정).
+def _student_out(s: Member) -> dict:
+    return {"id": s.id, "name": s.name, "email": s.email, "school_id": s.school_id,
+            "department": s.department or "", "class_name": s.class_name or "",
+            "start_date": s.start_date.isoformat() if s.start_date else None,
+            "grad_year": s.graduation_year, "locked": is_locked(s)}
+
+
+@router.get("/students")
+def students(request: Request, school_id: int = 0, q: str = "", db: Session = Depends(get_db),
+             m: Member = Depends(require_super)):
+    if not db.get(School, school_id):
+        raise HTTPException(status_code=404, detail="학교를 찾지 못했어요.")
+    qs = db.query(Member).filter(Member.school_id == school_id, Member.role == "student")
+    if q.strip():
+        qs = qs.filter(Member.name.contains(q.strip()[:60]))
+    rows = qs.order_by(Member.class_name, Member.name).limit(500).all()
+    log_access(db, m, "admin_students", str(school_id), request)
+    return {"items": [_student_out(s) for s in rows]}
+
+
+@router.patch("/students/{sid}")
+def student_edit(sid: int, request: Request, body: dict = Body(...), db: Session = Depends(get_db),
+                 m: Member = Depends(require_super)):
+    s = db.get(Member, sid)
+    if not s or s.role != "student":
+        raise HTTPException(status_code=404, detail="학생을 찾지 못했어요.")
+    apply_staff_edit(s, body)
+    db.commit()
+    log_access(db, m, "admin_student_edit", str(sid), request)
+    return _student_out(s)
 
 
 # ── 알림 조건 ─────────────────────────────────────────────
