@@ -4,6 +4,7 @@ import logging
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
 
 from . import config
 from .db import Base, SessionLocal, engine
@@ -16,14 +17,30 @@ app = FastAPI(title="강사잇다", docs_url=None if config.IS_PRODUCTION else "
               openapi_url=None if config.IS_PRODUCTION else "/api/openapi.json")
 
 
+_STARTUP_LOCK = 0x6A5A0001  # 강사잇다 시작 준비용 PostgreSQL 잠금 번호(아무 값, 다른 곳과 안 겹치게)
+
+
 @app.on_event("startup")
 def _startup():
-    Base.metadata.create_all(engine)
-    db = SessionLocal()
-    try:
-        ensure_fields(db)
-    finally:
-        db.close()
+    # 운영은 gunicorn 작업자 둘이 동시에 켜진다. 새 표가 있는 배포 때 둘 다 표를 만들려다 한쪽이
+    # '이미 있음'으로 죽어 서버가 몇 초 꺼졌다(2026-12-06 teacher_code_requests). 기본 분야 채우기도
+    # 둘이 같이 하면 겹쳐 들어갈 수 있다 → PostgreSQL 잠금으로 한 작업자씩 차례로 한다.
+    pg = engine.dialect.name == "postgresql"
+    with engine.connect() as lock_conn:
+        if pg:
+            lock_conn.execute(text("SELECT pg_advisory_lock(:k)"), {"k": _STARTUP_LOCK})
+            lock_conn.commit()
+        try:
+            Base.metadata.create_all(engine)
+            db = SessionLocal()
+            try:
+                ensure_fields(db)
+            finally:
+                db.close()
+        finally:
+            if pg:
+                lock_conn.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": _STARTUP_LOCK})
+                lock_conn.commit()
 
 
 @app.middleware("http")
