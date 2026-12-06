@@ -394,6 +394,8 @@ def remove_staff(sid: int, db: Session = Depends(get_db), m: Member = Depends(_t
     gone = db.query(Member).filter(Member.school_id == m.school_id, Member.role == "teacher",
                                    func.lower(Member.email) == x.email.lower()).first()
     if gone:   # 바로 못 보게
+        from .retention import detach_teacher
+        detach_teacher(db, gone.id, m.school_id)   # 쓴 학교 일정·한마디는 남기고 작성자만 비움(DB 협의 4항)
         gone.role, gone.school_id = "none", None
         gone.tokens_after = datetime.utcnow().replace(microsecond=0)
     db.commit()
