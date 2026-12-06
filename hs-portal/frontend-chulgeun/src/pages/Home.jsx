@@ -20,7 +20,7 @@ const I = {
 const TILES = [["/log?k=work", "log", "업무일지", "오늘 한 일과 배운 점"], ["/log?k=meeting", "meet", "회의록", "결정된 것과 내 할 일"],
   ["/log?k=selfdev", "up", "자기개발일지", "자격증·공부 기록"], ["/plan", "plan", "인생플랜", "1년·3년·5년 목표", "plan"],
   ["/board", "board", "고민 게시판", "강사님이 답해 줘요"], ["/labor", "law", "노동법 궁금해요", "공식 자료로 답해요", "labor"],
-  ["/videos", "video", "출근해 영상", "사랑받는 신입사원 외", "videos"], ["/resume", "ai", "자기소개서 작성", "내 기록으로 이직 준비", "resume"]];
+  ["/videos", "video", "출근해 영상", "사랑받는 신입사원 외", "videos"], ["/cover-letters", "ai", "자기소개서 작성", "내 기록으로 이직 준비", "resume"]];
 
 export default function Home({ me }) {
   const [q, setQ] = useState(0);

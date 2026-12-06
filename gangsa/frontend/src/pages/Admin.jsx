@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { api, openFile } from '../api.js'
+import { api, openFile, teacherCode } from '../api.js'
 import {
   Avatar, CertBadge, Chk, Field, Loading, Pro, TRACKS, TRACK_IC, TrBadge, closeModal, copyText, errToast, openModal, pbar,
   progBadge, toast, useApp, useBusy, useLoad, won,
 } from '../ui.jsx'
 import { RevCard, NewsLink, openProfile } from './Profile.jsx'
-import { BestBlock, PostingInfo } from './Teacher.jsx'
+import { BestBlock, PostingInfo, methodName } from './Teacher.jsx'
 
 const prof = (id) => openProfile(id, 'admin')
 const act = async (fn, msg, reload) => { try { await fn(); if (msg) toast(msg); reload && reload() } catch (e) { errToast(e) } }
@@ -39,7 +39,7 @@ export function AHome() {
     <div className="row"><input className="in" placeholder="강사·선생님·학교·공고 통합 검색" style={{ width: 280 }} onKeyDown={(e) => { if (e.key === 'Enter') nav('/a/search?q=' + encodeURIComponent(e.target.value)) }} /><button className="btn sm" onClick={() => openModal(<NoticeForm />)}>+ 공지 쓰기</button></div></div>
     <div className="card" style={{ marginBottom: 16 }}><div className="row between"><h3 style={{ margin: 0 }}>✅ 오늘 할 일</h3><span className="tiny muted">누르면 해당 화면으로 바로 이동해요 · 매일 아침 요약 메일로도 보내드려요</span></div>
       <div className="todo-grid">{d.todo.map((x) => <div key={x.t} className={'todo ' + (x.n ? '' : 'done')} onClick={() => nav(x.go)}><span className={'todo-n ' + x.lv}>{x.n}</span><div><b>{x.t}</b><div className="tiny muted">{x.d}</div></div></div>)}</div></div>
-    <div className="grid g4">{st('a-inst', '강사', d.inst, `프로 ${d.pro}명`)}{st('a-teach', '선생님', d.teachers, `인증 대기 ${d.pendingTeachers}`)}{st('a-open', '모집 중 공고', d.openPosts, `지원서 ${d.apps}건`)}{st('a-pro', '예상 월 구독매출', won(d.mrr), `프로 × ${won(d.proMonth)}`)}</div>
+    <div className="grid g4">{st('a-inst', '강사', d.inst, `프로 ${d.pro}명`)}{st('a-teach', '선생님', d.teachers, `코드 신청 대기 ${d.codeRequests || 0}${d.pendingTeachers ? ` · 서류 대기 ${d.pendingTeachers}` : ''}`)}{st('a-open', '모집 중 공고', d.openPosts, `지원서 ${d.apps}건`)}{st('a-pro', '예상 월 구독매출', won(d.mrr), `프로 × ${won(d.proMonth)}`)}</div>
     <div className="grid g3" style={{ marginTop: 14 }}>{st('a-rev', '누적 후기', d.reviews)}{st('a-prog', '새 프로그램 의뢰', d.newPrograms)}{st('a-art', '기사 게재 대기', d.articles)}</div>
     <div style={{ marginTop: 16 }}><BestBlock admin /></div></>
 }
@@ -133,10 +133,71 @@ export function ATop9() {
 }
 
 /* ---------- 교사 인증 심사 ---------- */
+// 교사인증코드 발급 신청: 대기 → 승인(코드 메일)/거절(사유 메일) → 가입하면 '가입 완료'
+const CR_TABS = [['pending', '신청 대기'], ['approved', '코드 발급'], ['used', '가입 완료'], ['rejected', '거절'], ['all', '전체']]
+// 서버 날짜(dts)는 한국 시간 'YYYY-MM-DD'(날짜만) — 오늘 한국 날짜와 글자 비교(기한 당일은 아직 유효로 본다)
+const nowKst = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)
+const crBadge = (c) => {
+  if (c.status === 'pending') return <span className="badge wait">신청 대기</span>
+  if (c.status === 'used') return <span className="badge ok">가입 완료</span>
+  if (c.status === 'rejected') return <span className="badge no" title={c.rejectReason}>거절</span>
+  if (c.status === 'approved') {
+    if ((c.attempts || 0) >= 5) return <span className="badge no">5번 틀려 잠김</span>
+    if (c.codeExpiresAt && c.codeExpiresAt < nowKst()) return <span className="badge no">기간 지남</span>
+    return <span className="badge blue">코드 발급</span>
+  }
+  return <span className="badge">{c.status || '-'}</span>
+}
+const devCodeNote = (r) => { if (r?.devCode) openModal(<><h3>개발용: 메일 대신 코드</h3><p className="small muted">메일 서버(SMTP)가 연결되지 않은 개발 환경이라 코드를 화면에 보여드려요.</p><p style={{ fontSize: 22, fontWeight: 800, letterSpacing: 4 }}>{r.devCode}</p></>) }
+
+function CodeRequests() {
+  const [st, setSt] = useState('pending')
+  const [d, setD] = useState(null)
+  const [err, setErr] = useState('')
+  const load = () => { setErr(''); teacherCode.list(st).then(setD).catch((e) => { setD({ items: [] }); setErr(e.message) }) }
+  useEffect(() => { setD(null); load() }, [st]) // eslint-disable-line
+  const reissue = (c) => act(async () => { const r = await teacherCode.reissue(c.id); devCodeNote(r) }, `${c.name} 선생님께 새 코드를 보냈어요 (옛 코드는 못 써요)`, load)
+  return <div className="card" style={{ marginBottom: 18 }}><div className="row between"><h3 style={{ margin: 0 }}>교사인증코드 발급 신청</h3><Link className="small" to="/teacher-code" target="_blank">신청 화면 보기 →</Link></div>
+    <div className="tabs" style={{ marginTop: 10 }}>{CR_TABS.map(([k, l]) => <button key={k} className={st === k ? 'on' : ''} onClick={() => setSt(k)}>{l}</button>)}</div>
+    {err && <div className="lg-err">{err}</div>}
+    {!d ? <Loading /> : d.items.length ? <div className="tbl-wrap"><table className="t"><tbody><tr><th>이름</th><th>학교</th><th>연락처</th><th>남긴 말</th><th>상태</th><th></th></tr>
+      {d.items.map((c) => <tr key={c.id}><td><b>{c.name}</b><div className="tiny muted">{c.createdAt} 신청</div></td>
+        <td>{c.school}<div className="tiny muted"><TrBadge tr={c.track} /> {c.level} · {c.region}</div></td>
+        <td className="small">{c.email}<div className="tiny muted">{c.phone || '휴대폰 없음'}</div></td>
+        <td className="small" style={{ maxWidth: 220, whiteSpace: 'pre-wrap' }}>{c.memo || <span className="muted">-</span>}</td>
+        <td>{crBadge(c)}<div className="tiny muted">{c.status === 'approved' && c.codeExpiresAt ? `~${c.codeExpiresAt} · 틀림 ${c.attempts || 0}/5` : ''}{c.status === 'rejected' && c.rejectReason ? `사유: ${c.rejectReason}` : ''}{c.decidedAt ? <span style={{ display: 'block' }}>{c.decidedAt} {c.decidedBy}</span> : ''}</div></td>
+        <td><div className="row" style={{ gap: 6 }}>{c.status === 'pending' && <><button className="btn sm pri" onClick={() => openModal(<CodeApprove c={c} levels={d.levels} onDone={load} />)}>승인 · 코드 보내기</button><button className="btn sm red" onClick={() => openModal(<CodeReject c={c} onDone={load} />)}>거절</button></>}
+          {c.status === 'approved' && <button className="btn sm" onClick={() => reissue(c)}>코드 다시 보내기</button>}</div></td></tr>)}</tbody></table></div>
+      : <div className="empty small">{st === 'pending' ? '확인을 기다리는 신청이 없어요' : '해당하는 신청이 없어요'}</div>}</div>
+}
+function CodeApprove({ c, levels, onDone }) {
+  const { regions, levels: lv0 } = useApp()
+  const LV = levels || lv0
+  const [f, setF] = useState({ track: c.track, level: c.level, school: c.school, region: c.region })
+  const [busy, run] = useBusy()
+  const changed = Object.fromEntries(Object.entries(f).filter(([k, v]) => v !== c[k]))
+  return <><h2>{c.name} 선생님 승인</h2>
+    <p className="small muted">학교 대표번호로 재직 여부를 확인했거나 신청 내용으로 판단해 승인해요. 승인하면 <b>{c.email}</b> 로 8자리 교사인증코드(7일 동안 한 번만 사용)가 가요. 학교급·학교 정보가 틀렸으면 고쳐서 승인하세요.</p>
+    <div className="grid g2"><Field label="학교급(트랙)"><select className="in" value={f.track} onChange={(e) => setF({ ...f, track: e.target.value, level: (LV[e.target.value] || [])[0] || '' })}>{Object.keys(LV).map((k) => <option key={k} value={k}>{TRACKS[k]}</option>)}</select></Field>
+      <Field label="학교 종류"><select className="in" value={f.level} onChange={(e) => setF({ ...f, level: e.target.value })}>{(LV[f.track] || []).map((x) => <option key={x}>{x}</option>)}</select></Field>
+      <Field label="학교명"><input className="in" value={f.school} onChange={(e) => setF({ ...f, school: e.target.value })} /></Field>
+      <Field label="시·도"><select className="in" value={f.region} onChange={(e) => setF({ ...f, region: e.target.value })}>{regions.map((r) => <option key={r}>{r}</option>)}</select></Field></div>
+    <button className="btn pri" disabled={busy} onClick={() => run(async () => { const r = await teacherCode.approve(c.id, changed); closeModal(); toast(r.mailed === false ? '승인했지만 메일을 보내지 못했어요. 「코드 다시 보내기」로 다시 보내주세요' : '승인했어요. 교사인증코드를 메일로 보냈어요'); devCodeNote(r); onDone() })}>승인하고 코드 보내기</button></>
+}
+function CodeReject({ c, onDone }) {
+  const [reason, setReason] = useState('')
+  const [busy, run] = useBusy()
+  const ok = reason.trim().length > 0
+  return <><h2>{c.name} 선생님 신청 거절</h2><p className="small muted">거절 사유는 <b>{c.email}</b> 로 메일이 가요. 같은 이메일로 다시 신청할 수 있어요.</p>
+    <textarea className="in" maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="예: 학교에 확인했지만 재직 중인 선생님을 찾지 못했어요. 학교명을 다시 확인해 신청해주세요." />
+    <div className="help">{reason.length}/300자 · 사유를 적어야 거절할 수 있어요</div>
+    <button className="btn red" style={{ marginTop: 10 }} disabled={busy || !ok} onClick={() => { if (!ok) return; run(async () => { await teacherCode.reject(c.id, reason.trim()); closeModal(); toast('거절했어요. 사유를 메일로 보냈어요'); onDone() }) }}>거절</button></>
+}
+
 export function ATeachers() {
   const [d, reload, err] = useLoad('/api/admin/teachers')
   const [sel, setSel] = useState([])
-  const [f, setF] = useState('pending')
+  const [f, setF] = useState('approved')
   if (!d) return <Loading err={err} />
   const list = f === 'all' ? d.items : d.items.filter((t) => t.verify === f)
   const pend = d.items.filter((t) => t.verify === 'pending')
@@ -145,19 +206,26 @@ export function ATeachers() {
     if (v === 'rejected') { openModal(<RejectForm ids={ids} onDone={() => { setSel([]); reload() }} />); return }
     act(() => api.post('/api/admin/teachers/verify', { ids, verify: v }), `${ids.length}명 승인했어요`, () => { setSel([]); reload() })
   }
-  return <><div className="page-title"><h1>교사 인증 심사</h1>{pend.length > 0 && <div className="row"><label className="row small" style={{ gap: 6 }}><input type="checkbox" checked={sel.length === pend.length} onChange={(e) => setSel(e.target.checked ? pend.map((t) => t.id) : [])} /> 대기 전체 선택</label><button className="btn sm pri" onClick={() => verify(sel, 'approved')}>선택 일괄 승인</button><button className="btn sm red" onClick={() => verify(sel, 'rejected')}>선택 일괄 반려</button></div>}</div>
-    <div className="banner info small"><b>인증 기준</b> ① 교육청 도메인 메일 인증 시 자동 승인 ② 재직증명서·교원자격증은 이름·학교·발급일(3개월 이내) 확인 ③ 의심되면 학교 대표번호로 재직 확인. 서류는 승인 후 설정한 기간이 지나면 자동으로 지워져요.</div>
-    <div className="tabs">{[['pending', '대기'], ['approved', '승인'], ['rejected', '반려'], ['all', '전체']].map(([k, l]) => <button key={k} className={f === k ? 'on' : ''} onClick={() => setF(k)}>{l} {k === 'all' ? d.items.length : d.items.filter((t) => t.verify === k).length}</button>)}</div>
-    {list.length ? <div className="card tbl-wrap"><table className="t"><tbody><tr><th></th><th>이름</th><th>학교</th><th>이메일</th><th>방법</th><th>서류</th><th>상태</th><th></th></tr>
-      {list.map((t) => <tr key={t.id}><td>{t.verify === 'pending' && <input type="checkbox" checked={sel.includes(t.id)} onChange={(e) => setSel(e.target.checked ? [...sel, t.id] : sel.filter((x) => x !== t.id))} />}</td><td><b>{t.name}</b>{t.suspended && <span className="badge no">정지</span>}<div className="tiny muted">{t.createdAt} 가입</div></td><td>{t.school}<div className="tiny muted"><TrBadge tr={t.track} /> {t.level} · {t.region}</div></td><td className="small">{t.email}<div className="tiny muted">{t.phone}</div></td><td className="small">{t.method === 'email' ? '교육청 메일' : '서류'}</td>
-        <td className="small">{t.hasDoc ? <button className="btn sm" onClick={() => openFile('/api/files/link/doc/' + t.id).catch(errToast)}>📎 {t.docName}</button> : (t.docName ? <span className="tiny muted">{t.docName} (지움)</span> : '-')}</td>
-        <td>{t.verify === 'approved' ? <span className="badge ok">승인</span> : t.verify === 'rejected' ? <span className="badge no" title={t.rejectReason}>반려</span> : <span className="badge wait">대기</span>}</td>
-        <td><div className="row" style={{ gap: 6 }}>{t.verify !== 'approved' && <button className="btn sm pri" onClick={() => verify([t.id], 'approved')}>승인</button>}{t.verify !== 'rejected' && <button className="btn sm red" onClick={() => verify([t.id], 'rejected')}>반려</button>}<button className="btn sm" onClick={() => openModal(<TeacherEdit t={t} levels={d.levels} onDone={reload} />)}>학교급·정보</button><button className="btn sm" onClick={() => act(() => api.post(`/api/admin/users/${t.id}/suspend`, { on: !t.suspended }), t.suspended ? '정지를 풀었어요' : '이용을 정지했어요', reload)}>{t.suspended ? '정지 해제' : '정지'}</button></div></td></tr>)}</tbody></table></div> : <div className="empty">해당하는 선생님이 없어요</div>}</>
+  const row = (t) => <tr key={t.id}><td>{t.verify === 'pending' && <input type="checkbox" checked={sel.includes(t.id)} onChange={(e) => setSel(e.target.checked ? [...sel, t.id] : sel.filter((x) => x !== t.id))} />}</td><td><b>{t.name}</b>{t.suspended && <span className="badge no">정지</span>}<div className="tiny muted">{t.createdAt} 가입</div></td><td>{t.school}<div className="tiny muted"><TrBadge tr={t.track} /> {t.level} · {t.region}</div></td><td className="small">{t.email}<div className="tiny muted">{t.phone}</div></td><td className="small">{methodName(t.method)}</td>
+    <td className="small">{t.hasDoc ? <button className="btn sm" onClick={() => openFile('/api/files/link/doc/' + t.id).catch(errToast)}>📎 {t.docName}</button> : (t.docName ? <span className="tiny muted">{t.docName} (지움)</span> : '-')}</td>
+    <td>{t.verify === 'approved' ? <span className="badge ok">승인</span> : t.verify === 'rejected' ? <span className="badge no" title={t.rejectReason}>반려</span> : <span className="badge wait">대기</span>}</td>
+    <td><div className="row" style={{ gap: 6 }}>{t.verify !== 'approved' && <button className="btn sm pri" onClick={() => verify([t.id], 'approved')}>승인</button>}{t.verify !== 'rejected' && <button className="btn sm red" onClick={() => verify([t.id], 'rejected')}>반려</button>}<button className="btn sm" onClick={() => openModal(<TeacherEdit t={t} levels={d.levels} onDone={reload} />)}>학교급·정보</button><button className="btn sm" onClick={() => act(() => api.post(`/api/admin/users/${t.id}/suspend`, { on: !t.suspended }), t.suspended ? '정지를 풀었어요' : '이용을 정지했어요', reload)}>{t.suspended ? '정지 해제' : '정지'}</button></div></td></tr>
+  const head = <tr><th></th><th>이름</th><th>학교</th><th>이메일</th><th>방법</th><th>서류</th><th>상태</th><th></th></tr>
+  return <><div className="page-title"><h1>교사 인증 심사</h1></div>
+    <div className="banner info small"><b>인증 기준</b> 교사인증코드 발급 신청을 보고 <b>학교 대표번호로 재직 여부를 확인하거나, 신청 내용으로 판단해 승인</b>해요. 승인하면 신청한 이메일로 8자리 코드가 가고(7일 동안 한 번만, 5번 틀리면 잠김), 그 코드로 가입하면 바로 인증 교사가 돼요. 서류는 받지 않아요.</div>
+    <CodeRequests />
+    {pend.length > 0 && <div className="card" style={{ marginBottom: 18 }}><div className="row between"><div><h3 style={{ margin: 0 }}>이전 방식 서류 심사 대기 {pend.length}명</h3><div className="tiny muted">서류 인증을 없애기 전에 들어온 대기 건이에요. 승인·반려로 마무리해주세요. 반려하면 교사인증코드 발급 신청 안내 메일이 가요.</div></div>
+      <div className="row"><label className="row small" style={{ gap: 6 }}><input type="checkbox" checked={sel.length === pend.length} onChange={(e) => setSel(e.target.checked ? pend.map((t) => t.id) : [])} /> 대기 전체 선택</label><button className="btn sm pri" onClick={() => verify(sel, 'approved')}>선택 일괄 승인</button><button className="btn sm red" onClick={() => verify(sel, 'rejected')}>선택 일괄 반려</button></div></div>
+      <div className="tbl-wrap" style={{ marginTop: 10 }}><table className="t"><tbody>{head}{pend.map(row)}</tbody></table></div></div>}
+    <h3>가입한 선생님</h3>
+    <div className="tabs">{[['approved', '승인'], ['rejected', '반려'], ['all', '전체']].map(([k, l]) => <button key={k} className={f === k ? 'on' : ''} onClick={() => setF(k)}>{l} {k === 'all' ? d.items.length : d.items.filter((t) => t.verify === k).length}</button>)}</div>
+    {list.length ? <div className="card tbl-wrap"><table className="t"><tbody>{head}{list.map(row)}</tbody></table></div> : <div className="empty">해당하는 선생님이 없어요</div>}</>
 }
 function RejectForm({ ids, onDone }) {
   const [reason, setReason] = useState('')
-  return <><h2>반려 사유</h2><p className="small muted">선생님께 메일로 보내져요. 다시 올릴 서류를 알려주세요.</p><textarea className="in" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="예: 발급일이 3개월이 지난 서류예요. 최근 재직증명서를 올려주세요." />
-    <button className="btn red" style={{ marginTop: 10 }} onClick={() => act(async () => { await api.post('/api/admin/teachers/verify', { ids, verify: 'rejected', reason }); closeModal(); onDone() }, `${ids.length}명 반려했어요`)}>반려</button></>
+  const ok = reason.trim().length > 0
+  return <><h2>반려 사유</h2><p className="small muted">선생님께 메일로 보내져요. 반려 메일에는 교사인증코드 발급 신청 안내가 함께 가요.</p><textarea className="in" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="예: 제출하신 서류로 재직 여부를 확인하지 못했어요. 교사인증코드 발급을 신청해주세요." />
+    <button className="btn red" style={{ marginTop: 10 }} disabled={!ok} onClick={() => ok && act(async () => { await api.post('/api/admin/teachers/verify', { ids, verify: 'rejected', reason: reason.trim() }); closeModal(); onDone() }, `${ids.length}명 반려했어요`)}>반려</button></>
 }
 function TeacherEdit({ t, levels, onDone }) {
   const { regions } = useApp()
@@ -329,7 +397,8 @@ export function ASettings() {
   const num = (val, set, props = {}) => <input className="in" type="number" value={val} onChange={(e) => set(e.target.value)} {...props} />
   const save = () => run(async () => {
     const changed = fl.filter((f) => d.fields.find((o) => o.id === f.id)?.name !== f.name)
-    await api.put('/api/admin/settings', { values: { ...v, edu_domains: typeof v.edu_domains === 'string' ? v.edu_domains : v.edu_domains }, fields: changed })
+    const { edu_domains, ...values } = v // eslint-disable-line no-unused-vars -- 교육청 메일 자동 인증을 없애 더는 보내지 않는다
+    await api.put('/api/admin/settings', { values, fields: changed })
     toast('저장했어요'); reload(); reloadBoot()
   })
   const OPF = [['company', '회사(운영자) 이름'], ['ceo', '대표자'], ['bizNo', '사업자등록번호'], ['mailOrderNo', '통신판매업 신고번호'], ['address', '주소'], ['phone', '고객 문의 전화'], ['email', '고객 문의 메일'], ['privacyOfficer', '개인정보 보호책임자'], ['privacyEmail', '보호책임자 연락처']]
@@ -358,9 +427,6 @@ export function ASettings() {
         <Field label="베스트 TOP 5 최소 후기 건수">{num(v.min_reviews, (x) => setV({ ...v, min_reviews: x }), { min: 1 })}</Field>
         <Field label="교사 서류 보관 (승인 후 일)">{num(v.doc_keep_days, (x) => setV({ ...v, doc_keep_days: x }), { min: 7 })}</Field></div>
       <Field label="멤버십 화면 프로모션 안내" help="비우면 안 보여요"><input className="in" value={v.promo_text || ''} onChange={(e) => setV({ ...v, promo_text: e.target.value })} /></Field>
-
-      <h3 className="sec" style={{ marginTop: 8 }}>교사 자동 인증 이메일 도메인</h3><p className="small muted">이 도메인 메일로 인증코드를 받으면 자동 승인돼요. 한 줄에 하나씩.</p>
-      <textarea className="in" style={{ minHeight: 140 }} value={Array.isArray(v.edu_domains) ? v.edu_domains.join('\n') : v.edu_domains} onChange={(e) => setV({ ...v, edu_domains: e.target.value.split(/\s+/) })} />
 
       <h3 className="sec" style={{ marginTop: 14 }}>운영자 정보 <span className="tiny muted" style={{ fontWeight: 400 }}>바닥글·이용약관·개인정보처리방침에 보여요</span></h3>
       <div className="grid g3">{OPF.map(([k, l]) => <Field key={k} label={l}><input className="in" value={O[k] || ''} onChange={(e) => setO(k, e.target.value)} /></Field>)}</div>

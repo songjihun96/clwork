@@ -16,8 +16,11 @@ from fastapi import FastAPI  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 
 from . import jobs, routes_admin, routes_auth, routes_counselor, routes_student, routes_teacher  # noqa: E402
+from . import cover_letters  # noqa: E402  (자기소개서·면접 질문, 표가 models 에 없으면 여기서 등록)
 # 2·3차 범위(2026-12-06): 기능 스위치(settings_flags)가 꺼져 있으면 각 주소가 403 '아직 열리지 않은 기능이에요.'(API 약속서 error_rule)
-from . import routes_labor, routes_notify, routes_plan, routes_resume, routes_video  # noqa: E402
+# 이직용 자기소개서는 이미 운영에 있는 cover_letters(/api/s/cover-letters)를 그대로 쓴다 — 같은 기능을 두 번 만들지 않으려고
+# routes_resume(/api/s/resume)는 등록하지 않는다(통합 검토 2026-12-06).
+from . import routes_labor, routes_notify, routes_plan, routes_video  # noqa: E402
 from .database import Base, engine  # noqa: E402
 from . import models  # noqa: E402,F401  (표 등록)
 
@@ -44,10 +47,11 @@ app = FastAPI(title="출근해 API", docs_url=None if os.getenv("ENV") == "produ
 _origins = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "").split(",") if o.strip()]
 if _origins:
     app.add_middleware(CORSMiddleware, allow_origins=_origins, allow_credentials=False,
-                       allow_methods=["*"], allow_headers=["*"])
+                       allow_methods=["*"], allow_headers=["*"],
+                       expose_headers=["X-Error-Code"])   # 자기소개서 401·403 갈래(개발용 다른 출처에서도 읽히게)
 
-for r in (routes_auth, routes_student, routes_teacher, routes_counselor, routes_admin,
-          routes_plan, routes_labor, routes_video, routes_resume, routes_notify):
+for r in (routes_auth, routes_student, routes_teacher, routes_counselor, routes_admin, cover_letters,
+          routes_plan, routes_labor, routes_video, routes_notify):
     app.include_router(r.router)
 
 

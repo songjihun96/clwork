@@ -328,22 +328,8 @@ def test_signup_flows():
     db.commit()
     db.close()
     c = TestClient(app)
-    # 교육청 메일 코드 인증 → 바로 인증 교사
-    assert c.post("/api/auth/teacher/send-code", json={"email": "new.t@gmail.com"}).status_code == 400  # 교육청 아님
-    r = c.post("/api/auth/teacher/send-code", json={"email": "new.t@cne.go.kr"})
-    assert r.status_code == 200
-    db = SessionLocal()
-    body = db.query(MailLog).filter(MailLog.to == "new.t@cne.go.kr").order_by(MailLog.id.desc()).first().body
-    db.close()
-    code = re.search(r"(\d{6})", body).group(1)
-    assert "http" not in body and "ggm.kr" not in body  # 인증코드 메일에는 링크가 하나도 없다
-    form = {"name": "새선생", "school": "충남○○공업고등학교", "track": "voc", "level": "특성화고", "region": "충남",
-            "email": "new.t@cne.go.kr", "password": "abcd1234", "method": "email", "code": "000000",
-            "agree_terms": "1", "agree_privacy": "1"}
-    assert c.post("/api/auth/signup/teacher", data=form).status_code == 400  # 틀린 코드
-    r = c.post("/api/auth/signup/teacher", data={**form, "code": code})
-    assert r.status_code == 200 and r.json()["verified"] is True
-    assert c.get("/api/boot").json()["me"]["teacher"]["verify"] == "approved"
+    # 교육청 메일 코드·서류 첨부 가입은 없어졌다(교사인증코드 흐름은 test_teacher_code_flow)
+    assert c.post("/api/auth/teacher/send-code", json={"email": "new.t@cne.go.kr"}).status_code == 404
     # 강사 가입 → 메일 확인 전에는 로그인 불가 → 링크 누르면 로그인
     c2 = TestClient(app)
     assert c2.post("/api/auth/signup/instructor", json={"name": "새강사", "email": "new.i@example.com", "password": "abcd1234",
@@ -411,3 +397,222 @@ def test_chulgeun_bridge():
     assert c.post("/api/bridge/chulgeun/login", json={"email": "t1@example.com", "password": PW}, headers=h).status_code == 401
     assert c.get(f"/api/bridge/chulgeun/instructors/{d['gangsa_user_id']}", headers=h).json()["email"] == "i1@example.com"
     os.environ.pop("CHULGEUN_BRIDGE_SECRET", None)
+
+
+# ---------------- 교사인증코드 발급 신청 → 관리자 확인 → 코드 메일 → 코드로 가입(2026-12-06) ----------------
+def _clear_rate():
+    db = SessionLocal()
+    db.query(RateEvent).delete()
+    db.commit()
+    db.close()
+
+
+def _req_body(email, **kw):
+    return {"name": "새선생", "school": "충남○○공업고등학교", "track": "voc", "level": "특성화고", "region": "충남",
+            "email": email, "phone": "010-0000-1111", "memo": "취업부", "agreePrivacy": True, **kw}
+
+
+def _last_mail(to, kind):
+    db = SessionLocal()
+    m = db.query(MailLog).filter(MailLog.to == to, MailLog.kind == kind).order_by(MailLog.id.desc()).first()
+    db.close()
+    return m
+
+
+def _req_id(a, email, status="pending"):
+    return next(x["id"] for x in a.get(f"/api/admin/teacher-code-requests?status={status}").json()["items"] if x["email"] == email)
+
+
+def _approve(a, email):
+    import re
+    rid = _req_id(a, email)
+    r = a.post(f"/api/admin/teacher-code-requests/{rid}/approve", json={})
+    assert r.status_code == 200, r.text
+    body = _last_mail(email, "teacher_code_issued").body
+    code = re.search(r"교사인증코드: ([A-Z0-9]{8})", body).group(1)
+    assert r.json()["devCode"] == code
+    return rid, code
+
+
+def _signup(c, email, code, **kw):
+    return c.post("/api/auth/signup/teacher", json={"email": email, "code": code, "password": "abcd1234", "jobYears": 5,
+                                                     "agreeTerms": True, "agreePrivacy": True, **kw})
+
+
+def test_teacher_code_flow():
+    from app.models import TeacherCodeRequest, User
+    _clear_rate()
+    pub = TestClient(app)
+    a = client("admin")
+    em = "new.code@gmail.com"
+    # 신청: 동의 없음·학교급·지역 틀림은 400, 이미 가입한 이메일은 409 registered
+    assert pub.post("/api/auth/teacher/code-request", json=_req_body(em, agreePrivacy=False)).status_code == 400
+    assert pub.post("/api/auth/teacher/code-request", json=_req_body(em, level="중학교")).status_code == 400
+    assert pub.post("/api/auth/teacher/code-request", json=_req_body(em, region="화성")).status_code == 400
+    assert pub.post("/api/auth/teacher/code-request", json=_req_body(em, school="○○중학교")).status_code == 400
+    r = pub.post("/api/auth/teacher/code-request", json=_req_body("jh.park@goe.go.kr"))
+    assert r.status_code == 409 and r.json()["detail"].endswith("|registered")
+    assert pub.post("/api/auth/teacher/code-request", json=_req_body(em)).status_code == 200
+    r = pub.post("/api/auth/teacher/code-request", json=_req_body(em))
+    assert r.status_code == 409 and r.json()["detail"].endswith("|pending")
+    # 관리자 목록에 보이고, 활성 관리자에게 알림 메일
+    assert _last_mail("admin@example.com", "teacher_code_request") is not None
+    item = next(x for x in a.get("/api/admin/teacher-code-requests").json()["items"] if x["email"] == em)
+    assert item["status"] == "pending" and item["level"] == "특성화고" and item["memo"] == "취업부"
+    assert client(*T1).get("/api/admin/teacher-code-requests").status_code == 403
+    assert TestClient(app).get("/api/admin/teacher-code-requests").status_code == 401
+    # 대시보드 할 일·배지에 신청 대기 건수
+    home = a.get("/api/admin/home").json()
+    todo = next(x for x in home["todo"] if x["t"] == "교사 인증 심사")
+    assert todo["n"] >= home["codeRequests"] >= 1 and "교사인증코드 발급 신청" in todo["d"]
+    assert a.get("/api/boot").json()["me"]["badges"]["a-teachers"] == todo["n"]
+
+    # 승인 → 8자리 코드 메일, 표에는 해시만
+    rid, code = _approve(a, em)
+    assert len(code) == 8 and not set(code) & set("0O1I")
+    db = SessionLocal()
+    row = db.get(TeacherCodeRequest, rid)
+    assert row.status == "approved" and len(row.code_hash) == 64 and row.attempts == 0
+    assert code not in " ".join(str(getattr(row, k.name)) for k in TeacherCodeRequest.__table__.columns)
+    assert (row.code_expires_at - row.decided_at).days == 7
+    db.close()
+    assert a.post(f"/api/admin/teacher-code-requests/{rid}/approve", json={}).status_code == 400  # 이미 처리함
+    r = pub.post("/api/auth/teacher/code-request", json=_req_body(em))
+    assert r.status_code == 409 and r.json()["detail"].endswith("|approved")
+
+    # 코드 확인: 다른 이메일·틀린 코드는 invalid, 소문자·공백은 맞게 처리
+    _clear_rate()
+    r = pub.post("/api/auth/teacher/code-check", json={"email": "other@gmail.com", "code": code})
+    assert r.status_code == 400 and r.json()["detail"].endswith("|invalid")
+    ok = pub.post("/api/auth/teacher/code-check", json={"email": em.upper(), "code": " " + code.lower()[:4] + " " + code.lower()[4:]})
+    assert ok.status_code == 200 and ok.json()["school"] == "충남○○공업고등학교" and ok.json()["expiresAt"]
+    assert _signup(TestClient(app), "other@gmail.com", code).status_code == 400  # 다른 이메일로는 가입 불가
+
+    # 예전 방식(교육청 메일·서류 첨부) 가입은 거부
+    form = {"name": "x", "school": "y", "track": "voc", "level": "특성화고", "region": "충남", "email": em,
+            "password": "abcd1234", "method": "doc", "agree_terms": "1", "agree_privacy": "1"}
+    assert pub.post("/api/auth/signup/teacher", data=form,
+                    files={"doc": ("d.pdf", b"%PDF-1.4", "application/pdf")}).status_code == 400
+    assert pub.post("/api/auth/signup/teacher", data={**form, "method": "email", "code": "123456"}).status_code == 400
+    assert _signup(TestClient(app), em, code, method="email").status_code == 400
+    assert _signup(TestClient(app), em, code, agreeTerms=False).status_code == 400
+    assert _signup(TestClient(app), em, code, password="abcdefgh").status_code == 400
+
+    # 코드로 가입 → 바로 인증 교사 + 로그인
+    c = TestClient(app)
+    r = _signup(c, em, code)
+    assert r.status_code == 200, r.text
+    me = r.json()["me"]
+    assert r.json()["verified"] is True and me["teacher"]["verify"] == "approved" and me["teacher"]["method"] == "code"
+    assert me["teacher"]["name"] == "새선생" and me["teacher"]["phone"] == "010-0000-1111" and me["teacher"]["jobYears"] == 5
+    assert c.get("/api/boot").json()["me"]["emailVerified"] is True
+    db = SessionLocal()
+    u = db.query(User).filter(User.email == em).one()
+    row = db.get(TeacherCodeRequest, rid)
+    assert u.email_verified and u.teacher.verify_method == "code" and u.teacher.verified_at
+    assert row.status == "used" and row.user_id == u.id and row.used_at
+    db.close()
+    # 이미 쓴 코드
+    r = _signup(TestClient(app), em, code)
+    assert r.status_code == 400 and r.json()["detail"].endswith("|used")
+
+    # 7일 지난 코드
+    em2 = "old.code@gmail.com"
+    assert pub.post("/api/auth/teacher/code-request", json=_req_body(em2)).status_code == 200
+    rid2, code2 = _approve(a, em2)
+    db = SessionLocal()
+    from datetime import datetime
+    db.get(TeacherCodeRequest, rid2).code_expires_at = datetime.now() - timedelta(days=8)
+    db.commit()
+    db.close()
+    r = _signup(TestClient(app), em2, code2)
+    assert r.status_code == 400 and r.json()["detail"].endswith("|expired")
+    # 기간이 지나면 다시 신청할 수 있다
+    _clear_rate()
+    assert pub.post("/api/auth/teacher/code-request", json=_req_body(em2)).status_code == 200
+
+    # 5번 틀린 뒤에는 맞는 코드도 거부 → 관리자 재발급하면 옛 코드는 못 쓰고 새 코드로 가입
+    em3 = "lock.code@gmail.com"
+    assert pub.post("/api/auth/teacher/code-request", json=_req_body(em3)).status_code == 200
+    rid3, code3 = _approve(a, em3)
+    for i in range(5):
+        r = _signup(TestClient(app), em3, "WRONGXXX")
+        assert r.status_code == 400 and f"({i + 1}/5)" in r.json()["detail"]
+    _clear_rate()
+    r = _signup(TestClient(app), em3, code3)
+    assert r.status_code == 400 and r.json()["detail"].endswith("|locked")
+    import re
+    rr = a.post(f"/api/admin/teacher-code-requests/{rid3}/reissue", json={})
+    assert rr.status_code == 200
+    new3 = re.search(r"교사인증코드: ([A-Z0-9]{8})", _last_mail(em3, "teacher_code_issued").body).group(1)
+    assert new3 == rr.json()["devCode"]
+    if new3 != code3:
+        assert _signup(TestClient(app), em3, code3).json()["detail"].endswith("|invalid")
+    assert _signup(TestClient(app), em3, new3).status_code == 200
+    assert a.post(f"/api/admin/teacher-code-requests/{rid3}/reissue", json={}).status_code == 400  # used 는 불가
+
+    # 거절: 사유 없으면 400, 있으면 사유 메일 · 같은 이메일로 다시 신청 가능
+    _clear_rate()
+    em4 = "rej.code@gmail.com"
+    assert pub.post("/api/auth/teacher/code-request", json=_req_body(em4)).status_code == 200
+    rid4 = _req_id(a, em4)
+    assert a.post(f"/api/admin/teacher-code-requests/{rid4}/reject", json={}).status_code == 400
+    assert a.post(f"/api/admin/teacher-code-requests/{rid4}/reject", json={"reason": "학교에 재직 확인이 안 돼요"}).status_code == 200
+    m = _last_mail(em4, "teacher_code_rejected")
+    assert m and "학교에 재직 확인이 안 돼요" in m.body
+    assert a.post(f"/api/admin/teacher-code-requests/{rid4}/approve", json={}).status_code == 400
+    assert a.post("/api/admin/teacher-code-requests/999999/approve", json={}).status_code == 404
+    r = _signup(TestClient(app), em4, "ABCDEFGH")
+    assert r.status_code == 400 and r.json()["detail"].endswith("|invalid")
+    assert pub.post("/api/auth/teacher/code-request", json=_req_body(em4)).status_code == 200
+    assert len(a.get("/api/admin/teacher-code-requests?status=all").json()["items"]) >= 5
+
+
+def test_legacy_pending_teacher_and_doc_cleanup():
+    """기존 서류 대기 선생님 승인·반려는 그대로, 반려 메일은 새 신청 안내. 재직증명서 다시 올리기는 없음."""
+    from app.models import StoredFile, User
+    from app.security import hash_pw
+    from app.util import now
+    _clear_rate()
+    db = SessionLocal()
+    made = []
+    for em in ("legacy.a@gmail.com", "legacy.b@gmail.com"):
+        u = User(role="teacher", email=em, pw_hash=hash_pw(PW), email_verified=True)
+        db.add(u)
+        db.flush()
+        db.add(Teacher(user_id=u.id, name="예전선생", school="경북○○공업고등학교", school_type="특성화고", track="voc",
+                       region="경북", verify="pending", verify_method="doc", doc_name="재직증명서.pdf"))
+        made.append(u.id)
+    db.commit()
+    db.close()
+    a = client("admin")
+    t = client("teacher", "legacy.a@gmail.com")
+    assert t.post("/api/teacher/me/doc", files={"doc": ("d.pdf", b"%PDF-1.4", "application/pdf")}).status_code == 404
+    assert a.post("/api/admin/teachers/verify", json={"ids": [made[0]], "verify": "rejected"}).status_code == 400
+    assert a.post("/api/admin/teachers/verify", json={"ids": [made[0]], "verify": "rejected", "reason": "서류가 흐려요"}).json()["n"] == 1
+    m = _last_mail("legacy.a@gmail.com", "teacher_rejected")
+    assert "/teacher-code" in m.body and "교사인증코드 발급을 신청" in m.body and "서류를 다시 올려" not in m.body
+    assert a.post("/api/admin/teachers/verify", json={"ids": [made[1]], "verify": "approved"}).json()["n"] == 1
+    assert client("teacher", "legacy.b@gmail.com").get("/api/boot").json()["me"]["teacher"]["verify"] == "approved"
+    # 반려된 계정은 같은 이메일로 코드를 신청해 같은 계정을 이어 쓴다
+    pub = TestClient(app)
+    assert pub.post("/api/auth/teacher/code-request", json=_req_body("legacy.a@gmail.com")).status_code == 200
+    rid, code = _approve(a, "legacy.a@gmail.com")
+    r = _signup(TestClient(app), "legacy.a@gmail.com", code)
+    assert r.status_code == 200, r.text
+    assert r.json()["me"]["id"] == made[0] and r.json()["me"]["teacher"]["method"] == "code"
+    # 승인 서류 자동 삭제(매일 작업)는 그대로
+    db = SessionLocal()
+    f = StoredFile(owner_id=made[1], kind="teacher_doc", orig_name="재직증명서.pdf", path="teacher_doc/x.pdf")
+    db.add(f)
+    db.flush()
+    tb = db.get(Teacher, made[1])
+    tb.doc_file_id, tb.verified_at = f.id, now() - timedelta(days=200)
+    db.commit()
+    fid = f.id
+    from app.jobs import run_daily
+    out = run_daily(db)
+    assert out["docsDeleted"] >= 1 and db.get(Teacher, made[1]).doc_file_id is None and db.get(StoredFile, fid) is None
+    db.close()
+    # 교육청 도메인 설정은 관리자 설정에서 빠짐
+    assert "edu_domains" not in a.get("/api/admin/settings").json()["values"]
