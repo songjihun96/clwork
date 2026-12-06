@@ -9,7 +9,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
-from . import alerts, board, ncs, resume_categories
+from . import alerts, board, gangsa, jobfields, ncs, resume_categories
 from .auth import require_student
 from .common import (check_window, ensure_school_open, monday, need_text, today_kst)
 from .content import (ETC, FIELD_LIMIT, GOODS, HELPS, KIND_FIELDS, KIND_LABEL, QUOTES, RECORD_KINDS, RISKS)
@@ -52,7 +52,7 @@ def home(q: int = 0, db: Session = Depends(get_db), m: Member = Depends(_student
     pending = 0
     for p in db.query(Post).filter(Post.member_id == m.id, Post.deleted_at.is_(None),
                                    Post.adopted_answer_id.is_(None), Post.closed_at.is_(None)).all():
-        pending += db.query(Answer).filter(Answer.post_id == p.id, Answer.hidden.is_(False)).count()
+        pending += db.query(Answer).filter(Answer.post_id == p.id, board.live_answer()).count()
     return {
         "today": t.isoformat(), "quote": quote_for(t, q),
         "check": {"open": w["open"], "done": bool(chk), "label": w["label"],
@@ -272,14 +272,14 @@ def records_export(kind: str = "", period: str = "month", start: str = "", end: 
 # ── 고민 게시판 ───────────────────────────────────────────
 def _answers(db: Session, p: Post) -> list:
     rows = (db.query(Answer, Counselor).join(Counselor, Counselor.id == Answer.counselor_id)
-            .filter(Answer.post_id == p.id, Answer.hidden.is_(False)).order_by(Answer.id).all())
+            .filter(Answer.post_id == p.id, board.live_answer()).order_by(Answer.id).all())
     counts = board.adopt_counts(db, [c.id for _, c in rows])
     return [board.answer_out(a, c, counts, p.adopted_answer_id) for a, c in rows]
 
 
 def post_out(db: Session, p: Post, full: bool = True) -> dict:
     ans = _answers(db, p) if full else None
-    n = len(ans) if ans is not None else db.query(Answer).filter(Answer.post_id == p.id, Answer.hidden.is_(False)).count()
+    n = len(ans) if ans is not None else db.query(Answer).filter(Answer.post_id == p.id, board.live_answer()).count()
     last_reask = (db.query(Reask).filter(Reask.post_id == p.id).order_by(Reask.id.desc()).first())
     out = {"id": p.id, "title": p.title, "created_at": p.created_at.isoformat(timespec="minutes") + "Z",
            "state": board.state(p, n), "answer_count": n, "days": board.days_since(p.clock_at),
@@ -287,6 +287,9 @@ def post_out(db: Session, p: Post, full: bool = True) -> dict:
                                                               and not p.adopted_answer_id and not p.closed_at
                                                               and last_reask.created_at > p.created_at),
            "comment_count": board.comment_count(db, p.id)}
+    stu = db.get(Member, p.member_id)        # 업종·직무(학생 정보, 2026-12-06)
+    jr = (stu.job_role or "") if stu else ""
+    out.update({"industry": (stu.industry or "") if stu else "", "job_role": jr, "job": jr})
     if full:
         out.update({"body": p.body, "danger": bool(p.danger), "ai_state": p.ai_state, "ai_answer": p.ai_answer or "",
                     "answers": ans, "comments": board.comments(db, p.id)})
@@ -312,10 +315,21 @@ def my_post(pid: int, db: Session = Depends(get_db), m: Member = Depends(_studen
     return post_out(db, _my_post(db, m, pid))
 
 
+@router.get("/post-options")
+def post_options(m: Member = Depends(require_student)):
+    """고민 글·내 정보의 업종 목록과 직무 글자 수(2026-12-06)."""
+    return jobfields.options()
+
+
 @router.post("/posts")
 def post_create(body: dict = Body(...), db: Session = Depends(get_db), m: Member = Depends(_student)):
     title = need_text(body.get("title"), "제목", 120)
     text = need_text(body.get("body"), "내용", 3000)
+    # 업종·직무(선택): 글마다가 아니라 학생 정보(members)에 저장한다 — 내 정보에서 넣은 값과 같은 칸
+    if "industry" in body:
+        m.industry = jobfields.clean_industry(body.get("industry"))
+    if "job_role" in body or "job" in body:
+        m.job_role = jobfields.clean_job(body["job_role"] if "job_role" in body else body.get("job"))
     since = datetime.utcnow() - timedelta(hours=24)
     if db.query(Post).filter(Post.member_id == m.id, Post.created_at >= since).count() >= 10:
         raise HTTPException(status_code=429, detail="하루에 고민 글은 10개까지 올릴 수 있어요.")
@@ -344,15 +358,19 @@ def post_delete(pid: int, db: Session = Depends(get_db), m: Member = Depends(_st
 def adopt(pid: int, body: dict = Body(...), db: Session = Depends(get_db), m: Member = Depends(_student)):
     p = _my_post(db, m, pid)
     if p.adopted_answer_id:
-        raise HTTPException(status_code=400, detail="이미 채택한 글이에요.")
+        raise HTTPException(status_code=409, detail="이미 채택한 글이에요.")
     if p.closed_at:
-        raise HTTPException(status_code=400, detail="14일이 지나 닫힌 글이에요.")
-    a = db.get(Answer, int(body.get("answer_id") or 0))
+        raise HTTPException(status_code=409, detail="14일이 지나 닫힌 글이에요.")
+    try:
+        aid = int(body.get("answer_id") or 0)
+    except (TypeError, ValueError):
+        aid = 0
+    a = db.get(Answer, aid)
     if not a or a.post_id != p.id or a.hidden:
         raise HTTPException(status_code=404, detail="답변을 찾지 못했어요.")
-    p.adopted_answer_id, p.adopted_by, p.adopted_at = a.id, "student", datetime.utcnow()
-    db.commit()
-    return post_out(db, p)
+    a = board.adopt(db, p.id, a.id, "student")      # 조건부 UPDATE(동시에 고치기·지우기와 부딪히면 409·404)
+    gangsa.push_adopt_count(db, a.counselor_id)       # 실패해도 채택은 그대로
+    return post_out(db, db.get(Post, p.id))
 
 
 REASK_REASONS = ["내 상황과 달라요", "너무 일반적이에요", "더 구체적인 방법이 필요해요"]

@@ -15,7 +15,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from . import crypto, gangsa, ratelimit, udj
+from . import crypto, gangsa, jobfields, ratelimit, udj
 from .auth import counselor_token, current_counselor, current_member, member_token
 from .board import adopt_counts, badge
 from .common import (company_of, fmt_phone, need_text, norm_phone, phone_of, school_open, today_kst, week_no)
@@ -86,7 +86,11 @@ def me_out(db: Session, m: Member) -> dict:
         "class_name": m.class_name or "", "company": company_of(m),
         "start_date": m.start_date.isoformat() if m.start_date else None, "week_no": week_no(m),
         "phone": fmt_phone(phone), "sms_ok": bool(m.sms_ok), "email_ok": bool(m.email_ok),
-        "ai_ok": bool(m.ai_ok), "joined": bool(m.school_id and m.joined_at) if m.role == "student" else True,
+        "ai_ok": bool(m.ai_ok),
+        # 업종·직무(학생이 넣는 짧은 글, 미입력은 ''). 화면 업종 목록은 GET /api/s/post-options (2026-12-06)
+        # API 약속 이름은 job_role, job 은 같은 값(예전 이름)
+        "industry": m.industry or "", "job_role": m.job_role or "", "job": m.job_role or "",
+        "joined": bool(m.school_id and m.joined_at) if m.role == "student" else True,
     }
 
 
@@ -184,6 +188,10 @@ def _apply_profile_fields(m: Member, body: dict, first: bool) -> None:
             m.start_date = d
         else:
             m.start_date = None
+    if "industry" in body:
+        m.industry = jobfields.clean_industry(body.get("industry"))
+    if "job_role" in body or "job" in body:      # API 약속 이름 job_role(DB 칸 같음), 예전 이름 job 도 받는다
+        m.job_role = jobfields.clean_job(body["job_role"] if "job_role" in body else body.get("job"))
     if "phone" in body:
         p = norm_phone(body.get("phone") or "")
         m.phone_enc = crypto.encrypt(p) if p else ""
@@ -229,7 +237,7 @@ def join(request: Request, body: dict = Body(...), db: Session = Depends(get_db)
 def update_me(body: dict = Body(...), db: Session = Depends(get_db), m: Member = Depends(current_member)):
     allowed = {"phone", "sms_ok", "email_ok"}
     if m.role == "student":
-        allowed |= {"class_name", "company", "start_date", "ai_ok"}
+        allowed |= {"class_name", "company", "start_date", "ai_ok", "industry", "job_role", "job"}
     _apply_profile_fields(m, {k: v for k, v in body.items() if k in allowed}, first=False)
     db.commit()
     return me_out(db, m)
