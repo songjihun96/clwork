@@ -377,9 +377,15 @@ def test_08_ai_consent_limits_and_failures():
     for word in ("윤하람", "한결정밀", "이력관리시험고", "가온전력"):
         assert word not in sent
     assert c.get(f"/api/s/cover-letters/{lid}", headers=h).json()["answers"]["strength"] == "실패 뒤 저장"
-    # 전화번호는 자리표로 가려서 보낸다
-    r = c.post(f"/api/s/cover-letters/{lid}/ai-draft", headers=h, json={**body, "memo": "연락처 010-2222-3333"})
-    assert r.status_code == 200 and "010-2222-3333" not in AI_CALLS[-1]["prompt"] and len(AI_CALLS) == 2
+    assert d["used"] == {"chulgeun": [S["rec"]], "diary": []}
+    # 메모에 전화·이메일이 있으면 AI 에 보내지 않고 400(어느 칸인지 한국어로), 횟수도 쓰지 않는다
+    for memo in ("연락처 010-2222-3333", "메일 haram@example.com"):
+        r = c.post(f"/api/s/cover-letters/{lid}/ai-draft", headers=h, json={**body, "memo": memo})
+        assert r.status_code == 400 and "메모에" in r.json()["detail"] and "고른 기록에" not in r.json()["detail"]
+        assert memo.split()[-1] not in r.text
+    assert len(AI_CALLS) == 1
+    assert c.post(f"/api/s/cover-letters/{lid}/ai-draft", headers=h, json=body).status_code == 200
+    assert len(AI_CALLS) == 2
     # 하루 10번, 11번째 거절
     for i in range(8):
         assert c.post(f"/api/s/cover-letters/{lid}/ai-draft", headers=h, json=body).status_code == 200
@@ -450,6 +456,13 @@ def test_10_diary_link_ok_and_ai():
     r = c.post(f"/api/s/cover-letters/{lid}/ai-draft", headers=h, json={"question_key": "strength", "diary_journal_ids": [77]})
     assert r.status_code == 200, r.text
     assert "배선 실습" in AI_CALLS[-1]["prompt"]
+    assert r.json()["used"]["diary"] == [77]
+    # 고른 기록에 연락처가 있으면 400(어느 칸인지 알려 줌), AI 는 부르지 않는다
+    leaky = {**item, "id": 79, "content": {"content": "담당자 연락처 010-3333-4444"}}
+    diary_link.requests.get = lambda *a, **k: FakeRes(200, {"linked": True, "items": [leaky]})
+    n = len(AI_CALLS)
+    r = c.post(f"/api/s/cover-letters/{lid}/ai-draft", headers=h, json={"question_key": "strength", "diary_journal_ids": [79]})
+    assert r.status_code == 400 and "고른 기록에" in r.json()["detail"] and len(AI_CALLS) == n
     # 계정 없음
     diary_link.requests.get = lambda *a, **k: FakeRes(200, {"linked": False, "items": [item]})
     d = c.get("/api/s/resume/sources/diary", headers=h).json()
@@ -467,8 +480,7 @@ def test_11_teacher_visibility():
     # 꺼져 있으면 거절, 목록에도 안 보임
     r = c.get(f"/api/t/resumes/{sid}", headers=t)
     assert r.status_code == 403 and r.json()["code"] == "not_shared" and isinstance(r.json()["detail"], str)
-    it = next(x for x in c.get("/api/t/resumes", headers=t).json()["items"] if x["member_id"] == sid)
-    assert it["resume_shared"] is False and it["resume_updated_at"] is None and it["shared_cover_letters"] == 0
+    assert sid not in [x["member_id"] for x in c.get("/api/t/resumes", headers=t).json()["items"]]
     st = next(x for x in c.get("/api/t/students", headers=t).json()["items"] if x["id"] == sid)
     assert st["resume_updated_at"] is None
     # 학생이 이력서만 켬
@@ -478,6 +490,8 @@ def test_11_teacher_visibility():
     assert d["resume"]["headline"] == "기록해가 안 돼도 저장" and d["cover_letters"] == [] and len(d["questions"]) == 13
     st = next(x for x in c.get("/api/t/students", headers=t).json()["items"] if x["id"] == sid)
     assert st["resume_updated_at"]
+    it = next(x for x in c.get("/api/t/resumes", headers=t).json()["items"] if x["member_id"] == sid)
+    assert it["resume_shared"] is True and it["resume_updated_at"] and it["shared_cover_letters"] == 0
     # 자소서도 켬 → 켠 것만
     c.put(f"/api/s/cover-letters/{S['lid']}", headers=S["s"], json={"shared": True})
     d = c.get(f"/api/t/resumes/{sid}", headers=t).json()
