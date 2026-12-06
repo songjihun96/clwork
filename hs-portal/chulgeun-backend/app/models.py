@@ -61,7 +61,7 @@ class Member(Base):
 class CompanyHistory(Base):
     """학생의 현장실습·취업 회사 이력(여러 줄, 2026-12-06).
     회사 이름은 members.company_enc 와 같은 방식(crypto.encrypt)으로 암호화한다.
-    끝 연도가 NULL 이면 '현재'. '현재' 줄은 학생마다 하나, 끝<시작 금지는 API 에서 검사한다(DB 제약 없음)."""
+    끝 연도가 NULL 이면 '현재', 시작 연도가 NULL 이면 '시작 모름'. '현재' 줄은 학생마다 하나, 끝<시작 금지는 API 에서 검사한다(DB 제약 없음)."""
     __tablename__ = "company_history"
     __table_args__ = (Index("ix_company_history_member_sort", "member_id", "sort_order"),)
 
@@ -69,7 +69,9 @@ class CompanyHistory(Base):
     member_id = Column(Integer, ForeignKey("members.id"), nullable=False, index=True)
     sort_order = Column(Integer, nullable=False, default=0, server_default="0")
     company_enc = Column(Text, nullable=False, default="", server_default="")
-    start_year = Column(Integer, nullable=False)
+    # NULL = 시작 연·월 모름(옮기기 때 현장실습 시작일이 없던 학생, 대표 결정 2026-12-06 "비워 둠").
+    # API 로 새로 저장하는 줄은 늘 연·월을 넣는다.
+    start_year = Column(Integer, nullable=True)
     start_month = Column(Integer, nullable=True)      # 1~12
     end_year = Column(Integer, nullable=True)         # NULL = 현재
     end_month = Column(Integer, nullable=True)        # 1~12

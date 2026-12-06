@@ -8,13 +8,16 @@
   2) company_history 표가 없으면 모델(CompanyHistory)대로 만든다(인덱스 포함).
   3) 옮기기: 학생(role='student') 중 company_enc 가 비어 있지 않고 회사 이력 줄이 0개인 사람만 한 줄 넣는다.
      sort_order 0, company_enc 는 암호문을 그대로 복사(풀지 않음), 끝=NULL('현재').
-     시작 연·월 = 현장실습 시작일 → 없으면 학교에 들어온 때(joined_at) → 그것도 없으면 created_at 의 연·월(KST).
+     시작 연·월 = 현장실습 시작일의 연·월, 없으면 빈칸(start_year·start_month NULL).
+     (대표 결정 2026-12-06 "현장실습 시작일이 없는 학생은 시작 연·월을 비워 둠" → "제안대로". 다른 날짜로 대신 채우지 않음)
   4) graduation_year 미리 채우기: 비어 있는 학생 중 반(class_name)이 '3-2' 처럼 1~3 으로 시작하면 그 학년으로 계산.
      학년도 = 오늘(KST) 월<3 이면 연도-1, 아니면 연도 / 졸업 연도 = 학년도 + 4 - 학년. 아니면 NULL 로 둔다
      (다음 로그인 때 우동직 학년으로 채움).
 
 - 다시 돌려도 안전하다: 이력 줄이 이미 있는 학생은 건너뛰고, 값이 있는 graduation_year 는 덮지 않는다.
 - members.company_enc 는 지우거나 바꾸지 않는다(되돌리기용). DROP 스크립트는 두지 않는다 — 되돌릴 땐 코드만 되돌린다.
+- company_history 표가 예전 모델(start_year NOT NULL)로 이미 만들어져 있으면: PG 는 NOT NULL 을 푼다,
+  SQLite 는 칸 제약을 바꿀 수 없어 시작이 빈 학생이 있을 때 아무것도 바꾸지 않고 멈춘다(그 표는 개발용에만 있음).
 - 운영에서는 새 코드 배포보다 먼저 돌린다(칸 없는 DB 에서 새 모델은 SELECT 오류).
 - 출력에는 수만 쓴다(회사 이름·학생 이름·접속 비밀번호를 쓰지 않음).
 """
@@ -110,10 +113,14 @@ def plan_and_run(conn, dialect: str, apply: bool, today: date) -> dict:
         f"SELECT id, company_enc, start_date, joined_at, created_at, class_name, {grad_sel} "
         "FROM members WHERE role = 'student' ORDER BY id")).all()
     have_hist = set()
+    start_not_null = False
     if has_table:
         have_hist = {r[0] for r in conn.execute(text("SELECT DISTINCT member_id FROM company_history")).all()}
+        # 예전 모델(start_year NOT NULL)로 이미 만든 표인지
+        start_not_null = any(c["name"] == "start_year" and not c.get("nullable", True)
+                             for c in insp.get_columns(CompanyHistory.__tablename__))
 
-    moves, fallback_joined, fallback_created, no_date, skipped_has_rows = [], 0, 0, 0, 0
+    moves, no_start, skipped_has_rows = [], 0, 0
     grads = []
     for mid, cenc, sd, ja, ca, cls, gy in rows:
         if cenc:
@@ -122,17 +129,10 @@ def plan_and_run(conn, dialect: str, apply: bool, today: date) -> dict:
             else:
                 d = _parse(sd, utc=False)
                 if d is None:
-                    d = _parse(ja, utc=True)
-                    if d is not None:
-                        fallback_joined += 1
-                    else:
-                        d = _parse(ca, utc=True)
-                        if d is not None:
-                            fallback_created += 1
-                if d is None:
-                    no_date += 1      # 날짜가 하나도 없으면 오늘 연·월(start_year 는 비울 수 없음)
-                    d = today
-                moves.append((mid, cenc, d.year, d.month))
+                    no_start += 1     # 현장실습 시작일이 없으면 시작 연·월을 비워 둠
+                    moves.append((mid, cenc, None, None))
+                else:
+                    moves.append((mid, cenc, d.year, d.month))
         if gy is None:
             g = grad_year_from_class(cls, today)
             if g is not None:
@@ -143,13 +143,20 @@ def plan_and_run(conn, dialect: str, apply: bool, today: date) -> dict:
         "add_columns": [s for s in stmts if s.startswith("ALTER")],
         "create_table": not has_table,
         "move_company": len(moves),
-        "move_start_from_joined_at": fallback_joined,
-        "move_start_from_created_at": fallback_created,
-        "move_start_today_no_date": no_date,
+        "move_start_blank": no_start,
+        # None: 고칠 것 없음 / "alter": PG 에서 NOT NULL 풀기 / "blocked": SQLite 라 못 풀어 멈춤
+        "start_not_null_fix": None,
         "skip_already_has_history": skipped_has_rows,
         "fill_graduation_year": len(grads),
         "graduation_year_left_null": sum(1 for r in rows if r[6] is None) - len(grads),
     }
+    if start_not_null:
+        if dialect == "postgresql":
+            report["start_not_null_fix"] = "alter"
+            stmts.append("ALTER TABLE company_history ALTER COLUMN start_year DROP NOT NULL")
+        elif no_start:
+            report["start_not_null_fix"] = "blocked"
+            return report     # 적용 모드라도 아무것도 바꾸지 않음
     if not apply:
         return report
 
@@ -206,14 +213,20 @@ def main(argv=None) -> int:
             conn.rollback()
 
     print(f"학생 수: {rep['students']}")
+    if rep["start_not_null_fix"] == "blocked":
+        print("멈춤: company_history 표가 예전 모양(start_year 비울 수 없음)으로 이미 있고, 현장실습 시작일이 없는 학생이 "
+              f"{rep['move_start_blank']}명 있음. SQLite 는 칸 제약을 바꿀 수 없어 아무것도 바꾸지 않음"
+              " (개발용 DB 라면 그 표를 새 모델로 다시 만든 뒤 돌려 주세요).")
+        return 1
     for s in rep["add_columns"]:
         print(("실행: " if apply else "[예정] ") + s + ";")
     if not rep["add_columns"]:
         print("members 칸: 이미 있음")
     print(("만듦: " if apply else "[예정] 만들 표: ") + "company_history" if rep["create_table"] else "company_history 표: 이미 있음")
+    if rep["start_not_null_fix"] == "alter":
+        print(("실행: " if apply else "[예정] ") + "ALTER TABLE company_history ALTER COLUMN start_year DROP NOT NULL;")
     print(f"회사 이름 첫 줄로 옮김{'' if apply else '(예정)'}: {rep['move_company']}명"
-          f" (시작 연·월 대체 - 들어온 때 {rep['move_start_from_joined_at']}명, 만든 때 {rep['move_start_from_created_at']}명,"
-          f" 날짜 없음→이번 달 {rep['move_start_today_no_date']}명)")
+          f" (그중 현장실습 시작일이 없어 시작 연·월을 비워 둠 {rep['move_start_blank']}명)")
     print(f"이미 이력이 있어 건너뜀: {rep['skip_already_has_history']}명")
     print(f"졸업 연도 채움{'' if apply else '(예정)'}: {rep['fill_graduation_year']}명, 비워 둠(다음 로그인 때 채움): "
           f"{rep['graduation_year_left_null']}명")
