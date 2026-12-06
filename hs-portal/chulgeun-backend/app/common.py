@@ -139,8 +139,12 @@ def company_rows(m: Member) -> list:
 
 
 def pick_current(rows: list):
-    """'지금 다니는 회사' 규칙(2026-12-06 대표 결정): 끝이 없는('현재') 줄이 하나면 그 줄,
+    """'지금 다니는 회사' 규칙: 끝이 없는('현재') 줄이 하나면 그 줄,
     없거나 여럿이면 시작이 가장 최근인 줄, 줄이 없으면 None.
+    근거: 작업 T-20261206-5fc611 owner_answers(2026-12-06T09:00:18, admin) 질문
+    "[선생님 화면 회사명] '현재' 회사가 없거나(모두 끝남) 여러 개일 때는 무엇을 보일까요?
+    제안: 시작이 가장 최근인 회사, 없으면 빈칸." → 답 "제안대로". 작업 inputs 에도 같은 규칙.
+    /me·선생님 목록·알림·CSV·members.company_enc 사본이 모두 이 규칙을 쓴다.
     rows 는 (name, start(y,m), end(y,m)|None, 순서키) 묶음."""
     if not rows:
         return None
