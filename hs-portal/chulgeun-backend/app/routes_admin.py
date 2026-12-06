@@ -6,7 +6,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from . import board, udj
+from . import board, gangsa, udj
 from .auth import log_access, require_super
 from .common import (DEFAULT_RULES, alert_rules, apply_staff_edit, is_locked, iso_kst, need_text, new_code,
                      set_setting)
@@ -210,9 +210,12 @@ def answer_hide(aid: int, body: dict = Body(...), db: Session = Depends(get_db),
         raise HTTPException(status_code=404, detail="찾지 못했어요.")
     a.hidden = bool(body.get("hidden"))
     p = db.get(Post, a.post_id)
-    if a.hidden and p and p.adopted_answer_id == a.id:
+    unadopted = bool(a.hidden and p and p.adopted_answer_id == a.id)
+    if unadopted:
         p.adopted_answer_id, p.adopted_by, p.adopted_at = None, "", None
     db.commit()
+    if unadopted:   # 채택이 풀렸으니 강사잇다 채택 수도 바로 줄인다(실패해도 숨기기는 그대로)
+        gangsa.push_adopt_count(db, a.counselor_id)
     return {"ok": True, "hidden": a.hidden}
 
 

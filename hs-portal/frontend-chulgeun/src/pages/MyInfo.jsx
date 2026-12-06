@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
 import { api, featureOn } from "../api.js";
 import { isSubscribed, pushSupported, subscribe, unsubscribe, vapidKey } from "../push.js";
-import { Head, useToast } from "../ui.jsx";
+import { Head, useLoad, useToast } from "../ui.jsx";
+
+// 업종 목록(2026-12-06 대표 결정: 목록에서 고르기)은 서버(/api/s/post-options, app/jobfields.INDUSTRIES)가 원본이라
+// 화면에 박아 두지 않는다. 직무는 짧은 글(선택).
+const noop = () => Promise.resolve(null);
 
 // 알림 채널: 메일·문자(지금처럼) + 웹 푸시·카카오(더하는 통로). 서버에서 꺼진 채널은 '준비 중'으로만 보인다.
 // 웹 푸시·카카오를 쓸 수 있는지·켜 두었는지는 서버가 실제로 내려주는 GET /api/me/notify
@@ -166,6 +170,11 @@ const lockedStyle = { background: "#F1F2F5", color: "#8A90A0", cursor: "not-allo
 export default function MyInfo({ me, onChange }) {
   const toast = useToast();
   const stu = me.role === "student";
+  const [opt, optErr] = useLoad(stu ? () => api.get("/s/post-options") : noop, [stu]);
+  const INDUSTRIES = opt?.industries || [];
+  // 업종·직무는 개인정보 처리방침 개정 시행일(서버 jobfields.opens_on)부터 받는다 — 그 전에는 칸을 보이지 않고 보내지도 않는다.
+  const jobOpen = !!opt?.open;
+  const JOB_MAX = opt?.job_max || 40;
   const locked = stu && !!me.locked;
   // nt: undefined=불러오는 중, null=못 받음(준비 중으로 둠), 객체=서버 값
   const [nt, setNt] = useState(undefined);
@@ -173,6 +182,7 @@ export default function MyInfo({ me, onChange }) {
   // 노동법 AI 동의 칸은 서버가 labor_ai_ok 를 내려주고 labor 스위치가 켜졌을 때만 보인다.
   const laborOn = stu && featureOn(me, "labor") && "labor_ai_ok" in me;
   const [f, setF] = useState({ department: me.department || "", class_name: me.class_name, start_date: me.start_date || "",
+    industry: me.industry || "", job_role: me.job_role || "",
     phone: me.phone, sms_ok: me.sms_ok, email_ok: me.email_ok, ai_ok: me.ai_ok, cover_ai_ok: !!me.cover_ai_ok,
     kakao_ok: false, labor_ai_ok: !!me.labor_ai_ok });
   const [rows, setRows] = useState(() => { const r = companiesFromMe(me); return r.length ? r : [emptyCompany()]; });
@@ -242,6 +252,7 @@ export default function MyInfo({ me, onChange }) {
         }
       }
       body = { phone: f.phone, sms_ok: f.sms_ok, email_ok: f.email_ok, ai_ok: f.ai_ok };
+      if (jobOpen) Object.assign(body, { industry: f.industry, job_role: f.job_role });
       if (!locked) Object.assign(body, { department: f.department, class_name: f.class_name, start_date: f.start_date || null });
       if (!blank && me.joined) body.companies = companiesBody(rows);
       // 자기소개서 AI 동의는 바뀌었을 때만 보낸다(동의·철회 기록이 저장할 때마다 쌓이지 않게).
@@ -322,6 +333,20 @@ export default function MyInfo({ me, onChange }) {
           </div>
           {/* 대표 확인 전 초안 — 졸업 후 잠금 안내 문구 */}
           {locked && <p className="small" role="note" style={{ marginTop: -8, lineHeight: 1.6 }}>🔒 {me.grad_year ? `${me.grad_year}년 1월 1일` : "졸업 연도"}부터는 학과·반·현장실습 시작일을 담당 선생님만 고칠 수 있어요. 바꿀 내용이 있으면 담당 선생님께 말씀해 주세요. 회사와 연락처는 계속 고칠 수 있어요.</p>}
+          {jobOpen && <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+            <label className="field" style={{ flex: "1 1 160px" }}><span>일하는 곳 업종 (선택)</span>
+              <select value={f.industry} onChange={set("industry")}>
+                <option value="">고르지 않음</option>
+                {INDUSTRIES.map((x) => <option key={x} value={x}>{x}</option>)}
+                {f.industry && !INDUSTRIES.includes(f.industry) && <option value={f.industry}>{f.industry}</option>}
+              </select>
+            </label>
+            <label className="field" style={{ flex: "1 1 200px" }}><span>하는 일(직무) (선택)</span>
+              <input value={f.job_role} maxLength={JOB_MAX} onChange={set("job_role")} placeholder="예) 생산관리, 전기 설비 점검, 매장 관리" />
+            </label>
+          </div>}
+          {optErr && <p className="small" style={{ marginTop: -8 }}>업종 목록을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>}
+          {jobOpen && <p className="small" style={{ marginTop: -8 }}>고민 글을 올리면 강사님께 '제조업 / 생산관리'처럼 보여요. 회사 이름은 넣지 마세요(직무는 {JOB_MAX}자까지, 전화번호·이메일은 쓸 수 없어요).</p>}
         </>}
         <section className="col" style={{ gap: 8 }}>
           <span style={{ fontSize: 14, fontWeight: 700 }}>알림 받기</span>

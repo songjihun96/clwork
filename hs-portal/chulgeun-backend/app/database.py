@@ -30,6 +30,26 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
 
+# 나중에 더한 칸(2026-12-06). 표는 그대로 두고 칸만 더한다. 서버가 켜질 때 자동으로 바꾸지 않는다 —
+# 운영에서는 새 코드 배포보다 먼저 scripts/migrate_add_member_industry.py 를 돌린다(칸을 지우거나 이름을 바꾸지 않는다).
+# 새 DB(로컬·시험)는 create_all 이 모델대로 만들므로 따로 할 일이 없다.
+ADDED_COLUMNS = [
+    ("members", "industry", "VARCHAR(40) DEFAULT ''"),
+    ("members", "job_role", "VARCHAR(40) DEFAULT ''"),
+]
+
+
+def missing_columns(conn) -> list:
+    """ADDED_COLUMNS 중 표는 있는데 칸이 없는 것 [(표, 칸, DDL)]."""
+    from sqlalchemy import inspect
+    insp = inspect(conn)
+    out = []
+    for table, col, ddl in ADDED_COLUMNS:
+        if insp.has_table(table) and not any(c["name"] == col for c in insp.get_columns(table)):
+            out.append((table, col, ddl))
+    return out
+
+
 def get_db():
     db = SessionLocal()
     try:

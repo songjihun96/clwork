@@ -2,7 +2,7 @@
 
 1) 마감일 지난 공고 마감  2) 프로 기간 다시 계산·만료 7일 전·당일 안내  3) 보류 7일째 재도전 안내
 4) 강의 다음 날 후기 부탁  5) 관리자 하루 요약  6) 월요일: 무료 강사 주간 공고 모음  7) 오래된 교사 서류 지우기
-8) 오래된 기록 정리  9) 에타 1년 보관 정리(purge_eta)
+8) 오래된 기록 정리  9) 학생 고민 답변 채택 수 다시 맞추기(출근해, 2026-12-06)  10) 에타 1년 보관 정리(purge_eta)
 """
 import logging
 from datetime import datetime, time, timedelta
@@ -115,8 +115,16 @@ def run_daily(db: Session) -> dict:
     db.query(VisitorDaily).filter(VisitorDaily.day < t0 - timedelta(days=400)).delete()
     db.query(ErrorLog).filter(ErrorLog.resolved.is_(True), ErrorLog.last_at < now() - timedelta(days=90)).delete()
     db.commit()
+    # 9) 학생 고민 답변 채택 수 하루 한 번 다시 맞추기(출근해 전체, 덮어쓰기). 실패해도 다른 일은 계속.
+    from .counsel import sync_all
+    try:
+        out["counselSync"] = sync_all(db)
+    except Exception as e:  # noqa: BLE001
+        db.rollback()
+        log.exception("채택 수 맞추기 실패")
+        out["counselSync"] = {"error": type(e).__name__}
     prune_rate_events(db)
-    # 9) 에타 보관 기간(기본 365일) 지난 것 정리
+    # 10) 에타 보관 기간(기본 365일) 지난 것 정리
     out["etaPurged"] = purge_eta(db)
     log.info("daily %s", out)
     return out
