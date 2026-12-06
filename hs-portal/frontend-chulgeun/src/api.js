@@ -42,6 +42,7 @@ async function raw(path, { method = "GET", body, params } = {}) {
     if (res.status === 401 && token) onUnauthorized();
     const err = new Error(detail);
     err.status = res.status;
+    err.data = data;   // 오류 본문 전체(예: AI 한도 초과 때 ai_quota) — 화면은 detail 을 그대로 보인다
     throw err;
   }
   return res;
@@ -57,10 +58,14 @@ export async function download(path, params, fallbackName) {
   const res = await raw(path, { params });
   const blob = await res.blob();
   const cd = res.headers.get("Content-Disposition") || "";
-  const m = cd.match(/filename="([^"]+)"/);
+  // filename*(UTF-8 한글 이름)를 먼저, 없으면 filename(ASCII 대체 이름)
+  let name = "";
+  const star = cd.match(/filename\*\s*=\s*UTF-8''([^;]+)/i);
+  if (star) { try { name = decodeURIComponent(star[1].trim().replace(/^"|"$/g, "")); } catch { name = ""; } }
+  if (!name) { const m = cd.match(/filename\s*=\s*"([^"]+)"/i) || cd.match(/filename\s*=\s*([^;]+)/i); name = m ? m[1].trim() : ""; }
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = m ? m[1] : fallbackName;
+  a.download = name || fallbackName;
   document.body.appendChild(a);
   a.click();
   a.remove();

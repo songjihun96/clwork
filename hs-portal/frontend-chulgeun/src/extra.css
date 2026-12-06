@@ -31,3 +31,22 @@ button:disabled { opacity: .7; cursor: not-allowed; }
 .resume-cat-no{flex-shrink:0;width:20px;height:20px;border-radius:50%;background:#E9ECF3;color:#5B6478;font-size:11px;font-weight:700;display:grid;place-items:center;margin-top:1px}
 .resume-cat.on .resume-cat-no{background:#2453D4;color:#fff}
 .mylist-sub{font-size:14px;color:#5B6478;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+/* 이력관리(2026-12-06) — 이력서 줄·선생님께 보이기 스위치·쓸 만한 내 기록 */
+.sw{display:inline-flex;align-items:center;gap:10px;min-height:40px;padding:0;border:none;background:none;font-size:15px;color:#1A2238;align-self:flex-start;text-align:left}
+.sw-track{width:44px;height:26px;border-radius:13px;background:#C9CFDC;position:relative;flex-shrink:0;transition:background .15s}
+.sw-knob{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(26,34,56,.2);transition:left .15s}
+.sw.on .sw-track{background:#2453D4}
+.sw.on .sw-knob{left:21px}
+body.teacher .sw.on .sw-track{background:#0F7A6B}
+.rs-row{display:flex;flex-direction:column;gap:8px;padding:14px;border:1px solid #E6E9F1;border-radius:14px;background:#FAFBFD}
+.rs-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.rs-full{grid-column:1/-1}
+.rs-save{display:flex;gap:10px;align-items:center;flex-wrap:wrap;position:sticky;bottom:0;background:#F5F6FA;padding:12px 0;z-index:2}
+.rs-help{gap:16px;background:#F7F9FF;border-radius:14px;padding:14px 16px}
+.rs-src{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:1px solid #DDE1EA;border-radius:12px;background:#fff}
+.rs-src.on{border-color:#2453D4;background:#EEF2FF}
+.rs-src input{margin-top:3px;accent-color:#2453D4;width:16px;height:16px;flex-shrink:0}
+.rs-no{display:inline-grid;vertical-align:1px;margin-right:4px}
+.rs-view{font-size:15px;line-height:1.7;color:#343C52;white-space:pre-wrap}
+.rs-item{padding:10px 0;border-bottom:1px solid #EEF0F5;display:flex;flex-direction:column;gap:2px}
+.rs-item:last-child{border-bottom:none}
