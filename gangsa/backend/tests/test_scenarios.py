@@ -503,7 +503,9 @@ def test_birth6_no_leaks(monkeypatch):
     for who in (I1, I5):  # 프로(직업계고)·무료 강사 모두 넣는다
         c = client(*who)
         assert c.put("/api/instructor/profile", json=dict(_profile_body(c), birth6=secret)).status_code == 200
-    ids = [client(*w).get("/api/instructor/profile").json()["id"] for w in (I1, I5)]
+    mine = [client(*w).get("/api/instructor/profile").json() for w in (I1, I5)]
+    assert all(d["birth6"] == secret for d in mine)  # 본인 응답에는 실제로 들어 있다(아래 '없음' 확인이 헛돌지 않게)
+    ids = [d["id"] for d in mine]
 
     def clean_of(resp):
         assert resp.status_code == 200, (resp.request.url, resp.text)
@@ -514,15 +516,27 @@ def test_birth6_no_leaks(monkeypatch):
     db.query(User).filter(User.email == T2[1]).update({"locked_until": None, "failed_logins": 0})
     db.commit()
     db.close()
+    seen_detail = set()  # 선생님 상세가 실제로 열린(200) 강사 — 404 만 받고 넘어가지 않게 확인
     for who in (T1, T2, T3):
         t = client(*who)
-        clean_of(t.get("/api/teacher/instructors"))
+        lst = t.get("/api/teacher/instructors")
+        clean_of(lst)
         clean_of(t.get("/api/teacher/best"))
         clean_of(t.get("/api/teacher/home"))
-        for iid in ids:
+        clean_of(t.get("/api/teacher/certs"))
+        for k in ("t-inst", "t-apps"):
+            clean_of(t.get(f"/api/teacher/statlist/{k}"))
+        posts = t.get("/api/teacher/postings")
+        clean_of(posts)
+        for x in posts.json()["items"]:  # 공고 상세의 지원 강사 정보
+            clean_of(t.get(f"/api/teacher/postings/{x['id']}"))
+        for iid in ids + [c["id"] for c in lst.json()["items"]]:
             r = t.get(f"/api/teacher/instructors/{iid}")
-            if r.status_code != 404:  # 다른 학교급 강사는 404
-                clean_of(r)
+            if r.status_code == 404:  # 다른 학교급 강사는 404
+                continue
+            clean_of(r)
+            seen_detail.add(iid)
+    assert set(ids) <= seen_detail, seen_detail  # 생년월일을 넣은 두 강사 상세를 선생님이 실제로 열어 봄
     clean_of(client(*I1).get("/api/instructor/preview"))
     a = client("admin")
     clean_of(a.get("/api/admin/instructors"))
