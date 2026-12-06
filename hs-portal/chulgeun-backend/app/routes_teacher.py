@@ -7,21 +7,25 @@
 import csv
 import io
 import json
-from datetime import datetime, timedelta
+from datetime import date as _date, datetime, timedelta
 from typing import Dict, List
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Request
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
-from sqlalchemy import func
+from sqlalchemy import func, or_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import board, notify
+from . import board, notify, settings_flags
 from .auth import log_access, require_teacher
 from .common import (company_of, current_week, ensure_school_open, fmt_phone, iso_kst, need_text, new_code,
                      phone_of, today_kst, week_no)
-from .content import ETC, GOODS, RISKS_SHORT
+from .content import ETC, GOODS, RISKS_SHORT, TEACHER_SIGNATURE, auto_quote
 from .database import get_db
-from .models import Alert, Answer, Counselor, Member, Post, Record, School, StaffInvite, TeacherComment, WeeklyCheck
+from .labor import TOPIC_LABEL, TOPICS
+from .models import (Alert, Answer, Counselor, LaborQuestion, Member, Post, Record, School, SchoolEvent, StaffInvite,
+                     TeacherComment, TeacherQuote, VideoView, WeeklyCheck)
+from .routes_plan import event_dates, feature_gate, parse_date
 
 router = APIRouter(prefix="/api/t", tags=["teacher"])
 ASTATE = ["확인 전", "연락함", "해결"]
@@ -396,3 +400,223 @@ def remove_staff(sid: int, db: Session = Depends(get_db), m: Member = Depends(_t
     return {"ok": True}
 
 
+# ── 2·3차 범위(2026-12-06, T-20261206-75e91c) ───────────────────────────
+# 학교 일정 · 출근길 한마디 · 노동법/영상 통계. 스위치가 꺼져 있으면 404(routes_plan.feature_gate).
+# 통계 응답에는 학생 이름·ID 를 넣지 않는다(개수만).
+SCHOOL_EVENTS_LIMIT = 300
+SCHOOL_EVENT_MAX = 120   # 표 칸 String(120)
+QUOTE_MAX = 200
+SIGNATURE_MAX = 60
+
+
+def _names(db: Session, ids) -> Dict[int, str]:
+    ids = [i for i in set(ids) if i]
+    return {x.id: x.name or "" for x in db.query(Member).filter(Member.id.in_(ids or [-1])).all()}
+
+
+def _sevent_out(e: SchoolEvent, names: Dict[int, str]) -> dict:
+    return {"id": e.id, "date": e.start_date.isoformat(), "end": e.end_date.isoformat() if e.end_date else None,
+            "text": e.text, "created_by": names.get(e.created_by, ""), "created_at": iso_kst(e.created_at)}
+
+
+def _my_sevent(db: Session, m: Member, eid: int) -> SchoolEvent:
+    e = db.get(SchoolEvent, eid)
+    if not e or e.school_id != m.school_id:
+        raise HTTPException(status_code=404, detail="학교 일정을 찾지 못했어요.")
+    return e
+
+
+@router.get("/school-events", dependencies=[Depends(feature_gate("plan"))])
+def school_events(frm: str = Query("", alias="from"), to: str = "", db: Session = Depends(get_db),
+                  m: Member = Depends(_teacher)):
+    q = db.query(SchoolEvent).filter(SchoolEvent.school_id == m.school_id)
+    d1, d2 = parse_date(frm, "시작 날짜"), parse_date(to, "끝 날짜")
+    if d1:   # 기간 일정은 끝나는 날이 d1 이후면 걸친다
+        q = q.filter(or_(SchoolEvent.start_date >= d1, SchoolEvent.end_date >= d1))
+    if d2:
+        q = q.filter(SchoolEvent.start_date <= d2)
+    rows = q.order_by(SchoolEvent.start_date, SchoolEvent.id).all()
+    names = _names(db, [e.created_by for e in rows])
+    return {"items": [_sevent_out(e, names) for e in rows]}
+
+
+@router.post("/school-events", dependencies=[Depends(feature_gate("plan"))])
+def school_event_add(body: dict = Body(...), db: Session = Depends(get_db), m: Member = Depends(_teacher)):
+    d, e = event_dates(body.get("date"), body.get("end"))
+    text = need_text(body.get("text"), "일정 내용", SCHOOL_EVENT_MAX)
+    if db.query(SchoolEvent).filter(SchoolEvent.school_id == m.school_id).count() >= SCHOOL_EVENTS_LIMIT:
+        raise HTTPException(status_code=400, detail=f"학교 일정은 {SCHOOL_EVENTS_LIMIT}개까지 넣을 수 있어요.")
+    now = datetime.utcnow()
+    ev = SchoolEvent(school_id=m.school_id, start_date=d, end_date=e, text=text, source="school",
+                     created_by=m.id, created_at=now, updated_at=now)
+    db.add(ev)
+    db.commit()
+    db.refresh(ev)
+    return _sevent_out(ev, {m.id: m.name or ""})
+
+
+@router.put("/school-events/{eid}", dependencies=[Depends(feature_gate("plan"))])
+def school_event_edit(eid: int, body: dict = Body(...), db: Session = Depends(get_db), m: Member = Depends(_teacher)):
+    ev = _my_sevent(db, m, eid)   # 같은 학교 선생님 누구나 고친다
+    if "text" in body:
+        ev.text = need_text(body.get("text"), "일정 내용", SCHOOL_EVENT_MAX)
+    if "date" in body or "end" in body:
+        raw_d = body.get("date") if "date" in body else ev.start_date.isoformat()
+        raw_e = body.get("end") if "end" in body else (ev.end_date.isoformat() if ev.end_date else None)
+        ev.start_date, ev.end_date = event_dates(raw_d, raw_e)
+    ev.updated_at = datetime.utcnow()
+    db.commit()
+    return _sevent_out(ev, _names(db, [ev.created_by]))
+
+
+@router.delete("/school-events/{eid}", dependencies=[Depends(feature_gate("plan"))])
+def school_event_delete(eid: int, db: Session = Depends(get_db), m: Member = Depends(_teacher)):
+    db.delete(_my_sevent(db, m, eid))
+    db.commit()
+    return {"ok": True}
+
+
+# ── 출근길 한마디 관리 ─────────────────────────────────────
+def _quote_day(t: TeacherQuote, names: Dict[int, str]) -> dict:
+    return {"date": t.show_date.isoformat(), "text": t.text, "source": t.signature or TEACHER_SIGNATURE,
+            "by": "teacher", "id": t.id, "teacher": names.get(t.created_by, "")}
+
+
+def _month(raw: str):
+    if not raw:
+        t = today_kst()
+        return t.year, t.month
+    try:
+        y, mo = raw.split("-")
+        y, mo = int(y), int(mo)
+        if len(raw) != 7 or not (2000 <= y <= 2100 and 1 <= mo <= 12):
+            raise ValueError
+        return y, mo
+    except ValueError:
+        raise HTTPException(status_code=400, detail="달을 다시 골라 주세요.")
+
+
+def _quote_fields(body: dict, partial: bool) -> dict:
+    out = {}
+    if not partial or "text" in body:
+        out["text"] = need_text(body.get("text"), "한마디", QUOTE_MAX)
+    if not partial or "source" in body:
+        out["signature"] = need_text(body.get("source"), "보낸 사람 이름", SIGNATURE_MAX, required=False) \
+            or TEACHER_SIGNATURE
+    if not partial or "date" in body:
+        d = parse_date(body.get("date"))
+        if not d:
+            raise HTTPException(status_code=400, detail="날짜를 골라 주세요.")
+        if d < today_kst():
+            raise HTTPException(status_code=400, detail="지난 날짜에는 한마디를 넣을 수 없어요.")
+        out["show_date"] = d
+    return out
+
+
+def _my_quote(db: Session, m: Member, qid: int) -> TeacherQuote:
+    t = db.get(TeacherQuote, qid)
+    if not t or t.school_id != m.school_id:
+        raise HTTPException(status_code=404, detail="한마디를 찾지 못했어요.")
+    return t
+
+
+def _quote_taken(db: Session, m: Member, d, skip_id: int = 0) -> None:
+    q = db.query(TeacherQuote).filter(TeacherQuote.school_id == m.school_id, TeacherQuote.show_date == d)
+    if skip_id:
+        q = q.filter(TeacherQuote.id != skip_id)
+    if q.first():
+        raise HTTPException(status_code=409, detail="그 날은 이미 한마디가 있어요. 그 한마디를 고쳐 주세요.")
+
+
+@router.get("/quotes", dependencies=[Depends(feature_gate("quote_manage"))])
+def quotes(month: str = "", db: Session = Depends(get_db), m: Member = Depends(_teacher)):
+    y, mo = _month(month)
+    first = _date(y, mo, 1)
+    nxt = _date(y + (mo == 12), mo % 12 + 1, 1)
+    rows = {t.show_date: t for t in db.query(TeacherQuote).filter(
+        TeacherQuote.school_id == m.school_id, TeacherQuote.show_date >= first, TeacherQuote.show_date < nxt).all()}
+    names = _names(db, [t.created_by for t in rows.values()])
+    days = []
+    d = first
+    while d < nxt:
+        if d in rows:
+            days.append(_quote_day(rows[d], names))
+        else:
+            days.append({"date": d.isoformat(), **auto_quote(d), "id": None, "teacher": ""})
+        d += timedelta(days=1)
+    return {"month": f"{y:04d}-{mo:02d}", "days": days}
+
+
+@router.post("/quotes", dependencies=[Depends(feature_gate("quote_manage"))])
+def quote_add(body: dict = Body(...), db: Session = Depends(get_db), m: Member = Depends(_teacher)):
+    f = _quote_fields(body, partial=False)
+    _quote_taken(db, m, f["show_date"])
+    now = datetime.utcnow()
+    t = TeacherQuote(school_id=m.school_id, created_by=m.id, created_at=now, updated_at=now, **f)
+    db.add(t)
+    try:
+        db.commit()
+    except IntegrityError:   # 두 선생님이 같은 날을 동시에 넣은 경우
+        db.rollback()
+        raise HTTPException(status_code=409, detail="그 날은 이미 한마디가 있어요. 그 한마디를 고쳐 주세요.")
+    db.refresh(t)
+    return _quote_day(t, {m.id: m.name or ""})
+
+
+@router.put("/quotes/{qid}", dependencies=[Depends(feature_gate("quote_manage"))])
+def quote_edit(qid: int, body: dict = Body(...), db: Session = Depends(get_db), m: Member = Depends(_teacher)):
+    t = _my_quote(db, m, qid)
+    f = _quote_fields(body, partial=True)
+    if "show_date" in f:
+        _quote_taken(db, m, f["show_date"], skip_id=t.id)
+    for k, v in f.items():
+        setattr(t, k, v)
+    t.updated_at = datetime.utcnow()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="그 날은 이미 한마디가 있어요. 그 한마디를 고쳐 주세요.")
+    return _quote_day(t, _names(db, [t.created_by]))
+
+
+@router.delete("/quotes/{qid}", dependencies=[Depends(feature_gate("quote_manage"))])
+def quote_delete(qid: int, db: Session = Depends(get_db), m: Member = Depends(_teacher)):
+    db.delete(_my_quote(db, m, qid))   # 지우면 그 날은 자동 명언으로 돌아간다
+    db.commit()
+    return {"ok": True}
+
+
+# ── 통계(학생 이름·ID 없이 개수만) ─────────────────────────
+@router.get("/stats/labor", dependencies=[Depends(feature_gate("labor"))])
+def stats_labor(period: str = "month", db: Session = Depends(get_db), m: Member = Depends(_teacher)):
+    if period not in ("month", "3months", "all"):
+        period = "month"
+    q = db.query(LaborQuestion.topic, func.count(LaborQuestion.id)).filter(LaborQuestion.school_id == m.school_id)
+    now = datetime.utcnow()
+    if period == "month":
+        q = q.filter(LaborQuestion.created_at >= now - timedelta(days=30))
+    elif period == "3months":
+        q = q.filter(LaborQuestion.created_at >= now - timedelta(days=92))
+    counts = dict(q.group_by(LaborQuestion.topic).all())
+    min_count = settings_flags.labor_stats_min(db)
+    shown, hidden = [], 0
+    for key in TOPICS:
+        n = int(counts.get(key, 0))
+        if n and n < min_count:   # 작은 수는 누가 물었는지 짐작될 수 있어 따로 보이지 않는다
+            hidden += n
+        else:
+            shown.append({"key": key, "label": TOPIC_LABEL[key], "count": n})
+    shown.sort(key=lambda x: -x["count"])
+    return {"period": period, "total": int(sum(counts.values())), "topics": shown,
+            "min_count": min_count, "hidden_small": hidden}
+
+
+@router.get("/stats/videos", dependencies=[Depends(feature_gate("videos"))])
+def stats_videos(db: Session = Depends(get_db), m: Member = Depends(_teacher)):
+    total = db.query(Member).filter(Member.school_id == m.school_id, Member.role == "student").count()
+    counts = dict(db.query(VideoView.video_key, func.count(func.distinct(VideoView.member_id)))
+                  .filter(VideoView.school_id == m.school_id).group_by(VideoView.video_key).all())
+    return {"students_total": total,
+            "items": [{"key": v["key"], "title": v.get("title", ""), "students": int(counts.get(v["key"], 0))}
+                      for v in settings_flags.videos(db)]}

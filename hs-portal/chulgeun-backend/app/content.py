@@ -78,3 +78,32 @@ QUOTES = [
     ("자기가 하고 싶지 않은 일을 남에게 시키지 마라.", "공자 『논어』"),
     ("함께 일하는 사람을 믿어 주면 그도 나를 믿는다.", "공자 『논어』"),
 ]
+
+
+# ── 출근길 한마디 고르기(2026-12-06, 2·3차) ─────────────────
+# 그 학교 그 날짜(KST)에 담당 선생님이 넣은 한마디가 있으면 q=0(첫 화면)에 그것을 보여 준다.
+# '다른 한마디'(q≥1)를 누르면 기존 QUOTES 명언으로 넘어간다. 선생님 한마디 관리 스위치(quote_admin)가 꺼져 있으면
+# 예전처럼 명언만 나온다.
+TEACHER_SIGNATURE = "담당 선생님"
+
+
+def auto_quote(d, offset: int = 0) -> dict:
+    q = QUOTES[(d.toordinal() + offset) % len(QUOTES)]
+    return {"text": q[0], "source": q[1], "by": "auto"}
+
+
+def teacher_quote_out(t) -> dict:
+    return {"text": t.text, "source": t.signature or TEACHER_SIGNATURE, "by": "teacher"}
+
+
+def quote_of_day(db, school_id, d, offset: int = 0) -> dict:
+    """학생 홈의 출근길 한마디 {text, source, by}."""
+    if offset == 0 and school_id:
+        from . import settings_flags
+        from .models import TeacherQuote
+        if settings_flags.is_on(db, "quote_manage"):
+            t = (db.query(TeacherQuote)
+                 .filter(TeacherQuote.school_id == school_id, TeacherQuote.show_date == d).first())
+            if t:
+                return teacher_quote_out(t)
+    return auto_quote(d, offset)

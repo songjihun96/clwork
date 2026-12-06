@@ -11,6 +11,7 @@ RESUME_CATEGORY_SHORT(짧은 이름 → short), RESUME_CATEGORY_KEYS(지원동�
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import List
 
 # (key, label=자소서 항목 문구, short=좁은 곳에 쓰는 짧은 이름) — 기록해 순서 그대로
@@ -66,3 +67,20 @@ def load(raw) -> List[str]:
 
 def dump(kind: str, keys) -> str:
     return json.dumps(for_kind(kind, keys))
+
+
+# ── 이직용 자기소개서 13문항(2026-12-06, 초안·가정) ────────────
+# 문항은 data/cover_letter/questions.json 에 두고, 각 문항을 위 11개 항목 키 중 하나에 잇는다.
+# 모르는 키를 단 문항은 버린다(항목 순서·문구는 기록해와 같게 유지).
+QUESTIONS_FILE = Path(__file__).resolve().parent.parent / "data" / "cover_letter" / "questions.json"
+
+
+def cover_letter_questions() -> dict:
+    """{status:'초안', note, questions:[{no, category, text}]}. 파일이 없거나 깨지면 빈 목록."""
+    try:
+        raw = json.loads(QUESTIONS_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"status": "초안", "note": "", "questions": []}
+    qs = [{"no": int(q["no"]), "category": q["category"], "text": str(q["text"])}
+          for q in raw.get("questions", []) if isinstance(q, dict) and q.get("category") in LABEL and q.get("text")]
+    return {"status": str(raw.get("status") or "초안"), "note": str(raw.get("note") or ""), "questions": qs}
