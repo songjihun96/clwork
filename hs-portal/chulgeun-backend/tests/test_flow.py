@@ -239,11 +239,13 @@ def test_06_counselor_answer_adopt():
     assert r.json()["state"] == "adopted"
     st = c.get("/api/c/stats", headers=co).json()
     assert st["adopt_count"] == 1 and st["next"]["name"] == "반딧불"
-    assert c.post(f"/api/c/posts/{S['pid']}/answer", headers=co, json={"body": "x" * 30}).status_code == 400
+    r = c.post(f"/api/c/posts/{S['pid']}/answer", headers=co, json={"body": "x" * 30})
+    assert r.status_code == 400 and set(r.json()) == {"detail"}   # 채택된 글의 답은 못 고침(/api/c 는 예전처럼 400)
 
 
 def test_06b_teacher_comment():
-    """담당 선생님 코멘트(2026-12-05): 우리 학교 선생님만, 학생에게 알림, 채택·인증마크와 상관없음, 강사 화면엔 없음."""
+    """담당 선생님 코멘트(2026-12-05): 우리 학교 선생님만, 학생에게 알림, 채택·인증마크와 상관없음.
+    2026-12-06: 강사 화면에도 보이되 '담당 선생님'으로만(선생님 이름 없음)."""
     t1, t2, pid = S["t1"], S["t2"], S["pid"]
     assert c.post(f"/api/t/posts/{pid}/comments", headers=t1, json={"body": "  "}).status_code == 400
     assert c.post(f"/api/t/posts/{pid}/comments", headers=t2, json={"body": "다른 학교"}).status_code == 404
@@ -267,10 +269,12 @@ def test_06b_teacher_comment():
     r = c.put(f"/api/t/posts/{pid}/comments/{cid}", headers=t1, json={"body": "내일 점심시간에 교무실로 와."})
     assert r.json()["comments"][0]["edited"] is True
     assert len(mails()) == before + 1                     # 고칠 때는 다시 알리지 않는다
-    # 강사 화면에는 코멘트가 없고, 채택 수도 그대로
+    # 강사 화면: 코멘트는 '담당 선생님'으로만 보이고(이름·id 없음), 채택 수는 그대로
     co = clogin("coach@g.kr")
     cp = c.get(f"/api/c/posts/{pid}", headers=co).json()
-    assert "comments" not in cp and "교무실" not in json.dumps(cp, ensure_ascii=False)
+    assert cp["teacher_comments"] == [{"label": "담당 선생님", "body": "내일 점심시간에 교무실로 와.",
+                                       "created_at": cp["teacher_comments"][0]["created_at"], "edited": True}]
+    assert "박선생" not in json.dumps(cp, ensure_ascii=False)
     assert c.get("/api/c/stats", headers=co).json()["adopt_count"] == 1
     r = c.post(f"/api/t/posts/{pid}/comments", headers=t1, json={"body": "지울 코멘트"})
     cid2 = r.json()["comments"][-1]["id"]

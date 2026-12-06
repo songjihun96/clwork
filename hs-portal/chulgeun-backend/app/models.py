@@ -39,6 +39,12 @@ class Member(Base):
     # 학생이 넣는 회사명(2026-12-03 사용자 결정: 학생이 넣고, 학생 본인과 담당 선생님만 본다). 암호화해 둔다.
     company_enc = Column(Text, default="")
     start_date = Column(Date, nullable=True)          # 현장실습 시작일(○주차 계산)
+    # 업종·직무(2026-12-06, 선택): 강사에게 '직업계고 3학년 · 현장실습 3주차 · 제조업'처럼 보여 준다.
+    # 업종은 화면 목록(app/jobfields.INDUSTRIES)에서 고른 값, 직무는 짧은 글. 둘 다 40자까지(API 이름 industry·job_role).
+    # 강사에게 보낼 때는 board.mask_for_counselor 로 가린다. 학생 본인이 고치고 담당 선생님은 보기만 한다.
+    # 예전 줄은 NULL·'' = 미입력(scripts/migrate_add_member_industry.py 로 칸을 더한다).
+    industry = Column(String(40), nullable=True, default="", server_default="")
+    job_role = Column(String(40), nullable=True, default="", server_default="")
     phone_enc = Column(Text, default="")              # 문자 받을 번호(선택). 암호화
     sms_ok = Column(Boolean, default=False)           # 문자 받기 동의
     email_ok = Column(Boolean, default=True)          # 메일 받기
@@ -168,11 +174,16 @@ class Answer(Base):
     hidden = Column(Boolean, default=False)           # 운영자가 숨김
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow)
+    # 2026-12-06: 강사는 채택 전·닫히기 전에만 고치거나 지울 수 있다(board.edit_answer/delete_answer).
+    # 지우면 줄을 실제로 지운다(DB 협의 — 스키마 변경 없이 UNIQUE 를 지키면서 다시 쓸 수 있게). 보낸 알림은 그대로.
 
 
 class TeacherComment(Base):
     """고민 글에 담당 선생님이 남기는 코멘트(2026-12-05 강승구 요청).
-    강사 답변이 아니라서 채택 대상이 아니고, 강사 채택 수·인증마크에도 넣지 않는다. 강사 화면에는 보이지 않는다."""
+    강사 답변이 아니라서 채택 대상이 아니고, 강사 채택 수·인증마크에도 넣지 않는다.
+    2026-12-06 대표 결정: 강사 화면(/api/c·강사잇다 창구)에도 작성자 '담당 선생님'으로만 보인다(선생님 이름·학교 빼고,
+    본문은 board.mask_for_counselor 로 가림). 다만 12/5에 '강사에게 안 보인다'고 안내했으므로 COMMENT_VISIBLE_FROM
+    (UTC ISO 시각, 없으면 2026-12-06 0시) 뒤에 쓴 코멘트만 보이고, 그 앞의 코멘트는 계속 숨긴다(board.counselor_comments)."""
     __tablename__ = "teacher_comments"
 
     id = Column(Integer, primary_key=True)

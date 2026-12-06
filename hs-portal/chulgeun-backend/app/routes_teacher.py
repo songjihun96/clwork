@@ -15,7 +15,7 @@ from fastapi.responses import Response
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from . import board, notify
+from . import board, gangsa, notify
 from .auth import log_access, require_teacher
 from .common import (company_of, current_week, ensure_school_open, fmt_phone, iso_kst, need_text, new_code,
                      phone_of, today_kst, week_no)
@@ -103,7 +103,7 @@ def _board_counts(db: Session, school_id: int) -> dict:
     waiting = over7 = 0
     for p in db.query(Post).filter(Post.school_id == school_id, Post.deleted_at.is_(None),
                                    Post.adopted_answer_id.is_(None), Post.closed_at.is_(None)).all():
-        n = db.query(Answer).filter(Answer.post_id == p.id, Answer.hidden.is_(False)).count()
+        n = db.query(Answer).filter(Answer.post_id == p.id, board.live_answer()).count()
         if n:
             waiting += 1
         if board.can_recommend(p) and n:
@@ -194,15 +194,18 @@ def alert_update(aid: int, body: dict = Body(...), db: Session = Depends(get_db)
 # ── 고민 게시판(우리 학교 글 전부, 이름 보임) ─────────────────
 def _board_item(db: Session, p: Post, stu: Member, full: bool, viewer_id: int = None) -> dict:
     rows = (db.query(Answer, Counselor).join(Counselor, Counselor.id == Answer.counselor_id)
-            .filter(Answer.post_id == p.id, Answer.hidden.is_(False)).order_by(Answer.id).all())
+            .filter(Answer.post_id == p.id, board.live_answer()).order_by(Answer.id).all())
     n = len(rows)
     out = {"id": p.id, "student": f"{stu.name} ({stu.class_name})" if stu.class_name else stu.name,
            "title": p.title, "created_at": iso_kst(p.created_at), "state": board.state(p, n),
            "answer_count": n, "days": board.days_since(p.clock_at), "danger": bool(p.danger),
            "can_recommend": board.can_recommend(p) and n > 0, "adopted_by": p.adopted_by or "",
-           "comment_count": board.comment_count(db, p.id)}
+           "comment_count": board.comment_count(db, p.id),
+           "industry": stu.industry or "", "job_role": stu.job_role or "", "job": stu.job_role or ""}  # 업종·직무(보기만)
     if full:
         out["comments"] = board.comments(db, p.id, viewer_id)
+        # 2026-12-06 대표 결정: 코멘트는 강사(/c·강사잇다)에게도 '담당 선생님'으로 보인다 → 화면 안내용
+        out["comment_shared_with_counselors"] = True
         counts = board.adopt_counts(db, [c.id for _, c in rows])
         out.update({"body": p.body, "ai_state": p.ai_state, "ai_answer": p.ai_answer or "",
                     "answers": [board.answer_out(a, c, counts, p.adopted_answer_id) for a, c in rows]})
@@ -237,11 +240,16 @@ def recommend(pid: int, body: dict = Body(...), db: Session = Depends(get_db), m
     p = _school_post(db, m, pid)
     if not board.can_recommend(p):
         raise HTTPException(status_code=400, detail=f"교사 추천은 {board.RECOMMEND_DAYS}일이 지나야 열려요.")
-    a = db.get(Answer, int(body.get("answer_id") or 0))
+    try:
+        aid = int(body.get("answer_id") or 0)
+    except (TypeError, ValueError):
+        aid = 0
+    a = db.get(Answer, aid)
     if not a or a.post_id != p.id or a.hidden:
         raise HTTPException(status_code=404, detail="답변을 찾지 못했어요.")
-    p.adopted_answer_id, p.adopted_by, p.adopted_at = a.id, "teacher", datetime.utcnow()
-    db.commit()
+    a = board.adopt(db, p.id, a.id, "teacher")      # 조건부 UPDATE(이미 채택됐으면 409)
+    gangsa.push_adopt_count(db, a.counselor_id)       # 실패해도 채택은 그대로
+    p = db.get(Post, p.id)
     return _board_item(db, p, db.get(Member, p.member_id), True, m.id)
 
 
@@ -304,6 +312,8 @@ def _student_rows(db: Session, school_id: int) -> list:
                     "phone": fmt_phone(phone_of(s)), "week_no": week_no(s), "hist": h,
                     "picked": _picked(this[s.id]) if s.id in this else "-", "work_days": int(work.get(s.id, 0)),
                     "miss2": all(x == "x" for x in last2[s.id]),
+                    # 업종·직무: 학생이 넣은 값, 선생님은 보기만(2026-12-06)
+                    "industry": s.industry or "", "job_role": s.job_role or "", "job": s.job_role or "",
                     "joined_at": iso_kst(s.joined_at)})
     return out
 
