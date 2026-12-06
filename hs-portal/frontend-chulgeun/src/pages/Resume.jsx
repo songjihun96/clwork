@@ -2,11 +2,12 @@
 // 사진·자유 문항·내려받기는 없다. 기록해 일지를 못 불러와도 나머지는 그대로 쓴다.
 // API(chulgeun-backend routes_resume.py):
 //   GET /s/resume/meta · GET·PUT·DELETE /s/resume · PUT /s/resume/share {shared} · PUT /s/resume/ai-consent {ai_ok}
-//   GET /s/resume/sources/chulgeun|diary?category=&limit= · GET·POST /s/cover-letters · GET·PUT·DELETE /s/cover-letters/{id}
-//   POST /s/cover-letters/{id}/ai-draft {question_key, chulgeun_record_ids, diary_journal_ids, memo, length}
+//   GET /s/resume/sources/chulgeun|diary?category=&limit= · GET·POST /s/resume/cover-letters · GET·PUT·DELETE /s/resume/cover-letters/{id}
+//   POST /s/resume/cover-letters/{id}/ai-draft {question_key, chulgeun_record_ids, diary_journal_ids, memo, length}
 // 고른 기록은 서버에 저장하지 않는다(AI 초안 재료로만 보냄). 저장 때 마지막으로 받은 updated_at 을 함께 보낸다(덮어쓰기 막기, 409 stale).
 // 이력서의 updated_at 은 resume.updated_at, AI 횟수는 meta.ai_quota {used,limit,remaining,resets_at} 를 쓴다.
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../api.js";
 import { Head, Loading, mdDow, shortDate, useLoad, useToast } from "../ui.jsx";
 
@@ -329,7 +330,7 @@ function AiDraft({ lid, q, meta, setMeta, picked, onUse }) {
   const run = async () => {
     setBusy(true);
     try {
-      const r = await api.post(`/s/cover-letters/${lid}/ai-draft`, {
+      const r = await api.ai(`/s/resume/cover-letters/${lid}/ai-draft`, {
         question_key: q.key, chulgeun_record_ids: picked.chulgeun, diary_journal_ids: picked.diary, memo: memo.trim(), length: len });
       setDraft(r.draft || ""); setLimitMsg("");
       if (r.ai_quota) setQuota(r.ai_quota);
@@ -437,7 +438,7 @@ function Question({ q, no, meta, setMeta, letter, saveAnswer, comments }) {
 /** 자기소개서 한 편 */
 function Letter({ lid, meta, setMeta, onChanged, onDeleted }) {
   const toast = useToast();
-  const [L, err, , setL] = useLoad(() => api.get(`/s/cover-letters/${lid}`), [lid]);
+  const [L, err, , setL] = useLoad(() => api.get(`/s/resume/cover-letters/${lid}`), [lid]);
   const [head, setHead] = useState(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => { if (L) setHead({ title: L.title, target_company: L.target_company || "" }); }, [L?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -447,7 +448,7 @@ function Letter({ lid, meta, setMeta, onChanged, onDeleted }) {
     try {
       // 보이기만 바꿀 때는 updated_at 을 보내지 않는다(서버도 검사·변경하지 않음)
       const send = "shared" in body ? body : { ...body, updated_at: L.updated_at };
-      const r = await api.put(`/s/cover-letters/${lid}`, send);
+      const r = await api.put(`/s/resume/cover-letters/${lid}`, send);
       setL(r); onChanged(r); if (msg) toast(msg);
       return true;
     } catch (x) { toast(staleMsg(x)); return false; }
@@ -461,7 +462,7 @@ function Letter({ lid, meta, setMeta, onChanged, onDeleted }) {
   };
   const remove = async () => {
     if (!window.confirm(`'${L.title}' 자기소개서를 지울까요? 받은 코멘트도 함께 지워지고 되돌릴 수 없어요.`)) return;
-    try { await api.del(`/s/cover-letters/${lid}`); toast("자기소개서를 지웠어요"); onDeleted(lid); } catch (x) { toast(x.message); }
+    try { await api.del(`/s/resume/cover-letters/${lid}`); toast("자기소개서를 지웠어요"); onDeleted(lid); } catch (x) { toast(x.message); }
   };
   const qs = meta.questions || [];
   const filled = qs.filter((q) => (L.answers?.[q.key] || "").trim()).length;
@@ -499,7 +500,7 @@ function Letter({ lid, meta, setMeta, onChanged, onDeleted }) {
 
 function LetterTab({ meta, setMeta }) {
   const toast = useToast();
-  const [list, err, reload, setList] = useLoad(() => api.get("/s/cover-letters"));
+  const [list, err, reload, setList] = useLoad(() => api.get("/s/resume/cover-letters"));
   const [sel, setSel] = useState(null);
   const [nw, setNw] = useState(null);   // 새로 만들기 칸 {title, target_company}
   const [busy, setBusy] = useState(false);
@@ -511,7 +512,7 @@ function LetterTab({ meta, setMeta }) {
   const create = async () => {
     setBusy(true);
     try {
-      const r = await api.post("/s/cover-letters", { title: nw.title.trim(), target_company: nw.target_company.trim() });
+      const r = await api.post("/s/resume/cover-letters", { title: nw.title.trim(), target_company: nw.target_company.trim() });
       setNw(null); toast("자기소개서를 만들었어요");
       setList({ ...list, items: [{ id: r.id, title: r.title, target_company: r.target_company, filled: 0, shared: false, updated_at: r.updated_at, comment_count: 0 }, ...items] });
       setSel(r.id);
@@ -530,6 +531,10 @@ function LetterTab({ meta, setMeta }) {
           {!nw && <button className="btn line" style={{ height: 40 }} disabled={items.length >= max} onClick={() => setNw({ title: "", target_company: "" })}>+ 새 자기소개서</button>}
         </div>
         <p className="small" style={{ lineHeight: 1.6 }}>지원하는 회사마다 한 편씩 만들 수 있어요. 문항은 {meta.questions?.length || 13}개로 정해져 있어요.</p>
+        {/* 먼저 나온 '자기소개서 작성 (이직용)' 화면(/cover-letters)은 메뉴에서 빼고 이력관리 안에서 연다(2026-12-06 대표 결정: 자기소개서는 이력관리 안). 거기서 쓴 글·내려받기·면접 질문은 그대로. */}
+        <p className="small" style={{ lineHeight: 1.6 }}>
+          기록을 골라 처음부터 함께 쓰거나 내려받기·면접 질문이 필요하면 <Link to="/cover-letters">자기소개서 작성 (이직용) 화면</Link>을 열어요. 거기서 쓴 글은 이 목록과 따로 저장돼요.
+        </p>
         {nw && (
           <div className="rs-row">
             <div className="rs-grid">
