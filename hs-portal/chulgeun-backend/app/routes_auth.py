@@ -11,7 +11,7 @@
 import os
 import re
 from datetime import date, datetime
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from sqlalchemy import func
@@ -207,12 +207,22 @@ def _ym(y, mo) -> str:
     return f"{int(y):04d}-{int(mo or 1):02d}"
 
 
-def start_optional() -> bool:
-    """시작 연·월을 비워 둘 수 있는지. 대표 답(2026-12-06 owner_answers '[기존 데이터 옮기기]
-    현장실습 시작일이 없는 학생은 시작 연·월을 비워 두면 될까요?' → '제안대로')에 따라 비움을 허용하되,
-    DB 표(company_history.start_year)가 NULL 을 받을 때만 허용한다(models.py 는 s1 담당).
-    표가 아직 NOT NULL 이면 지금처럼 시작 연·월을 반드시 받는다."""
-    return bool(CompanyHistory.__table__.c.start_year.nullable)
+def blank_start_ids(db: Session, m: Member) -> Set[int]:
+    """DB 에 시작 연·월이 이미 비어 있는 내 줄의 id(옮기기에서 현장실습 시작일이 없던 학생의 줄).
+    API 약속상 start_ym 은 필수이고, 이 줄을 그대로 다시 보낼 때만 빈 시작을 받는다(모델 nullable 과 무관)."""
+    if not m.id:
+        return set()
+    return {r.id for r in db.query(CompanyHistory.id).filter(CompanyHistory.member_id == m.id,
+                                                            CompanyHistory.start_year.is_(None)).all()}
+
+
+def _int_id(v) -> Optional[int]:
+    if v in (None, "") or isinstance(v, bool):
+        return None
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return None
 
 
 def _sk(start) -> Tuple[int, int]:
@@ -220,8 +230,10 @@ def _sk(start) -> Tuple[int, int]:
     return start or (0, 0)
 
 
-def validate_companies(items, today: Optional[date] = None) -> List[dict]:
-    """회사 이력 검사(API 약속 순서대로, 첫 실패만). 돌려주는 것: [{id,name,start,end}] (start·end 는 (연,월), end None=현재)."""
+def validate_companies(items, today: Optional[date] = None, blank_ok_ids: Optional[Set[int]] = None) -> List[dict]:
+    """회사 이력 검사(API 약속 순서대로, 첫 실패만). 돌려주는 것: [{id,name,start,end}] (start·end 는 (연,월), end None=현재).
+    start_ym 은 필수. 다만 blank_ok_ids(DB 에 시작이 이미 빈 기존 줄의 id)에 든 줄은 빈 시작을 그대로 받는다."""
+    blank_ok_ids = blank_ok_ids or set()
     today = today or today_kst()
     if not isinstance(items, list) or not items:
         raise HTTPException(status_code=400, detail="회사 이름을 넣어 주세요.")
@@ -236,10 +248,10 @@ def validate_companies(items, today: Optional[date] = None) -> List[dict]:
         raise HTTPException(status_code=400, detail=f"회사는 {COMPANY_MAX_ROWS}곳까지 넣을 수 있어요.")
     if any(len(r["name"]) > COMPANY_NAME_MAX for r in rows):
         raise HTTPException(status_code=400, detail=f"회사 이름은 {COMPANY_NAME_MAX}자까지 쓸 수 있어요.")
-    allow_blank = start_optional()
     for r in rows:
         st = r["raw"].get("start_ym")
-        r["start"] = None if (allow_blank and st in (None, "")) else _parse_ym(st, today)
+        keep_blank = st in (None, "") and _int_id(r["raw"].get("id")) in blank_ok_ids
+        r["start"] = None if keep_blank else _parse_ym(st, today)
         end = r["raw"].get("end_ym")
         r["end"] = _parse_ym(end, today) if end not in (None, "") else None
     if any(r["end"] is not None and r["start"] is not None and r["end"] < r["start"] for r in rows):
@@ -321,12 +333,10 @@ def save_companies(db: Session, m: Member, items: List[dict], mine: Dict[int, Co
 
 def _legacy_company(body: dict, start: Optional[date], today: date) -> list:
     """예전 화면이 company(글 하나)만 보낼 때: 현장실습 시작일의 연·월에 시작한 '현재' 회사 한 줄.
-    시작일이 없으면 시작 연·월을 비운다(표가 NULL 을 못 받으면 예전처럼 이번 달)."""
+    시작일이 없으면 이번 달(API 약속)."""
     name = body.get("company")
     if not isinstance(name, str) or not name.strip():
         return []
-    if start is None and start_optional():
-        return [{"id": None, "name": name, "start_ym": None, "end_ym": None}]
     d = start or today
     return [{"id": None, "name": name, "start_ym": _ym(d.year, d.month), "end_ym": None}]
 
@@ -362,7 +372,7 @@ def _apply_profile_fields(db: Session, m: Member, body: dict, first: bool, today
                 raise HTTPException(status_code=403, detail=LOCKED_DETAIL)
     companies = None
     if "companies" in body:
-        companies = validate_companies(body.get("companies"), today)
+        companies = validate_companies(body.get("companies"), today, blank_start_ids(db, m))
     elif first:
         companies = validate_companies(_legacy_company(body, new.get("start_date"), today), today)
     mine = _check_company_ids(db, m, companies) if companies is not None else {}
