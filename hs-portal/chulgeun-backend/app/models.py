@@ -336,15 +336,14 @@ class Resume(Base):
 class ResumeCoverLetter(Base):
     """이력관리 탭의 이직용 자기소개서(학생 1:N, 20개까지 — API 검사). 문항은 resume_questions.py 13개 고정(자유 문항 없음).
     title_enc = 암호화한 제목, content_enc = 암호화한 JSON {"target_company": 글, "answers": {문항키: 글}}.
-    picked_records 는 쓰지 않는다(기록해 일지는 저장하지 않고 부를 때마다 읽는다)."""
+    고른 기록은 저장하지 않는다(picked_records 칸 없음 — 회의 결정: 운영 표를 처음 만들기 전에 뺌)."""
     __tablename__ = "chulgeun_cover_letters"
-    __table_args__ = (Index("ix_cover_letters_member_updated", "member_id", "updated_at"),)
+    __table_args__ = (Index("ix_chulgeun_cover_letters_member_updated", "member_id", "updated_at"),)
 
     id = Column(Integer, primary_key=True)
     member_id = Column(Integer, ForeignKey("members.id"), nullable=False)
     title_enc = Column(Text, nullable=False, default="", server_default="")
     content_enc = Column(Text, nullable=False, default="", server_default="")
-    picked_records = Column(Text, nullable=True, default="{}", server_default="{}")
     ai_drafted_at = Column(DateTime, nullable=True)
     shared_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
@@ -357,7 +356,7 @@ class ResumeComment(Base):
     자소서 전체·자소서 문항 하나)에 하나만 단다. 알림(문자·메일)은 보내지 않는다. body 는 암호화.
     학생 탈퇴·보관 만료 때 student_member_id·member_id 둘 다로 지운다."""
     __tablename__ = "resume_comments"
-    __table_args__ = (Index("ix_resume_comments_target", "target_type", "target_id"),)
+    __table_args__ = (Index("ix_chulgeun_resume_comments_target", "target_type", "target_id"),)
 
     id = Column(Integer, primary_key=True)
     target_type = Column(String(12), nullable=False)
@@ -373,12 +372,15 @@ class ResumeComment(Base):
 
 class ResumeAiConsent(Base):
     """이력관리 AI 초안 동의(학생 1명당 1줄). 고민 게시판 members.ai_ok 와 따로 받는다.
-    agreed_at 이 NULL 이면 동의 안 함(거둔 경우 줄은 남기고 NULL 로 바꾼다)."""
+    agreed_at 이 NULL 이면 동의 안 함(거둔 경우 줄은 남기고 NULL 로 바꾸고 revoked_at 을 남긴다).
+    policy_date = 동의 때의 개인정보 처리방침 날짜(비워 둘 수 있음)."""
     __tablename__ = "resume_ai_consents"
 
     id = Column(Integer, primary_key=True)
     member_id = Column(Integer, ForeignKey("members.id"), nullable=False, unique=True)
     agreed_at = Column(DateTime, nullable=True)
+    policy_date = Column(String(20), nullable=True, default="", server_default="")
+    revoked_at = Column(DateTime, nullable=True)
     updated_at = Column(DateTime, default=datetime.utcnow)
 
 
