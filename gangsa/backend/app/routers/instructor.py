@@ -1,13 +1,13 @@
 """강사 화면 API. 프로 전용 기능은 서버에서 막는다(프로가 끝나도 자료는 지우지 않고 숨기기만)."""
 import json
 from collections import Counter
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 
 from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadFile
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import mailer
+from .. import config, mailer
 from ..config import PUBLIC_BASE_URL
 from ..db import get_db
 from ..models import (Application, Article, Booking, Cert, Field, Instructor, InstructorField, InstructorPlan,
@@ -28,6 +28,57 @@ def _me(u: User) -> Instructor:
     return u.instructor
 
 
+BIRTH6_REQUIRED_MSG = "생년월일 앞 6자리를 입력해주세요"
+BIRTH6_INVALID_MSG = "생년월일 앞 6자리를 확인해주세요 (예: 850314)"
+
+
+def parse_birth6(v) -> str | None:
+    """YYMMDD 를 검사해 6자리 문자열로 돌려준다. 빈 값이면 None, 틀리면 ValueError.
+    앞뒤 공백만 지운다(하이픈·뒷자리 등 다른 글자는 받지 않음). 앞자리 0 을 지키려고 숫자형으로 바꾸지 않는다.
+    세기: YY 가 올해 두 자리보다 크면 19YY, 아니면 20YY. 실제 있는 날짜이고 오늘 이전(오늘 포함)이어야 한다."""
+    if v is None:
+        return None
+    if not isinstance(v, str):
+        raise ValueError(v)
+    s = v.strip()
+    if not s:
+        return None
+    if len(s) != 6 or not s.isascii() or not s.isdigit():
+        raise ValueError(s)
+    yy, mm, dd = int(s[:2]), int(s[2:4]), int(s[4:])
+    t = today()
+    try:
+        d = date(1900 + yy if yy > t.year % 100 else 2000 + yy, mm, dd)
+    except ValueError:
+        raise ValueError(s) from None
+    if d > t:
+        raise ValueError(s)
+    return s
+
+
+def birth6_required() -> bool:
+    """설정값 BIRTH6_REQUIRED_FROM(YYYY-MM-DD) 그날부터만 필수. 비었거나 형식이 틀리면 필수 아님."""
+    try:
+        start = date.fromisoformat((config.BIRTH6_REQUIRED_FROM or "").strip())
+    except ValueError:
+        return False
+    return today() >= start
+
+
+def required_missing(p: Instructor) -> list[str]:
+    """저장된 값 기준 비어 있는 필수 항목 키(순서 고정: fields, regions, startYear, birth6)."""
+    out = []
+    if not p.fields:  # 정식·기타 분야 모두 0개
+        out.append("fields")
+    if not p.regions_all and not p.regions:
+        out.append("regions")
+    if p.start_year is None:
+        out.append("startYear")
+    if not p.birth6:
+        out.append("birth6")
+    return out
+
+
 # ---------------- 프로필 ----------------
 @router.get("/profile")
 def get_profile(u: User = Depends(need_instructor), db: Session = Depends(get_db)):
@@ -46,6 +97,9 @@ def get_profile(u: User = Depends(need_instructor), db: Session = Depends(get_db
         "plans": [{**k, "file": file_meta(db.get(StoredFile, plans[k["k"]].file_id)) if k["k"] in plans else None}
                   for k in plan_keys(p, fm)],
         "weekViews": week, "notices": notices_for(db, "instructor"), "loginEmail": u.email,
+        # birth6 는 본인 응답에만 넣는다(선생님·관리자·공개 응답 금지)
+        "birth6": p.birth6 or None, "profileSaved": p.start_year is not None, "requiredMissing": required_missing(p),
+        "birth6Open": birth6_required(),   # 방침 시행일부터 칸을 보이고 필수(그 전에는 화면에서 받지 않음)
     }
 
 
@@ -96,10 +150,19 @@ def save_profile(body: dict = Body(...), u: User = Depends(need_instructor), db:
     from ..util import EMAIL_RE
     if not EMAIL_RE.match(email):
         bad("이메일을 확인해주세요")
+    # 생년월일(이메일 다음, 영상 앞). 키를 안 보낸 예전 화면은 저장된 값을 그대로 둔다.
+    # 빈 값은 NULL 로 저장하고, 설정값 BIRTH6_REQUIRED_FROM 그날부터만 막는다(기존 강사 저장이 막히지 않게).
+    try:
+        birth6 = p.birth6 if "birth6" not in body else parse_birth6(body.get("birth6"))
+    except ValueError:
+        bad(BIRTH6_INVALID_MSG)
+    if not birth6 and birth6_required():
+        bad(BIRTH6_REQUIRED_MSG)
     vids = [clean(v, 300) for v in (body.get("videos") or [])][: limits(db)["proVideos"]]
     if any(v and not yt_ok(v) for v in vids):
         bad("영상은 유튜브 링크만 넣을 수 있어요")
     p.name, p.start_year, p.biz = name, int(start), "biz" if body.get("biz") == "biz" else "nonbiz"
+    p.birth6 = birth6 or None
     p.regions_all, p.regions = regions_all, [] if regions_all else regions
     p.appeal, p.strengths = clean(body.get("appeal"), 80), clean(body.get("strengths"), 3000)
     p.careers = [clean(c, 100) for c in (body.get("careers") or [])][:10]

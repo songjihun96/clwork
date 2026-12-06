@@ -133,8 +133,8 @@ export const Empty = ({ children, small }) => <div className={'empty' + (small ?
 export function Chk({ on, onChange, children, type = 'checkbox', name, disabled, cls = '' }) {
   return <label className={`ck ${on ? 'on' : ''} ${disabled ? 'dis' : ''} ${cls}`}><input type={type} name={name} checked={!!on} disabled={disabled} onChange={(e) => onChange && onChange(e.target.checked)} /> {children}</label>
 }
-export function Field({ label, req, children, help, cls = '' }) {
-  return <label className={'f ' + cls}><span>{label} {req && <em>*</em>}</span>{children}{help && <div className="help">{help}</div>}</label>
+export function Field({ label, req, children, help, cls = '', id }) {
+  return <label id={id} className={'f ' + cls}><span>{label} {req && <em>*</em>}</span>{children}{help && <div className="help">{help}</div>}</label>
 }
 export function copyText(s) {
   try { navigator.clipboard.writeText(s).then(() => toast('복사했어요')).catch(() => toast('복사가 안 되면 글을 길게 눌러 선택해주세요')) } catch (e) { toast('복사가 안 되면 글을 길게 눌러 선택해주세요') }
