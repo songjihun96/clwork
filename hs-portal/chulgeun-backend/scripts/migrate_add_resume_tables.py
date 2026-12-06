@@ -8,7 +8,8 @@
 !! 운영에서 실제로 적용할 때는 반드시 '--apply' 를 붙인다.
 
 무엇을 하나
-- app/models.py 에 정의된 이력관리 표(NEW_TABLES 중 모델에 있는 것)를 모델 그대로
+- app/models.py 에 정의된 이력관리 표 4개(chulgeun_resumes·chulgeun_cover_letters·
+  resume_comments·resume_ai_consents, DB 협의안 그대로)를 모델 그대로
   checkfirst 로 만든다(유일·복합·FK 단독 인덱스 포함). 이미 있는 표는 건드리지 않는다.
 - 모델에 OPTIONAL_COLUMNS 칸(예: members.resume_ai_ok_at)이 정의돼 있으면 NULL 허용 칸으로 더한다.
   모델에 없으면 아무것도 하지 않는다.
@@ -48,12 +49,13 @@ from sqlalchemy.schema import CreateIndex, CreateTable  # noqa: E402
 from app import models  # noqa: E402,F401  (표 정의를 Base.metadata 에 올린다)
 from app.database import Base, engine  # noqa: E402
 
-# 이력관리 새 표 후보. 모델에 있는 것만 만든다(이름이 회의 중 바뀌어도 모델을 따른다).
-# 순서 = 만드는 순서(FK 는 members 만 가리킨다).
+# 이력관리 새 표 = DB 협의안(db_agreement)의 4개뿐(app/models.py 의 Resume·CoverLetter·ResumeComment·ResumeAiConsent).
+# 다른 기능의 표는 여기 넣지 않는다. 순서 = 만드는 순서(FK 는 members 만 가리킨다).
 NEW_TABLES = (
-    "resumes", "cover_letters", "resume_comments",                      # DB 협의안 이름(db_agreement)
-    "chulgeun_resumes", "chulgeun_cover_letters", "resume_ai_consents", # 회의 안건1 이름
-    "job_letters", "cover_letter_answers", "resume_visibility", "cover_ai_consents", "ai_usage",  # 예전 후보
+    "chulgeun_resumes",
+    "chulgeun_cover_letters",
+    "resume_comments",
+    "resume_ai_consents",
 )
 # 같은 스크립트가 동시에 두 번 돌지 않게(PostgreSQL 트랜잭션 advisory lock, DB 협의안 번호).
 ADVISORY_LOCK_ID = 860011
@@ -131,8 +133,9 @@ def main(argv=None) -> int:
     model_tables = _model_tables()
     model_cols = _model_columns()
     print(f"모델의 이력관리 표: {', '.join(t.name for t in model_tables) or '(없음)'}")
-    if not model_tables and not model_cols:
-        print("app/models.py 에 이력관리 표가 없음 - 아무것도 바꾸지 않음(코드를 먼저 합친다)")
+    missing = [n for n in NEW_TABLES if n not in Base.metadata.tables]
+    if missing:
+        print(f"app/models.py 에 이력관리 표가 모자람({', '.join(missing)}) - 아무것도 바꾸지 않음(코드를 먼저 합친다)")
         return 1
     if not inspect(engine).has_table("members"):
         print("'members' 표가 없음 - 아무것도 바꾸지 않음. 새 DB 라면 앱 시작 때 create_all 이 만든다.")
