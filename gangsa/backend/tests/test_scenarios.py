@@ -399,154 +399,6 @@ def test_chulgeun_bridge():
     os.environ.pop("CHULGEUN_BRIDGE_SECRET", None)
 
 
-# 생년월일 앞 6자리(birth6): 본인 내 프로필에서만 저장·조회, 잘못된 값 거절, 설정값으로 필수 시작
-def _profile_body(c):
-    d = c.get("/api/instructor/profile").json()
-    return {"name": d["name"], "fields": d["fields"], "etc": d["etc"], "startYear": d["startYear"], "regionsAll": d["regionsAll"],
-            "regions": d["regions"], "biz": d["biz"], "appeal": d["appeal"], "strengths": d["strengths"],
-            "careers": d["careers"], "email": d["email"], "phone": d["phone"], "videos": d["videos"]}
-
-
-def test_birth6_save_and_validate(monkeypatch):
-    from app import config
-    monkeypatch.setattr(config, "BIRTH6_REQUIRED_FROM", "")
-    c = client(*I5)
-    d = c.get("/api/instructor/profile").json()
-    assert d["birth6"] is None and "birth6" in d["requiredMissing"]
-    assert d["profileSaved"] is True and d["requiredMissing"] == ["birth6"]  # 예시 데이터는 저장된 프로필
-    body = _profile_body(c)
-    bad_msg = "생년월일 앞 6자리를 확인해주세요 (예: 850314)"
-    future = (date.today() + timedelta(days=1)).strftime("%y%m%d")
-    for v in ("85031", "85031a", "abcdef", "８５０３１２", "851312", "850332", "850230", "850012", "850300",
-              future, "8503121", "85-0312", "850312-1", 850312):
-        r = c.put("/api/instructor/profile", json=dict(body, birth6=v))
-        assert r.status_code == 400, v
-        assert r.json() == {"detail": bad_msg}, v
-    # 설정값이 비어 있으면 생년월일 없이도 저장된다(빈 값·null·키 없음)
-    for b in (dict(body, birth6=""), dict(body, birth6=None), body):
-        assert c.put("/api/instructor/profile", json=b).status_code == 200
-    # 맞는 값(앞뒤 공백만 지움, 2000-02-29 윤년, 앞자리 0 유지)은 저장·조회
-    for v, want in ((" 850314 ", "850314"), ("000229", "000229")):
-        r = c.put("/api/instructor/profile", json=dict(body, birth6=v))
-        assert r.status_code == 200 and r.json() == {"ok": True}, r.text
-        d = c.get("/api/instructor/profile").json()
-        assert d["birth6"] == want and d["requiredMissing"] == []
-    # 키를 안 보낸 예전 화면은 저장된 값을 지우지 않는다
-    assert c.put("/api/instructor/profile", json=body).status_code == 200
-    assert c.get("/api/instructor/profile").json()["birth6"] == "000229"
-    # 기존 검사 문구·순서 그대로(시작 연도·이메일이 생년월일보다 먼저)
-    r = c.put("/api/instructor/profile", json=dict(body, startYear=None, birth6="x"))
-    assert r.json()["detail"] == "강의 시작 연도를 확인해주세요"
-    r = c.put("/api/instructor/profile", json=dict(body, email="nope", birth6="x"))
-    assert r.json()["detail"] == "이메일을 확인해주세요"
-    r = c.put("/api/instructor/profile", json=dict(body, fields=[], etc={"mid": [], "voc": []}, birth6="x"))
-    assert r.json()["detail"].startswith("전문분야를 하나 이상")
-    # 빈 값으로 보내면 지워진다(NULL)
-    assert c.put("/api/instructor/profile", json=dict(body, birth6="")).status_code == 200
-    assert c.get("/api/instructor/profile").json()["birth6"] is None
-    # 비로그인·선생님은 못 씀
-    assert TestClient(app).get("/api/instructor/profile").status_code == 401
-    assert client(*T1).put("/api/instructor/profile", json=dict(body, birth6="850314")).status_code == 403
-
-
-def test_birth6_required_from(monkeypatch):
-    from app import config
-    c = client(*I5)
-    body = _profile_body(c)
-    # 정한 날이 아직 안 왔으면 필수 아님
-    monkeypatch.setattr(config, "BIRTH6_REQUIRED_FROM", str(date.today() + timedelta(days=1)))
-    assert c.put("/api/instructor/profile", json=dict(body, birth6="")).status_code == 200
-    # 그날부터는 빈 값·키 없음 모두 거절
-    monkeypatch.setattr(config, "BIRTH6_REQUIRED_FROM", str(date.today()))
-    for b in (dict(body, birth6=""), body):
-        r = c.put("/api/instructor/profile", json=b)
-        assert r.status_code == 400 and r.json()["detail"] == "생년월일 앞 6자리를 입력해주세요"
-    assert c.put("/api/instructor/profile", json=dict(body, birth6="900101")).status_code == 200
-    assert c.put("/api/instructor/profile", json=body).status_code == 200  # 저장된 값이 있으면 키 없어도 됨
-    assert c.put("/api/instructor/profile", json=dict(body, birth6="")).status_code == 400
-    # 형식이 틀린 설정값은 필수 아님으로 본다
-    monkeypatch.setattr(config, "BIRTH6_REQUIRED_FROM", "언젠가")
-    assert c.put("/api/instructor/profile", json=dict(body, birth6="")).status_code == 200
-
-
-def test_birth6_required_from_trimmed(monkeypatch):
-    """설정값 앞뒤 공백은 지우고 판정한다(/api/boot 에는 계약에 없으므로 내보내지 않는다)."""
-    from app import config
-    c = client(*I5)
-    body = _profile_body(c)
-    monkeypatch.setattr(config, "BIRTH6_REQUIRED_FROM", f" {date.today()} ")
-    assert c.put("/api/instructor/profile", json=dict(body, birth6="")).status_code == 400
-    monkeypatch.setattr(config, "BIRTH6_REQUIRED_FROM", "2027-13-01")
-    assert c.put("/api/instructor/profile", json=dict(body, birth6="")).status_code == 200
-    for cl in (TestClient(app), c, client(*T1)):
-        assert "birth6" not in cl.get("/api/boot").text
-
-
-def test_birth6_no_leaks(monkeypatch):
-    from app import config
-    monkeypatch.setattr(config, "BIRTH6_REQUIRED_FROM", "")
-    secret = "771113"
-    for who in (I1, I5):  # 프로(직업계고)·무료 강사 모두 넣는다
-        c = client(*who)
-        assert c.put("/api/instructor/profile", json=dict(_profile_body(c), birth6=secret)).status_code == 200
-    mine = [client(*w).get("/api/instructor/profile").json() for w in (I1, I5)]
-    assert all(d["birth6"] == secret for d in mine)  # 본인 응답에는 실제로 들어 있다(아래 '없음' 확인이 헛돌지 않게)
-    ids = [d["id"] for d in mine]
-
-    def clean_of(resp):
-        assert resp.status_code == 200, (resp.request.url, resp.text)
-        assert "birth6" not in resp.text and secret not in resp.text, resp.request.url
-
-    from app.models import User
-    db = SessionLocal()  # T2 는 test_rate_limit_and_lock 에서 잠겼으므로 풀고 쓴다
-    db.query(User).filter(User.email == T2[1]).update({"locked_until": None, "failed_logins": 0})
-    db.commit()
-    db.close()
-    seen_detail = set()  # 선생님 상세가 실제로 열린(200) 강사 — 404 만 받고 넘어가지 않게 확인
-    for who in (T1, T2, T3):
-        t = client(*who)
-        lst = t.get("/api/teacher/instructors")
-        clean_of(lst)
-        clean_of(t.get("/api/teacher/best"))
-        clean_of(t.get("/api/teacher/home"))
-        clean_of(t.get("/api/teacher/certs"))
-        for k in ("t-inst", "t-apps"):
-            clean_of(t.get(f"/api/teacher/statlist/{k}"))
-        posts = t.get("/api/teacher/postings")
-        clean_of(posts)
-        for x in posts.json()["items"]:  # 공고 상세의 지원 강사 정보
-            clean_of(t.get(f"/api/teacher/postings/{x['id']}"))
-        for iid in ids + [c["id"] for c in lst.json()["items"]]:
-            r = t.get(f"/api/teacher/instructors/{iid}")
-            if r.status_code == 404:  # 다른 학교급 강사는 404
-                continue
-            clean_of(r)
-            seen_detail.add(iid)
-    assert set(ids) <= seen_detail, seen_detail  # 생년월일을 넣은 두 강사 상세를 선생님이 실제로 열어 봄
-    clean_of(client(*I1).get("/api/instructor/preview"))
-    a = client("admin")
-    clean_of(a.get("/api/admin/instructors"))
-    clean_of(a.get("/api/admin/instructors.csv"))
-    clean_of(a.get("/api/admin/search?q=i1"))
-    clean_of(a.get("/api/admin/best"))
-    clean_of(a.get("/api/admin/top9"))
-    clean_of(a.get("/api/admin/statlist/a-inst"))
-    clean_of(a.get("/api/admin/statlist/a-pro"))
-    for iid in ids:
-        clean_of(a.get(f"/api/admin/instructors/{iid}"))
-    # 출근해 연결 창구
-    os.environ["CHULGEUN_BRIDGE_SECRET"] = "bridge-secret"
-    try:
-        for iid in ids:
-            clean_of(TestClient(app).get(f"/api/bridge/chulgeun/instructors/{iid}", headers={"X-Bridge-Secret": "bridge-secret"}))
-    finally:
-        os.environ.pop("CHULGEUN_BRIDGE_SECRET", None)
-    # 비우기
-    for who in (I1, I5):
-        c = client(*who)
-        assert c.put("/api/instructor/profile", json=dict(_profile_body(c), birth6="")).status_code == 200
-
-
 # ---------------- 교사인증코드 발급 신청 → 관리자 확인 → 코드 메일 → 코드로 가입(2026-12-06) ----------------
 def _clear_rate():
     db = SessionLocal()
@@ -764,3 +616,195 @@ def test_legacy_pending_teacher_and_doc_cleanup():
     db.close()
     # 교육청 도메인 설정은 관리자 설정에서 빠짐
     assert "edu_domains" not in a.get("/api/admin/settings").json()["values"]
+
+
+# 생년월일 앞 6자리(birth6): 본인 내 프로필에서만 저장·조회, 잘못된 값 거절, 설정값으로 필수 시작
+def _profile_body(c):
+    d = c.get("/api/instructor/profile").json()
+    return {"name": d["name"], "fields": d["fields"], "etc": d["etc"], "startYear": d["startYear"], "regionsAll": d["regionsAll"],
+            "regions": d["regions"], "biz": d["biz"], "appeal": d["appeal"], "strengths": d["strengths"],
+            "careers": d["careers"], "email": d["email"], "phone": d["phone"], "videos": d["videos"]}
+
+
+def test_birth6_save_and_validate(monkeypatch):
+    from app import config
+    monkeypatch.setattr(config, "BIRTH6_REQUIRED_FROM", "")
+    c = client(*I5)
+    d = c.get("/api/instructor/profile").json()
+    assert d["birth6"] is None and "birth6" in d["requiredMissing"]
+    assert d["profileSaved"] is True and d["requiredMissing"] == ["birth6"]  # 예시 데이터는 저장된 프로필
+    body = _profile_body(c)
+    bad_msg = "생년월일 앞 6자리를 확인해주세요 (예: 850314)"
+    future = (date.today() + timedelta(days=1)).strftime("%y%m%d")
+    for v in ("85031", "85031a", "abcdef", "８５０３１２", "851312", "850332", "850230", "850012", "850300",
+              future, "8503121", "85-0312", "850312-1", 850312):
+        r = c.put("/api/instructor/profile", json=dict(body, birth6=v))
+        assert r.status_code == 400, v
+        assert r.json() == {"detail": bad_msg}, v
+    # 설정값이 비어 있으면 생년월일 없이도 저장된다(빈 값·null·키 없음)
+    for b in (dict(body, birth6=""), dict(body, birth6=None), body):
+        assert c.put("/api/instructor/profile", json=b).status_code == 200
+    # 맞는 값(앞뒤 공백만 지움, 2000-02-29 윤년, 앞자리 0 유지)은 저장·조회
+    for v, want in ((" 850314 ", "850314"), ("000229", "000229")):
+        r = c.put("/api/instructor/profile", json=dict(body, birth6=v))
+        assert r.status_code == 200 and r.json() == {"ok": True}, r.text
+        d = c.get("/api/instructor/profile").json()
+        assert d["birth6"] == want and d["requiredMissing"] == []
+    # 키를 안 보낸 예전 화면은 저장된 값을 지우지 않는다
+    assert c.put("/api/instructor/profile", json=body).status_code == 200
+    assert c.get("/api/instructor/profile").json()["birth6"] == "000229"
+    # 기존 검사 문구·순서 그대로(시작 연도·이메일이 생년월일보다 먼저)
+    r = c.put("/api/instructor/profile", json=dict(body, startYear=None, birth6="x"))
+    assert r.json()["detail"] == "강의 시작 연도를 확인해주세요"
+    r = c.put("/api/instructor/profile", json=dict(body, email="nope", birth6="x"))
+    assert r.json()["detail"] == "이메일을 확인해주세요"
+    r = c.put("/api/instructor/profile", json=dict(body, fields=[], etc={"mid": [], "voc": []}, birth6="x"))
+    assert r.json()["detail"].startswith("전문분야를 하나 이상")
+    # 빈 값으로 보내면 지워진다(NULL)
+    assert c.put("/api/instructor/profile", json=dict(body, birth6="")).status_code == 200
+    assert c.get("/api/instructor/profile").json()["birth6"] is None
+    # 비로그인·선생님은 못 씀
+    assert TestClient(app).get("/api/instructor/profile").status_code == 401
+    assert client(*T1).put("/api/instructor/profile", json=dict(body, birth6="850314")).status_code == 403
+
+
+def test_birth6_required_from(monkeypatch):
+    from app import config
+    c = client(*I5)
+    body = _profile_body(c)
+    # 정한 날이 아직 안 왔으면 필수 아님
+    monkeypatch.setattr(config, "BIRTH6_REQUIRED_FROM", str(date.today() + timedelta(days=1)))
+    assert c.put("/api/instructor/profile", json=dict(body, birth6="")).status_code == 200
+    # 그날부터는 빈 값·키 없음 모두 거절
+    monkeypatch.setattr(config, "BIRTH6_REQUIRED_FROM", str(date.today()))
+    for b in (dict(body, birth6=""), body):
+        r = c.put("/api/instructor/profile", json=b)
+        assert r.status_code == 400 and r.json()["detail"] == "생년월일 앞 6자리를 입력해주세요"
+    assert c.put("/api/instructor/profile", json=dict(body, birth6="900101")).status_code == 200
+    assert c.put("/api/instructor/profile", json=body).status_code == 200  # 저장된 값이 있으면 키 없어도 됨
+    assert c.put("/api/instructor/profile", json=dict(body, birth6="")).status_code == 400
+    # 형식이 틀린 설정값은 필수 아님으로 본다
+    monkeypatch.setattr(config, "BIRTH6_REQUIRED_FROM", "언젠가")
+    assert c.put("/api/instructor/profile", json=dict(body, birth6="")).status_code == 200
+
+
+def test_birth6_required_from_trimmed(monkeypatch):
+    """설정값 앞뒤 공백은 지우고 판정한다(/api/boot 에는 계약에 없으므로 내보내지 않는다)."""
+    from app import config
+    c = client(*I5)
+    body = _profile_body(c)
+    monkeypatch.setattr(config, "BIRTH6_REQUIRED_FROM", f" {date.today()} ")
+    assert c.put("/api/instructor/profile", json=dict(body, birth6="")).status_code == 400
+    monkeypatch.setattr(config, "BIRTH6_REQUIRED_FROM", "2027-13-01")
+    assert c.put("/api/instructor/profile", json=dict(body, birth6="")).status_code == 200
+    for cl in (TestClient(app), c, client(*T1)):
+        assert "birth6" not in cl.get("/api/boot").text
+
+
+def test_birth6_no_leaks(monkeypatch):
+    from app import config
+    monkeypatch.setattr(config, "BIRTH6_REQUIRED_FROM", "")
+    secret = "771113"
+    for who in (I1, I5):  # 프로(직업계고)·무료 강사 모두 넣는다
+        c = client(*who)
+        assert c.put("/api/instructor/profile", json=dict(_profile_body(c), birth6=secret)).status_code == 200
+    mine = [client(*w).get("/api/instructor/profile").json() for w in (I1, I5)]
+    assert all(d["birth6"] == secret for d in mine)  # 본인 응답에는 실제로 들어 있다(아래 '없음' 확인이 헛돌지 않게)
+    ids = [d["id"] for d in mine]
+
+    def clean_of(resp):
+        assert resp.status_code == 200, (resp.request.url, resp.text)
+        assert "birth6" not in resp.text and secret not in resp.text, resp.request.url
+
+    from app.models import User
+    db = SessionLocal()  # T2 는 test_rate_limit_and_lock 에서 잠겼으므로 풀고 쓴다
+    db.query(User).filter(User.email == T2[1]).update({"locked_until": None, "failed_logins": 0})
+    db.commit()
+    db.close()
+    seen_detail = set()  # 선생님 상세가 실제로 열린(200) 강사 — 404 만 받고 넘어가지 않게 확인
+    for who in (T1, T2, T3):
+        t = client(*who)
+        lst = t.get("/api/teacher/instructors")
+        clean_of(lst)
+        clean_of(t.get("/api/teacher/best"))
+        clean_of(t.get("/api/teacher/home"))
+        clean_of(t.get("/api/teacher/certs"))
+        for k in ("t-inst", "t-apps"):
+            clean_of(t.get(f"/api/teacher/statlist/{k}"))
+        posts = t.get("/api/teacher/postings")
+        clean_of(posts)
+        for x in posts.json()["items"]:  # 공고 상세의 지원 강사 정보
+            clean_of(t.get(f"/api/teacher/postings/{x['id']}"))
+        for iid in ids + [c["id"] for c in lst.json()["items"]]:
+            r = t.get(f"/api/teacher/instructors/{iid}")
+            if r.status_code == 404:  # 다른 학교급 강사는 404
+                continue
+            clean_of(r)
+            seen_detail.add(iid)
+    assert set(ids) <= seen_detail, seen_detail  # 생년월일을 넣은 두 강사 상세를 선생님이 실제로 열어 봄
+    clean_of(client(*I1).get("/api/instructor/preview"))
+    a = client("admin")
+    clean_of(a.get("/api/admin/instructors"))
+    clean_of(a.get("/api/admin/instructors.csv"))
+    clean_of(a.get("/api/admin/search?q=i1"))
+    clean_of(a.get("/api/admin/best"))
+    clean_of(a.get("/api/admin/top9"))
+    clean_of(a.get("/api/admin/statlist/a-inst"))
+    clean_of(a.get("/api/admin/statlist/a-pro"))
+    for iid in ids:
+        clean_of(a.get(f"/api/admin/instructors/{iid}"))
+    # 출근해 연결 창구
+    os.environ["CHULGEUN_BRIDGE_SECRET"] = "bridge-secret"
+    try:
+        for iid in ids:
+            clean_of(TestClient(app).get(f"/api/bridge/chulgeun/instructors/{iid}", headers={"X-Bridge-Secret": "bridge-secret"}))
+    finally:
+        os.environ.pop("CHULGEUN_BRIDGE_SECRET", None)
+    clean_of(client(*I1).get("/api/boot"))
+    # 강사에타(글·댓글·배지)와 1:1 대화(정보 공개 포함), 관리자 에타 신고함
+    _clear_rate()
+    i1, i5 = client(*I1), client(*I5)
+    clean_of(i1.get("/api/eta/me"))
+    r = i1.post("/api/eta/posts", json={"scope": "nat", "cat": "qna", "title": "생년월일 노출 시험 글",
+                                         "body": "강사 질문 본문", "showBadge": True})
+    assert r.status_code == 200, r.text
+    pid = r.json()["id"]
+    assert i5.post(f"/api/eta/posts/{pid}/comments", json={"body": "댓글 남겨요", "showBadge": True}).status_code == 200
+    for x in (i1, i5):
+        clean_of(x.get("/api/eta/posts"))
+        clean_of(x.get("/api/eta/posts?tab=mine"))
+        clean_of(x.get(f"/api/eta/posts/{pid}"))
+    r = i5.post("/api/eta/dm", json={"postId": pid, "body": "글 보고 연락드려요"})
+    clean_of(r)
+    tid = r.json()["threadId"]
+    clean_of(i1.post(f"/api/eta/dm/{tid}/messages", json={"body": "네 반가워요"}))
+    for x in (i1, i5):  # 이름·이메일을 공개해도 생년월일은 나가지 않는다
+        clean_of(x.post(f"/api/eta/dm/{tid}/reveal", json={"email": True}))
+    for x in (i1, i5):
+        clean_of(x.get("/api/eta/dm"))
+        clean_of(x.get(f"/api/eta/dm/{tid}"))
+    clean_of(i5.post(f"/api/eta/dm/{tid}/report", json={"why": "광고·영업"}))
+    assert i5.post("/api/eta/reports", json={"kind": "post", "id": pid, "why": "기타"}).status_code == 200
+    for st in ("open", "all"):
+        rep = a.get(f"/api/admin/eta/reports?status={st}")
+        clean_of(rep)
+    dms = [x for x in a.get("/api/admin/eta/reports").json()["dms"] if x["why"] == "광고·영업"]
+    assert dms
+    for x in dms:
+        clean_of(a.get(f"/api/admin/eta/dm-reports/{x['id']}"))
+    # 교사인증코드 신청 → 관리자 목록·승인 → 코드 확인 → 가입 → 새 선생님이 보는 강사 목록
+    _clear_rate()
+    email = "leakcheck.code@example.com"
+    clean_of(TestClient(app).post("/api/auth/teacher/code-request", json=_req_body(email)))
+    clean_of(a.get("/api/admin/teacher-code-requests?status=all"))
+    rid, code = _approve(a, email)
+    assert _last_mail(email, "teacher_code_issued").body.find(secret) == -1
+    pub = TestClient(app)
+    clean_of(pub.post("/api/auth/teacher/code-check", json={"email": email, "code": code}))
+    clean_of(_signup(pub, email, code))
+    clean_of(pub.get("/api/teacher/instructors"))
+    clean_of(a.get("/api/admin/teacher-code-requests?status=used"))
+    # 비우기
+    for who in (I1, I5):
+        c = client(*who)
+        assert c.put("/api/instructor/profile", json=dict(_profile_body(c), birth6="")).status_code == 200
