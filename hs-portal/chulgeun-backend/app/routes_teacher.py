@@ -15,10 +15,10 @@ from fastapi.responses import Response
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from . import board, notify
+from . import board, gangsa, notify
 from .auth import log_access, require_teacher
-from .common import (company_of, current_week, ensure_school_open, fmt_phone, iso_kst, need_text, new_code,
-                     phone_of, today_kst, week_no)
+from .common import (apply_staff_edit, company_of, current_week, ensure_school_open, fmt_phone, is_locked, iso_kst,
+                     need_text, new_code, phone_of, today_kst, week_no)
 from .content import ETC, GOODS, RISKS_SHORT
 from .database import get_db
 from .models import Alert, Answer, Counselor, Member, Post, Record, School, StaffInvite, TeacherComment, WeeklyCheck
@@ -103,7 +103,7 @@ def _board_counts(db: Session, school_id: int) -> dict:
     waiting = over7 = 0
     for p in db.query(Post).filter(Post.school_id == school_id, Post.deleted_at.is_(None),
                                    Post.adopted_answer_id.is_(None), Post.closed_at.is_(None)).all():
-        n = db.query(Answer).filter(Answer.post_id == p.id, Answer.hidden.is_(False)).count()
+        n = db.query(Answer).filter(Answer.post_id == p.id, board.live_answer()).count()
         if n:
             waiting += 1
         if board.can_recommend(p) and n:
@@ -194,15 +194,18 @@ def alert_update(aid: int, body: dict = Body(...), db: Session = Depends(get_db)
 # ── 고민 게시판(우리 학교 글 전부, 이름 보임) ─────────────────
 def _board_item(db: Session, p: Post, stu: Member, full: bool, viewer_id: int = None) -> dict:
     rows = (db.query(Answer, Counselor).join(Counselor, Counselor.id == Answer.counselor_id)
-            .filter(Answer.post_id == p.id, Answer.hidden.is_(False)).order_by(Answer.id).all())
+            .filter(Answer.post_id == p.id, board.live_answer()).order_by(Answer.id).all())
     n = len(rows)
     out = {"id": p.id, "student": f"{stu.name} ({stu.class_name})" if stu.class_name else stu.name,
            "title": p.title, "created_at": iso_kst(p.created_at), "state": board.state(p, n),
            "answer_count": n, "days": board.days_since(p.clock_at), "danger": bool(p.danger),
            "can_recommend": board.can_recommend(p) and n > 0, "adopted_by": p.adopted_by or "",
-           "comment_count": board.comment_count(db, p.id)}
+           "comment_count": board.comment_count(db, p.id),
+           "industry": stu.industry or "", "job_role": stu.job_role or "", "job": stu.job_role or ""}  # 업종·직무(보기만)
     if full:
         out["comments"] = board.comments(db, p.id, viewer_id)
+        # 2026-12-06 대표 결정: 코멘트는 강사(/c·강사잇다)에게도 '담당 선생님'으로 보인다 → 화면 안내용
+        out["comment_shared_with_counselors"] = True
         counts = board.adopt_counts(db, [c.id for _, c in rows])
         out.update({"body": p.body, "ai_state": p.ai_state, "ai_answer": p.ai_answer or "",
                     "answers": [board.answer_out(a, c, counts, p.adopted_answer_id) for a, c in rows]})
@@ -237,11 +240,16 @@ def recommend(pid: int, body: dict = Body(...), db: Session = Depends(get_db), m
     p = _school_post(db, m, pid)
     if not board.can_recommend(p):
         raise HTTPException(status_code=400, detail=f"교사 추천은 {board.RECOMMEND_DAYS}일이 지나야 열려요.")
-    a = db.get(Answer, int(body.get("answer_id") or 0))
+    try:
+        aid = int(body.get("answer_id") or 0)
+    except (TypeError, ValueError):
+        aid = 0
+    a = db.get(Answer, aid)
     if not a or a.post_id != p.id or a.hidden:
         raise HTTPException(status_code=404, detail="답변을 찾지 못했어요.")
-    p.adopted_answer_id, p.adopted_by, p.adopted_at = a.id, "teacher", datetime.utcnow()
-    db.commit()
+    a = board.adopt(db, p.id, a.id, "teacher")      # 조건부 UPDATE(이미 채택됐으면 409)
+    gangsa.push_adopt_count(db, a.counselor_id)       # 실패해도 채택은 그대로
+    p = db.get(Post, p.id)
     return _board_item(db, p, db.get(Member, p.member_id), True, m.id)
 
 
@@ -297,14 +305,21 @@ def _student_rows(db: Session, school_id: int) -> list:
                 .filter(Record.member_id.in_(ids or [-1]), Record.kind == "work",
                         Record.entry_date >= ws, Record.entry_date <= we)
                 .group_by(Record.member_id).all())
+    from .routes_resume import shared_resume_times
+    rtimes = shared_resume_times(db, ids)             # 이력관리: 보이기를 켠 이력서만(2026-12-06, 칸 추가만)
     out = []
     for s in studs:
         h = hist[s.id]
-        out.append({"id": s.id, "name": s.name, "class_name": s.class_name or "", "company": company_of(s),
+        out.append({"id": s.id, "name": s.name, "class_name": s.class_name or "", "department": s.department or "",
+                    "company": company_of(s),       # 지금 다니는 회사('현재' 규칙)
                     "phone": fmt_phone(phone_of(s)), "week_no": week_no(s), "hist": h,
+                    "start_date": s.start_date.isoformat() if s.start_date else None,
+                    "grad_year": s.graduation_year, "locked": is_locked(s),
                     "picked": _picked(this[s.id]) if s.id in this else "-", "work_days": int(work.get(s.id, 0)),
                     "miss2": all(x == "x" for x in last2[s.id]),
-                    "joined_at": iso_kst(s.joined_at)})
+                    # 업종·직무: 학생이 넣은 값, 선생님은 보기만(2026-12-06)
+                    "industry": s.industry or "", "job_role": s.job_role or "", "job": s.job_role or "",
+                    "joined_at": iso_kst(s.joined_at), "resume_updated_at": rtimes.get(s.id)})
     return out
 
 
@@ -314,6 +329,20 @@ def students(request: Request, db: Session = Depends(get_db), m: Member = Depend
     return {"items": _student_rows(db, m.school_id), **_month_meta()}
 
 
+@router.patch("/students/{sid}")
+def student_edit(sid: int, request: Request, body: dict = Body(...), db: Session = Depends(get_db),
+                 m: Member = Depends(_teacher)):
+    """담당 선생님이 우리 학교 학생의 학과·반·현장실습 시작일·졸업 연도를 고친다(졸업 뒤 잠긴 칸 포함).
+    회사 이력은 학생만 고친다."""
+    s = db.get(Member, sid)
+    if not s or s.role != "student" or s.school_id != m.school_id:
+        raise HTTPException(status_code=404, detail="학생을 찾지 못했어요.")
+    apply_staff_edit(s, body)
+    db.commit()
+    log_access(db, m, "student_edit", str(sid), request)
+    return next(r for r in _student_rows(db, m.school_id) if r["id"] == sid)
+
+
 @router.get("/export.csv")
 def export_csv(request: Request, db: Session = Depends(get_db), m: Member = Depends(_teacher)):
     """결과 자료 내려받기: 학생별 이번 달 체크·이번 주 고른 일·업무일지 일수 + 최근 4주 알림."""
@@ -321,12 +350,12 @@ def export_csv(request: Request, db: Session = Depends(get_db), m: Member = Depe
     weeks = _month_weeks()
     buf = io.StringIO()
     w = csv.writer(buf)
-    w.writerow(["학생", "반", "회사", "휴대폰"] + [f"{(d + timedelta(days=4)).month}/{(d + timedelta(days=4)).day} 금요일 체크" for d in weeks]
+    w.writerow(["학생", "학과", "반", "회사", "휴대폰"] + [f"{(d + timedelta(days=4)).month}/{(d + timedelta(days=4)).day} 금요일 체크" for d in weeks]
                + ["이번 주 고른 일", "이번 주 업무일지(일)", "2주 연속 미응답"])
     for r in rows:
         cells = ["미응답" if x == "x" else "" if x == "f" else ("맑음" if x[0] == "s" else "흐림") + f" {x[1]}점"
                  for x in r["hist"]]
-        w.writerow([r["name"], r["class_name"], r["company"], r["phone"]] + cells
+        w.writerow([r["name"], r["department"], r["class_name"], r["company"], r["phone"]] + cells
                    + [r["picked"], r["work_days"], "예" if r["miss2"] else ""])
     w.writerow([])
     w.writerow(["알림 받은 때", "학생", "내용", "처리"])

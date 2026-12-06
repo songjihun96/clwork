@@ -85,6 +85,9 @@ const ICONS = {
   calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></>,
   star: <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z" />,
   message: <><path d="M4 5h16v11H9l-5 4z" /><path d="M8 9.5h8M8 12.5h5" /></>,
+  chat: <><path d="M3 5h12v8H8l-4 3z" /><path d="M9 16v1h7l4 3V9h-3" /></>,
+  help: <><path d="M4 5h16v11H9l-5 4z" /><path d="M10 9a2 2 0 1 1 2.5 1.9c-.4.1-.5.4-.5.8v.3M12 14.2v.1" /></>,
+  flag: <><path d="M5 21V4" /><path d="M5 4h12l-2 4 2 4H5" /></>,
   user: <><circle cx="12" cy="8" r="4" /><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6" /></>,
   chart: <><path d="M4 20h16" /><path d="M7 16v-5M12 16V6M17 16v-8" /></>,
   award: <><circle cx="12" cy="9" r="6" /><path d="m8.5 13.5-1.5 7.5 5-3 5 3-1.5-7.5" /></>,
@@ -138,12 +141,40 @@ export function CertMark({ fields, field, myTrack }) {
   const tl = one ? TRACKS[one.tr] : (trs.length === 1 ? TRACKS[trs[0]] : '')
   return <span className="cert-mark" title={`강사잇다에 가입한 ${tl ? tl + ' ' : ''}선생님들의 10분 시강 심사를 통과한 강사`}>✔ {tl ? tl + ' ' : ''}인증강사{one ? ' · ' + one.name : ` · ${fields.length}개 분야`}</span>
 }
+/* ---------- 학생상담인증마크(반딧불·가로등·등대, 2026-12-06) ----------
+   mark(API 약속 lightMark·mark): {name:'반딧불'|'가로등'|'등대', level:1|2|3} | null. 새 색 없이 기존 badge 를 쓴다.
+   track: 'voc'(직업계고·관리자·강사 본인) | 'mid'(중학교) — 중학교 문구에는 출근해·기록해 이름을 넣지 않는다. */
+export const MARKS = [[1, '반딧불', 30, '✨', 'wait'], [2, '가로등', 60, '💡', 'blue'], [3, '등대', 100, '🗼', 'ok']]
+const markOf = (mk) => MARKS.find((m) => m[0] === Number(mk.level)) || MARKS.find((m) => m[1] === mk.name)
+const markTitle = (m, track) => track === 'mid'
+  ? `직업계고 학생 고민 답변이 ${m[2]}회 이상 채택된 강사 — 학생상담인증마크`
+  : `출근해에서 학생 고민 답변이 ${m[2]}회 이상 채택된 강사 — 학생상담인증마크`
+export function MarkBadge({ mark, track = 'voc' }) {
+  const m = mark && markOf(mark)
+  if (!m) return null
+  return <span className={'badge ' + m[4]} title={markTitle(m, track)}>{m[3]} {mark.name || m[1]}</span>
+}
+export function MarkHelpBody({ track = 'voc' }) {
+  const mid = track === 'mid'
+  return <><h2>학생상담인증마크란?</h2>
+    <p className="small">{mid
+      ? '강사잇다 강사님은 학생 고민 게시판에서 직업계고 학생들의 진로·현장실습 고민에 답하는 활동도 해요. 학생이 "이 답변이 도움이 됐어요"라고 고른 수(채택 수)로 마크를 받아요.'
+      : '강사잇다 강사님은 출근해에서 직업계고 3학년~졸업 후 1년 학생들의 현장실습·취업 고민에 답해요. 학생이 "이 답변이 도움이 됐어요"라고 고른 수(채택 수)로 마크를 받아요. 기록해 고민 답변은 준비 중이에요.'}</p>
+    <ul className="small" style={{ paddingLeft: 18 }}>{MARKS.map((m) => <li key={m[0]}><span className={'badge ' + m[4]}>{m[3]} {m[1]}</span> — 채택 {m[2]}회 이상</li>)}</ul>
+    {mid ? <p className="tiny muted">같은 학생에게 받은 채택은 3회까지만 세요. 학생들의 고민을 직접 듣고 답해 본 강사인지 볼 때 참고하세요. 10분 시강으로 받는 '중학교 인증강사'와는 따로예요.</p>
+      : <><p className="tiny muted">같은 학생에게 받은 채택은 3회까지만 세고, 담당 선생님이 추천한 답변도 1회로 세요. 강사 답변에는 학생 이름·학교·회사가 보이지 않아요.</p>
+        <p className="tiny muted" style={{ marginBottom: 0 }}>현장실습 학생의 고민을 많이 들어 본 강사인지 볼 때 참고하세요. 10분 시강으로 받는 '직업계고 인증강사'와는 따로예요.</p></>}</>
+}
+export function MarkQ({ track = 'voc' }) {
+  return <button type="button" className="btn sm" style={{ padding: '1px 7px', fontSize: 11.5 }} aria-label="마크 설명 보기"
+    onClick={(e) => { e.stopPropagation(); openModal(<MarkHelpBody track={track} />) }}>?</button>
+}
 export const Empty = ({ children, small }) => <div className={'empty' + (small ? ' small' : '')}>{children}</div>
 export function Chk({ on, onChange, children, type = 'checkbox', name, disabled, cls = '' }) {
   return <label className={`ck ${on ? 'on' : ''} ${disabled ? 'dis' : ''} ${cls}`}><input type={type} name={name} checked={!!on} disabled={disabled} onChange={(e) => onChange && onChange(e.target.checked)} /> {children}</label>
 }
-export function Field({ label, req, children, help, cls = '' }) {
-  return <label className={'f ' + cls}><span>{label} {req && <em>*</em>}</span>{children}{help && <div className="help">{help}</div>}</label>
+export function Field({ label, req, children, help, cls = '', id }) {
+  return <label id={id} className={'f ' + cls}><span>{label} {req && <em>*</em>}</span>{children}{help && <div className="help">{help}</div>}</label>
 }
 export function copyText(s) {
   try { navigator.clipboard.writeText(s).then(() => toast('복사했어요')).catch(() => toast('복사가 안 되면 글을 길게 눌러 선택해주세요')) } catch (e) { toast('복사가 안 되면 글을 길게 눌러 선택해주세요') }

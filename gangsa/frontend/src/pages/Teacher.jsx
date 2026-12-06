@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { api, openFile, qs } from '../api.js'
 import {
-  Avatar, CertBadge, CertMark, Chk, Empty, Field, Icon, Loading, Pro, Stars, TRACKS, TRACK_ICON, TrBadge, closeModal, copyText, dlabel, errToast,
+  Avatar, CertBadge, CertMark, Chk, Empty, Field, Icon, Loading, MarkBadge, MarkHelpBody, MarkQ, Pro, Stars, TRACKS, TRACK_ICON, TrBadge, closeModal, copyText, dlabel, errToast,
   openModal, pbar, progBadge, toast, useApp, useBusy, useLoad,
 } from '../ui.jsx'
 import { RevCard, openProfile } from './Profile.jsx'
@@ -13,8 +13,12 @@ const trFields = (fields, tr) => fields.filter((f) => f.tr === tr)
 export function VerifyBanner() {
   const { t } = useT()
   if (t.verify === 'approved') return null
-  return <div className="banner wait"><b>교사 인증 {t.verify === 'rejected' ? '반려' : '대기 중'}</b> — {t.verify === 'rejected' ? `제출 서류를 다시 올려주세요.${t.rejectReason ? ` (사유: ${t.rejectReason})` : ''}` : '관리자가 서류를 확인하고 있어요.'} 인증 전에는 평점·후기·연락처 열람과 공고 등록이 제한돼요. <Link to="/t/me">내 정보에서 확인</Link></div>
+  return <div className="banner wait"><b>교사 인증 {t.verify === 'rejected' ? '반려' : '대기 중'}</b> — {t.verify === 'rejected' ? <>교사인증코드 발급을 신청해주세요.{t.rejectReason ? ` (사유: ${t.rejectReason})` : ''} <Link to="/teacher-code">발급 신청하기</Link> ·</> : '관리자가 인증을 확인하고 있어요.'} 인증 전에는 평점·후기·연락처 열람과 공고 등록이 제한돼요. <Link to="/t/me">내 정보에서 확인</Link></div>
 }
+
+// 인증 방법 이름. 모르는 값이 와도 화면이 깨지지 않게 '-'
+export const VERIFY_METHOD = { code: '교사인증코드', email: '교육청 메일 인증 (이전 방식)', doc: '서류 인증 (이전 방식)' }
+export const methodName = (m) => VERIFY_METHOD[m] || '-'
 
 export function NoticeBar({ list }) {
   return (list || []).map((n) => <div key={n.id} className="notice"><span className="notice-tag">📢 공지</span><div style={{ flex: 1 }}><b>{n.title}</b> <span className="small" style={{ whiteSpace: 'pre-wrap' }}>{n.body}</span></div><span className="tiny muted">{n.date}</span></div>)
@@ -56,7 +60,7 @@ export function BestBlock({ admin }) {
       <select className="in" style={{ width: 'auto', minWidth: 220 }} value={d?.field || ''} onChange={(e) => setField(e.target.value)}>
         {tr ? opts.map(opt) : ['mid', 'voc'].map((x) => <optgroup key={x} label={TRACKS[x]}>{trFields(fields, x).map(opt)}</optgroup>)}</select></div>
     {!d ? <Loading /> : d.items.length ? d.items.map((x, k) => <div key={x.id} className="rank" onClick={() => openProfile(x.id, admin ? 'admin' : 'teacher')}><span className="n">{k + 1}</span><Avatar p={x} size={38} />
-      <div style={{ flex: 1 }}><b>{x.name}</b> <Pro on={x.pro} />{x.cert && <> <span className="cert-mark">✔ 인증</span></>}<div className="tiny muted">경력 {x.career} · {x.region}</div></div>
+      <div style={{ flex: 1 }}><b>{x.name}</b> <Pro on={x.pro} />{x.lightMark && <> <MarkBadge mark={x.lightMark} track={tr || 'voc'} /> <MarkQ track={tr || 'voc'} /></>}{x.cert && <> <span className="cert-mark">✔ 인증</span></>}<div className="tiny muted">경력 {x.career} · {x.region}</div></div>
       {sc && x.score && <div style={{ textAlign: 'right' }}><b>{x.score.avg.toFixed(2)}</b><div className="tiny muted">{x.score.n}건</div></div>}</div>)
       : <div className="empty small">이 분야에는 아직 후기를 받은 강사가 없어요</div>}
     {!sc && <p className="tiny muted" style={{ margin: '8px 0 0' }}>점수는 인증 교사에게만 보여요.</p>}</div>
@@ -88,6 +92,7 @@ export function THome() {
     <NoticeBar list={d.notices} /><VerifyBanner />
     <div className="page-title"><div><h1>{me.name} 선생님, 안녕하세요</h1><div className="muted small"><TrBadge tr={tr} /> {t.school} · {t.region}</div></div><button className="btn pri" onClick={() => nav('/t/hire')}>+ 특강 강사 구하기</button></div>
     <TrustCard tr={tr} />
+    {tr === 'voc' && <div className="banner info small">💬 강사 이름 옆 ✨반딧불·💡가로등·🗼등대는 출근해에서 현장실습 학생들의 고민에 답해 채택받은 강사에게 붙는 학생상담인증마크예요. <a href="#" onClick={(e) => { e.preventDefault(); openModal(<MarkHelpBody track="voc" />) }}>마크 설명 보기</a></div>}
     <div className="grid g4" style={{ marginBottom: 16 }}>
       {card('t-inst', `${TRACKS[tr]} 강의 강사`, d.instCount)}{card('t-open', '내 진행 중 공고', d.openPosts)}{card('t-apps', '새 지원서', d.newApps)}{card('t-rev', '후기 대기', d.pendingReviews)}
     </div>
@@ -154,9 +159,9 @@ export function THire() {
       <tr><td className="muted">잘 맞는 강사 수</td><td>1명</td><td>1~2명</td><td>2명 이상</td></tr></tbody></table></div></div></>
 }
 
-function InstCard({ p, field }) {
+function InstCard({ p, field, tr }) {
   return <div className="card click" onClick={() => openProfile(p.id, 'teacher')}><div className="row" style={{ alignItems: 'flex-start', flexWrap: 'nowrap' }}><Avatar p={p} size={52} /><div style={{ minWidth: 0, flex: 1 }}>
-    {p.certFields.length > 0 && <div style={{ marginBottom: 3 }}><CertMark fields={p.certFields} field={field} /></div>}
+    {(p.certFields.length > 0 || p.lightMark) && <div style={{ marginBottom: 3 }}>{p.certFields.length > 0 && <CertMark fields={p.certFields} field={field} />}{p.lightMark && <> <MarkBadge mark={p.lightMark} track={tr} /> <MarkQ track={tr} /></>}</div>}
     <div className="row between"><b>{p.name} <Pro on={p.pro} /></b>{p.score && p.score.n > 0 && <span className="small"><span className="stars">★</span> <b>{p.score.avg.toFixed(1)}</b> <span className="muted">({p.score.n})</span></span>}</div>
     <div className="tiny muted">경력 {p.career} · {p.region}</div>
     <div className="chips">{p.fields.map((f) => <span key={f.id} className="chip">{f.name}</span>)}{p.etc.map((x) => <span key={x.name} className="chip etc" title="강사가 직접 입력한 분야">{x.name}</span>)}{p.planCount > 0 && <span className="chip plan">📄 계획서 {p.planCount}</span>}</div>
@@ -186,10 +191,11 @@ export function TFind() {
       <select className="in" value={F.region} onChange={(e) => set('region', e.target.value)}><option value="">전체 지역</option>{regions.map((r) => <option key={r}>{r}</option>)}</select>
       <select className="in" value={F.sort} onChange={(e) => set('sort', e.target.value)}>{verified && <option value="score">평점 높은 순</option>}<option value="career">강의경력 순</option><option value="new">최신 등록 순</option></select>
       <input className="in" placeholder="이름·경력·강점·기타 분야 검색" value={qIn} onChange={(e) => setQIn(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') set('q', qIn) }} onBlur={() => qIn !== F.q && set('q', qIn)} />
-    </div><div className="row" style={{ marginTop: 12 }}><Chk on={F.cert} onChange={(v) => set('cert', v)}>✔ {TRACKS[tr]} 인증강사만 보기</Chk><span className="tiny muted">인증강사는 어떤 정렬에서도 맨 위에 보여요{F.field !== '' ? ' · 고른 분야로 인증받은 강사 기준' : ''}</span></div></div>
+    </div><div className="row" style={{ marginTop: 12 }}><Chk on={F.cert} onChange={(v) => set('cert', v)}>✔ {TRACKS[tr]} 인증강사만 보기</Chk><span className="tiny muted">인증강사는 어떤 정렬에서도 맨 위에 보여요{F.field !== '' ? ' · 고른 분야로 인증받은 강사 기준' : ''}</span></div>
+      {tr === 'voc' && <div className="row tiny muted" style={{ marginTop: 8, gap: 6 }}><span>✨💡🗼 마크는 출근해 학생 고민 답변 채택 수(30·60·100회)로 받아요. 현장실습 학생을 잘 아는 강사를 찾을 때 참고하세요.</span><MarkQ track="voc" /></div>}</div>
     {!d && page === 1 ? <Loading /> : <>
       {total > 0 && total < 4 && few}
-      {items.length ? <div className="grid g2">{items.map((p) => <InstCard key={p.id} p={p} field={F.field} />)}</div> : few}
+      {items.length ? <div className="grid g2">{items.map((p) => <InstCard key={p.id} p={p} field={F.field} tr={tr} />)}</div> : few}
       {d && items.length < total && <div style={{ textAlign: 'center', marginTop: 14 }}><button className="btn" onClick={() => setPage(page + 1)}>더 보기 ({items.length}/{total})</button></div>}
       {total >= 4 && <div style={{ marginTop: 18 }}>{few}</div>}</>}
   </>
@@ -392,17 +398,14 @@ export function TMe() {
   const [jy, setJy] = useState(t.jobYears || 0)
   const [ev, setEv] = useState(t.evaluator)
   const [phone, setPhone] = useState(t.phone || '')
-  const [doc, setDoc] = useState(null)
   const [busy, run] = useBusy()
   return <><div className="page-title"><h1>내 정보 · 교사 인증</h1></div><div className="card">
     <div className="grid g2 small"><div><span className="muted tiny">이름</span><br />{me.name}</div><div><span className="muted tiny">학교</span><br />{t.school} ({t.level}) <TrBadge tr={t.track} /></div><div><span className="muted tiny">이메일</span><br />{me.email}</div><div><span className="muted tiny">지역</span><br />{t.region}</div></div>
     <p className="tiny muted">학교급·학교·지역을 바꿔야 하면 <Link to="/t/ask">관리자에게 건의하기</Link>로 알려주세요.</p>
     <div className="sec" style={{ marginTop: 16 }}><b>인증 상태</b> {t.verify === 'approved' ? <span className="badge ok">인증 완료</span> : t.verify === 'rejected' ? <span className="badge no">반려</span> : <span className="badge wait">심사 중</span>}
-      <p className="small muted">방법: {t.method === 'email' ? '교육청 메일 인증' : '서류 인증'}{t.docName ? ` · 제출 서류: ${t.docName}` : ''}{t.rejectReason ? ` · 반려 사유: ${t.rejectReason}` : ''}</p>
-      {t.verify !== 'approved' && <div className="row"><input type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => setDoc(e.target.files[0])} /><button className="btn sm" disabled={busy} onClick={() => run(async () => {
-        if (!doc) { toast('파일을 선택해주세요'); return }
-        const fd = new FormData(); fd.append('doc', doc); await api.form('/api/teacher/me/doc', fd); toast('다시 제출했어요'); refreshMe()
-      })}>서류 다시 제출</button></div>}</div>
+      <p className="small muted">방법: {methodName(t.method)}{t.docName ? ` · 제출 서류: ${t.docName}` : ''}{t.rejectReason ? ` · 반려 사유: ${t.rejectReason}` : ''}</p>
+      {t.verify === 'pending' && <p className="small">관리자가 인증을 확인하고 있어요. 끝나면 메일로 알려드려요.</p>}
+      {t.verify === 'rejected' && <p className="small">서류 인증은 없어졌어요. <Link to="/teacher-code"><b>교사인증코드 발급 신청</b></Link>을 해주시면 관리자가 확인한 뒤 코드를 보내드려요. 잘 안 되면 <Link to="/t/ask">관리자에게 건의하기</Link>로 알려주세요.</p>}</div>
     <div className="sec" style={{ marginTop: 16 }}><b>연락처 · 시강 추천 참여</b><p className="small muted" style={{ margin: '4px 0 10px' }}>경력은 시강을 추천하실 때 운영진이 참고하는 정보예요. 다른 선생님이나 강사에게는 보이지 않아요.</p>
       <div className="grid g3"><Field label="학교 연락처" help="섭외를 확정한 강사에게만 보여요"><input className="in" value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>
         <Field label={t.track === 'mid' ? '진로·학생 지도 업무 경력 (년)' : '취업·진로 업무 경력 (년)'} help="취업부·진로 담당·현장실습 지도를 맡은 기간을 합쳐서 적어주세요"><input className="in" type="number" min="0" max="45" value={jy} onChange={(e) => setJy(e.target.value)} /></Field>
@@ -432,7 +435,7 @@ function Withdraw({ onDone }) {
 /* ---------- 시강 추천 ---------- */
 function FairRules({ r, tr }) {
   const items = [
-    ['강사잇다 회원 선생님이 추천해요', '강사가 강의할 학교의 선생님이 아니라, 강사잇다에 가입해 교육청 메일이나 재직증명서로 인증한 전국의 선생님들이 추천해요. 중학교 분야 시강은 중학교 선생님이, 직업계고 분야 시강은 직업계고 선생님이 맡고, 강사 계정과 이메일·전화번호가 같으면 추천할 수 없어요.'],
+    ['강사잇다 회원 선생님이 추천해요', '강사가 강의할 학교의 선생님이 아니라, 강사잇다에 가입해 교사 인증을 마친 전국의 선생님들이 추천해요. 중학교 분야 시강은 중학교 선생님이, 직업계고 분야 시강은 직업계고 선생님이 맡고, 강사 계정과 이메일·전화번호가 같으면 추천할 수 없어요.'],
     ['강사마다 한 번만', '강사·분야마다 한 번만 추천하고, 제출하면 고칠 수 없어요.'],
     ['아는 강사는 건너뛰어요', '친분이 있거나 함께 일한 적이 있는 강사는 추천하지 않고 건너뛰어요. 불이익은 없어요.'],
     ['영상을 본 뒤에 점수를 줘요', `영상을 열고 끝까지 봤다고 확인해야 점수를 고를 수 있어요. 의견은 ${r.minOpinion}자 이상 써야 해요.`],

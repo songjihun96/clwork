@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, openFile } from '../api.js'
-import { Avatar, CertMark, Field, Pager, Stars, TRACKS, TrBadge, closeModal, dlabel, errToast, fsize, label10, openModal, toast, useApp, useBusy } from '../ui.jsx'
+import { Avatar, CertMark, Field, MarkBadge, MarkHelpBody, Pager, Stars, TRACKS, TrBadge, closeModal, dlabel, errToast, fsize, label10, openModal, toast, useApp, useBusy } from '../ui.jsx'
 
 export function openProfile(id, role) {
   const url = role === 'admin' ? `/api/admin/instructors/${id}` : role === 'instructor' ? '/api/instructor/preview' : `/api/teacher/instructors/${id}`
@@ -52,10 +52,13 @@ export function ProfileView({ p, reload }) {
   const { me } = useApp()
   const myTrack = me?.role === 'teacher' ? me.teacher.track : ''
   const teacher = p.viewerRole === 'teacher'
+  const markTrack = myTrack === 'mid' ? 'mid' : 'voc'
+  const [markHelp, setMarkHelp] = useState(false) // 프로필은 모달 안이라 ? 설명은 펼치는 상자로
   return <>
     <div className="prof-head"><Avatar p={p} size={92} />
       <div className="meta"><h2 style={{ marginBottom: 2 }}>{p.name} {p.pro && <span className="badge pro">PRO</span>}</h2>
-        {p.certFields.length > 0 && <div style={{ marginBottom: 4 }}><CertMark fields={p.certFields} /></div>}
+        {(p.lightMark || p.certFields.length > 0) && <div style={{ marginBottom: 4 }}>{p.lightMark && <><MarkBadge mark={p.lightMark} track={markTrack} /> <button type="button" className="btn sm" style={{ padding: '1px 7px', fontSize: 11.5 }} aria-label="마크 설명 보기" aria-expanded={markHelp} onClick={() => setMarkHelp(!markHelp)}>?</button> </>}{p.certFields.length > 0 && <CertMark fields={p.certFields} />}</div>}
+        {p.lightMark && markHelp && <div className="sec small" style={{ marginBottom: 6 }}><MarkHelpBody track={markTrack} /></div>}
         <div className="muted small">강의경력 {p.career}{p.startYear ? ` (${p.startYear}년~)` : ''} · {p.biz === 'biz' ? '사업자' : '비사업자'}</div>
         <div className="chips">{p.fields.map((f) => <span key={f.id} className="chip">{!myTrack && p.viewerRole !== 'teacher' ? TRACKS[f.tr] + ' · ' : ''}{f.name}</span>)}
           {p.etc.map((x) => <span key={x.tr + x.name} className="chip etc" title="강사가 직접 입력한 분야">{myTrack ? '' : TRACKS[x.tr] + ' · '}{x.name}</span>)}

@@ -113,6 +113,9 @@ def test_01_setup_school_and_roles():
     assert r.status_code == 200, r.text
     me = r.json()
     assert me["joined"] and me["company"] == "한빛정밀" and me["week_no"] == 5 and me["phone"] == "010-1234-5678"
+    # 예전 화면처럼 company 하나만 보내도 회사 이력 첫 줄('현재', 시작=현장실습 시작일의 연·월)이 된다
+    assert [(x["name"], x["start_ym"], x["end_ym"]) for x in me["companies"]] == [("한빛정밀", "2026-11", None)]
+    assert me["grad_year"] is None and me["locked"] is False and me["department"] == ""
     S["kim"] = kim
     lee, _ = login("lee@s.kr")
     c.post("/api/join", headers=lee, json={"code": S["school"]["code"], "company": "OO산업", "privacy_ok": True,
@@ -168,8 +171,10 @@ def test_03_teacher_screens():
     st = c.get("/api/t/students", headers=t1).json()["items"]
     kim = next(x for x in st if x["name"] == "김지훈")
     assert kim["company"] == "한빛정밀" and "폭언" in kim["picked"]
+    assert kim["department"] == "" and kim["grad_year"] is None and kim["locked"] is False
     r = c.get("/api/t/export.csv", headers=t1)
     assert r.status_code == 200 and "한빛정밀" in r.content.decode("utf-8-sig")
+    assert r.content.decode("utf-8-sig").splitlines()[0].startswith("학생,학과,반,회사,휴대폰")
 
 
 def test_04_records():
@@ -239,11 +244,13 @@ def test_06_counselor_answer_adopt():
     assert r.json()["state"] == "adopted"
     st = c.get("/api/c/stats", headers=co).json()
     assert st["adopt_count"] == 1 and st["next"]["name"] == "반딧불"
-    assert c.post(f"/api/c/posts/{S['pid']}/answer", headers=co, json={"body": "x" * 30}).status_code == 400
+    r = c.post(f"/api/c/posts/{S['pid']}/answer", headers=co, json={"body": "x" * 30})
+    assert r.status_code == 400 and set(r.json()) == {"detail"}   # 채택된 글의 답은 못 고침(/api/c 는 예전처럼 400)
 
 
 def test_06b_teacher_comment():
-    """담당 선생님 코멘트(2026-12-05): 우리 학교 선생님만, 학생에게 알림, 채택·인증마크와 상관없음, 강사 화면엔 없음."""
+    """담당 선생님 코멘트(2026-12-05): 우리 학교 선생님만, 학생에게 알림, 채택·인증마크와 상관없음.
+    2026-12-06: 강사 화면에도 보이되 '담당 선생님'으로만(선생님 이름 없음)."""
     t1, t2, pid = S["t1"], S["t2"], S["pid"]
     assert c.post(f"/api/t/posts/{pid}/comments", headers=t1, json={"body": "  "}).status_code == 400
     assert c.post(f"/api/t/posts/{pid}/comments", headers=t2, json={"body": "다른 학교"}).status_code == 404
@@ -267,10 +274,12 @@ def test_06b_teacher_comment():
     r = c.put(f"/api/t/posts/{pid}/comments/{cid}", headers=t1, json={"body": "내일 점심시간에 교무실로 와."})
     assert r.json()["comments"][0]["edited"] is True
     assert len(mails()) == before + 1                     # 고칠 때는 다시 알리지 않는다
-    # 강사 화면에는 코멘트가 없고, 채택 수도 그대로
+    # 강사 화면: 코멘트는 '담당 선생님'으로만 보이고(이름·id 없음), 채택 수는 그대로
     co = clogin("coach@g.kr")
     cp = c.get(f"/api/c/posts/{pid}", headers=co).json()
-    assert "comments" not in cp and "교무실" not in json.dumps(cp, ensure_ascii=False)
+    assert cp["teacher_comments"] == [{"label": "담당 선생님", "body": "내일 점심시간에 교무실로 와.",
+                                       "created_at": cp["teacher_comments"][0]["created_at"], "edited": True}]
+    assert "박선생" not in json.dumps(cp, ensure_ascii=False)
     assert c.get("/api/c/stats", headers=co).json()["adopt_count"] == 1
     r = c.post(f"/api/t/posts/{pid}/comments", headers=t1, json={"body": "지울 코멘트"})
     cid2 = r.json()["comments"][-1]["id"]
@@ -358,14 +367,18 @@ def test_10_school_closed_and_rules():
 
 def test_11_withdraw_and_retention():
     from app import retention
-    from app.models import Record, School, WeeklyCheck
+    from app.models import CompanyHistory, Record, School, WeeklyCheck
     boss, _ = login("boss@ggm.kr")
     c.patch(f"/api/admin/schools/{S['school']['id']}", headers=boss, json={"period_end": "2028-02-28"})
     lee = S["lee"]
+    with SessionLocal() as db:
+        lee_id = db.query(Member).filter(Member.email == "lee@s.kr").first().id
+        assert db.query(CompanyHistory).filter(CompanyHistory.member_id == lee_id).count() == 1
     assert c.post("/api/me/withdraw", headers=lee, json={"confirm": "아니"}).status_code == 400
     assert c.post("/api/me/withdraw", headers=lee, json={"confirm": "탈퇴"}).status_code == 200
     with SessionLocal() as db:
         assert db.query(Member).filter(Member.email == "lee@s.kr").count() == 0
+        assert db.query(CompanyHistory).filter(CompanyHistory.member_id == lee_id).count() == 0   # 회사 이력도 지움
     _, me = login("lee@s.kr")                     # 다시 들어오면 처음부터
     assert me["joined"] is False
     # 이용 기간 끝나고 1년 지난 학교 → 학생 기록 파기

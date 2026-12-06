@@ -146,7 +146,7 @@ table.t{width:100%;border-collapse:collapse;font-size:14px}
 .stat b{font-size:26px;display:block}
 .stat.click{cursor:pointer;position:relative;transition:.15s}
 .stat.click:hover{border-color:var(--pri);box-shadow:0 6px 18px rgba(20,107,84,.08)}
-.stat.click:after{content:"목록 보기 →";position:absolute;right:14px;top:14px;font-size:11.5px;color:var(--pri);font-weight:700;opacity:.55}
+.stat.click:after{content:"목록 보기 →";position:absolute;right:14px;bottom:14px;font-size:11.5px;color:var(--pri);font-weight:700;opacity:.55}
 .stat.click:hover:after{opacity:1}
 .lrow{display:flex;align-items:center;gap:12px;padding:11px 4px;border-bottom:1px solid var(--line);cursor:pointer}
 .lrow:hover{background:#faf9f5}.lrow:last-child{border-bottom:0}
@@ -356,11 +356,13 @@ details summary{list-style-position:inside}
 .tr-seg{display:inline-flex;flex-wrap:wrap;gap:4px;background:#f1f4f2;border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:14px}
 .tr-seg button{border:0;background:transparent;padding:8px 14px;border-radius:9px;font:inherit;font-size:13.5px;font-weight:600;color:#5b6b64;cursor:pointer}
 .tr-seg button.on{background:#fff;color:var(--pri);box-shadow:0 1px 4px rgba(0,0,0,.08)}
-.tr-seg.pf-seg button{display:inline-flex;align-items:center;gap:6px;font-weight:700;padding:8px 14px}
-.tr-seg.pf-seg button:hover:not(.on){color:var(--ink)}
-.tr-seg.pf-seg button.on{color:var(--pri2)}
-.tr-seg.pf-seg .pf-n{font-size:12px;font-weight:600;padding:1px 8px;border-radius:99px;background:#e6ebe8;color:var(--sub);font-variant-numeric:tabular-nums}
-.tr-seg.pf-seg button.on .pf-n{background:var(--priL);color:var(--pri)}
+/* 강사 내 프로필 '중학교용 분야 n/5 · 직업계고용 분야 n/5' — 요청(12/5) '탭을 눈에 띄게': 굵은 테두리, 고른 탭은 주색으로 채움 */
+.tr-seg.pf-seg{background:transparent;border:0;padding:0;gap:8px}
+.tr-seg.pf-seg button{display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:15px;padding:10px 16px;border:2px solid var(--pri);background:#fff;color:var(--pri)}
+.tr-seg.pf-seg button:hover:not(.on){background:var(--priL)}
+.tr-seg.pf-seg button.on{background:var(--pri);color:#fff;box-shadow:0 0 0 3px rgba(20,107,84,.22)}
+.tr-seg.pf-seg .pf-n{font-size:12.5px;font-weight:700;padding:1px 8px;border-radius:99px;background:var(--priL);color:var(--pri);font-variant-numeric:tabular-nums}
+.tr-seg.pf-seg button.on .pf-n{background:rgba(255,255,255,.22);color:#fff}
 .tr-seg.pf-seg .pf-n.full{background:var(--accL);color:#8a5a00}
 .tr-seg.pf-seg .pf-cnt{font-weight:800}
 .tr-badge{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px;margin-right:4px;white-space:nowrap}

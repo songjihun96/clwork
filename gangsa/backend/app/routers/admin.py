@@ -14,14 +14,14 @@ from ..config import PUBLIC_BASE_URL
 from ..db import get_db
 from ..models import (Application, Article, AuditLog, Booking, Cert, CertRecommendation, Field, Inquiry, Instructor,
                       InstructorField, InstructorPlan, Notice, Posting, Program, ProgramAssignment, Review, Settlement,
-                      Subscription, Teacher, User)
+                      Subscription, Teacher, TeacherCodeRequest, User)
 from ..profile import build_profile, get_instructor, review_dict
 from ..security import make_token, need_admin, need_ceo
 from ..services import (audit, career_str, cert_calc, cert_fields_bulk, eval_block, fee_of, fields_map, get_setting,
                         grant_pro, end_pro, inst_etc, inst_fields, is_pro, photo_url, recompute_pro, region_str,
                         review_stats, rule, set_setting)
-from ..util import (EMAIL_RE, LEVELS, PROG_STATUS, SETTLE_ST, TRACKS, bad, clean, ds, email_norm, now, parse_date,
-                    today)
+from ..util import (EMAIL_RE, LEVELS, PROG_STATUS, REGIONS, SETTLE_ST, TRACKS, bad, clean, ds, dts, email_norm, now,
+                    parse_date, today)
 from .files import article_photo_urls
 from .teacher import best_list, posting_dict, toggle
 
@@ -49,6 +49,20 @@ def _teacher_name(db, tid):
 
 
 # ---------------- 대시보드 ----------------
+def teacher_pending_counts(db: Session) -> tuple[int, int]:
+    """(교사인증코드 발급 신청 대기, 예전 서류 심사 대기) 건수."""
+    req = db.scalar(select(func.count()).select_from(TeacherCodeRequest).where(TeacherCodeRequest.status == "pending")) or 0
+    docs = db.scalar(select(func.count()).select_from(Teacher).join(User, User.id == Teacher.user_id)
+                     .where(Teacher.verify == "pending", User.deleted.is_(False))) or 0
+    return req, docs
+
+
+def teacher_todo(db: Session) -> dict:
+    req, docs = teacher_pending_counts(db)
+    d = "교사인증코드 발급 신청 확인" + (f" · 서류 심사 대기 {docs}건" if docs else "")
+    return {"t": "교사 인증 심사", "d": d, "n": req + docs, "go": "/a/teachers", "lv": "r"}
+
+
 def todo_items(db: Session) -> list[dict]:
     r = rule(db)
     t0 = today()
@@ -69,7 +83,7 @@ def todo_items(db: Session) -> list[dict]:
     return [
         {"t": "시강 영상 확인", "d": "얼굴·화질 확인 후 선생님께 공개", "n": cnt(select(Cert.id).where(Cert.status == "screening")), "go": "/a/cert?tab=screening", "lv": "r"},
         {"t": "인증강사 최종 결정", "d": f"선생님 {r['target']}명 추천 완료 · 대표 승인 대기", "n": cnt(select(Cert.id).where(Cert.status == "ready")), "go": "/a/cert?tab=ready", "lv": "r"},
-        {"t": "교사 인증 심사", "d": "서류 확인 후 승인/반려", "n": cnt(select(Teacher.user_id).join(User, User.id == Teacher.user_id).where(Teacher.verify == "pending", User.deleted.is_(False))), "go": "/a/teachers", "lv": "r"},
+        teacher_todo(db),
         {"t": "새 프로그램 의뢰", "d": "담당자 상담 전화 필요", "n": cnt(select(Program.id).where(Program.status == "접수")), "go": "/a/programs", "lv": "r"},
         {"t": "강사 배정 부족 의뢰", "d": "필요 인원보다 배정이 적어요", "n": short, "go": "/a/programs", "lv": "o"},
         {"t": "학교 입금 대기", "d": "입금 확인 후 강사 지급", "n": cnt(select(Settlement.id).where(Settlement.status == "학교 입금 대기")), "go": "/a/settle", "lv": "o"},
@@ -90,6 +104,7 @@ def home(u: User = Depends(need_admin), db: Session = Depends(get_db)):
     return {"todo": todo_items(db), "today": ds(today()),
             "inst": cnt(Instructor), "pro": pro, "mrr": pro * price["proMonth"], "proMonth": price["proMonth"],
             "teachers": cnt(Teacher), "pendingTeachers": cnt(Teacher, Teacher.verify == "pending"),
+            "codeRequests": cnt(TeacherCodeRequest, TeacherCodeRequest.status == "pending"),
             "openPosts": cnt(Posting, Posting.status == "open"), "apps": cnt(Application),
             "reviews": cnt(Review), "newPrograms": cnt(Program, Program.status == "접수"),
             "articles": cnt(Article, Article.status == "요청")}
@@ -402,11 +417,116 @@ def verify(body: dict = Body(...), u: User = Depends(need_admin), db: Session = 
                            f"{t.name} 선생님, 재직 서류 확인이 끝나 교사 인증이 완료됐어요.\n이제 평점·후기 열람, 공고 등록, 시강 추천을 하실 수 있어요.\n\n"
                            f"{PUBLIC_BASE_URL}/t/home", "teacher_verified")
         else:
-            mailer.to_user(db, t.user, "교사 인증 서류를 다시 올려주세요",
+            mailer.to_user(db, t.user, "교사 인증이 반려됐어요",
                            f"{t.name} 선생님, 제출하신 서류로는 교사 인증을 할 수 없었어요.\n\n반려 사유: {reason}\n\n"
-                           f"내 정보에서 서류를 다시 올려주세요: {PUBLIC_BASE_URL}/t/me", "teacher_rejected")
+                           f"서류 인증은 없어졌어요. 교사인증코드 발급을 신청해주세요(같은 이메일로 신청하면 이 계정을 그대로 이어 써요).\n"
+                           f"{PUBLIC_BASE_URL}/teacher-code", "teacher_rejected")
         n += 1
     return {"ok": True, "n": n}
+
+
+# ---------------- 교사인증코드 발급 신청 심사(2026-12-06) ----------------
+def _code_req_dict(db: Session, r: TeacherCodeRequest, names: dict) -> dict:
+    if r.decided_by and r.decided_by not in names:
+        a = db.get(User, r.decided_by)
+        names[r.decided_by] = (a.admin_name or a.email) if a else ""
+    return {"id": r.id, "name": r.name, "school": r.school, "track": r.track, "level": r.school_type, "region": r.region,
+            "email": r.email, "phone": r.phone, "memo": r.memo, "status": r.status, "rejectReason": r.reject_reason,
+            "attempts": r.attempts, "codeExpiresAt": dts(r.code_expires_at),
+            "decidedBy": names.get(r.decided_by, "") if r.decided_by else "", "decidedAt": dts(r.decided_at),
+            "createdAt": dts(r.created_at), "userId": r.user_id}
+
+
+@router.get("/teacher-code-requests")
+def code_requests(status: str = "pending", u: User = Depends(need_admin), db: Session = Depends(get_db)):
+    q = select(TeacherCodeRequest)
+    if status != "all":
+        if status not in ("pending", "approved", "rejected", "used"):
+            bad("상태를 확인해주세요")
+        q = q.where(TeacherCodeRequest.status == status)
+    rows = db.scalars(q.order_by(TeacherCodeRequest.created_at.desc(), TeacherCodeRequest.id.desc())).all()
+    names: dict = {}
+    return {"items": [_code_req_dict(db, r, names) for r in rows], "levels": LEVELS}
+
+
+def _get_code_req(db: Session, rid: int) -> TeacherCodeRequest:
+    r = db.get(TeacherCodeRequest, rid)
+    if not r:
+        raise HTTPException(404, "신청을 찾을 수 없어요")
+    return r
+
+
+def _code_out(code: str, mailed: bool) -> dict:
+    from .. import config
+    out = {"ok": True, "mailed": mailed}
+    if config.MAIL_DEV_ECHO and not config.SMTP_HOST:
+        out["devCode"] = code
+    return out
+
+
+@router.post("/teacher-code-requests/{rid}/approve")
+def approve_code_request(rid: int, body: dict = Body(default={}), u: User = Depends(need_admin), db: Session = Depends(get_db)):
+    """승인: 8자리 코드를 만들어 해시만 저장하고 신청 메일로 보낸다. 학교급·학교·지역은 관리자만 고칠 수 있다."""
+    from .auth import email_taken, issue_teacher_code, mail_teacher_code
+    r = _get_code_req(db, rid)
+    if r.status != "pending":
+        bad("이미 처리한 신청이에요")
+    if email_taken(db, r.email):
+        raise HTTPException(409, "이미 가입된 이메일이에요|registered")
+    body = body or {}
+    before = {"school": r.school, "track": r.track, "level": r.school_type, "region": r.region}
+    track = body.get("track") or r.track
+    level = body.get("level") or (r.school_type if track == r.track else "")
+    if track not in TRACKS or level not in LEVELS[track]:
+        bad("학교급을 확인해주세요")
+    region = body.get("region") or r.region
+    if region not in REGIONS:
+        bad("지역을 골라주세요")
+    school = clean(body.get("school"), 100) or r.school
+    r.track, r.school_type, r.region, r.school = track, level, region, school
+    code = issue_teacher_code(db, r)
+    r.decided_by, r.decided_at, r.reject_reason = u.id, now(), ""
+    after = {"school": r.school, "track": r.track, "level": r.school_type, "region": r.region}
+    audit(db, u, "teacher_code.approve", f"teacher_code_request:{r.id}", before={"status": "pending", **before},
+          after={"status": "approved", **after, "expires": dts(r.code_expires_at)})
+    db.commit()
+    return _code_out(code, mail_teacher_code(db, r, code))
+
+
+@router.post("/teacher-code-requests/{rid}/reissue")
+def reissue_code_request(rid: int, u: User = Depends(need_admin), db: Session = Depends(get_db)):
+    """재발급: 승인 상태(잠김·기간 지남 포함)에서만. 새 코드로 바꾸면 옛 코드는 바로 못 쓴다."""
+    from .auth import email_taken, issue_teacher_code, mail_teacher_code
+    r = _get_code_req(db, rid)
+    if r.status != "approved":
+        bad("승인된 신청만 코드를 다시 보낼 수 있어요")
+    if email_taken(db, r.email):
+        raise HTTPException(409, "이미 가입된 이메일이에요|registered")
+    before = {"attempts": r.attempts, "expires": dts(r.code_expires_at)}
+    code = issue_teacher_code(db, r)
+    audit(db, u, "teacher_code.reissue", f"teacher_code_request:{r.id}", before=before,
+          after={"attempts": 0, "expires": dts(r.code_expires_at)})
+    db.commit()
+    return _code_out(code, mail_teacher_code(db, r, code))
+
+
+@router.post("/teacher-code-requests/{rid}/reject")
+def reject_code_request(rid: int, body: dict = Body(default={}), u: User = Depends(need_admin), db: Session = Depends(get_db)):
+    r = _get_code_req(db, rid)
+    reason = clean((body or {}).get("reason"), 300)
+    if not reason:
+        bad("반려 사유를 적어주세요(선생님께 메일로 가요)")
+    if r.status != "pending":
+        bad("이미 처리한 신청이에요")
+    r.status, r.reject_reason, r.decided_by, r.decided_at = "rejected", reason, u.id, now()
+    audit(db, u, "teacher_code.reject", f"teacher_code_request:{r.id}", before={"status": "pending"},
+          after={"status": "rejected", "reason": reason})
+    db.commit()
+    mailer.send(db, r.email, "교사인증코드 발급 신청이 반려됐어요",
+                f"{r.name} 선생님, 교사인증코드 발급 신청을 확인했지만 이번에는 코드를 드릴 수 없었어요.\n\n"
+                f"반려 사유: {reason}\n\n내용을 고쳐 같은 이메일로 다시 신청하실 수 있어요.\n{PUBLIC_BASE_URL}/teacher-code",
+                kind="teacher_code_rejected")
+    return {"ok": True}
 
 
 @router.put("/teachers/{tid}")
@@ -788,7 +908,8 @@ def hide_review(rid: int, body: dict = Body(...), u: User = Depends(need_admin),
 
 
 # ---------------- 설정 ----------------
-SETTING_KEYS = ["cert_rule", "fee_rate", "fee_min", "min_reviews", "edu_domains", "limits", "show_camp_cert_line",
+# edu_domains(교육청 메일 자동 인증)는 2026-12-06 없앰. DB 에 남은 값은 읽지 않는다.
+SETTING_KEYS = ["cert_rule", "fee_rate", "fee_min", "min_reviews", "limits", "show_camp_cert_line",
                 "promo_text", "doc_keep_days", "price", "operator"]
 
 
@@ -828,9 +949,6 @@ def save_settings(body: dict = Body(...), u: User = Depends(need_admin), db: Ses
         set_setting(db, "fee_min", max(0, int(v["fee_min"] or 0)))
     if "min_reviews" in v:
         set_setting(db, "min_reviews", max(1, int(v["min_reviews"] or 1)))
-    if "edu_domains" in v:
-        doms = v["edu_domains"] if isinstance(v["edu_domains"], list) else str(v["edu_domains"]).split()
-        set_setting(db, "edu_domains", sorted({d.strip().lstrip("@").lower() for d in doms if d.strip() and "." in d}))
     if "limits" in v:
         l = v["limits"]
         set_setting(db, "limits", {"freeAppsPerMonth": max(0, int(l.get("freeAppsPerMonth") or 0)),
