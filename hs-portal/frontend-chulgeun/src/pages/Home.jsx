@@ -38,11 +38,12 @@ export default function Home({ me }) {
   return (
     <>
       <Head title={`안녕하세요, ${first}님. 오늘도 출근 수고했어요`} />
-      {/* 개인정보 처리방침 개정 안내(2026-12-06 게시, 12-13 시행 — 출근해는 공지 게시판이 없어 홈에 한 줄). 12-20 까지 보임 */}
+      {/* 개인정보 처리방침 개정 안내(2026-12-06 게시, 12-13·12-14 시행 — 출근해는 공지 게시판이 없어 홈에 한 줄). 12-20 까지 보임.
+          12-14 분은 업종·직무(app/jobfields.py JOBFIELDS_FROM)·상담 강사에게 보이는 학생 정보 줄(board.student_profile). */}
       {String(d.today || "").slice(0, 10) <= "2026-12-20" && (
         <Link to="/privacy" className="tile" style={{ padding: "14px 20px" }}>
           <span style={{ width: 10, height: 10, borderRadius: 5, background: "#A3470C", flexShrink: 0 }} />
-          <span><b>개인정보 처리방침이 바뀌어요(12월 13일 시행)</b><small>이력관리(이력서·자기소개서)와 기록해 일지 불러오기 내용을 더했어요 · 눌러서 보기</small></span>
+          <span><b>개인정보 처리방침이 바뀌어요(12월 13일·14일 시행)</b><small>이력관리·기록해 일지 불러오기(13일), 업종·직무 입력과 상담 강사에게 보이는 학년·현장실습 주차(14일) · 눌러서 보기</small></span>
         </Link>
       )}
       <div className="grid g340">
