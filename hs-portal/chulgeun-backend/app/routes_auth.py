@@ -15,8 +15,8 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from . import crypto, gangsa, ratelimit, udj
-from .auth import counselor_token, current_counselor, current_member, member_token
+from . import cover_letters, crypto, gangsa, ratelimit, udj
+from .auth import counselor_token, current_counselor, current_member, log_access, member_token
 from .board import adopt_counts, badge
 from .common import (company_of, fmt_phone, need_text, norm_phone, phone_of, school_open, today_kst, week_no)
 from .database import get_db
@@ -79,6 +79,7 @@ def upsert_member(db: Session, profile: dict) -> Member:
 def me_out(db: Session, m: Member) -> dict:
     s = db.get(School, m.school_id) if m.school_id else None
     phone = phone_of(m)
+    cover_ai = bool(m.role == "student" and cover_letters.ai_consented(db, m))
     return {
         "kind": "member", "id": m.id, "role": m.role, "name": m.name, "email": m.email,
         "school": ({"id": s.id, "name": s.name, "open": school_open(s),
@@ -87,6 +88,8 @@ def me_out(db: Session, m: Member) -> dict:
         "start_date": m.start_date.isoformat() if m.start_date else None, "week_no": week_no(m),
         "phone": fmt_phone(phone), "sms_ok": bool(m.sms_ok), "email_ok": bool(m.email_ok),
         "ai_ok": bool(m.ai_ok), "joined": bool(m.school_id and m.joined_at) if m.role == "student" else True,
+        # 자기소개서·면접 질문 AI 동의(고민 게시판 ai_ok 와 따로). 회의 결정 이름 resume_ai_ok 도 같은 값으로 둔다.
+        "cover_ai_ok": cover_ai, "resume_ai_ok": cover_ai,
     }
 
 
@@ -226,12 +229,22 @@ def join(request: Request, body: dict = Body(...), db: Session = Depends(get_db)
 
 
 @router.patch("/me")
-def update_me(body: dict = Body(...), db: Session = Depends(get_db), m: Member = Depends(current_member)):
+def update_me(request: Request, body: dict = Body(...), db: Session = Depends(get_db),
+              m: Member = Depends(current_member)):
     allowed = {"phone", "sms_ok", "email_ok"}
     if m.role == "student":
         allowed |= {"class_name", "company", "start_date", "ai_ok"}
     _apply_profile_fields(m, {k: v for k, v in body.items() if k in allowed}, first=False)
+    # 자기소개서 AI 동의: 학생만(다른 역할이 보내면 조용히 무시). cover_ai_ok(API 약속)·resume_ai_ok(회의 결정) 둘 다 받는다.
+    cover_key = next((k for k in ("cover_ai_ok", "resume_ai_ok") if k in body), None)
+    changed = None
+    if m.role == "student" and cover_key:
+        on = bool(body.get(cover_key))
+        if cover_letters.set_ai_consent(db, m, on, policy_date=PRIVACY_DATE):
+            changed = on
     db.commit()
+    if changed is not None:
+        log_access(db, m, "cover_ai.consent" if changed else "cover_ai.consent_revoke", f"member:{m.id}", request)
     return me_out(db, m)
 
 
