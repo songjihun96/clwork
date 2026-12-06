@@ -16,7 +16,7 @@ from fastapi import FastAPI  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 
 from . import jobs, routes_admin, routes_auth, routes_counselor, routes_student, routes_teacher  # noqa: E402
-# 2·3차 범위(2026-12-06): 기능 스위치(settings_flags)가 꺼져 있으면 각 주소가 404(없는 주소와 같은 본문)
+# 2·3차 범위(2026-12-06): 기능 스위치(settings_flags)가 꺼져 있으면 각 주소가 403 '아직 열리지 않은 기능이에요.'(API 약속서 error_rule)
 from . import routes_labor, routes_notify, routes_plan, routes_resume, routes_video  # noqa: E402
 from .database import Base, engine  # noqa: E402
 from . import models  # noqa: E402,F401  (표 등록)

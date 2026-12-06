@@ -4,7 +4,7 @@
   · 이직용 13문항(data/cover_letter/questions.json)은 '초안(가정)' 표시로 함께 내려간다 — 대표 확인 전.
   · 글은 cover_letters 표에 학생 1명당 1줄, items={항목키: 글} 로 둔다. 학생 본인만 본다.
   · AI 초안(POST /{key}/draft)은 돌려주기만 하고 저장하지 않는다. ai_ok 동의가 있어야 하고 이름·회사는 가린 뒤 보낸다.
-스위치(settings_flags 'cover_letter')가 꺼져 있으면 404(없는 주소와 같은 본문)
+스위치(settings_flags 'cover_letter')가 꺼져 있으면 403 '아직 열리지 않은 기능이에요.'(API 약속서 error_rule)
 """
 
 import io

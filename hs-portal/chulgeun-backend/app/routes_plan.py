@@ -3,8 +3,8 @@
 준비해 readyhae-backend routes_student.py 의 3년 플랜 API 를 그대로 옮기되,
   · 상·하반기(half) 칸은 없고 단계목표 1·3·5년(steps)을 둔다.
   · 학교 일정은 담당 선생님이 넣는다(routes_teacher.py /api/t/school-events). 학생 달력에는 [학교]로 함께 내려간다.
-기능 스위치(settings_flags 'life_plan')가 꺼져 있으면 404 {"detail":"Not Found"} 를 낸다 — 없는 주소와 본문까지 똑같다
-(작업 패킷 완료 조건·회의 결정. API 약속서 error_rule 의 403 은 이 결정으로 바뀜).
+기능 스위치(settings_flags 'life_plan')가 꺼져 있으면 403 {"detail":"아직 열리지 않은 기능이에요."} 를 낸다
+(API 약속서 error_rule. 로그인 확인이 먼저라 비로그인은 401).
 
 feature_gate 는 다른 2·3차 라우터(노동법·영상·자기소개서·한마디)도 같이 쓴다.
 """
@@ -15,10 +15,9 @@ from datetime import date, datetime
 from typing import Optional
 
 from fastapi import APIRouter, Body, Depends, HTTPException
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import models, settings_flags
+from . import settings_flags
 from .auth import current_member, require_student
 from .common import ensure_school_open, iso_kst, need_text
 from .database import get_db
@@ -26,17 +25,17 @@ from .models import LifePlan, Member, PlanEvent, SchoolEvent
 
 
 # ── 기능 스위치 공통 장치 ───────────────────────────────────
-# FastAPI 가 없는 주소에 내는 본문과 같게 둔다(꺼진 기능이 있는지 드러나지 않게).
-FEATURE_OFF = "Not Found"
+# API 약속서 error_rule: 스위치 꺼짐은 403 '아직 열리지 않은 기능이에요.'
+FEATURE_OFF = "아직 열리지 않은 기능이에요."
 
 
 def feature_gate(key: str):
-    """꺼져 있으면 404 {"detail":"Not Found"}(없는 주소와 같은 본문).
-    로그인 확인(current_member, 401)을 먼저 하고 스위치를 본다 — 로그인 없이 부르면 401 이라 꺼짐 여부가 드러나지 않는다.
+    """꺼져 있으면 403 {"detail":"아직 열리지 않은 기능이에요."}(API 약속서 error_rule).
+    로그인 확인(current_member, 401)을 먼저 하고 스위치를 본다 — 로그인 없이 부르면 401.
     라우트의 dependencies=[Depends(feature_gate(..))] 로 단다(current_member 는 한 요청에서 한 번만 돈다)."""
     def _dep(db: Session = Depends(get_db), _m: Member = Depends(current_member)) -> None:
         if not settings_flags.is_on(db, key):
-            raise HTTPException(status_code=404, detail=FEATURE_OFF)
+            raise HTTPException(status_code=403, detail=FEATURE_OFF)
     return _dep
 
 
@@ -49,10 +48,8 @@ EVENT_MAX = 200
 EVENTS_LIMIT = 500
 STEP_KEYS = ("1y", "3y", "5y")
 MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
-# 학생이 완료 표시한 학교 일정은 school_event_done 표(DB 협의, 줄 있음=완료)에 둔다.
-# 과도기: s1 의 models.py(SchoolEventDone)가 아직 합쳐지지 않은 작업 공간에서는 예전처럼 life_plans.stages 의
-# '_school_done' 목록을 쓴다. 합친 뒤에는 SchoolEventDone 쪽만 돈다(이 분기는 그때 지워도 된다).
-SchoolEventDone = getattr(models, "SchoolEventDone", None)
+# 학생이 완료 표시한 학교 일정 id 목록은 life_plans.stages JSON 의 '_school_done' 에 둔다
+# (DB 협의서에 완료 표시 전용 표가 없어 새 표를 만들지 않는다. 지워진 학교 일정 id 는 읽을 때 걸러진다).
 SCHOOL_DONE = "_school_done"
 
 
@@ -100,8 +97,6 @@ def _stages(p: Optional[LifePlan]) -> dict:
 
 
 def _school_done_ids(db: Session, m: Member, p: Optional[LifePlan]) -> set:
-    if SchoolEventDone is not None:
-        return {i for (i,) in db.query(SchoolEventDone.school_event_id).filter(SchoolEventDone.member_id == m.id).all()}
     return set(i for i in _stages(p).get(SCHOOL_DONE, []) if isinstance(i, int))
 
 
@@ -173,8 +168,8 @@ def save_plan(body: dict = Body(...), db: Session = Depends(get_db), m: Member =
         p = LifePlan(member_id=m.id, life_goal="", stages="{}", months="{}", weeks="{}")
         db.add(p)
     old = _stages(p)
-    st = {k: old[k] for k in STEP_KEYS if k in old}   # stages 에는 1y·3y·5y 만(DB 협의)
-    if SchoolEventDone is None and SCHOOL_DONE in old:   # 과도기 저장 자리 유지
+    st = {k: old[k] for k in STEP_KEYS if k in old}   # 1y·3y·5y + 학교 일정 완료 표시만 남긴다
+    if SCHOOL_DONE in old:
         st[SCHOOL_DONE] = old[SCHOOL_DONE]
     if "life_goal" in body:
         p.life_goal = _text(body.get("life_goal"), "인생 목표")
@@ -240,18 +235,6 @@ def toggle_school_event(eid: int, db: Session = Depends(get_db), m: Member = Dep
     ev = db.get(SchoolEvent, eid)
     if not ev or ev.school_id != m.school_id:
         raise HTTPException(status_code=404, detail="학교 일정을 찾지 못했어요.")
-    if SchoolEventDone is not None:
-        row = (db.query(SchoolEventDone)
-               .filter(SchoolEventDone.member_id == m.id, SchoolEventDone.school_event_id == eid).first())
-        if row:   # 다시 누르면 줄을 지운다
-            db.delete(row)
-        else:
-            db.add(SchoolEventDone(member_id=m.id, school_event_id=eid, done_at=datetime.utcnow()))
-        try:
-            db.commit()
-        except IntegrityError:   # 두 번 빠르게 눌러 같은 줄이 동시에 들어간 경우
-            db.rollback()
-        return plan_payload(db, m)
     p = _plan(db, m)
     if not p:
         p = LifePlan(member_id=m.id, life_goal="", stages="{}", months="{}", weeks="{}")
@@ -269,6 +252,16 @@ def toggle_school_event(eid: int, db: Session = Depends(get_db), m: Member = Dep
 
 
 def delete_school_event_done(db: Session, eid: int) -> None:
-    """학교 일정을 지우기 전에 그 일정의 완료 표시 줄을 먼저 지운다(FK, DB 협의). 커밋은 부르는 쪽이 한다."""
-    if SchoolEventDone is not None:
-        db.query(SchoolEventDone).filter(SchoolEventDone.school_event_id == eid).delete(synchronize_session=False)
+    """학교 일정을 지우기 전에 부른다. 그 학교 학생들 플랜의 '_school_done' 목록에서 eid 를 뺀다
+    (SQLite 는 지운 id 를 다시 쓸 수 있어, 남겨 두면 새 일정이 완료로 보일 수 있다). 커밋은 부르는 쪽이 한다."""
+    ev = db.get(SchoolEvent, eid)
+    if not ev:
+        return
+    plans = (db.query(LifePlan).join(Member, Member.id == LifePlan.member_id)
+             .filter(Member.school_id == ev.school_id, LifePlan.stages.like("%" + SCHOOL_DONE + "%")).all())
+    for p in plans:
+        st = _stages(p)
+        done = st.get(SCHOOL_DONE, [])
+        if isinstance(done, list) and eid in done:
+            st[SCHOOL_DONE] = [i for i in done if i != eid]
+            p.stages = json.dumps(st, ensure_ascii=False)
