@@ -2,7 +2,7 @@
 // 근거가 없거나 위험한 말이면 답을 지어내지 않고 1350·고민 게시판으로 안내한다.
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { api } from "../api.js";
+import { api, LABOR_KEY_PREFIX } from "../api.js";
 import { Head, Loading, shortDate, useLoad, useToast } from "../ui.jsx";
 
 function Fallback({ hotline, why }) {
@@ -42,10 +42,28 @@ function Answer({ a, meta }) {
   );
 }
 
+// 서버는 누가 무엇을 물었는지 남기지 않는다(labor_questions 는 학교·주제 개수만).
+// 그래서 '내가 물어본 질문'은 이 기기(localStorage)에만, 계정마다 따로 최근 30개까지 둔다. 로그아웃하면 지운다(App.jsx).
+const HIST_MAX = 30;
+const histKey = (me) => LABOR_KEY_PREFIX + (me?.id ?? "x");
+function readHist(me) {
+  try {
+    const v = JSON.parse(window.localStorage.getItem(histKey(me)) || "[]");
+    return Array.isArray(v) ? v : [];
+  } catch { return []; }
+}
+function writeHist(me, items) {
+  try {
+    if (items.length) window.localStorage.setItem(histKey(me), JSON.stringify(items.slice(0, HIST_MAX)));
+    else window.localStorage.removeItem(histKey(me));
+  } catch { /* 저장 공간이 없거나 막힌 브라우저면 목록만 못 남김 */ }
+}
+
 export default function Labor({ me, onChange }) {
   const toast = useToast();
   const [meta, err] = useLoad(() => api.get("/s/labor/meta"));
-  const [hist, , reloadHist, setHist] = useLoad(() => api.get("/s/labor/history", { limit: 30 }));
+  const [hist, setHistState] = useState(() => readHist(me));
+  const setHist = (items) => { const v = items.slice(0, HIST_MAX); setHistState(v); writeHist(me, v); };
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [cur, setCur] = useState(null);           // 지금 보는 답 { question, ...ask 응답 }
@@ -62,21 +80,28 @@ export default function Labor({ me, onChange }) {
     setBusy(true); setFailed("");
     try {
       const r = await api.post("/s/labor/ask", { question: text });
-      setCur({ ...r, question: text });
+      const item = {
+        lid: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        question: text, state: r.state, topic: r.topic || "",
+        answer: r.answer || "", sources: r.sources || [], created_at: new Date().toISOString(),
+      };
+      setCur(item);
+      setHist([item, ...hist]);
       setQ("");
-      reloadHist();
     } catch (x) {
       if (x.status === 503) setFailed(x.message);
       else toast(x.message);
     } finally { setBusy(false); }
   };
-  const del = async (h) => {
-    if (!window.confirm("이 질문을 내 목록에서 지울까요?")) return;
-    try {
-      await api.del(`/s/labor/history/${h.id}`);
-      setHist({ ...hist, items: hist.items.filter((x) => x.id !== h.id) });
-      if (cur?.id === h.id) setCur(null);
-    } catch (x) { toast(x.message); }
+  const del = (h) => {
+    if (!window.confirm("이 질문을 이 기기의 목록에서 지울까요?")) return;
+    setHist(hist.filter((x) => x.lid !== h.lid));
+    if (cur?.lid === h.lid) setCur(null);
+  };
+  const delAll = () => {
+    if (!window.confirm("이 기기에 남은 질문을 모두 지울까요?")) return;
+    setHist([]);
+    setCur(null);
   };
   const topicLabel = Object.fromEntries((meta.topics || []).map((t) => [t.key, t.label]));
   const canAsk = meta.ai_ready && me.labor_ai_ok;
@@ -120,9 +145,13 @@ export default function Labor({ me, onChange }) {
           ) : <p className="sub">질문하면 여기에 답이 나와요. 아래 내가 물어본 질문을 눌러 다시 볼 수도 있어요.</p>}
           {meta.notice && <p className="small" style={{ lineHeight: 1.6 }}>{meta.notice}</p>}
           <div className="col" style={{ gap: 8, borderTop: "1px solid #EEF0F5", paddingTop: 14 }}>
-            <h2 style={{ fontSize: 16 }}>내가 물어본 질문</h2>
-            {!hist ? <p className="small">불러오는 중이에요…</p> : hist.items.length ? hist.items.map((h) => (
-              <div key={h.id} style={{ display: "flex", gap: 6, alignItems: "center" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <h2 style={{ fontSize: 16, flex: 1 }}>내가 물어본 질문</h2>
+              {hist.length > 0 && <button className="chip" onClick={delAll}>모두 지우기</button>}
+            </div>
+            <p className="small" style={{ lineHeight: 1.6 }}>질문과 답은 서버에 남기지 않고 이 기기에만 최근 {HIST_MAX}개까지 보관해요. 로그아웃하면 지워져요. 함께 쓰는 컴퓨터라면 다 본 뒤 지워 주세요.</p>
+            {hist.length ? hist.map((h) => (
+              <div key={h.lid} style={{ display: "flex", gap: 6, alignItems: "center" }}>
                 <button className="rec" style={{ flex: 1, border: "none", textAlign: "left", cursor: "pointer" }} onClick={() => setCur(h)}>
                   <span className="small">{shortDate(h.created_at)} · </span>{h.question}
                 </button>

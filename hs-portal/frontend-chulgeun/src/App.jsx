@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import { api, clearToken, featureOn, getToken, setUnauthorizedHandler } from "./api.js";
+import { api, clearLaborHistory, clearToken, featureOn, getToken, setUnauthorizedHandler } from "./api.js";
 import Login from "./pages/Login.jsx";
 import Join from "./pages/Join.jsx";
 import Home from "./pages/Home.jsx";
@@ -49,7 +49,7 @@ export default function App() {
   const loc = useLocation();
   const nav = useNavigate();
 
-  const logout = () => { clearToken(); setMe(null); nav("/login"); };
+  const logout = () => { clearToken(); clearLaborHistory(); setMe(null); nav("/login"); };
 
   useEffect(() => {
     setUnauthorizedHandler(() => { clearToken(); setMe(null); });

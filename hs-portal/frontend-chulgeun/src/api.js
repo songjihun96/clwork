@@ -8,6 +8,18 @@ export const getToken = () => store()?.getItem(TOKEN_KEY) || "";
 export const setToken = (t) => store()?.setItem(TOKEN_KEY, t);
 export const clearToken = () => store()?.removeItem(TOKEN_KEY);
 
+/** 노동법 '내가 물어본 질문'은 서버에 남지 않아 이 기기에만 둔다(Labor.jsx). 로그아웃 때 지운다. */
+export const LABOR_KEY_PREFIX = "chulgeun_labor_";
+export function clearLaborHistory() {
+  const s = store();
+  if (!s) return;
+  try {
+    const keys = [];
+    for (let i = 0; i < s.length; i++) { const k = s.key(i); if (k && k.startsWith(LABOR_KEY_PREFIX)) keys.push(k); }
+    keys.forEach((k) => s.removeItem(k));
+  } catch { /* 막힌 저장소면 그냥 둠 */ }
+}
+
 export const LINKS = {
   udj: "https://udjschool.ggm.kr/",
   udjSignup: "https://udjschool.ggm.kr/signup",
