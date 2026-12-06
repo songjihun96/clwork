@@ -1,10 +1,11 @@
 // 이력관리(2026-12-06): 이력서 + 이직용 자기소개서 13문항. 문항 문구·한도는 서버(/s/resume/meta)에서 받는다.
 // 사진·자유 문항·내려받기는 없다. 기록해 일지를 못 불러와도 나머지는 그대로 쓴다.
 // API(chulgeun-backend routes_resume.py):
-//   GET /s/resume/meta · GET·PUT·DELETE /s/resume · PUT /s/resume/share {shared} · POST /s/resume/ai-consent {agree}
+//   GET /s/resume/meta · GET·PUT·DELETE /s/resume · PUT /s/resume/share {shared} · PUT /s/resume/ai-consent {ai_ok}
 //   GET /s/resume/sources/chulgeun|diary?category=&limit= · GET·POST /s/cover-letters · GET·PUT·DELETE /s/cover-letters/{id}
 //   POST /s/cover-letters/{id}/ai-draft {question_key, chulgeun_record_ids, diary_journal_ids, memo, length}
 // 고른 기록은 서버에 저장하지 않는다(AI 초안 재료로만 보냄). 저장 때 마지막으로 받은 updated_at 을 함께 보낸다(덮어쓰기 막기, 409 stale).
+// 이력서의 updated_at 은 resume.updated_at, AI 횟수는 meta.ai_quota {used,limit,remaining,resets_at} 를 쓴다.
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { Head, Loading, mdDow, shortDate, useLoad, useToast } from "../ui.jsx";
@@ -162,7 +163,7 @@ function ResumeTab() {
   const save = async () => {
     setBusy(true);
     try {
-      const r = await api.put("/s/resume", { ...toServer(f), updated_at: data.updated_at });
+      const r = await api.put("/s/resume", { ...toServer(f), updated_at: data.resume?.updated_at ?? null });
       setData(r); setF(fromServer(r.resume)); setDirty(false);
       toast("이력서를 저장했어요");
     } catch (x) { toast(staleMsg(x)); } finally { setBusy(false); }
@@ -229,8 +230,8 @@ function ResumeTab() {
       </section>
       <div className="rs-save">
         <button className="btn" disabled={busy} onClick={save}>{busy ? "저장하는 중…" : "이력서 저장하기"}</button>
-        <span className="small">{dirty ? "저장해야 바뀌어요" : data.updated_at ? `마지막 저장 ${shortDate(data.updated_at)}` : "아직 저장 전이에요"}</span>
-        {data.updated_at && <button className="btn ghost" style={{ marginLeft: "auto" }} onClick={remove}>이력서 모두 지우기</button>}
+        <span className="small">{dirty ? "저장해야 바뀌어요" : data.resume?.updated_at ? `마지막 저장 ${shortDate(data.resume.updated_at)}` : "아직 저장 전이에요"}</span>
+        {data.resume?.updated_at && <button className="btn ghost" style={{ marginLeft: "auto" }} onClick={remove}>이력서 모두 지우기</button>}
       </div>
     </>
   );
@@ -311,16 +312,16 @@ function AiDraft({ lid, q, meta, setMeta, picked, onUse }) {
   const [busy, setBusy] = useState(false);
   const [limitMsg, setLimitMsg] = useState("");
   const ai = meta.ai || {};
-  const perDay = meta.limits?.ai_drafts_per_day || 10;
-  const used = meta.limits?.ai_drafts_today || 0;
-  const left = Math.max(0, perDay - used);
-  const setUsed = (n) => setMeta((m) => ({ ...m, limits: { ...m.limits, ai_drafts_today: n } }));
+  const quota = meta.ai_quota || {};
+  const perDay = quota.limit || meta.limits?.ai_drafts_per_day || 10;
+  const left = Math.max(0, quota.remaining ?? perDay - (quota.used || 0));
+  const setQuota = (qt) => setMeta((m) => ({ ...m, ai_quota: { ...m.ai_quota, ...qt } }));
   useEffect(() => { setDraft(""); setMemo(""); }, [q.key]);
 
   const consent = async (agree) => {
     setBusy(true);
     try {
-      const r = await api.post("/s/resume/ai-consent", { agree });
+      const r = await api.put("/s/resume/ai-consent", { ai_ok: agree });
       setMeta((m) => ({ ...m, ai: { ...m.ai, consented: !!r.consented, consented_at: r.consented_at } }));
       toast(r.consented ? "AI 이용에 동의했어요" : "AI 이용 동의를 거두었어요");
     } catch (x) { toast(x.message); } finally { setBusy(false); }
@@ -331,11 +332,11 @@ function AiDraft({ lid, q, meta, setMeta, picked, onUse }) {
       const r = await api.post(`/s/cover-letters/${lid}/ai-draft`, {
         question_key: q.key, chulgeun_record_ids: picked.chulgeun, diary_journal_ids: picked.diary, memo: memo.trim(), length: len });
       setDraft(r.draft || ""); setLimitMsg("");
-      if (r.ai_quota) setUsed(r.ai_quota.used);
+      if (r.ai_quota) setQuota(r.ai_quota);
     } catch (x) {
-      const code = x.data?.code;
-      if (x.data?.ai_quota) setUsed(x.data.ai_quota.used);
-      if (code === "ai_limit" || x.status === 429) { setLimitMsg(x.message); setUsed(perDay); }
+      const code = x.code || x.data?.code;
+      if (x.data?.ai_quota) setQuota(x.data.ai_quota);
+      if (code === "ai_limit" || x.status === 429) { setLimitMsg(x.message); setQuota({ remaining: 0 }); }
       else if (code === "ai_consent_required") setMeta((m) => ({ ...m, ai: { ...m.ai, consented: false } }));
       else if (code === "ai_unavailable" && !x.data?.ai_quota) setMeta((m) => ({ ...m, ai: { ...m.ai, available: false } }));
       toast(x.message);
@@ -348,7 +349,7 @@ function AiDraft({ lid, q, meta, setMeta, picked, onUse }) {
       <div className="warm col" style={{ gap: 8 }}>
         <b>AI 초안을 쓰려면 먼저 동의해 주세요</b>
         <span>AI 초안을 만들 때 고른 기록과 메모, 문항이 AI 업체로 보내져요. 이름·학교·회사 이름은 가린 뒤 보내요. 동의하지 않아도 이력서·자기소개서는 그대로 쓸 수 있고, 동의는 언제든 거둘 수 있어요. (고민 게시판의 AI 동의와는 따로예요.)</span>
-        <span className="small">AI 초안은 하루 {perDay}번까지 만들 수 있어요(밤 12시에 다시 채워져요).</span>
+        <span className="small">AI 초안은 하루 {perDay}번까지 만들 수 있어요(밤 12시에 다시 채워져요). 오늘 {left}번 남았어요.</span>
         <button className="btn" style={{ alignSelf: "flex-start", height: 40 }} disabled={busy} onClick={() => consent(true)}>동의하고 AI 초안 쓰기</button>
       </div>
     );
@@ -444,7 +445,9 @@ function Letter({ lid, meta, setMeta, onChanged, onDeleted }) {
 
   const put = async (body, msg) => {
     try {
-      const r = await api.put(`/s/cover-letters/${lid}`, { ...body, updated_at: L.updated_at });
+      // 보이기만 바꿀 때는 updated_at 을 보내지 않는다(서버도 검사·변경하지 않음)
+      const send = "shared" in body ? body : { ...body, updated_at: L.updated_at };
+      const r = await api.put(`/s/cover-letters/${lid}`, send);
       setL(r); onChanged(r); if (msg) toast(msg);
       return true;
     } catch (x) { toast(staleMsg(x)); return false; }
@@ -515,7 +518,7 @@ function LetterTab({ meta, setMeta }) {
     } catch (x) { toast(x.message); } finally { setBusy(false); }
   };
   const changed = (r) => setList({ ...list, items: items.map((x) => (x.id === r.id
-    ? { ...x, title: r.title, target_company: r.target_company, shared: r.shared, updated_at: r.updated_at, filled: Object.keys(r.answers || {}).length }
+    ? { ...x, title: r.title, target_company: r.target_company, shared: r.shared, updated_at: r.updated_at, filled: Object.values(r.answers || {}).filter((v) => String(v || "").trim()).length }
     : x)) });
   const deleted = (id) => { setSel(null); setList({ ...list, items: items.filter((x) => x.id !== id) }); reload(); };
 
