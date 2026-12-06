@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { api, openFile, qs } from '../api.js'
 import {
-  Avatar, CertBadge, CertMark, Chk, Empty, Field, Loading, Pro, Stars, TRACKS, TrBadge, closeModal, copyText, dlabel, errToast,
+  Avatar, CertBadge, CertMark, Chk, Empty, Field, Icon, Loading, Pro, Stars, TRACKS, TRACK_ICON, TrBadge, closeModal, copyText, dlabel, errToast,
   openModal, pbar, progBadge, toast, useApp, useBusy, useLoad,
 } from '../ui.jsx'
 import { RevCard, openProfile } from './Profile.jsx'
@@ -33,12 +33,13 @@ export function PressNote() {
 
 function TrustCard({ tr }) {
   const { settings } = useApp(); const r = settings.rule, T_ = TRACKS[tr]
-  return <div className="trust"><div className="trust-h">🛡️ 강사잇다는 <b>현장 선생님들이 직접 검증한 강사님들</b>이 모인 곳이에요</div>
+  const item = (ic, title, body) => <div><div className="trust-ih"><span className="trust-ic"><Icon name={ic} size={18} /></span><b>{title}</b></div><p>{body}</p></div>
+  return <div className="trust"><div className="trust-h"><span className="trust-hic"><Icon name="shield" size={20} /></span><span>강사잇다는 <b>현장 선생님들이 직접 검증한 강사님들</b>이 모인 곳이에요</span></div>
     <p className="trust-p">강사잇다의 강사님은 광고나 자기소개만으로 추천되지 않아요. 학교에서 강의를 맡겨 본 <b>현직 선생님들의 눈</b>을 거쳐요. 그래서 처음 보는 강사님도 믿고 모실 수 있어요.</p>
     <div className="trust-g">
-      <div><span>🎬</span><b>10분 시강 검증</b><p>교사 인증을 마친 {T_} 선생님 {r.target}명이 강사의 10분 시강을 보고 점수를 매겨요. 평균 {r.pass}점 이상이어야 '{T_} 인증강사'가 돼요.</p></div>
-      <div><span>⭐</span><b>실제 수업 후기</b><p>강사를 모셨던 학교 선생님만 후기와 평점을 남길 수 있어요. 홍보 글이 아니라 수업을 직접 본 선생님의 평가예요.</p></div>
-      <div><span>🏫</span><b>우리 학교급 맞춤</b><p>{T_} 선생님께는 {T_} 분야 강사만 보여요. {tr === 'mid' ? '중학생 눈높이' : '취업·현장실습 현장'}에 맞는 강사를 바로 찾을 수 있어요.</p></div>
+      {item('video', '10분 시강 검증', <>교사 인증을 마친 {T_} 선생님 {r.target}명이 강사의 10분 시강을 보고 점수를 매겨요. 평균 {r.pass}점 이상이어야 '{T_} 인증강사'가 돼요.</>)}
+      {item('star', '실제 수업 후기', '강사를 모셨던 학교 선생님만 후기와 평점을 남길 수 있어요. 홍보 글이 아니라 수업을 직접 본 선생님의 평가예요.')}
+      {item(TRACK_ICON[tr] || 'school', '우리 학교급 맞춤', <>{T_} 선생님께는 {T_} 분야 강사만 보여요. {tr === 'mid' ? '중학생 눈높이' : '취업·현장실습 현장'}에 맞는 강사를 바로 찾을 수 있어요.</>)}
     </div></div>
 }
 
@@ -516,6 +517,16 @@ export function TBook() {
   const [d, , err] = useLoad('/api/teacher/bookings')
   if (!d) return <Loading err={err} />
   return <><div className="page-title"><div><h1>강사 일정 신청 내역</h1><div className="small muted">프로 강사가 올린 가능 일정에 신청한 내역이에요. 강사님이 남겨주신 번호로 직접 연락드려요.</div></div><button className="btn" onClick={() => nav('/t/find')}>특강 강사 찾기</button></div>
+    <div className="cal-guide book-guide">
+      <div className="cal-guide-key"><b>신청 후에는 강사님이 직접 연락드려요.</b> 신청서에 남긴 전화번호로 오는 연락을 확인해주세요.</div>
+      <ol className="cal-steps"><li><b>신청</b> · 강사 프로필의 「강의 가능 일정」에서 날짜를 골라 신청해요. 연락처와 학교 정보는 그 강사님에게 전달돼요.</li>
+        <li><b>강사님 연락</b> · 신청서에 남기신 번호로 강사님이 직접 연락해서 강의 내용·시간·강사료 등을 조율해요.</li>
+        <li><b>확정</b> · 강사님이 일정을 확정하면 아래 상태가 「확정」으로 바뀌어요.</li></ol>
+      <div className="book-legend small"><span className="tiny muted">상태 뜻</span>
+        <span><span className="badge wait">강사 확인 중</span> 신청이 강사님께 전달됐어요</span>
+        <span><span className="badge blue">연락 완료</span> 강사님이 연락했다고 표시했어요</span>
+        <span><span className="badge ok">확정</span> 강의 일정이 정해졌어요</span>
+        <span><span className="badge">일정 불가</span> 강사님이 어렵다고 했거나, 같은 날짜·시간대에 다른 신청이 먼저 확정됐어요</span></div></div>
     {d.items.length ? <div className="card tbl-wrap"><table className="t"><tbody><tr><th>강사</th><th>일정</th><th>주제 · 대상</th><th>내가 남긴 연락처</th><th>상태</th></tr>{d.items.map((b) => <tr key={b.id}><td><div className="row" style={{ flexWrap: 'nowrap' }}><Avatar p={b.instructor} size={32} /><b className="small" style={{ cursor: 'pointer' }} onClick={() => openProfile(b.instructor.id, 'teacher')}>{b.instructor.name}</b></div></td><td className="small nw">{dlabel(b.date)} {b.part}</td><td className="small">{b.topic} · {b.target} · {b.hours}시간</td><td className="small nw">{b.phone}</td><td><span className={'badge ' + (b.status === '확정' ? 'ok' : b.status === '불가' ? '' : b.status === '연락 완료' ? 'blue' : 'wait')}>{b.status === '신청' ? '강사 확인 중' : b.status === '불가' ? '일정 불가' : b.status}</span></td></tr>)}</tbody></table></div>
       : <div className="empty">아직 신청한 일정이 없어요. 프로 강사 프로필에서 가능한 날짜를 눌러 신청할 수 있어요.</div>}</>
 }

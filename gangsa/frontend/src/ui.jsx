@@ -76,6 +76,43 @@ export function Loading({ err }) {
   return <div className="empty small muted">불러오는 중…</div>
 }
 
+/* ---------- 선 아이콘 (24×24, 선 굵기 1.8, 글자색을 따라감) ---------- */
+const ICONS = {
+  home: <><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V21h14V9.5" /><path d="M10 21v-6h4v6" /></>,
+  search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></>,
+  video: <><rect x="3" y="6" width="13" height="12" rx="2" /><path d="m16 10 5-3v10l-5-3z" /></>,
+  clipboard: <><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 3h6v3H9z" /><path d="M9 11h6M9 15h4" /></>,
+  calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></>,
+  star: <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z" />,
+  message: <><path d="M4 5h16v11H9l-5 4z" /><path d="M8 9.5h8M8 12.5h5" /></>,
+  user: <><circle cx="12" cy="8" r="4" /><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6" /></>,
+  chart: <><path d="M4 20h16" /><path d="M7 16v-5M12 16V6M17 16v-8" /></>,
+  award: <><circle cx="12" cy="9" r="6" /><path d="m8.5 13.5-1.5 7.5 5-3 5 3-1.5-7.5" /></>,
+  megaphone: <><path d="M3 10v4h3l8 5V5l-8 5z" /><path d="M18 9a4 4 0 0 1 0 6" /></>,
+  send: <><path d="M21 3 3 10.5l7 3 3 7.5z" /><path d="m10 13.5 4.5-4.5" /></>,
+  newspaper: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M7 8h10M7 12h4M7 16h4M14 12h3v4h-3z" /></>,
+  gem: <><path d="M6 4h12l3 5-9 11L3 9z" /><path d="M3 9h18" /><path d="m9 9 3 11 3-11" /></>,
+  folder: <path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" />,
+  trophy: <><path d="M8 4h8v5a4 4 0 0 1-8 0z" /><path d="M8 6H5v1a3 3 0 0 0 3 3M16 6h3v1a3 3 0 0 1-3 3M12 13v4M8 21h8M10 17h4v4h-4z" /></>,
+  school: <><path d="M2 21h20M4 21V11h16v10" /><path d="M12 3 4 8.5h16z" /><path d="M10 21v-5h4v5" /></>,
+  factory: <><path d="M3 21V11l5 3v-3l5 3V5h5v16z" /><path d="M2 21h20M7 18h2M12 18h2" /></>,
+  mic: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6" /></>,
+  graduation: <><path d="M2 9l10-5 10 5-10 5z" /><path d="M6 11v5c3 2.5 9 2.5 12 0v-5M22 9v6" /></>,
+  coin: <><circle cx="12" cy="12" r="9" /><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .9-3 2s1.3 1.7 3 2 3 .9 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6.5V8M12 16v1.5" /></>,
+  inbox: <><path d="M3 13l3-8h12l3 8v6H3z" /><path d="M3 13h5l1 2h6l1-2h5" /></>,
+  bell: <><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z" /><path d="M10 21h4" /></>,
+  pulse: <path d="M3 12h4l2-5 4 10 2-5h6" />,
+  settings: <><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></>,
+  shield: <><path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6z" /><path d="m9 12 2 2 4-4" /></>,
+}
+// 학교급 선 아이콘 이름 (TRACK_IC 이모지는 다른 화면이 그대로 씀)
+export const TRACK_ICON = { mid: 'school', voc: 'factory' }
+export function Icon({ name, size = 18, className = '' }) {
+  const p = ICONS[name]
+  if (!p) return null
+  return <svg className={('ic ' + className).trim()} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{p}</svg>
+}
+
 /* ---------- 작은 부품 ---------- */
 const SILHOUETTE = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="#e9e7e0"/><circle cx="60" cy="50" r="22" fill="#bdb9ad"/><path d="M20 120c4-26 22-38 40-38s36 12 40 38z" fill="#bdb9ad"/></svg>')
 const COLORS = ['#146b54', '#2f5bd0', '#c8463d', '#8a5cd0', '#d9822b', '#0e7c86', '#5d6675']

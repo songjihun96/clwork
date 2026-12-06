@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { api } from './api.js'
-import { Ctx, ModalHost, Toasts, TRACKS, closeModal, errToast } from './ui.jsx'
+import { Ctx, Icon, ModalHost, Toasts, TRACKS, closeModal, errToast } from './ui.jsx'
 import * as P from './pages/Public.jsx'
 import * as T from './pages/Teacher.jsx'
 import * as I from './pages/Instructor.jsx'
@@ -9,18 +9,18 @@ import * as A from './pages/Admin.jsx'
 import AskView from './pages/Ask.jsx'
 
 const NAVS = {
-  teacher: [['/t/home', '홈 · 베스트 강사', '🏠', 't-home'], ['/t/hire', '특강 강사 구하기', '🔎', 't-hire', ['/t/find', '/t/post-new', '/t/program']],
-    ['/t/cert', '최근 등록 강사 · 시강 추천', '🎬', 't-cert'], ['/t/posts', '내 공고 · 지원자', '📋', 't-posts', ['/t/post/']],
-    ['/t/book', '강사 일정 신청 내역', '📅', 't-book'], ['/t/review', '강의 후기 남기기', '⭐', 't-review'],
-    ['/t/ask', '관리자에게 건의하기', '📮', 't-ask'], ['/t/me', '내 정보 · 교사 인증', '👤', 't-me']],
-  instructor: [['/i/profile', '내 프로필', '👤', 'i-profile'], ['/i/stats', '내 프로필 통계', '📊', 'i-stats'], ['/i/cert', '인증강사 되기 (프로)', '🏅', 'i-cert'],
-    ['/i/cal', '일정 캘린더 공유', '📅', 'i-cal'], ['/i/jobs', '강사 모집 공고', '📢', 'i-jobs'], ['/i/apps', '내 지원 현황', '📨', 'i-apps'],
-    ['/i/article', '특성화고신문 기사 신청', '📰', 'i-article'], ['/i/plan', '멤버십', '💎', 'i-plan'], ['/i/ask', '관리자에게 건의하기', '📮', 'i-ask']],
-  admin: [['/a/home', '대시보드 · 오늘 할 일', '🏠', 'a-home'], ['/a/search', '통합 검색', '🔎', 'a-search'], ['/a/cert', '인증강사 심사', '🏅', 'a-cert'],
-    ['/a/certlist', '인증강사 모음', '🗂️', 'a-certlist'], ['/a/top9', '분야별 9점 이상 강사', '🌟', 'a-top9'], ['/a/teachers', '교사 인증 심사', '🏫', 'a-teachers'],
-    ['/a/inst', '강사 관리', '🎤', 'a-inst'], ['/a/posts', '공고 관리', '📋', 'a-posts'], ['/a/programs', '교육프로그램 의뢰', '🎓', 'a-programs'],
-    ['/a/settle', '정산 관리', '💰', 'a-settle'], ['/a/articles', '기사 게재 요청', '📰', 'a-articles'], ['/a/inquiries', '건의·문의함', '📮', 'a-inquiries'],
-    ['/a/notice', '공지사항', '📣', 'a-notice'], ['/a/reviews', '후기 전체', '⭐', 'a-reviews'], ['/a/ops', '운영 점검', '🩺', 'a-ops'], ['/a/settings', '설정', '⚙️', 'a-settings']],
+  teacher: [['/t/home', '홈 · 베스트 강사', 'home', 't-home'], ['/t/hire', '특강 강사 구하기', 'search', 't-hire', ['/t/find', '/t/post-new', '/t/program']],
+    ['/t/cert', '최근 등록 강사 · 시강 추천', 'video', 't-cert'], ['/t/posts', '내 공고 · 지원자', 'clipboard', 't-posts', ['/t/post/']],
+    ['/t/book', '강사 일정 신청 내역', 'calendar', 't-book'], ['/t/review', '강의 후기 남기기', 'star', 't-review'],
+    ['/t/ask', '관리자에게 건의하기', 'message', 't-ask'], ['/t/me', '내 정보 · 교사 인증', 'user', 't-me']],
+  instructor: [['/i/profile', '내 프로필', 'user', 'i-profile'], ['/i/stats', '내 프로필 통계', 'chart', 'i-stats'], ['/i/cert', '인증강사 되기 (프로)', 'award', 'i-cert'],
+    ['/i/cal', '일정 캘린더 공유', 'calendar', 'i-cal'], ['/i/jobs', '강사 모집 공고', 'megaphone', 'i-jobs'], ['/i/apps', '내 지원 현황', 'send', 'i-apps'],
+    ['/i/article', '특성화고신문 기사 신청', 'newspaper', 'i-article'], ['/i/plan', '멤버십', 'gem', 'i-plan'], ['/i/ask', '관리자에게 건의하기', 'message', 'i-ask']],
+  admin: [['/a/home', '대시보드 · 오늘 할 일', 'home', 'a-home'], ['/a/search', '통합 검색', 'search', 'a-search'], ['/a/cert', '인증강사 심사', 'award', 'a-cert'],
+    ['/a/certlist', '인증강사 모음', 'folder', 'a-certlist'], ['/a/top9', '분야별 9점 이상 강사', 'trophy', 'a-top9'], ['/a/teachers', '교사 인증 심사', 'school', 'a-teachers'],
+    ['/a/inst', '강사 관리', 'mic', 'a-inst'], ['/a/posts', '공고 관리', 'clipboard', 'a-posts'], ['/a/programs', '교육프로그램 의뢰', 'graduation', 'a-programs'],
+    ['/a/settle', '정산 관리', 'coin', 'a-settle'], ['/a/articles', '기사 게재 요청', 'newspaper', 'a-articles'], ['/a/inquiries', '건의·문의함', 'inbox', 'a-inquiries'],
+    ['/a/notice', '공지사항', 'bell', 'a-notice'], ['/a/reviews', '후기 전체', 'star', 'a-reviews'], ['/a/ops', '운영 점검', 'pulse', 'a-ops'], ['/a/settings', '설정', 'settings', 'a-settings']],
 }
 export const HOME = { teacher: '/t/home', instructor: '/i/profile', admin: '/a/home' }
 
@@ -43,7 +43,7 @@ function Shell({ children }) {
       {items.map(([path, label, ic, key, also]) => {
         const on = loc.pathname === path || loc.pathname.startsWith(path + '/') || (also || []).some((a) => loc.pathname.startsWith(a))
         const c = me.badges?.[key]
-        return <button key={path} className={on ? 'on' : ''} onClick={() => nav(path)}><span className="nl"><span className="ni">{ic}</span>{label}</span>{c ? <span className="cnt">{c}</span> : null}</button>
+        return <button key={path} className={on ? 'on' : ''} onClick={() => nav(path)}><span className="nl"><span className="ni"><Icon name={ic} size={18} /></span>{label}</span>{c ? <span className="cnt">{c}</span> : null}</button>
       })}
     </nav><main>{children}</main></div>
     <P.Footer />
