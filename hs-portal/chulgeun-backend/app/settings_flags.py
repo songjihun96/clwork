@@ -5,7 +5,7 @@
   2. DB settings 표의 줄(운영자가 바꾸는 값)     key='features' {"labor": true, ...}
   3. 이 파일의 기본값
 
-기본값은 모두 '지금 동작 그대로'다. 새 기능은 꺼져 있고(메뉴 숨김), 알림은 메일+문자,
+기본값: 인생플랜(life_plan)만 켬, 나머지 새 기능은 꺼져 있고(메뉴 숨김), 알림은 메일+문자,
 인증마크는 board.py 의 30/60/100·같은 학생 3회와 같다. 부정 방지 기준은 0/False 라 판정에 쓰이지 않는다.
 
 settings 표 구조는 바꾸지 않는다(common.get_setting/set_setting 으로 읽고 쓴다).
@@ -31,7 +31,10 @@ FEATURE_ENV = {
     "notify_kakao": "KAKAO_ENABLED",          # 카카오 알림(창구 코드만)
 }
 
+# 인생플랜(학교 일정 포함)만 처음부터 켬(작업 패킷 FEATURE_LIFEPLAN=켬, 회의 결정상 숨김 대상 아님).
+# 나머지는 검수·주소·대표 확인 전이라 끔. 끄려면 FEATURE_LIFEPLAN=0 또는 settings 'features' {"life_plan": false}.
 DEFAULT_FEATURES = {k: False for k in FEATURE_ENV}
+DEFAULT_FEATURES["life_plan"] = True
 
 # 화면·API(/api/me features)에 내리는 이름 → settings 키 (contract feature_key)
 API_FEATURES = {
