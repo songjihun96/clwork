@@ -3,8 +3,8 @@
 - board 는 DB 에 계정 역할 그대로('teacher'|'instructor') 두고, API 에는 'teach'|'inst' 로 내보낸다.
 - 응답에는 작성자 user_id·이름·이메일·학교를 넣지 않는다(본인이 '내 정보 공개'로 연 것만 예외).
 - 권한(직군 분리·교사 인증·정지·지역 쓰기 제한)은 모두 여기서 검사한다.
-- 강사 주 활동 지역과 1:1 대화 '내 정보 공개'는 기존 표를 고치지 않으려고 settings 표에 둔다
-  (eta_rg:<user_id>, eta_rv:<chat_id>:<user_id>). 탈퇴하면 지운다.
+- 강사 주 활동 지역은 Instructor.home_region(eta_instructor_regions 표), 1:1 대화 '내 정보 공개'는 eta_reveals 표에 둔다
+  (모두 s1 모델). 탈퇴하면 지운다.
 """
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -17,9 +17,9 @@ from .. import models as M
 from ..db import get_db
 from ..eta_rules import (ADMIN_DM_VIEW, ADMIN_PAGE_SIZE, BOARD_API, BOARD_NAME, BOARD_WHO, CATS, DM_PAGE, DM_WHY,
                          HOT_LIKES, PAGE_SIZE, POST_WHY, REGION_CHANGE_PER_DAY, REPORT_BLIND, RULES, err, text)
-from ..models import Cert, Field, Setting, User
+from ..models import Cert, Field, User
 from ..security import current_user, need_admin, need_instructor, rate_limit
-from ..services import audit, get_setting, set_setting
+from ..services import audit
 from ..util import REGIONS, TRACKS, clean, now, today
 
 router = APIRouter(prefix="/api/eta", tags=["eta"])
@@ -36,10 +36,6 @@ def _now_us() -> datetime:
 
 def _at(d) -> str:
     return d.strftime("%Y-%m-%dT%H:%M:%S") if d else ""
-
-
-def _has_nick() -> bool:
-    return hasattr(M.EtaPost, "nick")
 
 
 # ---------------- 권한 ----------------
@@ -67,22 +63,18 @@ def _need_write(db: Session, u: User):
         err(403, "에타 이용이 정지된 계정이에요", "sanctioned")
 
 
-def _rg_setting(db: Session, uid: int) -> dict:
-    v = get_setting(db, f"eta_rg:{uid}")
-    return v if isinstance(v, dict) else {}
-
-
 def my_region(db: Session, u: User) -> str:
     if u.role == "teacher":
         return u.teacher.region or ""
-    return _rg_setting(db, u.id).get("region", "")
+    return u.instructor.home_region or ""
 
 
 def _lock_until(db: Session, u: User) -> date | None:
-    at = _rg_setting(db, u.id).get("at")
+    """강사 지역은 마지막으로 바꾼 날(home_region_changed_at) 다음 날부터 다시 바꿀 수 있다."""
+    at = u.instructor.home_region_changed_at if u.instructor else None
     if not at:
         return None
-    d = date.fromisoformat(at[:10]) + timedelta(days=REGION_CHANGE_PER_DAY)
+    d = at.date() + timedelta(days=REGION_CHANGE_PER_DAY)
     return d if today() < d else None
 
 
@@ -125,8 +117,7 @@ def _post(db: Session, u: User, pid) -> "M.EtaPost":
 def _post_author(p) -> str:
     if p.user_id is None:
         return WITHDRAWN
-    nick = getattr(p, "nick", "") if _has_nick() else ""
-    return nick or "익명"
+    return p.nickname or "익명"
 
 
 def _row(p, u: User) -> dict:
@@ -155,13 +146,12 @@ def set_region(body: dict = Body(...), u: User = Depends(need_instructor), db: S
     rg = body.get("region")
     if rg not in REGIONS:
         err(400, "지역을 골라주세요", "region_invalid")
-    cur = _rg_setting(db, u.id)
     lock = _lock_until(db, u)
-    if cur.get("region") == rg:
+    if u.instructor.home_region == rg:
         return {"ok": True, "region": rg, "regionLockedUntil": lock.isoformat() if lock else ""}
     if lock:
         err(400, f"{lock.isoformat()}부터 바꿀 수 있어요", "region_locked")
-    set_setting(db, f"eta_rg:{u.id}", {"region": rg, "at": _at(now())})
+    u.instructor.home_region = rg  # 바꾼 시각(home_region_changed_at)도 모델이 함께 적는다
     db.commit()
     return {"ok": True, "region": rg, "regionLockedUntil": (today() + timedelta(days=REGION_CHANGE_PER_DAY)).isoformat()}
 
@@ -237,10 +227,8 @@ def create_post(body: dict = Body(...), u: User = Depends(eta_user), db: Session
     nick, m3 = ("", False) if anon else text("nick", body.get("nick"))
     rate_limit(db, f"eta:post:{u.id}", 10, 60, "글은 1시간에 10개까지 쓸 수 있어요|rate")
     p = M.EtaPost(board=u.role, user_id=u.id, track=u.teacher.track if u.role == "teacher" else "", category=cat,
-                  region=rg, title=title, body=content, badge=badge_for(db, u) if body.get("showBadge") else "",
-                  created_at=now())
-    if _has_nick():
-        p.nick = nick
+                  region=rg, title=title, body=content, nickname=nick,
+                  badge=badge_for(db, u) if body.get("showBadge") else "", created_at=now())
     db.add(p)
     db.commit()
     return {"ok": True, "id": p.id, "masked": m1 or m2 or m3}
@@ -250,8 +238,7 @@ def _comment_author(c, p) -> str:
     if c.user_id is None:
         return WITHDRAWN
     if c.anon_no == 0:
-        nick = getattr(p, "nick", "") if _has_nick() else ""
-        return f"{nick}(글쓴이)" if nick else "익명(글쓴이)"
+        return f"{p.nickname}(글쓴이)" if p.nickname else "익명(글쓴이)"
     return f"익명{c.anon_no}"
 
 
@@ -446,11 +433,16 @@ def _closed(db: Session, ch, s: str) -> bool:
     return not _alive(db, _peer_id(ch, s), ch.board)
 
 
+def _reveal_dict(rv) -> dict:
+    return {"name": rv.name, "info": rv.info, "email": rv.email if rv.show_email else "", "at": _at(rv.created_at)}
+
+
 def _reveal(db: Session, chat_id: int, uid) -> dict | None:
     if uid is None:
         return None
-    v = get_setting(db, f"eta_rv:{chat_id}:{uid}")
-    return v if isinstance(v, dict) else None
+    RV = M.EtaReveal
+    rv = db.scalars(select(RV).where(RV.chat_id == chat_id, RV.user_id == uid)).first()
+    return _reveal_dict(rv) if rv else None
 
 
 def _unread_conds(u: User):
@@ -488,8 +480,9 @@ def _thread_row(db: Session, ch, u: User) -> dict:
     prv = _reveal(db, ch.id, peer)
     last = db.scalars(select(Mg).where(Mg.chat_id == ch.id, Mg.deleted.is_(False)).order_by(Mg.id.desc()).limit(1)).first()
     origin = db.get(M.EtaPost, ch.origin_post_id) if ch.origin_post_id else None
+    ctx = (origin.title if origin else "") or ch.origin_title or ""
     return {"id": ch.id, "peer": f"{prv['name']} {who}" if prv else (WITHDRAWN if peer is None else f"익명 {who}"),
-            "peerRevealed": bool(prv), "context": (origin.title or "")[:60] if origin else "",
+            "peerRevealed": bool(prv), "context": ctx[:60],
             "last": {"body": last.body, "mine": last.sender_id == u.id, "at": _at(last.created_at)} if last else None,
             "unread": _chat_unread(db, ch, u), "iBlocked": bool(getattr(ch, f"{s}_blocked")),
             "blockedMe": bool(getattr(ch, f"{o}_blocked")), "closed": _closed(db, ch, s)}
@@ -559,7 +552,8 @@ def dm_start(body: dict = Body(...), u: User = Depends(eta_user), db: Session = 
     rate_limit(db, f"eta:msg:{u.id}", 60, 10, "메시지는 10분에 60개까지 보낼 수 있어요|rate")
     if not ch:
         t = _now_us()
-        ch = C(board=u.role, user_a=a, user_b=b, origin_post_id=p.id, last_at=t, created_at=t)
+        ch = C(board=u.role, user_a=a, user_b=b, origin_post_id=p.id, origin_title=(p.title or "")[:120],
+               last_at=t, created_at=t)
         db.add(ch)
         db.flush()
         s = _side(ch, u.id)
@@ -616,10 +610,12 @@ def dm_reveal(tid: int, body: dict = Body(...), u: User = Depends(eta_user), db:
         names = [fm.get(x.field_id, "") if x.field_id else x.etc_name for x in p.fields]
         names = [n for n in names if n][:3]
         name, info = p.name, "강사" + (f" · {', '.join(names)}" if names else "")
-    rv = {"name": name, "info": info, "email": u.email if body.get("email") else "", "at": _at(now())}
-    set_setting(db, f"eta_rv:{ch.id}:{u.id}", rv)
+    show_email = bool(body.get("email"))
+    rv = M.EtaReveal(chat_id=ch.id, user_id=u.id, show_email=show_email, name=name[:50], info=info[:200],
+                     email=u.email if show_email else "", created_at=now())
+    db.add(rv)
     db.commit()
-    return {"ok": True, "reveal": rv}
+    return {"ok": True, "reveal": _reveal_dict(rv)}
 
 
 @router.post("/dm/{tid}/block")
@@ -820,18 +816,16 @@ def on_withdraw(db: Session, u: User):
     P, C, Mg, Ch, L, R, S = (M.EtaPost, M.EtaComment, M.EtaMessage, M.EtaChat, M.EtaLike, M.EtaReport,
                              M.EtaSanction)
     uid = u.id
-    for row in db.scalars(select(Setting).where(or_(Setting.key == f"eta_rg:{uid}",
-                                                    Setting.key.like(f"eta_rv:%:{uid}")))):
-        db.delete(row)
-    vals = {"user_id": None}
-    if _has_nick():
-        vals["nick"] = ""
-    db.execute(update(P).where(P.user_id == uid).values(**vals))
+    db.execute(delete(M.EtaReveal).where(M.EtaReveal.user_id == uid))
+    db.execute(delete(M.EtaInstructorRegion).where(M.EtaInstructorRegion.instructor_id == uid))
+    if u.instructor is not None:
+        db.expire(u.instructor, ["eta_region"])
+    db.execute(update(P).where(P.user_id == uid).values(user_id=None, nickname=""))
     db.execute(update(C).where(C.user_id == uid).values(user_id=None))
     db.execute(update(Mg).where(Mg.sender_id == uid).values(sender_id=None))
     for s in ("a", "b"):
         db.execute(update(Ch).where(getattr(Ch, f"user_{s}") == uid).values(
-            **{f"user_{s}": None, f"{s}_left": True, f"{s}_blocked": False, f"{s}_read_at": None}))
+            **{f"user_{s}": None, f"{s}_left": True, f"{s}_blocked": False, f"{s}_read_at": None, "closed": True}))
     for lk in db.scalars(select(L).where(L.user_id == uid)).all():
         p = db.get(P, lk.post_id)
         if p:

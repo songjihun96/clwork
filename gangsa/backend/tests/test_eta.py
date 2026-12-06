@@ -12,119 +12,15 @@ os.environ.setdefault("DATABASE_URL", f"sqlite:///{_tmp}/t.db")
 os.environ.setdefault("STORAGE_DIR", f"{_tmp}/storage")
 os.environ["SMTP_HOST"] = ""
 
-from datetime import datetime  # noqa: E402
+from datetime import timedelta  # noqa: E402
 
 import pyotp  # noqa: E402
 import pytest  # noqa: E402
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, select  # noqa: E402
-from sqlalchemy.orm import Mapped, mapped_column  # noqa: E402
+from sqlalchemy import select  # noqa: E402
 
-from app import models  # noqa: E402
+from app import jobs, models  # noqa: E402
 from app.db import Base, SessionLocal, engine  # noqa: E402
 from app.util import now  # noqa: E402
-
-# ---- s1(models.py)의 에타 표가 아직 없으면 DB 협의(db_agreement) 그대로 시험용으로만 만든다 ----
-if not hasattr(models, "EtaPost"):
-    class EtaPost(Base):
-        __tablename__ = "eta_posts"
-        id: Mapped[int] = mapped_column(primary_key=True)
-        board: Mapped[str] = mapped_column(String(10), index=True)
-        user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
-        track: Mapped[str] = mapped_column(String(3), default="")
-        category: Mapped[str] = mapped_column(String(20), default="free")
-        region: Mapped[str] = mapped_column(String(10), default="")
-        title: Mapped[str] = mapped_column(String(120))
-        body: Mapped[str] = mapped_column(Text)
-        nick: Mapped[str] = mapped_column(String(20), default="")  # s1 에 요청한 칸
-        badge: Mapped[str] = mapped_column(String(20), default="")
-        like_count: Mapped[int] = mapped_column(Integer, default=0)
-        comment_count: Mapped[int] = mapped_column(Integer, default=0)
-        report_count: Mapped[int] = mapped_column(Integer, default=0)
-        blinded: Mapped[bool] = mapped_column(Boolean, default=False)
-        deleted: Mapped[bool] = mapped_column(Boolean, default=False)
-        deleted_by: Mapped[str] = mapped_column(String(6), default="")
-        deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-        updated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-        created_at: Mapped[datetime] = mapped_column(DateTime, default=now, index=True)
-
-    class EtaComment(Base):
-        __tablename__ = "eta_comments"
-        id: Mapped[int] = mapped_column(primary_key=True)
-        post_id: Mapped[int] = mapped_column(ForeignKey("eta_posts.id", ondelete="CASCADE"), index=True)
-        user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
-        anon_no: Mapped[int] = mapped_column(Integer, default=0)
-        body: Mapped[str] = mapped_column(Text)
-        badge: Mapped[str] = mapped_column(String(20), default="")
-        report_count: Mapped[int] = mapped_column(Integer, default=0)
-        blinded: Mapped[bool] = mapped_column(Boolean, default=False)
-        deleted: Mapped[bool] = mapped_column(Boolean, default=False)
-        deleted_by: Mapped[str] = mapped_column(String(6), default="")
-        deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-        created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
-
-    class EtaLike(Base):
-        __tablename__ = "eta_likes"
-        id: Mapped[int] = mapped_column(primary_key=True)
-        post_id: Mapped[int] = mapped_column(ForeignKey("eta_posts.id", ondelete="CASCADE"), index=True)
-        user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-        created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
-        __table_args__ = (UniqueConstraint("post_id", "user_id"),)
-
-    class EtaReport(Base):
-        __tablename__ = "eta_reports"
-        id: Mapped[int] = mapped_column(primary_key=True)
-        board: Mapped[str] = mapped_column(String(10))
-        target_type: Mapped[str] = mapped_column(String(8))
-        target_id: Mapped[int] = mapped_column(Integer)
-        post_id: Mapped[int | None] = mapped_column(ForeignKey("eta_posts.id", ondelete="SET NULL"), nullable=True)
-        reporter_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
-        author_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
-        reason: Mapped[str] = mapped_column(String(20))
-        detail: Mapped[str] = mapped_column(String(300), default="")
-        snapshot: Mapped[str] = mapped_column(Text, default="")
-        status: Mapped[str] = mapped_column(String(8), default="open", index=True)
-        handled_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
-        handled_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-        memo: Mapped[str] = mapped_column(String(300), default="")
-        created_at: Mapped[datetime] = mapped_column(DateTime, default=now, index=True)
-        __table_args__ = (UniqueConstraint("target_type", "target_id", "reporter_id"),)
-
-    class EtaChat(Base):
-        __tablename__ = "eta_chats"
-        id: Mapped[int] = mapped_column(primary_key=True)
-        board: Mapped[str] = mapped_column(String(10))
-        user_a: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
-        user_b: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
-        origin_post_id: Mapped[int | None] = mapped_column(ForeignKey("eta_posts.id", ondelete="SET NULL"), nullable=True)
-        a_left: Mapped[bool] = mapped_column(Boolean, default=False)
-        b_left: Mapped[bool] = mapped_column(Boolean, default=False)
-        a_blocked: Mapped[bool] = mapped_column(Boolean, default=False)
-        b_blocked: Mapped[bool] = mapped_column(Boolean, default=False)
-        a_read_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-        b_read_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-        last_at: Mapped[datetime] = mapped_column(DateTime, default=now, index=True)
-        created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
-        __table_args__ = (UniqueConstraint("board", "user_a", "user_b"),)
-
-    class EtaMessage(Base):
-        __tablename__ = "eta_messages"
-        id: Mapped[int] = mapped_column(primary_key=True)
-        chat_id: Mapped[int] = mapped_column(ForeignKey("eta_chats.id", ondelete="CASCADE"), index=True)
-        sender_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
-        body: Mapped[str] = mapped_column(String(1000))
-        deleted: Mapped[bool] = mapped_column(Boolean, default=False)
-        created_at: Mapped[datetime] = mapped_column(DateTime, default=now, index=True)
-
-    class EtaSanction(Base):
-        __tablename__ = "eta_sanctions"
-        user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
-        until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-        reason: Mapped[str] = mapped_column(String(300), default="")
-        created_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
-        created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
-
-    for _c in (EtaPost, EtaComment, EtaLike, EtaReport, EtaChat, EtaMessage, EtaSanction):
-        setattr(models, _c.__name__, _c)
 
 from fastapi.testclient import TestClient  # noqa: E402
 
@@ -485,3 +381,87 @@ def test_withdraw_marks_author_and_closes_dm():
     assert r.status_code == 403 and code(r) == "closed"
     r = t1.post("/api/eta/dm", json={"postId": pid, "body": "새로 대화"})
     assert r.status_code == 404
+    # 탈퇴자가 공개한 정보(eta_reveals)는 지워진다
+    db = SessionLocal()
+    try:
+        assert db.query(models.EtaReveal).filter(models.EtaReveal.chat_id == tid).count() == 0
+        assert db.get(models.EtaPost, pid).nickname == ""
+    finally:
+        db.close()
+
+
+# 9) 강사 탈퇴: 에타 지역(eta_instructor_regions) 삭제
+def test_instructor_withdraw_removes_region():
+    db = SessionLocal()
+    try:
+        if not db.scalar(select(User.id).where(User.email == "eta-iw@example.com")):
+            _mk(db, "instructor", "eta-iw@example.com", "에타탈퇴강사")
+            db.commit()
+    finally:
+        db.close()
+    iw = client("eta-iw@example.com")
+    iw_id = uid("eta-iw@example.com")
+    assert iw.put("/api/eta/region", json={"region": "광주"}).status_code == 200
+    db = SessionLocal()
+    try:
+        row = db.get(models.EtaInstructorRegion, iw_id)
+        assert row is not None and row.home_region == "광주" and row.home_region_changed_at is not None
+    finally:
+        db.close()
+    assert iw.post("/api/me/withdraw", json={"password": PW}).status_code == 200
+    db = SessionLocal()
+    try:
+        assert db.get(models.EtaInstructorRegion, iw_id) is None
+    finally:
+        db.close()
+
+
+# 10) 1년 보관: 날짜를 옮겨 jobs.purge_eta / run_daily 로 오래된 메시지가 지워지는지
+def test_retention_purges_old_messages():
+    db = SessionLocal()
+    try:
+        if not db.scalar(select(User.id).where(User.email == "eta-i3@example.com")):
+            _mk(db, "instructor", "eta-i3@example.com", "에타강사셋")
+            db.commit()
+    finally:
+        db.close()
+    i1, i2 = client(I1), client("eta-i3@example.com")  # 새 대화방이 되도록 처음 만나는 두 사람
+    pid = post(i1, cat="free", title="보관 기간 시험 글")
+    tid = i2.post("/api/eta/dm", json={"postId": pid, "body": "1년 전 메시지"}).json()["threadId"]
+    assert i1.post(f"/api/eta/dm/{tid}/messages", json={"body": "1년 전 답장"}).status_code == 200
+    assert i1.post(f"/api/eta/dm/{tid}/messages", json={"body": "어제 메시지"}).status_code == 200
+    db = SessionLocal()
+    try:
+        Mg = models.EtaMessage
+        rows = db.scalars(select(Mg).where(Mg.chat_id == tid).order_by(Mg.id)).all()
+        assert len(rows) == 3
+        old_ids = [rows[0].id, rows[1].id]
+        for m in rows[:2]:
+            m.created_at = now() - timedelta(days=366)
+        rows[2].created_at = now() - timedelta(days=1)
+        db.commit()
+        # 1년 넘은 2개만 지우고 어제 메시지는 남긴다
+        out = jobs.purge_eta(db)
+        assert out["messages"] >= 2
+        left = [m.id for m in db.scalars(select(Mg).where(Mg.chat_id == tid))]
+        assert all(x not in left for x in old_ids) and len(left) == 1
+        # 남은 메시지를 1년 전으로 옮기고 매일 작업(run_daily)으로 지운다
+        db.query(Mg).filter(Mg.chat_id == tid).update({"created_at": now() - timedelta(days=400)})
+        db.commit()
+        daily = jobs.run_daily(db)
+        assert daily["etaPurged"]["messages"] >= 1
+        assert db.query(Mg).filter(Mg.chat_id == tid).count() == 0
+        # 1년 지나 지운 글(deleted_at)도 정리되고, 이용자에게는 404
+        P = models.EtaPost
+        p = db.get(P, pid)
+        p.deleted, p.deleted_by, p.deleted_at = True, "user", now() - timedelta(days=366)
+        db.commit()
+        assert jobs.purge_eta(db)["posts"] >= 1
+        db.expire_all()
+        assert db.get(P, pid) is None
+    finally:
+        db.close()
+    assert i1.get(f"/api/eta/posts/{pid}").status_code == 404
+    # 메시지가 사라진 대화도 목록·상세에서 깨지지 않는다
+    th = i1.get(f"/api/eta/dm/{tid}")
+    assert th.status_code == 200 and th.json()["messages"] == [] and th.json()["context"] == "보관 기간 시험 글"
