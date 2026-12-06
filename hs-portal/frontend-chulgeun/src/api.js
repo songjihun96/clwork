@@ -18,7 +18,7 @@ export const LINKS = {
 let onUnauthorized = () => {};
 export function setUnauthorizedHandler(fn) { onUnauthorized = fn; }
 
-async function raw(path, { method = "GET", body, params } = {}) {
+async function raw(path, { method = "GET", body, params, timeoutMs } = {}) {
   const url = new URL("/api" + path, window.location.origin);
   for (const [k, v] of Object.entries(params || {})) {
     if (v !== undefined && v !== null && v !== "") url.searchParams.set(k, v);
@@ -29,10 +29,21 @@ async function raw(path, { method = "GET", body, params } = {}) {
   let payload;
   if (body !== undefined) { headers["Content-Type"] = "application/json"; payload = JSON.stringify(body); }
   let res;
+  // AI 처럼 오래 걸리는 요청은 화면 쪽에서도 끊는다(서버 110초 + 여유, API 약속 2026-12-06).
+  const ctrl = timeoutMs ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
   try {
-    res = await fetch(url, { method, headers, body: payload });
-  } catch {
+    res = await fetch(url, { method, headers, body: payload, signal: ctrl?.signal });
+  } catch (x) {
+    if (x?.name === "AbortError") {
+      const err = new Error("시간이 오래 걸려 멈췄어요. 잠시 뒤에 다시 해 주세요.");
+      err.status = 0;
+      err.code = "timeout";
+      throw err;
+    }
     throw new Error("서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.");
+  } finally {
+    if (timer) clearTimeout(timer);
   }
   if (!res.ok) {
     let data = null;
@@ -42,6 +53,8 @@ async function raw(path, { method = "GET", body, params } = {}) {
     if (res.status === 401 && token) onUnauthorized();
     const err = new Error(detail);
     err.status = res.status;
+    // 자기소개서 API 는 401·403 이유를 머리글로 알려 준다(auth_expired·not_student·school_required·school_closed·ai_consent_required).
+    err.code = res.headers.get("X-Error-Code") || "";
     throw err;
   }
   return res;
@@ -57,10 +70,14 @@ export async function download(path, params, fallbackName) {
   const res = await raw(path, { params });
   const blob = await res.blob();
   const cd = res.headers.get("Content-Disposition") || "";
+  // 한글 이름(filename*=UTF-8'')이 있으면 그것을, 없으면 filename="..." 을 쓴다.
+  const u = cd.match(/filename\*=UTF-8''([^;]+)/i);
   const m = cd.match(/filename="([^"]+)"/);
+  let name = m ? m[1] : fallbackName;
+  if (u) { try { name = decodeURIComponent(u[1].trim()); } catch { /* 그대로 둔다 */ } }
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = m ? m[1] : fallbackName;
+  a.download = name;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -73,4 +90,6 @@ export const api = {
   put: (p, body) => request(p, { method: "PUT", body }),
   patch: (p, body) => request(p, { method: "PATCH", body }),
   del: (p, params) => request(p, { method: "DELETE", params }),
+  /** AI 를 부르는 요청(자기소개서·면접 질문). 화면 쪽 시간 제한 115초. */
+  ai: (p, body) => request(p, { method: "POST", body: body ?? {}, timeoutMs: 115000 }),
 };
