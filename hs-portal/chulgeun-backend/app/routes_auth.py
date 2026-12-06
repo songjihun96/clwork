@@ -297,6 +297,7 @@ def save_companies(db: Session, m: Member, items: List[dict], mine: Dict[int, Co
         placed.append((_sort_key(it["start"], it["end"], it["id"] if it["id"] is not None else 10 ** 9 + idx), row))
     for i, (_, row) in enumerate(sorted(placed, key=lambda t: t[0])):
         row.sort_order = i
+    # company_enc 사본도 common.pick_current 와 같은 규칙(대표 결정 2026-12-06, 근거는 그 함수 설명)
     cur = pick_current([(it["name"], it["start"], it["end"], i) for i, it in enumerate(items)])
     m.company_enc = crypto.encrypt(cur[0]) if cur else ""
 
