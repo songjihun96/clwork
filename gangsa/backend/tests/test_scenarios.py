@@ -483,22 +483,17 @@ def test_birth6_required_from(monkeypatch):
     assert c.put("/api/instructor/profile", json=dict(body, birth6="")).status_code == 200
 
 
-def test_birth6_required_from_public_setting(monkeypatch):
-    """방침 화면이 서버의 실제 필수 시작일을 보이도록 /api/boot settings 에 같은 날을 내보낸다."""
+def test_birth6_required_from_trimmed(monkeypatch):
+    """설정값 앞뒤 공백은 지우고 판정한다(/api/boot 에는 계약에 없으므로 내보내지 않는다)."""
     from app import config
-    for raw, want in (("", ""), ("언젠가", ""), ("2027-13-01", ""), (" 2027-01-04 ", "2027-01-04"),
-                      ("2027-01-04", "2027-01-04")):
-        monkeypatch.setattr(config, "BIRTH6_REQUIRED_FROM", raw)
-        for c in (TestClient(app), client(*I5), client(*T1)):
-            assert c.get("/api/boot").json()["settings"]["birth6RequiredFrom"] == want, raw
-    # 내보낸 날과 서버가 막는 날이 같다
     c = client(*I5)
     body = _profile_body(c)
-    monkeypatch.setattr(config, "BIRTH6_REQUIRED_FROM", str(date.today()))
-    assert c.get("/api/boot").json()["settings"]["birth6RequiredFrom"] == str(date.today())
+    monkeypatch.setattr(config, "BIRTH6_REQUIRED_FROM", f" {date.today()} ")
     assert c.put("/api/instructor/profile", json=dict(body, birth6="")).status_code == 400
-    monkeypatch.setattr(config, "BIRTH6_REQUIRED_FROM", "")
+    monkeypatch.setattr(config, "BIRTH6_REQUIRED_FROM", "2027-13-01")
     assert c.put("/api/instructor/profile", json=dict(body, birth6="")).status_code == 200
+    for cl in (TestClient(app), c, client(*T1)):
+        assert "birth6" not in cl.get("/api/boot").text
 
 
 def test_birth6_no_leaks(monkeypatch):
