@@ -2,7 +2,7 @@
 
 경로 모양은 출근해 웹(frontend-chulgeun src/pages/Resume.jsx·Teacher.jsx, s3)이 부르는 그대로다.
   학생   /api/s/resume, /api/s/resume/meta, /api/s/resume/share, /api/s/resume/ai-consent,
-         /api/s/resume/sources/{chulgeun|diary}, /api/s/cover-letters[/{id}[/ai-draft]]
+         /api/s/resume/sources/{chulgeun|diary}, /api/s/resume/cover-letters[/{id}[/ai-draft]]
   선생님 /api/t/resumes, /api/t/resumes/{학생 id}, /api/t/resumes/{학생 id}/comments[/{cid}]
 
 지키는 것(대표 결정 2026-12-06):
@@ -33,7 +33,7 @@ from .common import (all_company_names, ensure_school_open, fmt_phone, iso_kst, 
                      phone_of, to_kst)
 from .content import KIND_FIELDS, KIND_LABEL
 from .database import get_db
-from .models import CoverLetter, Member, RateEvent, Record, Resume, ResumeAiConsent, ResumeComment, School
+from .models import ResumeCoverLetter, Member, RateEvent, Record, Resume, ResumeAiConsent, ResumeComment, School
 
 student_router = APIRouter(prefix="/api/s", tags=["resume"])
 teacher_router = APIRouter(prefix="/api/t", tags=["resume"])
@@ -267,25 +267,25 @@ def _comment_count(db: Session, target_type: str, target_id: int) -> int:
 
 
 # ── 자기소개서 ─────────────────────────────────────────────
-def letter_content(L: CoverLetter) -> dict:
+def letter_content(L: ResumeCoverLetter) -> dict:
     d = _dec_json(L.content_enc)
     ans = d.get("answers") if isinstance(d.get("answers"), dict) else {}
     return {"target_company": d.get("target_company") if isinstance(d.get("target_company"), str) else "",
             "answers": {k: ans[k] for k in resume_questions.KEYS if isinstance(ans.get(k), str) and ans[k]}}
 
 
-def letter_title(L: CoverLetter) -> str:
+def letter_title(L: ResumeCoverLetter) -> str:
     return crypto.decrypt(L.title_enc) if L.title_enc else ""
 
 
-def letter_summary(db: Session, L: CoverLetter) -> dict:
+def letter_summary(db: Session, L: ResumeCoverLetter) -> dict:
     c = letter_content(L)
     return {"id": L.id, "title": letter_title(L), "target_company": c["target_company"], "filled": len(c["answers"]),
             "shared": L.shared_at is not None, "updated_at": _ver(L.updated_at),
             "comment_count": _comment_count(db, "cover_letter", L.id)}
 
 
-def letter_detail(db: Session, L: CoverLetter, viewer_id: Optional[int] = None, with_comments: bool = True) -> dict:
+def letter_detail(db: Session, L: ResumeCoverLetter, viewer_id: Optional[int] = None, with_comments: bool = True) -> dict:
     c = letter_content(L)
     out = {"id": L.id, "title": letter_title(L), "target_company": c["target_company"], "answers": c["answers"],
            "question_set": resume_questions.QUESTION_SET, "shared": L.shared_at is not None,
@@ -296,8 +296,8 @@ def letter_detail(db: Session, L: CoverLetter, viewer_id: Optional[int] = None, 
     return out
 
 
-def _my_letter(db: Session, m: Member, lid: int) -> CoverLetter:
-    L = db.get(CoverLetter, lid)
+def _my_letter(db: Session, m: Member, lid: int) -> ResumeCoverLetter:
+    L = db.get(ResumeCoverLetter, lid)
     if not L or L.member_id != m.id:
         raise HTTPException(status_code=404, detail="자기소개서를 찾지 못했어요.")
     return L
@@ -504,20 +504,20 @@ def sources_diary(category: str = "", kind: str = "", limit: int = 30, m: Member
 
 
 # ── 자기소개서 ─────────────────────────────────────────────
-@student_router.get("/cover-letters")
+@student_router.get("/resume/cover-letters")
 def letters(db: Session = Depends(get_db), m: Member = Depends(_student)):
-    rows = (db.query(CoverLetter).filter(CoverLetter.member_id == m.id)
-            .order_by(CoverLetter.updated_at.desc(), CoverLetter.id.desc()).all())
+    rows = (db.query(ResumeCoverLetter).filter(ResumeCoverLetter.member_id == m.id)
+            .order_by(ResumeCoverLetter.updated_at.desc(), ResumeCoverLetter.id.desc()).all())
     return {"items": [letter_summary(db, L) for L in rows], "max": COVER_LETTERS_MAX}
 
 
-@student_router.post("/cover-letters")
+@student_router.post("/resume/cover-letters")
 def letter_create(body: dict = Body(...), db: Session = Depends(get_db), m: Member = Depends(_student)):
     title = need_text(body.get("title"), "제목", TITLE_MAX)
     company = need_text(body.get("target_company"), "지원할 회사", TITLE_MAX, required=False)
-    if db.query(CoverLetter).filter(CoverLetter.member_id == m.id).count() >= COVER_LETTERS_MAX:
+    if db.query(ResumeCoverLetter).filter(ResumeCoverLetter.member_id == m.id).count() >= COVER_LETTERS_MAX:
         _bad(f"자기소개서는 {COVER_LETTERS_MAX}편까지 만들 수 있어요. 안 쓰는 것을 지워 주세요.")
-    L = CoverLetter(member_id=m.id, title_enc=crypto.encrypt(title),
+    L = ResumeCoverLetter(member_id=m.id, title_enc=crypto.encrypt(title),
                     content_enc=_enc_json({"target_company": company, "answers": {}}))
     db.add(L)
     db.commit()
@@ -525,7 +525,7 @@ def letter_create(body: dict = Body(...), db: Session = Depends(get_db), m: Memb
     return letter_detail(db, L)
 
 
-@student_router.get("/cover-letters/{lid}")
+@student_router.get("/resume/cover-letters/{lid}")
 def letter_get(lid: int, db: Session = Depends(get_db), m: Member = Depends(_student)):
     return letter_detail(db, _my_letter(db, m, lid))
 
@@ -548,7 +548,7 @@ def clean_answers(raw) -> Dict[str, str]:
     return out
 
 
-@student_router.put("/cover-letters/{lid}")
+@student_router.put("/resume/cover-letters/{lid}")
 def letter_put(lid: int, body: dict = Body(...), db: Session = Depends(get_db), m: Member = Depends(_student)):
     """보낸 칸만 바꾼다. answers 는 통째로 바꾼다(빈 글은 그 문항 비움). shared 로 '선생님께 보이기'."""
     L = _my_letter(db, m, lid)
@@ -575,7 +575,7 @@ def letter_put(lid: int, body: dict = Body(...), db: Session = Depends(get_db), 
     return letter_detail(db, L)
 
 
-@student_router.delete("/cover-letters/{lid}")
+@student_router.delete("/resume/cover-letters/{lid}")
 def letter_delete(lid: int, db: Session = Depends(get_db), m: Member = Depends(_student)):
     L = _my_letter(db, m, lid)
     db.query(ResumeComment).filter(ResumeComment.target_type == "cover_letter",
@@ -616,7 +616,7 @@ def _source_text(item: dict) -> str:
     return head + ("\n" + "\n".join(parts) if parts else "")
 
 
-@student_router.post("/cover-letters/{lid}/ai-draft")
+@student_router.post("/resume/cover-letters/{lid}/ai-draft")
 def ai_draft(lid: int, body: dict = Body(...), db: Session = Depends(get_db), m: Member = Depends(_student)):
     """고른 기록(서버가 id 로 본인 것인지 다시 읽음)·메모로 한 문항 초안을 만든다. 초안은 저장하지 않는다."""
     L = _my_letter(db, m, lid)
@@ -712,8 +712,8 @@ def _school_student(db: Session, t: Member, sid: int) -> Member:
 
 def _shared(db: Session, s: Member) -> tuple:
     r = db.query(Resume).filter(Resume.member_id == s.id, Resume.shared_at.isnot(None)).first()
-    letters_ = (db.query(CoverLetter).filter(CoverLetter.member_id == s.id, CoverLetter.shared_at.isnot(None))
-                .order_by(CoverLetter.updated_at.desc(), CoverLetter.id.desc()).all())
+    letters_ = (db.query(ResumeCoverLetter).filter(ResumeCoverLetter.member_id == s.id, ResumeCoverLetter.shared_at.isnot(None))
+                .order_by(ResumeCoverLetter.updated_at.desc(), ResumeCoverLetter.id.desc()).all())
     return r, letters_
 
 
@@ -753,7 +753,7 @@ def t_resumes(request: Request, db: Session = Depends(get_db), t: Member = Depen
     res = {r.member_id: r for r in db.query(Resume).filter(Resume.member_id.in_(ids or [-1]),
                                                           Resume.shared_at.isnot(None)).all()}
     lets: Dict[int, List[int]] = {}
-    for L in db.query(CoverLetter).filter(CoverLetter.member_id.in_(ids or [-1]), CoverLetter.shared_at.isnot(None)).all():
+    for L in db.query(ResumeCoverLetter).filter(ResumeCoverLetter.member_id.in_(ids or [-1]), ResumeCoverLetter.shared_at.isnot(None)).all():
         lets.setdefault(L.member_id, []).append(L.id)
     allowed = {("resume", r.id) for r in res.values()} | {("cover_letter", i) for v in lets.values() for i in v}
     cnt: Dict[int, int] = {}
@@ -787,7 +787,7 @@ def _target(db: Session, s: Member, target: str, target_id) -> tuple:
             raise CodedError(403, "학생이 이력서를 선생님께 보이기로 켜지 않았어요.", "not_shared")
         return "resume", r.id
     if target == "cover_letter":
-        L = db.get(CoverLetter, target_id) if isinstance(target_id, int) and not isinstance(target_id, bool) else None
+        L = db.get(ResumeCoverLetter, target_id) if isinstance(target_id, int) and not isinstance(target_id, bool) else None
         if L is None or L.member_id != s.id:
             raise HTTPException(status_code=404, detail="자기소개서를 찾지 못했어요.")
         if L.shared_at is None:
@@ -797,7 +797,7 @@ def _target(db: Session, s: Member, target: str, target_id) -> tuple:
 
 
 def _still_shared(db: Session, c: ResumeComment) -> bool:
-    model = Resume if c.target_type == "resume" else CoverLetter
+    model = Resume if c.target_type == "resume" else ResumeCoverLetter
     row = db.get(model, c.target_id)
     return bool(row and row.member_id == c.student_member_id and row.shared_at is not None)
 

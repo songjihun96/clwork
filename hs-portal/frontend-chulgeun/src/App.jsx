@@ -12,13 +12,17 @@ import Resume from "./pages/Resume.jsx";
 import { THome, TAlerts, TBoard, TStudents, TSchool, TResumes } from "./pages/Teacher.jsx";
 import Counselor from "./pages/Counselor.jsx";
 import Admin from "./pages/Admin.jsx";
+import CoverLetters from "./pages/CoverLetters.jsx";
+import CoverLetterEdit from "./pages/CoverLetterEdit.jsx";
+import InterviewQuestions from "./pages/InterviewQuestions.jsx";
 import Footer from "./Footer.jsx";
 import { Privacy, Terms } from "./pages/Legal.jsx";
 
 // 1차 범위 메뉴(작업지시서 6장). 인생플랜·노동법·영상·구인구직은 2·3차라 아직 보이지 않는다.
-// 이력관리(이력서·자기소개서)는 2026-12-06 대표 결정으로 앞당김 — 자기소개서 메뉴는 이 안에 합침.
+// 자기소개서 작성 (이직용)은 학생에게만(2026-12-06, 기록해 자기소개서 화면을 옮김).
+// 이력관리(이력서·자기소개서)는 2026-12-06 대표 결정으로 앞당김. 두 메뉴를 하나로 합칠지는 화면 담당(s3)이 정한다 — 병합 때는 둘 다 둠.
 const NAV = {
-  student: [["/", "홈"], ["/checkin", "한 주 체크하기"], ["/log", "기록"], ["/resume", "이력관리"], ["/board", "고민 게시판"], ["/me", "내 정보"]],
+  student: [["/", "홈"], ["/checkin", "한 주 체크하기"], ["/log", "기록"], ["/cover-letters", "자기소개서 작성 (이직용)"], ["/resume", "이력관리"], ["/board", "고민 게시판"], ["/me", "내 정보"]],
   teacher: [["/t", "이번 주 요약"], ["/t/alerts", "한 주 체크 알림"], ["/t/board", "고민 게시판"], ["/t/students", "학생 현황"], ["/t/resumes", "학생 이력관리"], ["/t/school", "학교 설정"], ["/me", "내 정보"]],
   counselor: [["/c", "고민 게시판"]],
   super: [["/admin", "운영"], ["/me", "내 정보"]],
@@ -57,7 +61,8 @@ export default function App() {
   useEffect(() => { document.body.classList.toggle("teacher", isT); }, [isT]);
   useEffect(() => {
     const items = NAV[role] || [];
-    const hit = items.find(([p]) => p === loc.pathname);
+    const hit = items.find(([p]) => p === loc.pathname)
+      || (loc.pathname.startsWith("/cover-letters/") ? items.find(([p]) => p === "/cover-letters") : null);
     document.title = "출근해" + (hit ? " · " + hit[1] : "");
     window.scrollTo(0, 0);
   }, [loc.pathname, role]);
@@ -91,7 +96,7 @@ export default function App() {
           <Link className="logo" to={HOME[role]}>출근해</Link>
           <nav className="nav" aria-label="주 메뉴">
             {!needJoin && items.map(([p, label]) => (
-              <Link key={p} to={p} className={loc.pathname === p ? "on" : ""} aria-current={loc.pathname === p ? "page" : undefined}>{label}</Link>
+              <Link key={p} to={p} className={onPath(loc.pathname, p) ? "on" : ""} aria-current={loc.pathname === p ? "page" : undefined}>{label}</Link>
             ))}
           </nav>
           <span className="who">{who(me)}</span>
@@ -112,6 +117,10 @@ export default function App() {
                 <Route path="/log" element={<Log />} />
                 <Route path="/resume" element={<Resume me={me} />} />
                 <Route path="/board" element={<Board me={me} />} />
+                <Route path="/cover-letters" element={<CoverLetters />} />
+                <Route path="/cover-letters/new" element={<CoverLetterEdit onMe={setMe} />} />
+                <Route path="/cover-letters/:id" element={<CoverLetterEdit onMe={setMe} />} />
+                <Route path="/cover-letters/:id/interview" element={<InterviewQuestions onMe={setMe} />} />
               </>}
               {role === "teacher" && <>
                 <Route path="/t" element={<THome />} />
@@ -133,6 +142,11 @@ export default function App() {
       <Footer />
     </>
   );
+}
+
+// 자기소개서 쓰기·면접 질문 화면에서도 '자기소개서 작성 (이직용)' 메뉴를 켜 둔다.
+function onPath(pathname, p) {
+  return pathname === p || (p === "/cover-letters" && pathname.startsWith("/cover-letters/"));
 }
 
 function Public({ children }) {

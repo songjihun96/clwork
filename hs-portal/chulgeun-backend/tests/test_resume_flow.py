@@ -32,7 +32,7 @@ from app import crypto, diary_link, gangsa, llm, resume_categories, resume_quest
 from app import routes_resume as rr  # noqa: E402
 from app.database import SessionLocal  # noqa: E402
 from app.main import app  # noqa: E402
-from app.models import (AccessLog, CoverLetter, Member, NotifyLog, RateEvent, Resume, ResumeAiConsent,  # noqa: E402
+from app.models import (AccessLog, ResumeCoverLetter, Member, NotifyLog, RateEvent, Resume, ResumeAiConsent,  # noqa: E402
                         ResumeComment, School)
 
 SCHOOL = "이력관리시험고등학교"
@@ -228,15 +228,15 @@ def test_03b_stale_save_rejected():
     assert r.status_code == 409 and r.json()["code"] == "stale" and r.json()["updated_at"] == v2
     assert c.get("/api/s/resume", headers=h).json()["resume"]["headline"] == "화면 A"
     # 자소서도 같다
-    L = c.post("/api/s/cover-letters", headers=h, json={"title": "stale 시험"}).json()
-    r = c.put(f"/api/s/cover-letters/{L['id']}", headers=h, json={"answers": {"strength": "a"}, "updated_at": L["updated_at"]})
+    L = c.post("/api/s/resume/cover-letters", headers=h, json={"title": "stale 시험"}).json()
+    r = c.put(f"/api/s/resume/cover-letters/{L['id']}", headers=h, json={"answers": {"strength": "a"}, "updated_at": L["updated_at"]})
     assert r.status_code == 200
-    r = c.put(f"/api/s/cover-letters/{L['id']}", headers=h, json={"answers": {"strength": "b"}, "updated_at": L["updated_at"]})
+    r = c.put(f"/api/s/resume/cover-letters/{L['id']}", headers=h, json={"answers": {"strength": "b"}, "updated_at": L["updated_at"]})
     assert r.status_code == 409 and r.json()["code"] == "stale"
-    assert c.get(f"/api/s/cover-letters/{L['id']}", headers=h).json()["answers"] == {"strength": "a"}
+    assert c.get(f"/api/s/resume/cover-letters/{L['id']}", headers=h).json()["answers"] == {"strength": "a"}
     # 보이기만 바꿀 때는 검사하지 않는다
-    assert c.put(f"/api/s/cover-letters/{L['id']}", headers=h, json={"shared": False, "updated_at": "x"}).status_code == 200
-    assert c.delete(f"/api/s/cover-letters/{L['id']}", headers=h).status_code == 200
+    assert c.put(f"/api/s/resume/cover-letters/{L['id']}", headers=h, json={"shared": False, "updated_at": "x"}).status_code == 200
+    assert c.delete(f"/api/s/resume/cover-letters/{L['id']}", headers=h).status_code == 200
 
 
 # ── 자기소개서 13문항 ─────────────────────────────────────
@@ -252,7 +252,8 @@ def test_04_questions_13_no_free():
     q = meta["ai_quota"]
     assert q["used"] == 0 and q["limit"] == 10 and q["remaining"] == 10 and q["resets_at"]
     # /me 에 이력관리 AI 동의를 따로 준다(게시판 ai_ok 와 별개)
-    assert c.get("/api/me", headers=S["s"]).json()["resume_ai_ok"] is False
+    # /me 의 cover_ai_ok·resume_ai_ok 는 자기소개서 메뉴 동의(cover_ai_consents) 값이다. 이력관리 동의는 meta 로만 준다.
+    assert "consented" in meta["ai"]
 
 
 DIARY_AI = ROOT.parent / "diary-backend" / "app" / "ai.py"
@@ -271,42 +272,45 @@ def test_05_same_keys_as_diary():
 
 def test_06_cover_letter_crud():
     h = S["s"]
-    r = c.post("/api/s/cover-letters", headers=h, json={"title": "", "target_company": ""})
+    r = c.post("/api/s/resume/cover-letters", headers=h, json={"title": "", "target_company": ""})
     assert r.status_code == 400
-    r = c.post("/api/s/cover-letters", headers=h, json={"title": "전기 설비 직무용", "target_company": "가온전력"})
+    r = c.post("/api/s/resume/cover-letters", headers=h, json={"title": "전기 설비 직무용", "target_company": "가온전력"})
     assert r.status_code == 200, r.text
     L = r.json()
     S["lid"] = L["id"]
     assert L["answers"] == {} and L["shared"] is False and L["target_company"] == "가온전력"
     # 자유 문항 없음
-    r = c.put(f"/api/s/cover-letters/{L['id']}", headers=h, json={"answers": {"my_own": "자유롭게"}})
+    r = c.put(f"/api/s/resume/cover-letters/{L['id']}", headers=h, json={"answers": {"my_own": "자유롭게"}})
     assert r.status_code == 400 and "정해진 문항" in r.json()["detail"]
-    r = c.put(f"/api/s/cover-letters/{L['id']}", headers=h, json={"answers": {"strength": "가" * 2001}})
+    r = c.put(f"/api/s/resume/cover-letters/{L['id']}", headers=h, json={"answers": {"strength": "가" * 2001}})
     assert r.status_code == 400 and "2000자" in r.json()["detail"]
     ans = {k: "" for k in resume_questions.KEYS}
     ans.update({"strength": "점검표를 먼저 챙겼습니다.", "future_goal": "3년 안에 전기산업기사를 따겠습니다."})
-    r = c.put(f"/api/s/cover-letters/{L['id']}", headers=h, json={"title": "전기 설비 직무용(수정)", "answers": ans})
+    r = c.put(f"/api/s/resume/cover-letters/{L['id']}", headers=h, json={"title": "전기 설비 직무용(수정)", "answers": ans})
     assert r.status_code == 200, r.text
-    got = c.get(f"/api/s/cover-letters/{L['id']}", headers=h).json()
+    got = c.get(f"/api/s/resume/cover-letters/{L['id']}", headers=h).json()
     assert got["answers"] == {"strength": "점검표를 먼저 챙겼습니다.", "future_goal": "3년 안에 전기산업기사를 따겠습니다."}
     assert got["title"] == "전기 설비 직무용(수정)"
-    lst = c.get("/api/s/cover-letters", headers=h).json()["items"]
+    lst = c.get("/api/s/resume/cover-letters", headers=h).json()["items"]
     assert [(x["id"], x["filled"]) for x in lst] == [(L["id"], 2)]
+    # 자기소개서 메뉴(/api/s/cover-letters, cover_letters 표)와 섞이지 않는다
+    old = c.get("/api/s/cover-letters", headers=h)
+    assert old.status_code == 200 and "전기 설비 직무용(수정)" not in old.text
     # 남의 자소서는 404
-    assert c.get(f"/api/s/cover-letters/{L['id']}", headers=S["s2"]).status_code == 404
-    assert c.put(f"/api/s/cover-letters/{L['id']}", headers=S["s2"], json={"title": "x"}).status_code == 404
+    assert c.get(f"/api/s/resume/cover-letters/{L['id']}", headers=S["s2"]).status_code == 404
+    assert c.put(f"/api/s/resume/cover-letters/{L['id']}", headers=S["s2"], json={"title": "x"}).status_code == 404
     with SessionLocal() as db:
-        row = db.get(CoverLetter, L["id"])
+        row = db.get(ResumeCoverLetter, L["id"])
         assert "점검표" not in row.content_enc and "전기 설비" not in row.title_enc
     # 20편까지
     for i in range(19):
-        assert c.post("/api/s/cover-letters", headers=S["s2"], json={"title": f"t{i}"}).status_code == 200
-    assert c.post("/api/s/cover-letters", headers=S["s2"], json={"title": "t19"}).status_code == 200
-    r = c.post("/api/s/cover-letters", headers=S["s2"], json={"title": "t20"})
+        assert c.post("/api/s/resume/cover-letters", headers=S["s2"], json={"title": f"t{i}"}).status_code == 200
+    assert c.post("/api/s/resume/cover-letters", headers=S["s2"], json={"title": "t19"}).status_code == 200
+    r = c.post("/api/s/resume/cover-letters", headers=S["s2"], json={"title": "t20"})
     assert r.status_code == 400 and "20편" in r.json()["detail"]
-    ids = [x["id"] for x in c.get("/api/s/cover-letters", headers=S["s2"]).json()["items"]]
+    ids = [x["id"] for x in c.get("/api/s/resume/cover-letters", headers=S["s2"]).json()["items"]]
     for i in ids[1:]:
-        assert c.delete(f"/api/s/cover-letters/{i}", headers=S["s2"]).status_code == 200
+        assert c.delete(f"/api/s/resume/cover-letters/{i}", headers=S["s2"]).status_code == 200
     S["lid2"] = ids[0]
 
 
@@ -339,35 +343,36 @@ def test_08_ai_consent_limits_and_failures():
     fake_ai()
     # 동의 없으면 거절(고민 게시판 ai_ok 와 따로)
     c.patch("/api/me", headers=h, json={"ai_ok": True})
-    r = c.post(f"/api/s/cover-letters/{lid}/ai-draft", headers=h, json=body)
+    cover_before = c.get("/api/me", headers=h).json()["cover_ai_ok"]
+    r = c.post(f"/api/s/resume/cover-letters/{lid}/ai-draft", headers=h, json=body)
     assert r.status_code == 403 and r.json()["code"] == "ai_consent_required" and AI_CALLS == []
     assert c.put("/api/s/resume/ai-consent", headers=h, json={"ai_ok": "yes"}).status_code == 400
     r = c.put("/api/s/resume/ai-consent", headers=h, json={"ai_ok": True})
     assert r.status_code == 200 and r.json()["consented"] is True
     # 남의 기록으로는 못 만든다
-    r = c.post(f"/api/s/cover-letters/{lid}/ai-draft", headers=h, json={**body, "chulgeun_record_ids": [S["rec_other"]]})
+    r = c.post(f"/api/s/resume/cover-letters/{lid}/ai-draft", headers=h, json={**body, "chulgeun_record_ids": [S["rec_other"]]})
     assert r.status_code == 404 and AI_CALLS == []
-    assert c.post(f"/api/s/cover-letters/{lid}/ai-draft", headers=h,
+    assert c.post(f"/api/s/resume/cover-letters/{lid}/ai-draft", headers=h,
                   json={**body, "question_key": "free"}).status_code == 404
-    assert c.post(f"/api/s/cover-letters/{lid}/ai-draft", headers=h,
+    assert c.post(f"/api/s/resume/cover-letters/{lid}/ai-draft", headers=h,
                   json={"question_key": "strength"}).status_code == 400
-    assert c.post(f"/api/s/cover-letters/{lid}/ai-draft", headers=h,
+    assert c.post(f"/api/s/resume/cover-letters/{lid}/ai-draft", headers=h,
                   json={**body, "chulgeun_record_ids": [1, 2, 3, 4, 5, 6]}).status_code == 400
     # 키 없음 → 503, 저장은 그대로 된다
     llm.available = lambda: False
-    r = c.post(f"/api/s/cover-letters/{lid}/ai-draft", headers=h, json=body)
+    r = c.post(f"/api/s/resume/cover-letters/{lid}/ai-draft", headers=h, json=body)
     assert r.status_code == 503 and r.json()["code"] == "ai_unavailable"
-    assert c.put(f"/api/s/cover-letters/{lid}", headers=h, json={"answers": {"strength": "키 없을 때 저장"}}).status_code == 200
+    assert c.put(f"/api/s/resume/cover-letters/{lid}", headers=h, json={"answers": {"strength": "키 없을 때 저장"}}).status_code == 200
     # AI 실패 → 503(LLMResult.error 문구), 횟수는 되돌리고 저장은 된다
     fake_ai(ok=False)
-    r = c.post(f"/api/s/cover-letters/{lid}/ai-draft", headers=h, json=body)
+    r = c.post(f"/api/s/resume/cover-letters/{lid}/ai-draft", headers=h, json=body)
     assert r.status_code == 503 and r.json()["detail"] == "AI 서버에 연결하지 못했습니다."
     assert r.json()["ai_quota"]["used"] == 0
-    assert c.put(f"/api/s/cover-letters/{lid}", headers=h, json={"answers": {"strength": "실패 뒤 저장"}}).status_code == 200
+    assert c.put(f"/api/s/resume/cover-letters/{lid}", headers=h, json={"answers": {"strength": "실패 뒤 저장"}}).status_code == 200
     # 성공: 이름·학교·회사는 가려서 보내고 돌려받을 때 되돌린다. 초안은 저장하지 않는다.
     fake_ai()
     AI_CALLS.clear()
-    r = c.post(f"/api/s/cover-letters/{lid}/ai-draft", headers=h,
+    r = c.post(f"/api/s/resume/cover-letters/{lid}/ai-draft", headers=h,
                json={**body, "memo": "윤하람이 한결정밀과 이력관리시험고에서 배운 점"})
     assert r.status_code == 200, r.text
     d = r.json()
@@ -376,29 +381,32 @@ def test_08_ai_consent_limits_and_failures():
     assert AI_CALLS[-1]["op"] == "cg_resume_draft" and "배전반 점검표" in sent
     for word in ("윤하람", "한결정밀", "이력관리시험고", "가온전력"):
         assert word not in sent
-    assert c.get(f"/api/s/cover-letters/{lid}", headers=h).json()["answers"]["strength"] == "실패 뒤 저장"
+    assert c.get(f"/api/s/resume/cover-letters/{lid}", headers=h).json()["answers"]["strength"] == "실패 뒤 저장"
     assert d["used"] == {"chulgeun": [S["rec"]], "diary": []}
     # 메모에 전화·이메일이 있으면 AI 에 보내지 않고 400(어느 칸인지 한국어로), 횟수도 쓰지 않는다
     for memo in ("연락처 010-2222-3333", "메일 haram@example.com"):
-        r = c.post(f"/api/s/cover-letters/{lid}/ai-draft", headers=h, json={**body, "memo": memo})
+        r = c.post(f"/api/s/resume/cover-letters/{lid}/ai-draft", headers=h, json={**body, "memo": memo})
         assert r.status_code == 400 and "메모에" in r.json()["detail"] and "고른 기록에" not in r.json()["detail"]
         assert memo.split()[-1] not in r.text
     assert len(AI_CALLS) == 1
-    assert c.post(f"/api/s/cover-letters/{lid}/ai-draft", headers=h, json=body).status_code == 200
+    assert c.post(f"/api/s/resume/cover-letters/{lid}/ai-draft", headers=h, json=body).status_code == 200
     assert len(AI_CALLS) == 2
     # 하루 10번, 11번째 거절
     for i in range(8):
-        assert c.post(f"/api/s/cover-letters/{lid}/ai-draft", headers=h, json=body).status_code == 200
-    r = c.post(f"/api/s/cover-letters/{lid}/ai-draft", headers=h, json=body)
+        assert c.post(f"/api/s/resume/cover-letters/{lid}/ai-draft", headers=h, json=body).status_code == 200
+    r = c.post(f"/api/s/resume/cover-letters/{lid}/ai-draft", headers=h, json=body)
     assert r.status_code == 429 and r.json()["code"] == "ai_limit" and r.json()["ai_quota"]["limit"] == 10
     assert r.json()["ai_quota"]["remaining"] == 0
-    assert c.get("/api/me", headers=h).json()["resume_ai_ok"] is True and c.get("/api/me", headers=h).json()["ai_ok"] is True
+    me = c.get("/api/me", headers=h).json()
+    assert me["ai_ok"] is True and c.get("/api/s/resume/meta", headers=h).json()["ai"]["consented"] is True
+    # 이력관리 동의는 자기소개서 메뉴 동의(cover_ai_consents)와 섞이지 않는다
+    assert me["cover_ai_ok"] == cover_before   # 이력관리 동의를 켜도 자기소개서 메뉴 동의는 그대로
     assert len(AI_CALLS) == 10
     assert c.get("/api/s/resume/meta", headers=h).json()["limits"]["ai_drafts_today"] == 10
     # 동의 거두기
     r = c.put("/api/s/resume/ai-consent", headers=h, json={"ai_ok": False})
     assert r.json()["consented"] is False
-    r = c.post(f"/api/s/cover-letters/{lid}/ai-draft", headers=h, json=body)
+    r = c.post(f"/api/s/resume/cover-letters/{lid}/ai-draft", headers=h, json=body)
     assert r.status_code == 403
     c.post("/api/s/resume/ai-consent", headers=h, json={"agree": True})        # 약속 문서 모양(POST agree)도 받는다
 
@@ -451,9 +459,9 @@ def test_10_diary_link_ok_and_ai():
         db.query(RateEvent).filter(RateEvent.bucket == rr.AI_BUCKET).delete()
         db.commit()
     fake_ai()
-    r = c.post(f"/api/s/cover-letters/{lid}/ai-draft", headers=h, json={"question_key": "strength", "diary_journal_ids": [78]})
+    r = c.post(f"/api/s/resume/cover-letters/{lid}/ai-draft", headers=h, json={"question_key": "strength", "diary_journal_ids": [78]})
     assert r.status_code == 404
-    r = c.post(f"/api/s/cover-letters/{lid}/ai-draft", headers=h, json={"question_key": "strength", "diary_journal_ids": [77]})
+    r = c.post(f"/api/s/resume/cover-letters/{lid}/ai-draft", headers=h, json={"question_key": "strength", "diary_journal_ids": [77]})
     assert r.status_code == 200, r.text
     assert "배선 실습" in AI_CALLS[-1]["prompt"]
     assert r.json()["used"]["diary"] == [77]
@@ -461,7 +469,7 @@ def test_10_diary_link_ok_and_ai():
     leaky = {**item, "id": 79, "content": {"content": "담당자 연락처 010-3333-4444"}}
     diary_link.requests.get = lambda *a, **k: FakeRes(200, {"linked": True, "items": [leaky]})
     n = len(AI_CALLS)
-    r = c.post(f"/api/s/cover-letters/{lid}/ai-draft", headers=h, json={"question_key": "strength", "diary_journal_ids": [79]})
+    r = c.post(f"/api/s/resume/cover-letters/{lid}/ai-draft", headers=h, json={"question_key": "strength", "diary_journal_ids": [79]})
     assert r.status_code == 400 and "고른 기록에" in r.json()["detail"] and len(AI_CALLS) == n
     # 계정 없음
     diary_link.requests.get = lambda *a, **k: FakeRes(200, {"linked": False, "items": [item]})
@@ -469,7 +477,7 @@ def test_10_diary_link_ok_and_ai():
     assert d == {"linked": False, "items": []}
     # 기록해 일지는 저장하지 않는다
     with SessionLocal() as db:
-        assert all("배선 실습" not in crypto.decrypt(x.content_enc) for x in db.query(CoverLetter).all())
+        assert all("배선 실습" not in crypto.decrypt(x.content_enc) for x in db.query(ResumeCoverLetter).all())
     for k in ("DIARY_API_BASE", "DIARY_BRIDGE_SECRET"):
         os.environ.pop(k, None)
 
@@ -493,7 +501,7 @@ def test_11_teacher_visibility():
     it = next(x for x in c.get("/api/t/resumes", headers=t).json()["items"] if x["member_id"] == sid)
     assert it["resume_shared"] is True and it["resume_updated_at"] and it["shared_cover_letters"] == 0
     # 자소서도 켬 → 켠 것만
-    c.put(f"/api/s/cover-letters/{S['lid']}", headers=S["s"], json={"shared": True})
+    c.put(f"/api/s/resume/cover-letters/{S['lid']}", headers=S["s"], json={"shared": True})
     d = c.get(f"/api/t/resumes/{sid}", headers=t).json()
     assert [x["id"] for x in d["cover_letters"]] == [S["lid"]] and d["cover_letters"][0]["answers"]["strength"]
     with SessionLocal() as db:
@@ -550,9 +558,9 @@ def test_12_comments():
     sd = c.get("/api/s/resume", headers=S["s"]).json()
     assert {x["body"] for x in sd["comments"]} == {"자격증 딴 달을 적자.", "옆반 의견"} and "mine" not in sd["comments"][0]
     assert c.put("/api/s/resume", headers=S["s"], json={"headline": "코멘트 보고 고침"}).status_code == 200
-    ld = c.get(f"/api/s/cover-letters/{lid}", headers=S["s"]).json()
+    ld = c.get(f"/api/s/resume/cover-letters/{lid}", headers=S["s"]).json()
     assert [x["question_key"] for x in ld["comments"]] == ["strength"]
-    assert c.put(f"/api/s/cover-letters/{lid}", headers=S["s"], json={"answers": {"strength": "고친 답"}}).status_code == 200
+    assert c.put(f"/api/s/resume/cover-letters/{lid}", headers=S["s"], json={"answers": {"strength": "고친 답"}}).status_code == 200
     # 남의 코멘트는 못 고침, 내 것은 고치고 지움
     cid_t3 = next(x["id"] for x in d["comments"] if x["mine"])
     assert c.put(f"/api/t/resumes/{sid}/comments/{cid_t3}", headers=t, json={"body": "x"}).status_code == 404
@@ -576,11 +584,11 @@ def test_12_comments():
 
 def test_13_delete_letter_removes_its_comments():
     h = S["s"]
-    L = c.post("/api/s/cover-letters", headers=h, json={"title": "지울 것"}).json()
-    c.put(f"/api/s/cover-letters/{L['id']}", headers=h, json={"shared": True})
+    L = c.post("/api/s/resume/cover-letters", headers=h, json={"title": "지울 것"}).json()
+    c.put(f"/api/s/resume/cover-letters/{L['id']}", headers=h, json={"shared": True})
     assert c.post(f"/api/t/resumes/{S['sid']}/comments", headers=S["t"],
                   json={"target": "cover_letter", "target_id": L["id"], "body": "전체 의견"}).status_code == 200
-    assert c.delete(f"/api/s/cover-letters/{L['id']}", headers=h).status_code == 200
+    assert c.delete(f"/api/s/resume/cover-letters/{L['id']}", headers=h).status_code == 200
     with SessionLocal() as db:
         assert db.query(ResumeComment).filter(ResumeComment.target_type == "cover_letter",
                                               ResumeComment.target_id == L["id"]).count() == 0
@@ -589,7 +597,7 @@ def test_13_delete_letter_removes_its_comments():
 # ── 파기 ──────────────────────────────────────────────────
 def _counts(db, mid):
     return (db.query(Resume).filter(Resume.member_id == mid).count(),
-            db.query(CoverLetter).filter(CoverLetter.member_id == mid).count(),
+            db.query(ResumeCoverLetter).filter(ResumeCoverLetter.member_id == mid).count(),
             db.query(ResumeComment).filter(ResumeComment.student_member_id == mid).count(),
             db.query(ResumeAiConsent).filter(ResumeAiConsent.member_id == mid).count())
 
@@ -609,8 +617,8 @@ def test_14_withdraw_purges_resume_tables():
 def test_15_period_end_purges_resume_tables():
     h, sid3 = S["s3"], S["sid3"]
     c.put("/api/s/resume", headers=h, json={"headline": "다른 학교 학생"})
-    L = c.post("/api/s/cover-letters", headers=h, json={"title": "만료 시험"}).json()
-    c.put(f"/api/s/cover-letters/{L['id']}", headers=h, json={"shared": True})
+    L = c.post("/api/s/resume/cover-letters", headers=h, json={"title": "만료 시험"}).json()
+    c.put(f"/api/s/resume/cover-letters/{L['id']}", headers=h, json={"shared": True})
     c.put("/api/s/resume/ai-consent", headers=h, json={"ai_ok": True})
     assert c.post(f"/api/t/resumes/{sid3}/comments", headers=S["t2"], json={"target": "cover_letter", "target_id": L["id"],
                                                                          "body": "만료 전 의견"}).status_code == 200

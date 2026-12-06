@@ -16,6 +16,7 @@ from fastapi import FastAPI  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 
 from . import jobs, routes_admin, routes_auth, routes_counselor, routes_resume, routes_student, routes_teacher  # noqa: E402
+from . import cover_letters  # noqa: E402  (자기소개서·면접 질문, 표가 models 에 없으면 여기서 등록)
 from .database import Base, engine  # noqa: E402
 from . import models  # noqa: E402,F401  (표 등록)
 
@@ -42,9 +43,10 @@ app = FastAPI(title="출근해 API", docs_url=None if os.getenv("ENV") == "produ
 _origins = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "").split(",") if o.strip()]
 if _origins:
     app.add_middleware(CORSMiddleware, allow_origins=_origins, allow_credentials=False,
-                       allow_methods=["*"], allow_headers=["*"])
+                       allow_methods=["*"], allow_headers=["*"],
+                       expose_headers=["X-Error-Code"])   # 자기소개서 401·403 갈래(개발용 다른 출처에서도 읽히게)
 
-for r in (routes_auth, routes_student, routes_teacher, routes_counselor, routes_admin):
+for r in (routes_auth, routes_student, routes_teacher, routes_counselor, routes_admin, cover_letters):
     app.include_router(r.router)
 app.include_router(routes_resume.student_router)    # 이력관리(2026-12-06)
 app.include_router(routes_resume.teacher_router)
