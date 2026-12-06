@@ -9,8 +9,6 @@
 from datetime import datetime
 
 from sqlalchemy import (Boolean, Column, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint)
-from sqlalchemy.orm import object_session
-
 from .database import Base
 
 
@@ -54,52 +52,9 @@ class Member(Base):
     last_seen_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
-    # ── 자기소개서·면접 질문 AI 동의(2026-12-06) ──
-    # members 표에 칸을 더하지 않고 cover_ai_consents 표에 둔다(DB 협의: 이미 있는 표는 ALTER 하지 않음 →
-    # 옛 개발 DB·운영 DB 에서도 따로 마이그레이션 없이 켜진다). 고민 게시판용 ai_ok 와는 따로다.
-    # 읽을 때마다 DB 에서 바로 읽는다(캐시 없음). 바꾸면 그 세션에 flush 까지 해 두고, commit 은 부르는 쪽이 한다.
-    def _cover_consent(self):
-        db = object_session(self)
-        if db is None or self.id is None:
-            return None
-        return db.query(CoverAiConsent).filter(CoverAiConsent.member_id == self.id).first()
-
-    @property
-    def cover_ai_ok(self) -> bool:
-        c = self._cover_consent()
-        return bool(c and c.agreed)
-
-    @cover_ai_ok.setter
-    def cover_ai_ok(self, value) -> None:
-        db = object_session(self)
-        if db is None:
-            raise RuntimeError("cover_ai_ok 는 DB 세션에 들어 있는 Member 에서만 바꿀 수 있다")
-        if self.id is None:
-            db.flush()
-        value = bool(value)
-        now = datetime.utcnow()
-        c = self._cover_consent()
-        if c is None:
-            if not value:
-                return   # 기록 없음 = 동의 안 함
-            c = CoverAiConsent(member_id=self.id)
-            db.add(c)
-        if value and not c.agreed:
-            c.agreed, c.agreed_at, c.revoked_at = True, now, None
-        elif not value and c.agreed:
-            c.agreed, c.revoked_at = False, now
-        c.updated_at = now
-        db.flush()
-
-    @property
-    def cover_ai_ok_at(self):
-        """동의한 때(동의 중일 때만). 철회했으면 None."""
-        c = self._cover_consent()
-        return c.agreed_at if (c and c.agreed) else None
-
-    # 회의 기록의 이름(resume_ai_ok)으로 불러도 같은 값을 쓴다.
-    resume_ai_ok = cover_ai_ok
-    resume_ai_ok_at = cover_ai_ok_at
+    # 자기소개서·면접 질문 AI 동의(2026-12-06)는 members 표·Member 속성에 두지 않고 cover_ai_consents 표(CoverAiConsent)
+    # 하나에만 둔다(DB 협의: 이미 있는 표는 ALTER 하지 않음). 읽고 쓰기는 cover_letters.ai_consented / set_ai_consent 로만
+    # 한다(정책 날짜·동의/철회 시각을 거기서 함께 기록). 2026-12-06 통합 검토로 Member.cover_ai_ok·resume_ai_ok 속성은 없앴다.
 
 
 class StaffInvite(Base):
@@ -217,7 +172,7 @@ class InterviewQuestionSet(Base):
 class CoverAiConsent(Base):
     """자기소개서·면접 질문 AI 외부 전송 동의(고민 게시판 Member.ai_ok 와 따로).
     한 학생에 한 줄. 줄이 없으면 동의 안 함. 철회하면 agreed=False·revoked_at 을 남긴다.
-    코드에서는 Member.cover_ai_ok / cover_ai_ok_at 으로 읽고 쓴다."""
+    코드에서는 cover_letters.ai_consented / set_ai_consent 로만 읽고 쓴다(API 응답 이름은 cover_ai_ok)."""
     __tablename__ = "cover_ai_consents"
 
     id = Column(Integer, primary_key=True)
