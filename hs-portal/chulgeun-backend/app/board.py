@@ -25,8 +25,10 @@ from .models import Answer, Counselor, Member, Post, School, TeacherComment
 REMIND_DAYS = 3
 RECOMMEND_DAYS = 7
 CLOSE_DAYS = 14
+# 아래 두 값은 기본값이다. 운영자가 settings 'badge_rules'(settings_flags.badge_rules)에 넣으면 그 값을 쓴다(2026-12-06).
 SAME_STUDENT_CAP = 3
 BADGES = [(100, "등대", "b-dd"), (60, "가로등", "b-gr"), (30, "반딧불", "b-bd")]
+_BADGE_NAMES = [("반딧불", "b-bd"), ("가로등", "b-gr"), ("등대", "b-dd")]   # 낮은 단계부터
 
 # ── 위험한 내용 ────────────────────────────────────────────
 # 놓치는 것보다 지나치게 잡는 편이 낫다(잡히면 선생님이 한 번 더 보는 것뿐). 낱말은 어간만 적는다.
@@ -91,23 +93,103 @@ def can_recommend(p: Post) -> bool:
 
 
 # ── 강사 채택 수·인증마크 ──────────────────────────────────
+# 기준 값(채택 수 단계·같은 학생 상한·부정 방지 값)은 settings_flags.badge_rules 에서 읽는다.
+# 설정 줄이 없거나 값이 틀리면 위 기본값(30/60/100, 같은 학생 3회)을 쓴다 — 지금 결과와 같다.
+DEFAULT_GUARD = {"min_students": 0, "min_schools": 0, "min_adopt_rate": 0,
+                 "revoke_on_report": False, "revoke_report_count": 0}
+_last_rules: Optional[dict] = None   # 마지막으로 읽은 기준(badge(n) 이 db 없이 불릴 때 씀, 모든 강사 공통 값)
+
+
+def _default_rules() -> dict:
+    return {"thresholds": sorted(need for need, _, _ in BADGES), "same_student_cap": SAME_STUDENT_CAP,
+            **DEFAULT_GUARD}
+
+
+def _clean_rules(raw) -> dict:
+    """틀린 값은 버리고 기본값을 쓴다(설정 실수로 인증마크가 바뀌지 않게)."""
+    r = _default_rules()
+    if not isinstance(raw, dict):
+        return r
+    th = raw.get("thresholds")
+    if (isinstance(th, list) and len(th) == len(_BADGE_NAMES)
+            and all(isinstance(x, int) and not isinstance(x, bool) and x > 0 for x in th)
+            and th == sorted(set(th))):
+        r["thresholds"] = list(th)
+    cap = raw.get("same_student_cap")
+    if isinstance(cap, int) and not isinstance(cap, bool) and cap >= 1:
+        r["same_student_cap"] = cap
+    for k in ("min_students", "min_schools", "revoke_report_count"):
+        v = raw.get(k)
+        if isinstance(v, int) and not isinstance(v, bool) and v >= 0:
+            r[k] = v
+    v = raw.get("min_adopt_rate")
+    if isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= 1:
+        r["min_adopt_rate"] = v
+    if isinstance(raw.get("revoke_on_report"), bool):
+        r["revoke_on_report"] = raw["revoke_on_report"]
+    return r
+
+
+def badge_rules(db: Optional[Session] = None) -> dict:
+    """인증마크 기준. settings_flags 가 없거나 db 가 없으면 기본값."""
+    global _last_rules
+    raw = None
+    if db is not None:
+        try:
+            from . import settings_flags
+            raw = settings_flags.badge_rules(db)
+        except ImportError:
+            raw = None
+    r = _clean_rules(raw)
+    if db is not None:
+        _last_rules = r
+    return r
+
+
+def badges(rules: Optional[dict] = None) -> List[tuple]:
+    """[(필요 채택 수, 이름, css)] 높은 단계부터(BADGES 와 같은 모양)."""
+    r = rules or _last_rules or _default_rules()
+    return [(need, name, css) for need, (name, css) in reversed(list(zip(r["thresholds"], _BADGE_NAMES)))]
+
+
+def same_student_cap(rules: Optional[dict] = None) -> int:
+    return int((rules or _last_rules or _default_rules())["same_student_cap"])
+
+
 def adopt_counts(db: Session, counselor_ids: Optional[List[int]] = None) -> Dict[int, int]:
-    """강사별 인정 채택 수: (강사, 학생)마다 3회까지만 더한다."""
+    """강사별 인정 채택 수: (강사, 학생)마다 같은 학생 상한(기본 3회)까지만 더한다."""
+    cap = same_student_cap(badge_rules(db))
     q = (db.query(Answer.counselor_id, Post.member_id, func.count(Post.id))
          .join(Post, Post.adopted_answer_id == Answer.id))
     if counselor_ids is not None:
         q = q.filter(Answer.counselor_id.in_(counselor_ids or [-1]))
     out: Dict[int, int] = {}
     for cid, _mid, n in q.group_by(Answer.counselor_id, Post.member_id).all():
-        out[cid] = out.get(cid, 0) + min(int(n), SAME_STUDENT_CAP)
+        out[cid] = out.get(cid, 0) + min(int(n), cap)
     return out
 
 
-def badge(n: int) -> Optional[dict]:
-    for need, name, css in BADGES:
+def badge(n: int, rules: Optional[dict] = None) -> Optional[dict]:
+    for need, name, css in badges(rules):
         if n >= need:
             return {"name": name, "css": css}
     return None
+
+
+def guard_ok(stats: dict, rules: Optional[dict] = None) -> bool:
+    """부정 방지 기준(자리만, 2026-12-06 대표 '제안대로': 설정 값만 만들고 지금 방식 유지).
+    stats: {students: 서로 다른 학생 수, schools: 서로 다른 학교 수, adopt_rate: 0~1, reports: 신고 수}.
+    기준 값이 0/False 면 그 항목은 보지 않는다 — 기본값에서는 늘 True. 아직 판정 경로(badge)에는 연결하지 않았다."""
+    r = rules or _default_rules()
+    if r["min_students"] and int(stats.get("students", 0)) < r["min_students"]:
+        return False
+    if r["min_schools"] and int(stats.get("schools", 0)) < r["min_schools"]:
+        return False
+    if r["min_adopt_rate"] and float(stats.get("adopt_rate", 0)) < r["min_adopt_rate"]:
+        return False
+    if r["revoke_on_report"] and r["revoke_report_count"] and int(stats.get("reports", 0)) >= r["revoke_report_count"]:
+        return False
+    return True
 
 
 def answer_out(a: Answer, c: Optional[Counselor], counts: Dict[int, int], adopted_id: Optional[int]) -> dict:
