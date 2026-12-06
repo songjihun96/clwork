@@ -73,6 +73,10 @@ export default function CoverLetter({ me }) {
   }, [d]);
   if (!d) return <Loading error={err} />;
   const cats = d.categories;
+  // 문항(questions)은 서버가 항목 키(category)에 이어 내려준다. 대표 확인 전 '초안'이면 그렇게 표시한다.
+  const qsBy = {};
+  for (const q of d.questions || []) if (q?.category && q?.text) (qsBy[q.category] ||= []).push(q);
+  const draftQs = (d.questions || []).length > 0 && (d.questions_status || "초안") === "초안";
   const dirty = cats.filter((c) => (text[c.key] ?? "") !== (c.body || ""));
   const over = cats.filter((c) => (text[c.key] || "").length > MAX);
   const save = async () => {
@@ -99,6 +103,7 @@ export default function CoverLetter({ me }) {
   return (
     <>
       <Head title="자기소개서 작성 (이직용)" sub="항목을 모두 채울 필요는 없어요. 칸을 누르면 오른쪽에 그 항목에 쓸 만한 내 업무일지·자기개발일지가 나와요." />
+      {draftQs && <p className="small" style={{ lineHeight: 1.6 }}>항목 아래 문항은 아직 초안이에요. 문구와 순서가 바뀔 수 있어요.</p>}
       <div className="row">
         <section className="card wide" style={{ gap: 0 }}>
           {cats.map((c, i) => {
@@ -111,6 +116,11 @@ export default function CoverLetter({ me }) {
                   {c.record_count > 0 && <span className="stat s-blue">기록 {c.record_count}편</span>}
                   <span className="small" style={n > MAX ? { color: "#C2410C", fontWeight: 700 } : undefined}>{n} / {MAX}자</span>
                 </div>
+                {qsBy[c.key]?.map((q) => (
+                  <span key={q.no ?? q.text} className="small" style={{ lineHeight: 1.55 }}>
+                    {q.no ? `문항 ${q.no}. ` : ""}{q.text}{draftQs && <span className="stat s-warm" style={{ marginLeft: 6 }}>초안</span>}
+                  </span>
+                ))}
                 <label className="field"><span className="sr">{i + 1}번 {c.label}</span>
                   <textarea rows={4} value={text[c.key] || ""} onFocus={() => setCur(c.key)} onChange={(e) => setText({ ...text, [c.key]: e.target.value })}
                     style={cur === c.key ? { borderColor: "#2453D4", boxShadow: "0 0 0 1px #2453D4" } : undefined}

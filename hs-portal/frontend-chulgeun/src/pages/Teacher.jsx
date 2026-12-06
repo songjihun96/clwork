@@ -507,7 +507,7 @@ export function TQuotes() {
 
 const PERIODS = [["month", "이번 달"], ["3months", "최근 3개월"], ["all", "전체"]];
 
-// 노동법 질문 통계: 주제별 조회 수만. 누가 물었는지·질문 글은 서버가 저장하지 않고, 적은 수는 서버가 '기타'로 합쳐 가린다.
+// 노동법 질문 통계: 주제별 조회 수만. 누가 물었는지·질문 글은 서버가 저장하지 않고, 적은 수는 서버가 목록에서 빼고 hidden_small 로만 센다.
 export function TLabor() {
   const [period, setPeriod] = useState("month");
   const [d, err] = useLoad(() => api.get("/t/stats/labor", { period }), [period]);
@@ -519,7 +519,7 @@ export function TLabor() {
       </div>
       {!d ? <Loading error={err} /> : (
         <section className="card col" style={{ gap: 14 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><h2>질문 주제</h2><span className="sub">모두 {d.total}건</span></div>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><h2>질문 주제</h2><span className="sub">모두 {typeof d.total === "number" ? `${d.total}건` : d.total}</span></div>
           {d.topics.length ? (() => {
             const max = Math.max(1, ...d.topics.map((t) => t.count || 0));
             return d.topics.map((t) => (
@@ -530,7 +530,7 @@ export function TLabor() {
             ));
           })() : <p className="small">이 기간에는 아직 질문이 없어요.</p>}
           <span className="small" style={{ lineHeight: 1.6 }}>
-            학생이 누군지 짐작되지 않도록 {d.min_count}건이 안 되는 주제는 '기타'로 합쳐 보여요{d.hidden_small ? ` (이번에 합친 질문 ${d.hidden_small}건)` : ""}. 질문이 많은 주제는 수업·상담 때 공식 자료로 한 번 더 짚어 주세요.
+            학생이 누군지 짐작되지 않도록 {d.min_count}건이 안 되는 주제는 목록에서 빼고 보여요{d.hidden_small && d.hidden_small !== "없음" ? (typeof d.hidden_small === "number" ? ` (이번에 뺀 질문 ${d.hidden_small}건, 모두 건수에는 들어가요)` : " (이번에 뺀 질문이 있어요, 모두 건수에는 들어가요)") : ""}. 질문이 많은 주제는 수업·상담 때 공식 자료로 한 번 더 짚어 주세요.
           </span>
         </section>
       )}
