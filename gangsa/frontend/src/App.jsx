@@ -7,20 +7,25 @@ import * as T from './pages/Teacher.jsx'
 import * as I from './pages/Instructor.jsx'
 import * as A from './pages/Admin.jsx'
 import AskView from './pages/Ask.jsx'
+import EtaBoard from './pages/Eta.jsx'
+import EtaChat from './pages/EtaChat.jsx'
+import AEta from './pages/EtaAdmin.jsx'
 
 const NAVS = {
   teacher: [['/t/home', '홈 · 베스트 강사', '🏠', 't-home'], ['/t/hire', '특강 강사 구하기', '🔎', 't-hire', ['/t/find', '/t/post-new', '/t/program']],
     ['/t/cert', '최근 등록 강사 · 시강 추천', '🎬', 't-cert'], ['/t/posts', '내 공고 · 지원자', '📋', 't-posts', ['/t/post/']],
     ['/t/book', '강사 일정 신청 내역', '📅', 't-book'], ['/t/review', '강의 후기 남기기', '⭐', 't-review'],
+    ['/t/eta', '교사에타 (커뮤니티)', '💬', 't-eta', ['/t/leta', '/t/dm']],
     ['/t/ask', '관리자에게 건의하기', '📮', 't-ask'], ['/t/me', '내 정보 · 교사 인증', '👤', 't-me']],
   instructor: [['/i/profile', '내 프로필', '👤', 'i-profile'], ['/i/stats', '내 프로필 통계', '📊', 'i-stats'], ['/i/cert', '인증강사 되기 (프로)', '🏅', 'i-cert'],
     ['/i/cal', '일정 캘린더 공유', '📅', 'i-cal'], ['/i/jobs', '강사 모집 공고', '📢', 'i-jobs'], ['/i/apps', '내 지원 현황', '📨', 'i-apps'],
+    ['/i/eta', '강사에타 (커뮤니티)', '💬', 'i-eta', ['/i/leta', '/i/dm']],
     ['/i/article', '특성화고신문 기사 신청', '📰', 'i-article'], ['/i/plan', '멤버십', '💎', 'i-plan'], ['/i/ask', '관리자에게 건의하기', '📮', 'i-ask']],
   admin: [['/a/home', '대시보드 · 오늘 할 일', '🏠', 'a-home'], ['/a/search', '통합 검색', '🔎', 'a-search'], ['/a/cert', '인증강사 심사', '🏅', 'a-cert'],
     ['/a/certlist', '인증강사 모음', '🗂️', 'a-certlist'], ['/a/top9', '분야별 9점 이상 강사', '🌟', 'a-top9'], ['/a/teachers', '교사 인증 심사', '🏫', 'a-teachers'],
     ['/a/inst', '강사 관리', '🎤', 'a-inst'], ['/a/posts', '공고 관리', '📋', 'a-posts'], ['/a/programs', '교육프로그램 의뢰', '🎓', 'a-programs'],
     ['/a/settle', '정산 관리', '💰', 'a-settle'], ['/a/articles', '기사 게재 요청', '📰', 'a-articles'], ['/a/inquiries', '건의·문의함', '📮', 'a-inquiries'],
-    ['/a/notice', '공지사항', '📣', 'a-notice'], ['/a/reviews', '후기 전체', '⭐', 'a-reviews'], ['/a/ops', '운영 점검', '🩺', 'a-ops'], ['/a/settings', '설정', '⚙️', 'a-settings']],
+    ['/a/notice', '공지사항', '📣', 'a-notice'], ['/a/reviews', '후기 전체', '⭐', 'a-reviews'], ['/a/eta', '에타 신고함', '🚨', 'a-eta'], ['/a/ops', '운영 점검', '🩺', 'a-ops'], ['/a/settings', '설정', '⚙️', 'a-settings']],
 }
 export const HOME = { teacher: '/t/home', instructor: '/i/profile', admin: '/a/home' }
 
@@ -123,6 +128,17 @@ export default function App() {
       <Route path="/t/book" element={<Need role="teacher"><T.TBook /></Need>} />
       <Route path="/t/review" element={<Need role="teacher"><T.TReview /></Need>} />
       <Route path="/t/review/:appId" element={<Need role="teacher"><T.TReviewForm /></Need>} />
+      {['/t', '/i'].map((b) => {
+        const r = b === '/t' ? 'teacher' : 'instructor'
+        return <React.Fragment key={b}>
+          <Route path={b + '/eta'} element={<Need role={r}><EtaBoard scope="nat" /></Need>} />
+          <Route path={b + '/eta/:id'} element={<Need role={r}><EtaBoard scope="nat" /></Need>} />
+          <Route path={b + '/leta'} element={<Need role={r}><EtaBoard scope="rg" /></Need>} />
+          <Route path={b + '/leta/:id'} element={<Need role={r}><EtaBoard scope="rg" /></Need>} />
+          <Route path={b + '/dm'} element={<Need role={r}><EtaChat /></Need>} />
+          <Route path={b + '/dm/:tid'} element={<Need role={r}><EtaChat /></Need>} />
+        </React.Fragment>
+      })}
       <Route path="/t/ask" element={<Need role="teacher"><AskView /></Need>} />
       <Route path="/t/me" element={<Need role="teacher"><T.TMe /></Need>} />
 
@@ -151,6 +167,7 @@ export default function App() {
       <Route path="/a/notice" element={<Need role="admin"><A.ANotice /></Need>} />
       <Route path="/a/reviews" element={<Need role="admin"><A.AReviews /></Need>} />
       <Route path="/a/settings" element={<Need role="admin"><A.ASettings /></Need>} />
+      <Route path="/a/eta" element={<Need role="admin"><AEta /></Need>} />
       <Route path="/a/ops" element={<Need role="admin"><A.AOps /></Need>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

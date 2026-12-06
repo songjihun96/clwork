@@ -10,6 +10,7 @@ from sqlalchemy import select
 
 from .models import (Application, Article, Booking, Cert, CertRecommendation, Field, Instructor, InstructorField,
                      Notice, Inquiry, Posting, Program, ProfileView, Review, Settlement, Slot, Teacher, User)
+from . import config
 from .security import hash_pw
 from .services import grant_pro
 from .util import POS_TAGS, NEG_TAGS, REGIONS, now, today
@@ -228,5 +229,70 @@ def seed(db):
     db.add(Inquiry(user_id=T["t1"].user_id, role="teacher", who="박지현 선생님 · 경기○○공업고등학교", type="개선사항",
                    title="지원자 비교 기능이 있으면 좋겠어요", body="지원자가 많을 때 계획서를 나란히 놓고 비교하고 싶어요.",
                    status="답변완료", reply="좋은 의견 감사합니다! 다음 업데이트에 반영할게요."))
+    seed_eta(db, T, I)
     db.commit()
     print("예시 데이터를 넣었어요. 비밀번호는 모두", PW, "/ 관리자 OTP 키", ADMIN_OTP)
+
+
+def seed_eta(db, T, I):
+    """에타 예시: board 마다 글 몇 개·댓글·공감·신고 1건·대화방 1개. 운영 서버에서는 넣지 않는다.
+    board·category·reason 값은 DB 협의(teacher/instructor, 전국='') 기준 — eta_rules.py(s2)와 다르면 맞춘다."""
+    if config.IS_PRODUCTION:
+        return
+    from .models import EtaChat, EtaComment, EtaLike, EtaMessage, EtaPost, EtaReport
+    t1, t2, i1, i2 = T["t1"], T["t2"], I["i1"], I["i2"]
+    # 강사 주 활동 지역(eta_instructor_regions). 바꾼 시각은 이틀 전으로 두어 개발 중 바로 지역을 바꿔 볼 수 있게 한다.
+    for ins, rg in ((i1, "경기"), (i2, "서울")):
+        ins.home_region = rg
+        ins.eta_region.home_region_changed_at = now() - timedelta(days=2)
+    ago = lambda days, hours=0: now() - timedelta(days=days, hours=hours)  # noqa: E731
+
+    def post(board, uid, track, cat, region, title, body, days, nick="", badge=""):
+        p = EtaPost(board=board, user_id=uid, track=track, category=cat, region=region, title=title, body=body,
+                    nickname=nick, badge=badge, created_at=ago(days))
+        db.add(p)
+        db.flush()
+        return p
+
+    def comment(p, uid, no, body, days):
+        db.add(EtaComment(post_id=p.id, user_id=uid, anon_no=no, body=body, created_at=ago(days)))
+        p.comment_count += 1
+
+    def like(p, uid):
+        db.add(EtaLike(post_id=p.id, user_id=uid))
+        p.like_count += 1
+
+    # 교사에타
+    a = post("teacher", t1.user_id, "voc", "hire", "", "겨울방학 취업캠프 강사 섭외 어떻게 하세요?",
+             "3학년 대상 이틀 캠프를 준비 중인데 면접·자소서 강사님을 어디서 찾으시는지 궁금해요.", 3, badge="직업계고 선생님")
+    b = post("teacher", t2.user_id, "mid", "work", "서울", "진로의 날 운영 아이디어 나눠요",
+             "중2 진로의 날에 체험 부스를 열어 보려고 해요. 해 보신 분들 후기 부탁드려요.", 2)
+    c = post("teacher", t1.user_id, "voc", "free", "경기", "방학 전 마지막 주 다들 바쁘시죠", "생기부 마감에 캠프 준비까지 정신이 없네요.", 1)
+    comment(a, t2.user_id, 1, "저는 강사잇다 공고로 두 분 모셨어요. 계획서 비교가 편했어요.", 2)
+    comment(a, t1.user_id, 0, "감사합니다! 공고 올려 볼게요.", 2)
+    comment(b, t1.user_id, 1, "부스마다 선배 졸업생을 한 명씩 두니 반응이 좋았어요.", 1)
+    like(a, t2.user_id)
+    like(b, t1.user_id)
+    # 강사에타
+    d = post("instructor", i1.user_id, "", "tip", "", "고3 모의면접 순환 수업 시간 배분 팁",
+             "반별 순환일 때 1인 3분 + 피드백 2분으로 잡으면 40명도 한 시간 안에 끝나요.", 4, badge="✔ 직업계고 인증강사")
+    e = post("instructor", i2.user_id, "", "worry", "서울", "출강 확정 뒤 일정이 바뀌면 어떻게 하세요?",
+             "학교 사정으로 날짜가 두 번이나 바뀌었어요. 다들 어떻게 조율하시는지요.", 2, nick="진로쌤")
+    post("instructor", i1.user_id, "", "free", "경기", "경기 남부 출강 동선 공유해요", "수원·화성 쪽 오전·오후 연달아 잡을 때 이동 시간이 빠듯하네요.", 1)
+    comment(d, i2.user_id, 1, "피드백 카드를 미리 나눠 주면 더 빨라요.", 3)
+    comment(e, i1.user_id, 1, "확정 메일에 변경 가능 기한을 적어 두니 좀 나아졌어요.", 1)
+    like(d, i2.user_id)
+    like(e, i1.user_id)
+    # 신고 1건(처리 안 됨, 블라인드 전)
+    db.add(EtaReport(board="instructor", target_type="post", target_id=e.id, post_id=e.id, reporter_id=i1.user_id,
+                     author_id=i2.user_id, reason="etc", detail="예시 신고", snapshot=e.title + "\n" + e.body))
+    e.report_count = 1
+    # 대화방 1개(강사끼리, 글 d 에서 시작)
+    ua, ub = sorted([i1.user_id, i2.user_id])
+    ch = EtaChat(board="instructor", user_a=ua, user_b=ub, origin_post_id=d.id, origin_title=d.title[:60],
+                 last_at=ago(0, 2), created_at=ago(1))
+    db.add(ch)
+    db.flush()
+    db.add(EtaMessage(chat_id=ch.id, sender_id=i2.user_id, body="모의면접 피드백 카드 양식 혹시 나눠 주실 수 있을까요?", created_at=ago(1)))
+    db.add(EtaMessage(chat_id=ch.id, sender_id=i1.user_id, body="네, 내 정보 공개 후 메일로 보내 드릴게요.", created_at=ago(0, 2)))
+    db.flush()
