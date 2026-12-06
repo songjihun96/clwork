@@ -26,7 +26,8 @@ FEATURE_ENV = {
     "videos": "FEATURE_VIDEO",                # 출근해 영상(시청해 주소 정해질 때까지 끔)
     "quote_admin": "FEATURE_QUOTE_ADMIN",     # 출근길 한마디 선생님 관리
     "cover_letter": "FEATURE_COVER_LETTER",   # 이직용 자기소개서
-    "teacher_stats": "FEATURE_TEACHER_STATS", # 선생님 노동법·영상 통계
+    # teacher_stats 는 두지 않는다(DB 협의): 선생님 통계는 labor·videos 스위치로만 열린다.
+    # settings 'features' 에 teacher_stats 키가 남아 있어도 features() 가 무시한다.
     "notify_push": "PUSH_ENABLED",            # 웹 푸시(VAPID 키도 있어야 실제로 나감)
     "notify_kakao": "KAKAO_ENABLED",          # 카카오 알림(창구 코드만)
 }

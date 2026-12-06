@@ -13,6 +13,12 @@ from sqlalchemy import (Boolean, Column, Date, DateTime, ForeignKey, Integer, St
 from .database import Base
 
 
+def _today_kst():
+    """common.today_kst(common 이 models 를 불러 오므로 여기서는 늦게 부른다)."""
+    from . import common
+    return common.today_kst()
+
+
 class School(Base):
     __tablename__ = "schools"
 
@@ -314,17 +320,20 @@ class LaborQuestion(Base):
     school_id = Column(Integer, ForeignKey("schools.id"), nullable=False, index=True)
     topic = Column(String(30), nullable=False, default="etc")   # labor.py 주제 키
     grounded = Column(Boolean, default=False)         # 공식 근거 찾음 / 못 찾아 1350·게시판 안내
-    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+    # 물은 한국 날짜(common.today_kst). 시각은 남기지 않는다(created_at 칸 없음, DB 협의). 통계 기간은 이 칸만 본다.
+    # 코드가 빠뜨려도 통계에서 사라지지 않게 기본값으로 오늘(KST)을 넣는다. 보관: asked_on 2년 지난 줄은 retention 이 지움.
+    asked_on = Column(Date, nullable=False, index=True, default=_today_kst)
 
 
 class VideoView(Base):
-    """영상별 '시청해에서 보기'를 누른 학생. 학생 1명당 영상 1번만 센다(다시 누르면 last_at 만 바뀜)."""
+    """영상별 '시청해에서 보기'를 누른 학생. 학생 1명당 영상 1번만 센다(다시 누르면 last_at 만 바뀜).
+    학교 칸은 두지 않는다 — 선생님 통계는 members.school_id(지금 학교)와 이어 센다(DB 협의).
+    운영에는 아직 이 표가 없어 정의만 바꾼다. 예전 개발용 SQLite 에 school_id 칸이 있는 표가 남아 있으면 그 파일을 새로 만든다."""
     __tablename__ = "video_views"
     __table_args__ = (UniqueConstraint("member_id", "video_key"),)
 
     id = Column(Integer, primary_key=True)
     member_id = Column(Integer, ForeignKey("members.id"), nullable=False, index=True)
-    school_id = Column(Integer, ForeignKey("schools.id"), nullable=False, index=True)
     video_key = Column(String(40), nullable=False)    # settings_flags.DEFAULT_VIDEOS 의 key
     first_at = Column(DateTime, default=datetime.utcnow)
     last_at = Column(DateTime, default=datetime.utcnow)
@@ -369,5 +378,8 @@ class NotifyPref(Base):
     push_ok = Column(Boolean, default=False)
     kakao_ok = Column(Boolean, default=False)
     kakao_ok_at = Column(DateTime, nullable=True)
+    # 노동법 AI 동의(고민 게시판 동의 members.ai_ok 와 따로 받는다). 선생님은 쓰지 않는다.
+    labor_ai_ok = Column(Boolean, default=False)
+    labor_ai_ok_at = Column(DateTime, nullable=True)
     updated_at = Column(DateTime, default=datetime.utcnow)
 
