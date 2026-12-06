@@ -1,14 +1,17 @@
 import { useState } from "react";
 import { api } from "../api.js";
-import { Head, useToast } from "../ui.jsx";
+import { Head, useLoad, useToast } from "../ui.jsx";
 
-// 업종 목록(2026-12-06 대표 결정: 목록에서 고르기) · 직무는 짧은 글(선택). API 약속상 두 칸 모두 0~40자 문자열
-const INDUSTRIES = ["제조업", "건설", "IT", "서비스", "사무", "유통", "기타"];
-const JOB_MAX = 40;
+// 업종 목록(2026-12-06 대표 결정: 목록에서 고르기)은 서버(/api/s/post-options, app/jobfields.INDUSTRIES)가 원본이라
+// 화면에 박아 두지 않는다. 직무는 짧은 글(선택).
+const noop = () => Promise.resolve(null);
 
 export default function MyInfo({ me, onChange }) {
   const toast = useToast();
   const stu = me.role === "student";
+  const [opt, optErr] = useLoad(stu ? () => api.get("/s/post-options") : noop, [stu]);
+  const INDUSTRIES = opt?.industries || [];
+  const JOB_MAX = opt?.job_max || 40;
   const [f, setF] = useState({ class_name: me.class_name, company: me.company, start_date: me.start_date || "",
     industry: me.industry || "", job_role: me.job_role || "",
     phone: me.phone, sms_ok: me.sms_ok, email_ok: me.email_ok, ai_ok: me.ai_ok });
@@ -67,6 +70,7 @@ export default function MyInfo({ me, onChange }) {
               <input value={f.job_role} maxLength={JOB_MAX} onChange={set("job_role")} placeholder="예) 생산관리, 전기 설비 점검, 매장 관리" />
             </label>
           </div>
+          {optErr && <p className="small" style={{ marginTop: -8 }}>업종 목록을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>}
           <p className="small" style={{ marginTop: -8 }}>고민 글을 올리면 강사님께 '제조업 / 생산관리'처럼 보여요. 회사 이름은 넣지 마세요(직무는 {JOB_MAX}자까지, 전화번호·이메일은 쓸 수 없어요).</p>
         </>}
         <section className="col" style={{ gap: 8 }}>
