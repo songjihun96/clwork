@@ -2,10 +2,15 @@ import { useState } from "react";
 import { api } from "../api.js";
 import { Head, useToast } from "../ui.jsx";
 
+// 업종 목록(2026-12-06 대표 결정: 목록에서 고르기) · 직무는 짧은 글(선택). API 약속상 두 칸 모두 0~40자 문자열
+const INDUSTRIES = ["제조업", "건설", "IT", "서비스", "사무", "유통", "기타"];
+const JOB_MAX = 40;
+
 export default function MyInfo({ me, onChange }) {
   const toast = useToast();
   const stu = me.role === "student";
   const [f, setF] = useState({ class_name: me.class_name, company: me.company, start_date: me.start_date || "",
+    industry: me.industry || "", job_role: me.job_role || "",
     phone: me.phone, sms_ok: me.sms_ok, email_ok: me.email_ok, ai_ok: me.ai_ok });
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -50,6 +55,19 @@ export default function MyInfo({ me, onChange }) {
             <label className="field" style={{ flex: "1 1 160px" }}><span>반</span><input value={f.class_name} maxLength={20} onChange={set("class_name")} /></label>
             <label className="field" style={{ flex: "1 1 200px" }}><span>현장실습 시작일</span><input type="date" value={f.start_date} onChange={set("start_date")} /></label>
           </div>
+          <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+            <label className="field" style={{ flex: "1 1 160px" }}><span>일하는 곳 업종 (선택)</span>
+              <select value={f.industry} onChange={set("industry")}>
+                <option value="">고르지 않음</option>
+                {INDUSTRIES.map((x) => <option key={x} value={x}>{x}</option>)}
+                {f.industry && !INDUSTRIES.includes(f.industry) && <option value={f.industry}>{f.industry}</option>}
+              </select>
+            </label>
+            <label className="field" style={{ flex: "1 1 200px" }}><span>하는 일(직무) (선택)</span>
+              <input value={f.job_role} maxLength={JOB_MAX} onChange={set("job_role")} placeholder="예) 생산관리, 전기 설비 점검, 매장 관리" />
+            </label>
+          </div>
+          <p className="small" style={{ marginTop: -8 }}>고민 글을 올리면 강사님께 '제조업 / 생산관리'처럼 보여요. 회사 이름은 넣지 마세요(직무는 {JOB_MAX}자까지, 전화번호·이메일은 쓸 수 없어요).</p>
         </>}
         <section className="col" style={{ gap: 8 }}>
           <span style={{ fontSize: 14, fontWeight: 700 }}>알림 받기</span>

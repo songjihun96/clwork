@@ -4,6 +4,8 @@ import { api } from "../api.js";
 import { Badge, Head, Loading, shortDate, useLoad, useToast } from "../ui.jsx";
 
 const TABS = [["open", "답변 기다리는 글"], ["mine", "내가 답한 글"], ["done", "채택·종료"]];
+const MIN_LEN = 30; // 답변 최소 글자 수(앞뒤 공백 뺀 뒤, 2026-12-06 20자→30자)
+const adoptedText = (by, mine) => (by === "teacher" ? "담당 선생님이 추천한 답변" : (mine ? "학생이 채택한 내 답변" : "학생이 채택한 답변"));
 
 export default function Counselor() {
   const toast = useToast();
@@ -68,10 +70,22 @@ export default function Counselor() {
                 <p style={{ fontSize: 15, lineHeight: 1.7, color: "#343C52", whiteSpace: "pre-wrap" }}>{p.body}</p>
               </section>
               {p.danger && <div className="warm">걱정되는 내용이 있어 학생의 담당 선생님께 이미 알렸어요. 답변에는 1350(고용노동부)·112·119처럼 바로 도움받을 곳도 함께 적어 주세요.</div>}
+              {!p.danger && p.labor && <div className="warm">노동·근로조건 문제는 고용노동부 1350 상담센터에서 도움을 받을 수 있어요. 답변에 1350 안내를 함께 적어 주세요.</div>}
               {p.ai_answer && (
                 <section style={{ background: "#EEF2FF", borderRadius: 16, padding: "16px 20px" }}>
                   <span style={{ fontSize: 13, fontWeight: 700, color: "#1A3FA8" }}>AI 첫 답변(학생이 먼저 본 내용)</span>
                   <p style={{ fontSize: 15, lineHeight: 1.7, whiteSpace: "pre-wrap" }}>{p.ai_answer}</p>
+                </section>
+              )}
+              {(p.teacher_comments || []).length > 0 && (
+                <section className="tcm col" aria-label="담당 선생님 코멘트">
+                  <span className="small">학생의 학교 담당 선생님이 남긴 코멘트예요. 강사님 답변과 따로이며 채택 대상이 아니에요.</span>
+                  {p.teacher_comments.map((c, i) => (
+                    <div key={i} className="tcm-item">
+                      <div className="tcm-meta"><span className="tcm-tag">{c.label || "담당 선생님"}</span><span className="small">{shortDate(c.created_at)}{c.edited ? " · 고침" : ""}</span></div>
+                      <p style={{ fontSize: 15, lineHeight: 1.7, color: "#343C52", whiteSpace: "pre-wrap" }}>{c.body}</p>
+                    </div>
+                  ))}
                 </section>
               )}
               {p.reasks.map((r, i) => (
@@ -83,7 +97,7 @@ export default function Counselor() {
               ))}
               {p.answers.filter((a) => !a.mine).map((a) => (
                 <section key={a.id} className={"ans" + (a.adopted ? " picked" : "")}>
-                  <span style={{ display: "flex", alignItems: "center", gap: 8 }}><b>{a.counselor}</b><Badge badge={a.badge} /><span className="small">채택 {a.adopt_count}회</span>{a.adopted && <span className="stat s-green">채택됨</span>}</span>
+                  <span style={{ display: "flex", alignItems: "center", gap: 8 }}><b>{a.counselor}</b><Badge badge={a.badge} /><span className="small">채택 {a.adopt_count}회</span>{a.adopted && <span className="stat s-green">{adoptedText(a.adopted_by)}</span>}</span>
                   <p style={{ fontSize: 15, lineHeight: 1.7, color: "#343C52", whiteSpace: "pre-wrap" }}>{a.body}</p>
                 </section>
               ))}
@@ -92,12 +106,12 @@ export default function Counselor() {
                   <h2 style={{ fontSize: 16 }}>{p.my_answer ? "내 답변 고치기" : "답변 쓰기"}</h2>
                   <textarea rows={7} maxLength={3000} value={text} onChange={(e) => setText(e.target.value)} style={{ border: "1px solid #DDE1EA", borderRadius: 12, padding: "12px 14px", lineHeight: 1.6 }}
                     placeholder="학생이 오늘 바로 해 볼 수 있는 방법을 구체적으로 적어 주세요. 참으라고만 하지 말고, 법·안전 문제는 선생님이나 1350에 알리도록 안내해 주세요." />
-                  <span className="small">20자 이상 · 학생 개인정보를 묻지 마세요.</span>
-                  <button className="btn" style={{ alignSelf: "flex-start" }} disabled={busy} onClick={send}>{busy ? "올리는 중…" : p.my_answer ? "고친 답변 올리기" : "답변 올리기"}</button>
+                  <span className="small">{text.trim().length} / 3000자 · {text.trim().length < MIN_LEN ? `${MIN_LEN}자까지 ${MIN_LEN - text.trim().length}자 남았어요` : `${MIN_LEN}자 이상`} · 전화번호·이메일은 쓸 수 없어요 · 학생 개인정보를 묻지 마세요.</span>
+                  <button className="btn" style={{ alignSelf: "flex-start" }} disabled={busy || text.trim().length < MIN_LEN} onClick={send}>{busy ? "올리는 중…" : p.my_answer ? "고친 답변 올리기" : "답변 올리기"}</button>
                 </section>
               ) : p.answers.filter((a) => a.mine).map((a) => (
                 <section key={a.id} className={"ans" + (a.adopted ? " picked" : "")}>
-                  <span style={{ display: "flex", gap: 8, alignItems: "center" }}><b>내 답변</b>{a.adopted && <span className="stat s-green">채택됨</span>}</span>
+                  <span style={{ display: "flex", gap: 8, alignItems: "center" }}><b>내 답변</b>{a.adopted && <span className="stat s-green">{adoptedText(a.adopted_by, true)}</span>}</span>
                   <p style={{ fontSize: 15, lineHeight: 1.7, whiteSpace: "pre-wrap" }}>{a.body}</p>
                 </section>
               ))}
