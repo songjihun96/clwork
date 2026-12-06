@@ -17,22 +17,45 @@ export const emptyCompany = () => ({ key: Math.random().toString(36).slice(2), i
 export function companiesFromMe(me) {
   const list = Array.isArray(me.companies) ? me.companies : me.company
     ? [{ id: null, name: me.company, start_ym: ymOf(me.start_date) || THIS_YM, end_ym: null }] : [];
-  return list.map((c) => ({ key: "c" + (c.id ?? Math.random().toString(36).slice(2)), id: c.id ?? null, name: c.name || "", start_ym: c.start_ym || "", end_ym: c.end_ym ?? null }));
+  // savedBlank: 서버에 시작 연·월이 빈 채로 저장된 줄(옮기기 때 현장실습 시작일이 없던 학생). 서버가 빈 시작을 받으므로
+  // 이 줄은 시작을 비운 채로도 저장된다(휴대폰·알림·AI 설정 저장이 막히지 않게). 새로 더한 줄은 시작을 골라야 한다.
+  return list.map((c) => ({ key: "c" + (c.id ?? Math.random().toString(36).slice(2)), id: c.id ?? null, name: c.name || "",
+    start_ym: c.start_ym || "", end_ym: c.end_ym ?? null, savedBlank: c.id != null && !c.start_ym }));
 }
 
-/** 서버(회사 이력 검증)와 같은 순서·같은 문장. 틀리면 문장, 맞으면 "" */
-export function checkCompanies(rows) {
-  if (!rows.length || rows.some((r) => !r.name.trim())) return "회사 이름을 넣어 주세요.";
-  if (rows.length > MAX_COMPANIES) return "회사는 10곳까지 넣을 수 있어요.";
-  if (rows.some((r) => r.name.trim().length > 80)) return "회사 이름은 80자까지 쓸 수 있어요.";
-  const ok = (ym) => /^\d{4}-(0[1-9]|1[0-2])$/.test(ym);
-  if (rows.some((r) => !ok(r.start_ym) || (r.end_ym !== null && !ok(r.end_ym)))) return "근무 기간을 다시 확인해 주세요.";
-  if (rows.some((r) => r.end_ym !== null && r.end_ym < r.start_ym)) return "끝난 달이 시작한 달보다 빨라요.";
+/** 서버(회사 이력 검증, routes_auth.validate_companies)와 같은 순서·같은 문장.
+ *  틀리면 { msg: 전체 안내, key: 문제 줄 key, hint: 그 줄에 보일 안내 }, 맞으면 null.
+ *  빈 시작은 서버처럼 '가장 이른 달'로 본다(정렬·비교용). */
+export function companyProblem(rows) {
+  if (!rows.length) return { msg: "회사 이름을 넣어 주세요.", key: null, hint: "" };
+  const noName = rows.find((r) => !r.name.trim());
+  if (noName) return { msg: "회사 이름을 넣어 주세요.", key: noName.key, hint: "회사 이름을 넣어 주세요." };
+  if (rows.length > MAX_COMPANIES) return { msg: "회사는 10곳까지 넣을 수 있어요.", key: null, hint: "" };
+  const long = rows.find((r) => r.name.trim().length > 80);
+  if (long) return { msg: "회사 이름은 80자까지 쓸 수 있어요.", key: long.key, hint: "회사 이름은 80자까지 쓸 수 있어요." };
+  const ok = (ym) => /^\d{4}-(0[1-9]|1[0-2])$/.test(ym || "");
+  const badYm = "근무 기간을 다시 확인해 주세요.";
+  for (const r of rows) {
+    if (!r.start_ym && !r.savedBlank) return { msg: badYm, key: r.key, hint: "이 회사의 시작 연·월을 골라 주세요." };
+    if (r.start_ym && !ok(r.start_ym)) return { msg: badYm, key: r.key, hint: "이 회사의 시작 월을 골라 주세요." };
+    if (r.end_ym !== null && !ok(r.end_ym)) return { msg: badYm, key: r.key, hint: "이 회사의 끝난 연·월을 골라 주세요(다니는 중이면 '현재')." };
+  }
+  const back = rows.find((r) => r.end_ym !== null && r.start_ym && r.end_ym < r.start_ym);
+  if (back) return { msg: "끝난 달이 시작한 달보다 빨라요.", key: back.key, hint: "끝난 달이 시작한 달보다 빨라요." };
+  const prevOpen = "이전 회사의 끝난 달을 먼저 정해 주세요.";
   const open = rows.filter((r) => r.end_ym === null);
-  if (open.length > 1 || (open.length === 1 && rows.some((r) => r.start_ym > open[0].start_ym))) return "이전 회사의 끝난 달을 먼저 정해 주세요.";
-  return "";
+  if (open.length > 1) return { msg: prevOpen, key: open[0].key, hint: "'현재'는 한 곳만 둘 수 있어요. 이 회사의 끝난 달을 정해 주세요." };
+  if (open.length === 1 && rows.some((r) => (r.start_ym || "") > (open[0].start_ym || ""))) {
+    const o = open[0];
+    return { msg: prevOpen, key: o.key, hint: o.start_ym
+      ? "이 회사보다 늦게 시작한 회사가 있어요. 이 회사의 끝난 달을 정해 주세요."
+      : "이 회사의 시작 연·월을 채우거나, 그만둔 회사라면 끝난 달을 정해 주세요." };
+  }
+  return null;
 }
-export const companiesBody = (rows) => rows.map((r) => ({ id: r.id, name: r.name.trim(), start_ym: r.start_ym, end_ym: r.end_ym }));
+/** 문장만 필요할 때(Join.jsx). 맞으면 "" */
+export const checkCompanies = (rows) => companyProblem(rows)?.msg || "";
+export const companiesBody = (rows) => rows.map((r) => ({ id: r.id, name: r.name.trim(), start_ym: r.start_ym || null, end_ym: r.end_ym }));
 
 /** 연·월 고르기. allowNow 면 연도 칸 맨 위에 '현재'(value=null) */
 function YmPick({ value, onChange, allowNow, label }) {
@@ -60,11 +83,12 @@ function YmPick({ value, onChange, allowNow, label }) {
 }
 
 /** 회사 한 줄: 이름 · 시작 연·월 ~ 끝 연·월(또는 현재) · (두 번째 줄부터) 삭제 */
-export function CompanyRow({ row, index, onChange, onRemove, hint }) {
+export function CompanyRow({ row, index, onChange, onRemove, hint, error }) {
   const full = (ym) => /^\d{4}-\d{2}$/.test(ym || "");
   const bad = row.end_ym !== null && full(row.start_ym) && full(row.end_ym) && row.end_ym < row.start_ym;
+  const BACK = "끝난 달이 시작한 달보다 빨라요.";
   return (
-    <div className="col" style={{ gap: 6, border: "1px solid #EEF0F5", borderRadius: 12, padding: 12 }}>
+    <div className="col" style={{ gap: 6, border: `1px solid ${error ? "#E8B48F" : "#EEF0F5"}`, borderRadius: 12, padding: 12 }}>
       <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
         <input aria-label={`${index + 1}번째 회사 이름`} value={row.name} maxLength={80} placeholder="예) 한빛정밀"
           onChange={(e) => onChange({ ...row, name: e.target.value })}
@@ -76,8 +100,11 @@ export function CompanyRow({ row, index, onChange, onRemove, hint }) {
         <span aria-hidden="true">~</span>
         <YmPick label="끝" allowNow value={row.end_ym} onChange={(v) => onChange({ ...row, end_ym: v })} />
       </div>
-      {bad && <p className="small" role="alert" style={{ color: "#A3470C" }}>끝난 달이 시작한 달보다 빨라요.</p>}
-      {hint && <p className="small" role="status" style={{ color: "#A3470C", fontWeight: 700 }}>{hint}</p>}
+      {bad && <p className="small" role="alert" style={{ color: "#A3470C" }}>{BACK}</p>}
+      {error && !(bad && error === BACK) && <p className="small" role="alert" style={{ color: "#A3470C", fontWeight: 700 }}>{error}</p>}
+      {/* 대표 확인 전 초안 — 옮기기로 시작 연·월이 비어 있는 줄 안내 */}
+      {!error && row.savedBlank && !row.start_ym && <p className="small" style={{ color: "#6B7280" }}>시작 연·월이 비어 있어요. 알면 골라 주세요(비워 두어도 저장돼요).</p>}
+      {hint &&<p className="small" role="status" style={{ color: "#A3470C", fontWeight: 700 }}>{hint}</p>}
     </div>
   );
 }
@@ -96,6 +123,7 @@ export default function MyInfo({ me, onChange }) {
   const [depts, setDepts] = useState([]);
   const [deptManual, setDeptManual] = useState(false);
   const [err, setErr] = useState("");
+  const [rowErr, setRowErr] = useState(null); // { key, hint } — 저장을 막은 회사 줄
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
@@ -122,22 +150,31 @@ export default function MyInfo({ me, onChange }) {
   };
   const changeRow = (i, r) => {
     setRows(rows.map((x, j) => (j === i ? r : x)));
+    if (rowErr && rowErr.key === r.key) setRowErr(null);
     if (openHint === r.key && r.end_ym !== null) setOpenHint(null);
   };
   const removeRow = (i) => {
     if (!window.confirm("이 회사를 목록에서 지울까요? 저장하기를 눌러야 반영돼요.")) return;
+    if (rowErr && rowErr.key === rows[i].key) setRowErr(null);
     setRows(rows.filter((_, j) => j !== i));
   };
 
   const save = async (e) => {
     e.preventDefault();
     setErr("");
+    setRowErr(null);
     let body;
     if (stu) {
       const blank = !hadCompanies && rows.length === 1 && !rows[0].name.trim() && !rows[0].start_ym;
       if (!blank && me.joined) {
-        const msg = checkCompanies(rows);
-        if (msg) { setErr(msg); toast(msg); return; }
+        const p = companyProblem(rows);
+        if (p) {
+          const n = p.key ? rows.findIndex((r) => r.key === p.key) + 1 : 0;
+          const msg = n ? `${n}번째 회사: ${p.hint || p.msg}` : p.msg;
+          setErr(msg); toast(msg);
+          if (p.key) setRowErr({ key: p.key, hint: p.hint || p.msg });
+          return;
+        }
       }
       body = { phone: f.phone, sms_ok: f.sms_ok, email_ok: f.email_ok, ai_ok: f.ai_ok };
       if (!locked) Object.assign(body, { department: f.department, class_name: f.class_name, start_date: f.start_date || null });
@@ -182,6 +219,7 @@ export default function MyInfo({ me, onChange }) {
             {rows.map((r, i) => (
               <CompanyRow key={r.key} row={r} index={i} onChange={(x) => changeRow(i, x)}
                 onRemove={i > 0 ? () => removeRow(i) : null}
+                error={rowErr && rowErr.key === r.key ? rowErr.hint : ""}
                 hint={openHint === r.key && r.end_ym === null ? "새 회사를 더했어요. 이 회사의 끝난 달을 정해 주세요." : ""} />
             ))}
             <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
