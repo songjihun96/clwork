@@ -65,5 +65,6 @@ def chulgeun_api_base() -> str:
 
 def chulgeun_call_secret() -> str:
     """강사잇다 → 출근해 /api/bridge/gangsa/* 전용 비밀값(머리글 X-Bridge-Secret). 출근해 .env 의 GANGSA_BRIDGE_SECRET 과
-    같은 값을 넣는다. 비어 있으면 출근해를 부르지 않는다(화면은 '연결 안 됨'+마지막 저장값)."""
-    return env("GANGSA_TO_CHULGEUN_SECRET")
+    같은 값을 넣는다. GANGSA_TO_CHULGEUN_SECRET 이 비어 있으면 계약대로 기존 CHULGEUN_BRIDGE_SECRET 을 쓴다
+    (출근해 GANGSA_BRIDGE_SECRET 과 같은 값). 둘 다 비어 있으면 출근해를 부르지 않는다(화면은 '연결 안 됨'+마지막 저장값)."""
+    return env("GANGSA_TO_CHULGEUN_SECRET") or env("CHULGEUN_BRIDGE_SECRET")
