@@ -371,14 +371,3 @@ class NotifyPref(Base):
     kakao_ok_at = Column(DateTime, nullable=True)
     updated_at = Column(DateTime, default=datetime.utcnow)
 
-
-class MemberConsent(Base):
-    """기능별 AI 이용 동의(members 에 칸을 더하지 않으려고 따로 둠, 1인 1줄).
-    줄이 없으면 labor_ai_ok=False 로 본다(동의 안 함). 고민 게시판 AI 동의(members.ai_ok)와는 따로 받는다.
-    동의를 끄면 labor_ai_ok=False 로 바꾸고 labor_ai_ok_at 은 마지막으로 켠 때를 그대로 둔다."""
-    __tablename__ = "member_consents"
-
-    member_id = Column(Integer, ForeignKey("members.id"), primary_key=True)
-    labor_ai_ok = Column(Boolean, default=False)      # 노동법 궁금해요: 질문을 AI 로 보내도 된다(학생만)
-    labor_ai_ok_at = Column(DateTime, nullable=True)  # 마지막으로 동의한 때(UTC)
-    updated_at = Column(DateTime, default=datetime.utcnow)
