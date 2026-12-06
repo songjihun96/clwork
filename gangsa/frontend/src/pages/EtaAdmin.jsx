@@ -43,7 +43,7 @@ function DmCard({ r, reload }) {
   return <div className="card" style={{ marginBottom: 10 }}>
     <div className="row between"><div><span className={'badge ' + (r.board === 'teach' ? 'ok' : 'pro')}>{ETA_NAME[r.board]}</span> {r.status === 'done' ? <span className="badge ok">처리 완료</span> : <span className="badge wait">확인 전</span>} <b className="small">사유: {r.why || '-'}</b></div><span className="tiny muted">{etaAgo(r.at)}</span></div>
     <div style={{ marginTop: 6 }}><button className="eta-x" onClick={view}>{open ? '대화 접기' : `대화 ${r.messageCount}개 보기 (신고 확인용)`}</button> <span className="tiny muted">· 열어 볼 때마다 열람 기록이 남아요</span></div>
-    {open && d && <div style={{ marginTop: 6 }}>{d.truncated && <div className="tiny muted">최근 500개만 보여요</div>}
+    {open && d && <div style={{ marginTop: 6 }}>{d.truncated && <div className="tiny muted">신고된 대화의 최근 20개만 보여요</div>}
       {d.messages.length ? d.messages.map((m, k) => <div key={k} className="small" style={{ marginTop: 6 }}><b>{m.from}</b>: <span style={{ whiteSpace: 'pre-wrap' }}>{m.body}</span> <span className="tiny muted">{etaAgo(m.at)}</span></div>) : <div className="tiny muted">남은 메시지가 없어요</div>}</div>}
     {r.status === 'done'
       ? (r.memo ? <div className="tiny muted" style={{ marginTop: 8 }}>처리 메모: {r.memo}</div> : null)
