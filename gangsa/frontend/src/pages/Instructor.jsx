@@ -45,9 +45,10 @@ function guideState(d, fields) {
     fields: mid || voc, regions: !!d.regionsAll || (d.regions || []).length > 0, startYear: d.startYear != null && d.startYear !== '',
     birth6: /^\d{6}$/.test(d.birth6 || ''), photo: !!d.photo, appeal: s(d.appeal), strengths: s(d.strengths), careers: (d.careers || []).some(s),
   }
-  const items = GUIDE_ITEMS.map(([key, label, required]) => ({ key, label, required, done: done[key] }))
+  // 생년월일은 방침 시행일(birth6Open)부터만 칸이 있다 — 그 전에는 목록에서 뺀다
+  const items = GUIDE_ITEMS.filter(([key]) => key !== 'birth6' || d.birth6Open).map(([key, label, required]) => ({ key, label, required, done: done[key] }))
   const n = items.filter((x) => x.done).length
-  return { items, percent: n * 12.5, fresh: typeof d.profileSaved === 'boolean' ? !d.profileSaved : d.startYear == null, mid, voc } // 8개 같은 비중(각 12.5%), 처음 가입 = 프로필을 한 번도 저장 안 함
+  return { items, percent: Math.round((n / items.length) * 100), fresh: typeof d.profileSaved === 'boolean' ? !d.profileSaved : d.startYear == null, mid, voc } // 항목마다 같은 비중, 처음 가입 = 프로필을 한 번도 저장 안 함
 }
 function ProfileGuide({ d, uid }) {
   const { fields } = useApp()
@@ -128,7 +129,7 @@ export function IProfile() {
         <div className="tiny muted" style={{ marginTop: 6 }}>{['mid', 'voc'].map((tr) => `${TRACKS[tr]}: ${[...f.fields.filter((id) => fields.find((x) => x.id === id)?.tr === tr).map((id) => fields.find((x) => x.id === id).name), ...f.etc[tr].filter((x) => x.trim()).map((n) => '기타: ' + n)].join(', ') || '아직 없음'}`).join(' · ')}</div></div>
 
       <div className="grid g2"><Field id="pf-startYear" label="강의 시작 연도" req><input className="in" type="number" min="1970" max={new Date().getFullYear()} placeholder="예: 2015" value={f.startYear || ''} onChange={set('startYear')} /><span className="calc">{cy != null && cy >= 0 && f.startYear > 1950 ? `강의경력 ${cy < 1 ? '1년 미만' : cy + '년'}` : '시작 연도를 넣으면 경력이 계산돼요'}</span></Field>
-        <Field id="pf-birth6" label="생년월일 앞 6자리" req help="예: 850312 · 본인 확인(동명이인 구분)에만 쓰고 선생님께는 보이지 않아요"><input className="in" inputMode="numeric" autoComplete="off" placeholder="YYMMDD" value={f.birth6} onChange={(e) => setF({ ...f, birth6: e.target.value.replace(/\D/g, '').slice(0, 6) })} /></Field>
+        {d.birth6Open && <Field id="pf-birth6" label="생년월일 앞 6자리" req help="예: 850312 · 본인 확인(동명이인 구분)에만 쓰고 선생님께는 보이지 않아요"><input className="in" inputMode="numeric" autoComplete="off" placeholder="YYMMDD" value={f.birth6} onChange={(e) => setF({ ...f, birth6: e.target.value.replace(/\D/g, '').slice(0, 6) })} /></Field>}
         <div className="f"><span>사업자 여부 <em>*</em></span><div className="checks"><Chk type="radio" name="pf-biz" on={f.biz === 'biz'} onChange={() => setF({ ...f, biz: 'biz' })}>사업자</Chk><Chk type="radio" name="pf-biz" on={f.biz !== 'biz'} onChange={() => setF({ ...f, biz: 'nonbiz' })}>비사업자</Chk></div></div></div>
 
       <div id="pf-regions" className="f" style={{ borderRadius: 10 }}><span>강의 가능 지역 <em>*</em></span><div className="checks"><label className={'ck ' + (f.regionsAll ? 'on' : '')} style={{ fontWeight: 700 }}><input type="checkbox" checked={f.regionsAll} onChange={(e) => setF({ ...f, regionsAll: e.target.checked, regions: e.target.checked ? [] : f.regions })} /> 전국</label>

@@ -99,6 +99,7 @@ def get_profile(u: User = Depends(need_instructor), db: Session = Depends(get_db
         "weekViews": week, "notices": notices_for(db, "instructor"), "loginEmail": u.email,
         # birth6 는 본인 응답에만 넣는다(선생님·관리자·공개 응답 금지)
         "birth6": p.birth6 or None, "profileSaved": p.start_year is not None, "requiredMissing": required_missing(p),
+        "birth6Open": birth6_required(),   # 방침 시행일부터 칸을 보이고 필수(그 전에는 화면에서 받지 않음)
     }
 
 

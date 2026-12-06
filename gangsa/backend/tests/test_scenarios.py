@@ -675,8 +675,10 @@ def test_birth6_required_from(monkeypatch):
     # 정한 날이 아직 안 왔으면 필수 아님
     monkeypatch.setattr(config, "BIRTH6_REQUIRED_FROM", str(date.today() + timedelta(days=1)))
     assert c.put("/api/instructor/profile", json=dict(body, birth6="")).status_code == 200
-    # 그날부터는 빈 값·키 없음 모두 거절
+    assert c.get("/api/instructor/profile").json()["birth6Open"] is False   # 방침 시행 전: 화면에 칸 없음
+    # 그날부터는 칸이 보이고 빈 값·키 없음 모두 거절
     monkeypatch.setattr(config, "BIRTH6_REQUIRED_FROM", str(date.today()))
+    assert c.get("/api/instructor/profile").json()["birth6Open"] is True
     for b in (dict(body, birth6=""), body):
         r = c.put("/api/instructor/profile", json=b)
         assert r.status_code == 400 and r.json()["detail"] == "생년월일 앞 6자리를 입력해주세요"

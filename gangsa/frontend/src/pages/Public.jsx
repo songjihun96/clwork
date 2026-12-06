@@ -529,16 +529,15 @@ export function Terms() {
     <p className="tiny muted">이 약관은 출시 전 법률 검토를 받아 확정해야 합니다.</p>
   </Doc>
 }
-// 생년월일 앞 6자리 필수 시행일(YYYY-MM-DD). 이 상수 하나로만 정한다(서버는 이 날짜를 화면에 보내지 않음).
-// 대표 확정 뒤 운영 서버 설정 BIRTH6_REQUIRED_FROM 과 반드시 같은 날로 넣고 함께 배포한다.
-// 비어 있으면 서버도 필수가 아니므로(빈 값 저장 허용) 방침에도 '선택'으로 적는다.
-const BIRTH6_EFFECTIVE = ''
+// 생년월일 앞 6자리 항목 개정 시행일(YYYY-MM-DD) = 서버 BIRTH6_REQUIRED_FROM(backend/app/config.py 기본값)과 같은 날.
+// 이날부터 내 프로필에 칸이 보이고 필수, 그 전에는 받지 않는다(7일 전 공지). 바꿀 때는 둘을 함께 바꾼다.
+const BIRTH6_EFFECTIVE = '2026-12-14'
 function birth6Rule() {
   const eff = /^\d{4}-\d{2}-\d{2}$/.test(BIRTH6_EFFECTIVE) ? BIRTH6_EFFECTIVE : ''
-  if (!eff) return { eff: '', label: '강사(선택, 프로필 저장 때)', note: '지금은 입력하지 않아도 프로필이 저장됩니다.' }
+  if (!eff) return { eff: '', label: '강사(받지 않음)', note: '지금은 받지 않습니다.' }
   const t = new Date(), today = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`
   if (today >= eff) return { eff, label: '강사(필수, 프로필 저장 때)', note: `${eff}부터 프로필을 저장할 때 꼭 입력해야 합니다.` }
-  return { eff, label: `강사(선택 · ${eff}부터 필수)`, note: `${eff}부터 프로필을 저장할 때 꼭 입력해야 하며, 그 전에는 비워 두어도 저장됩니다.` }
+  return { eff, label: `강사(필수 · ${eff}부터)`, note: `${eff}부터 내 프로필에서 받으며 저장할 때 꼭 입력해야 합니다. 그 전에는 받지 않습니다.` }
 }
 export function Privacy() {
   const { settings } = useApp()
