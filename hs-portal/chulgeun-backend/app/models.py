@@ -242,3 +242,131 @@ class RateEvent(Base):
     bucket = Column(String(40), index=True)
     key_hash = Column(String(64), index=True)
     created_at = Column(DateTime, default=datetime.utcnow, index=True)
+
+
+# ── 2·3차 범위(2026-12-06, T-20261206-75e91c) ───────────────────────────
+# 새 표만 더한다(위 표의 칸은 그대로). 서버가 켜질 때 main._init_db 의 create_all 이 없는 표만 만든다.
+# JSON 칸은 Text 에 json.dumps(ensure_ascii=False) 로 넣는다. 날짜(Date)는 한국 날짜(common.today_kst), DateTime 은 UTC.
+# 기능은 settings_flags 의 스위치로 켜고 끈다(기본 꺼짐).
+
+
+class LifePlan(Base):
+    """인생플랜 본문. 학생 1명당 1줄. 준비해 plans 구조에서 상·하반기를 빼고 단계목표 1·3·5년을 둔다."""
+    __tablename__ = "life_plans"
+
+    member_id = Column(Integer, ForeignKey("members.id"), primary_key=True)
+    life_goal = Column(Text, default="")
+    stages = Column(Text, default="{}")               # {"1y": "", "3y": "", "5y": ""}
+    months = Column(Text, default="{}")               # {"2027-03": "..."}
+    weeks = Column(Text, default="{}")                # {"2027-03-01": "..."} 키는 그 주 월요일(common.monday)
+    updated_at = Column(DateTime, default=datetime.utcnow)
+
+
+class PlanEvent(Base):
+    """학생 개인 일정(하루 또는 시작~끝 기간). 달력에서 넣고 지운다."""
+    __tablename__ = "plan_events"
+
+    id = Column(Integer, primary_key=True)
+    member_id = Column(Integer, ForeignKey("members.id"), nullable=False, index=True)
+    start_date = Column(Date, nullable=False, index=True)
+    end_date = Column(Date, nullable=True)            # 없으면 하루 일정
+    text = Column(String(200), nullable=False)
+    done = Column(Boolean, default=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class SchoolEvent(Base):
+    """담당 선생님이 넣는 학교 일정. 학생 달력에 [학교]로 보인다. 같은 학교 선생님 누구나 고친다."""
+    __tablename__ = "school_events"
+
+    id = Column(Integer, primary_key=True)
+    school_id = Column(Integer, ForeignKey("schools.id"), nullable=False, index=True)
+    start_date = Column(Date, nullable=False, index=True)
+    end_date = Column(Date, nullable=True)
+    text = Column(String(120), nullable=False)
+    source = Column(String(10), default="school")     # school / neis(나중 대비)
+    created_by = Column(Integer, nullable=True)       # members.id(FK 없음 — 선생님 계정이 지워져도 일정은 남게)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow)
+
+
+class TeacherQuote(Base):
+    """출근길 한마디 선생님 추가분. 그 학교 그 날짜(KST)는 자동 명언 대신 이 글이 나온다. 지우면 자동 명언으로 돌아간다."""
+    __tablename__ = "teacher_quotes"
+    __table_args__ = (UniqueConstraint("school_id", "show_date"),)
+
+    id = Column(Integer, primary_key=True)
+    school_id = Column(Integer, ForeignKey("schools.id"), nullable=False, index=True)
+    show_date = Column(Date, nullable=False)
+    text = Column(String(300), nullable=False)
+    signature = Column(String(60), default="")        # 화면 표시 이름(예: 담당 선생님)
+    created_by = Column(Integer, nullable=True)       # members.id
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow)
+
+
+class LaborQuestion(Base):
+    """노동법 질문 통계 전용. 누가 물었는지 남지 않게 member_id·질문 원문·AI 답변은 저장하지 않는다.
+    학교·주제·때만 남기고, 선생님 통계는 이 줄 수를 센다. 횟수 제한은 rate_events 를 쓴다."""
+    __tablename__ = "labor_questions"
+
+    id = Column(Integer, primary_key=True)
+    school_id = Column(Integer, ForeignKey("schools.id"), nullable=False, index=True)
+    topic = Column(String(30), nullable=False, default="etc")   # labor.py 주제 키
+    grounded = Column(Boolean, default=False)         # 공식 근거 찾음 / 못 찾아 1350·게시판 안내
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+
+
+class VideoView(Base):
+    """영상별 '시청해에서 보기'를 누른 학생. 학생 1명당 영상 1번만 센다(다시 누르면 last_at 만 바뀜)."""
+    __tablename__ = "video_views"
+    __table_args__ = (UniqueConstraint("member_id", "video_key"),)
+
+    id = Column(Integer, primary_key=True)
+    member_id = Column(Integer, ForeignKey("members.id"), nullable=False, index=True)
+    school_id = Column(Integer, ForeignKey("schools.id"), nullable=False, index=True)
+    video_key = Column(String(40), nullable=False)    # settings_flags.DEFAULT_VIDEOS 의 key
+    first_at = Column(DateTime, default=datetime.utcnow)
+    last_at = Column(DateTime, default=datetime.utcnow)
+
+
+class CoverLetter(Base):
+    """이직용 자기소개서(학생 본인만 본다). items 의 키는 resume_categories.KEYS."""
+    __tablename__ = "cover_letters"
+
+    id = Column(Integer, primary_key=True)
+    member_id = Column(Integer, ForeignKey("members.id"), nullable=False, index=True)
+    title = Column(String(120), default="")
+    items = Column(Text, default="{}")                # {항목키: 글}
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow)
+
+
+class PushSubscription(Base):
+    """웹 푸시 구독(기기 하나에 1줄). 보내다 410/404 가 오면 disabled_at 을 채운다."""
+    __tablename__ = "push_subscriptions"
+    __table_args__ = (UniqueConstraint("endpoint_hash"),)
+
+    id = Column(Integer, primary_key=True)
+    member_id = Column(Integer, ForeignKey("members.id"), nullable=False, index=True)
+    endpoint = Column(Text, nullable=False)
+    endpoint_hash = Column(String(64), nullable=False)    # sha256 hex
+    p256dh = Column(String(200), nullable=False)
+    auth = Column(String(100), nullable=False)
+    user_agent = Column(String(200), default="")
+    fail_count = Column(Integer, default=0)
+    disabled_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    last_ok_at = Column(DateTime, nullable=True)
+
+
+class NotifyPref(Base):
+    """알림 통로 추가 동의(members 에 칸을 더하지 않으려고 따로 둠, 1인 1줄).
+    줄이 없으면 push_ok=False·kakao_ok=False 로 본다(지금 동작 그대로). 카카오 번호는 members.phone_enc 를 쓴다."""
+    __tablename__ = "notify_prefs"
+
+    member_id = Column(Integer, ForeignKey("members.id"), primary_key=True)
+    push_ok = Column(Boolean, default=False)
+    kakao_ok = Column(Boolean, default=False)
+    kakao_ok_at = Column(DateTime, nullable=True)
+    updated_at = Column(DateTime, default=datetime.utcnow)
