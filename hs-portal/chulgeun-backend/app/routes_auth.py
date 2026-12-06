@@ -88,7 +88,10 @@ def upsert_member(db: Session, profile: dict) -> Member:
 def me_out(db: Session, m: Member) -> dict:
     s = db.get(School, m.school_id) if m.school_id else None
     phone = phone_of(m)
+    from .models import ResumeAiConsent   # 이력관리 AI 동의(게시판 ai_ok 와 따로, 2026-12-06)
+    rc = db.query(ResumeAiConsent).filter(ResumeAiConsent.member_id == m.id).first()
     return {
+        "resume_ai_ok": bool(rc and rc.agreed_at),
         "kind": "member", "id": m.id, "role": m.role, "name": m.name, "email": m.email,
         "school": ({"id": s.id, "name": s.name, "open": school_open(s),
                     "period_end": s.period_end.isoformat() if s.period_end else None} if s else None),
