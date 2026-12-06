@@ -125,7 +125,7 @@ def test_00_setup():
         S["school_id"] = db.query(School).filter(School.name == SCHOOL).first().id
 
 
-# ── 스위치가 꺼져 있으면 403 '아직 열리지 않은 기능이에요.'(API 약속) ──────────
+# ── 스위치가 꺼져 있으면 404, 본문은 없는 주소와 똑같다(완료 조건·회의 결정) ──────────
 OFF_ROUTES = [
     ("get", "/api/s/plan", "s1"), ("put", "/api/s/plan", "s1"), ("post", "/api/s/plan/events", "s1"),
     ("get", "/api/t/school-events", "t"), ("post", "/api/t/school-events", "t"),
@@ -145,11 +145,13 @@ def _call(method, path, who, **kw):
     return getattr(c, method)(path, headers=h, **kw)
 
 
-def test_01_all_off_403():
+def test_01_all_off_404():
     set_features()
+    nf = c.get("/api/s/no-such-path", headers=S["s1"])
+    assert nf.status_code == 404
     for method, path, who in OFF_ROUTES:
         r = _call(method, path, who)
-        assert r.status_code == 403 and r.json() == {"detail": "아직 열리지 않은 기능이에요."}, (method, path, r.status_code, r.text)
+        assert r.status_code == 404 and r.json() == nf.json(), (method, path, r.status_code, r.text)
         # 로그인 없이 부르면 스위치보다 로그인 확인이 먼저(401) — 꺼짐 여부가 드러나지 않는다
         r = _call(method, path, None)
         assert r.status_code == 401, (method, path, r.status_code)
@@ -161,7 +163,7 @@ def test_02_env_switch_overrides(monkeypatch):
     assert c.get("/api/s/labor/meta", headers=S["s1"]).status_code == 200
     monkeypatch.setenv("FEATURE_LABOR", "0")
     set_features(labor=True)
-    assert c.get("/api/s/labor/meta", headers=S["s1"]).status_code == 403
+    assert c.get("/api/s/labor/meta", headers=S["s1"]).status_code == 404
 
 
 # ── 인생플랜 · 학교 일정 ───────────────────────────────────
