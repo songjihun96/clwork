@@ -529,11 +529,12 @@ export function Terms() {
     <p className="tiny muted">이 약관은 출시 전 법률 검토를 받아 확정해야 합니다.</p>
   </Doc>
 }
-// 생년월일 앞 6자리 필수 시행일(YYYY-MM-DD). 대표 확정 뒤 서버 설정 BIRTH6_REQUIRED_FROM 과 같은 날로 넣는다.
+// 생년월일 앞 6자리 필수 시행일(YYYY-MM-DD). 이 상수 하나로만 정한다(서버는 이 날짜를 화면에 보내지 않음).
+// 대표 확정 뒤 운영 서버 설정 BIRTH6_REQUIRED_FROM 과 반드시 같은 날로 넣고 함께 배포한다.
 // 비어 있으면 서버도 필수가 아니므로(빈 값 저장 허용) 방침에도 '선택'으로 적는다.
 const BIRTH6_EFFECTIVE = ''
-function birth6Rule(settings) {
-  const eff = /^\d{4}-\d{2}-\d{2}$/.test(settings.birth6RequiredFrom || '') ? settings.birth6RequiredFrom : BIRTH6_EFFECTIVE
+function birth6Rule() {
+  const eff = /^\d{4}-\d{2}-\d{2}$/.test(BIRTH6_EFFECTIVE) ? BIRTH6_EFFECTIVE : ''
   if (!eff) return { eff: '', label: '강사(선택, 프로필 저장 때)', note: '지금은 입력하지 않아도 프로필이 저장됩니다.' }
   const t = new Date(), today = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`
   if (today >= eff) return { eff, label: '강사(필수, 프로필 저장 때)', note: `${eff}부터 프로필을 저장할 때 꼭 입력해야 합니다.` }
@@ -542,9 +543,9 @@ function birth6Rule(settings) {
 export function Privacy() {
   const { settings } = useApp()
   const o = settings.operator || {}
-  const b6 = birth6Rule(settings)
+  const b6 = birth6Rule()
   return <Doc title="개인정보처리방침">
-    <p className="small muted">운영자: <Op /> · 개정 시행일: {b6.eff || '(시행일 확정 전)'} · 교사 인증 항목 개정: {CODE_TERMS_DATE} 시행</p>
+    <p className="small muted">운영자: <Op /> · 교사 인증 항목 개정: {CODE_TERMS_DATE} 시행 · 강사 생년월일 항목 개정: {b6.eff ? `${b6.eff} 시행` : '시행일 확정 전'}</p>
     <h3>1. 수집하는 개인정보와 목적</h3>
     <div className="tbl-wrap"><table className="t"><tbody>
       <tr><th>구분</th><th>항목</th><th>목적</th></tr>
