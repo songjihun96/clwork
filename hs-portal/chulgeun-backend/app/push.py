@@ -67,6 +67,24 @@ def public_key(db: Optional[Session] = None) -> str:
     return _env("VAPID_PUBLIC_KEY") if is_ready(db) else ""
 
 
+# 푸시를 보낼 수 있는 곳: 브라우저 회사의 푸시 서버만(보안 검토 2026-12-06 — 학생이 넣은 주소로 서버가 아무 데나
+# 요청하지 않게, SSRF). 크롬·엣지(FCM), 파이어폭스, 윈도우(WNS), 사파리(애플).
+PUSH_HOSTS = ("fcm.googleapis.com", "android.googleapis.com")
+PUSH_HOST_SUFFIXES = (".push.services.mozilla.com", ".notify.windows.com", ".push.apple.com")
+
+
+def endpoint_allowed(endpoint: str) -> bool:
+    from urllib.parse import urlsplit
+    try:
+        u = urlsplit(endpoint or "")
+    except ValueError:
+        return False
+    host = (u.hostname or "").lower()
+    if u.scheme != "https" or not host or u.username or u.password or (u.port not in (None, 443)):
+        return False
+    return host in PUSH_HOSTS or any(host.endswith(s) for s in PUSH_HOST_SUFFIXES)
+
+
 def endpoint_hash(endpoint: str) -> str:
     return hashlib.sha256((endpoint or "").encode()).hexdigest()
 
@@ -93,6 +111,8 @@ def purge_disabled(db: Session, now: Optional[datetime] = None) -> int:
 
 def _deliver(sub, payload: str) -> Tuple[bool, int, str]:
     """기기 하나에 보낸다. (성공, 응답 코드, 오류) — 시험에서는 이 함수를 바꿔 끼운다."""
+    if not endpoint_allowed(sub.endpoint):          # 예전에 저장된 줄도 허용 목록 밖이면 보내지 않는다
+        return False, 0, "허용하지 않는 푸시 주소"
     lib = _lib()
     if lib is None:
         return False, 0, "pywebpush 가 설치되지 않았습니다."

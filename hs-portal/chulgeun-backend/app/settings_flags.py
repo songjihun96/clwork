@@ -5,7 +5,7 @@
   2. DB settings 표의 줄(운영자가 바꾸는 값)     key='features' {"labor": true, ...}
   3. 이 파일의 기본값
 
-기본값: 인생플랜(life_plan)만 켬(근거는 DEFAULT_FEATURES 위 주석),나머지 새 기능은 꺼져 있고(메뉴 숨김), 알림은 메일+문자,
+기본값: 새 기능은 모두 꺼져 있고(메뉴 숨김, 근거는 DEFAULT_FEATURES 위 주석), 알림은 메일+문자,
 인증마크는 board.py 의 30/60/100·같은 학생 3회와 같다. 부정 방지 기준은 0/False 라 판정에 쓰이지 않는다.
 
 settings 표 구조는 바꾸지 않는다(common.get_setting/set_setting 으로 읽고 쓴다).
@@ -32,11 +32,12 @@ FEATURE_ENV = {
     "notify_kakao": "KAKAO_ENABLED",          # 카카오 알림(창구 코드만)
 }
 
-# 기본값(2026-12-06): 인생플랜만 켬 — 작업 패킷 'FEATURE_LIFEPLAN=켬'·contract feature_keys '기본값(life_plan만 켬)'.
-# 노동법(노무사 검수 전)·영상(시청해 주소 미정)·이직용 자소서(문항 대표 확인 전)·푸시·카카오는 끔.
-# 끄고 싶으면 코드 수정 없이 FEATURE_LIFEPLAN=0 또는 settings 'features' {"life_plan": false}.
+# 기본값(2026-12-06 마무리 검토): 모두 끔. 인생플랜(계획·달력 일정)·푸시 구독·영상 시청 기록·노동법 질문 통계는
+# 출근해 개인정보 처리방침에 아직 없는 수집이라, 방침 개정 공지(7일) 뒤 시행일에 운영자가 켠다.
+# 원래 요청도 '순서 협의'였으므로 켜는 순서는 대표가 정한다(hs-portal/docs/출근해_2·3차_기능_순서와_결정.md).
+# 노동법(노무사 검수 전)·영상(시청해 주소 미정)·이직용 자소서(문항 대표 확인 전)·푸시·카카오도 끔.
+# 켜기: 코드 수정 없이 FEATURE_LIFEPLAN=1 또는 settings 'features' {"life_plan": true}.
 DEFAULT_FEATURES = {k: False for k in FEATURE_ENV}
-DEFAULT_FEATURES["life_plan"] = True
 
 # 화면·API(/api/me features)에 내리는 이름 → settings 키 (contract feature_key)
 API_FEATURES = {

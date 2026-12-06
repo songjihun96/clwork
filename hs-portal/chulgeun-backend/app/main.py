@@ -15,11 +15,11 @@ load_dotenv()
 from fastapi import FastAPI  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 
-from . import jobs, routes_admin, routes_auth, routes_counselor, routes_student, routes_teacher  # noqa: E402
+from . import jobs, routes_admin, routes_auth, routes_counselor, routes_resume, routes_student, routes_teacher  # noqa: E402
 from . import cover_letters  # noqa: E402  (자기소개서·면접 질문, 표가 models 에 없으면 여기서 등록)
 # 2·3차 범위(2026-12-06): 기능 스위치(settings_flags)가 꺼져 있으면 각 주소가 403 '아직 열리지 않은 기능이에요.'(API 약속서 error_rule)
-# 이직용 자기소개서는 이미 운영에 있는 cover_letters(/api/s/cover-letters)를 그대로 쓴다 — 같은 기능을 두 번 만들지 않으려고
-# routes_resume(/api/s/resume)는 등록하지 않는다(통합 검토 2026-12-06).
+# 이직용 자기소개서는 이미 운영에 있는 cover_letters(/api/s/cover-letters)를 그대로 쓴다(2·3차 초안 자기소개서 라우터는 버림).
+# routes_resume 는 2026-12-06 대표 결정으로 앞당긴 이력관리(이력서·자기소개서) — 아래에서 등록.
 from . import routes_labor, routes_notify, routes_plan, routes_video  # noqa: E402
 from .database import Base, engine  # noqa: E402
 from . import models  # noqa: E402,F401  (표 등록)
@@ -53,6 +53,10 @@ if _origins:
 for r in (routes_auth, routes_student, routes_teacher, routes_counselor, routes_admin, cover_letters,
           routes_plan, routes_labor, routes_video, routes_notify):
     app.include_router(r.router)
+app.include_router(routes_resume.student_router)    # 이력관리(2026-12-06)
+app.include_router(routes_resume.teacher_router)
+# 이력관리 오류 {detail, code, ...} (회의 결정: detail 은 늘 한국어 한 문장)
+app.add_exception_handler(routes_resume.CodedError, routes_resume.coded_error_handler)
 
 
 @app.get("/api/health")

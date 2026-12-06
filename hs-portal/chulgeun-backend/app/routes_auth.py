@@ -91,6 +91,8 @@ def me_out(db: Session, m: Member) -> dict:
     s = db.get(School, m.school_id) if m.school_id else None
     phone = phone_of(m)
     cover_ai = bool(m.role == "student" and cover_letters.ai_consented(db, m))
+    # 이력관리 탭의 AI 초안 동의(resume_ai_consents)는 여기 넣지 않고 GET /api/s/resume/meta 의 ai.consented 로만 준다
+    # (resume_ai_ok 이름은 자기소개서 메뉴 동의 cover_ai_ok 와 같은 값으로 이미 쓰고 있다).
     return {
         "kind": "member", "id": m.id, "role": m.role, "name": m.name, "email": m.email,
         "school": ({"id": s.id, "name": s.name, "open": school_open(s),

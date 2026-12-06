@@ -102,7 +102,7 @@ def _clean_sub(body: dict) -> tuple:
     endpoint = sub.get("endpoint")
     keys = sub.get("keys")
     if (not isinstance(endpoint, str) or not endpoint.startswith("https://") or len(endpoint) > ENDPOINT_MAX
-            or not isinstance(keys, dict)):
+            or not push.endpoint_allowed(endpoint) or not isinstance(keys, dict)):
         raise HTTPException(status_code=400, detail=BAD_SUB)
     p256, auth = keys.get("p256dh"), keys.get("auth")
     if (not isinstance(p256, str) or not isinstance(auth, str) or not p256.strip() or not auth.strip()

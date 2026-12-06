@@ -301,6 +301,8 @@ def _student_rows(db: Session, school_id: int) -> list:
                 .filter(Record.member_id.in_(ids or [-1]), Record.kind == "work",
                         Record.entry_date >= ws, Record.entry_date <= we)
                 .group_by(Record.member_id).all())
+    from .routes_resume import shared_resume_times
+    rtimes = shared_resume_times(db, ids)             # 이력관리: 보이기를 켠 이력서만(2026-12-06, 칸 추가만)
     out = []
     for s in studs:
         h = hist[s.id]
@@ -311,7 +313,7 @@ def _student_rows(db: Session, school_id: int) -> list:
                     "grad_year": s.graduation_year, "locked": is_locked(s),
                     "picked": _picked(this[s.id]) if s.id in this else "-", "work_days": int(work.get(s.id, 0)),
                     "miss2": all(x == "x" for x in last2[s.id]),
-                    "joined_at": iso_kst(s.joined_at)})
+                    "joined_at": iso_kst(s.joined_at), "resume_updated_at": rtimes.get(s.id)})
     return out
 
 

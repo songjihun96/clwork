@@ -436,13 +436,13 @@ def test_40_videos():
 
 # ── 이직용 자기소개서 ──────────────────────────────────────
 # 통합 검토(2026-12-06): 이미 운영에 있는 /api/s/cover-letters(cover_letters.py)를 그대로 쓰고,
-# 같은 기능을 두 번 만들던 /api/s/resume 은 등록하지 않는다. 스위치가 꺼져도 배포된 자기소개서 API 는 그대로다.
+# 같은 기능을 두 번 만들던 2·3차 초안(/api/s/resume/strength 등)은 등록하지 않는다. 스위치가 꺼져도 배포된 자기소개서 API 는 그대로다.
+# (/api/s/resume 자체는 2026-12-06 대표 결정으로 앞당긴 이력관리 API — lms-initial 의 routes_resume.py)
 def test_50_resume_merged_into_cover_letters():
     from app import resume_categories as rc
     for on in (False, True):
         set_features(cover_letter=on)
-        for method, path in (("get", "/api/s/resume"), ("put", "/api/s/resume/strength"),
-                             ("get", "/api/s/resume/export"), ("post", "/api/s/resume/strength/draft")):
+        for method, path in (("put", "/api/s/resume/strength"), ("post", "/api/s/resume/strength/draft")):
             r = _call(method, path, "s1")
             assert r.status_code in (404, 405), (on, method, path, r.status_code)   # 등록하지 않은 주소
         r = c.get("/api/s/cover-letters", headers=S["s1"])

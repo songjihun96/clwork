@@ -44,7 +44,7 @@ USERS = {
 ENV_KEYS = list(settings_flags.FEATURE_ENV.values()) + ["VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY"]
 c = TestClient(app)
 S = {}
-SUB = {"endpoint": "https://push.example.com/send/abc123", "keys": {"p256dh": "BPk" + "a" * 80, "auth": "x" * 22}}
+SUB = {"endpoint": "https://fcm.googleapis.com/fcm/send/abc123", "keys": {"p256dh": "BPk" + "a" * 80, "auth": "x" * 22}}
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -160,7 +160,7 @@ def test_03_push_routes_registered():
     assert r.status_code == 200 and r.json() == {"public_key": ""}
     s1 = S["s1"]
     assert c.post("/api/me/push", json={"subscription": SUB}).status_code == 401
-    bad = {"subscription": {"endpoint": "http://push.example.com/x", "keys": SUB["keys"]}}
+    bad = {"subscription": {"endpoint": "http://fcm.googleapis.com/fcm/x", "keys": SUB["keys"]}}
     assert c.post("/api/me/push", headers=s1, json=bad).status_code == 400
     assert c.post("/api/me/push", headers=s1, json={"subscription": {"endpoint": SUB["endpoint"]}}).status_code == 400
     r = c.post("/api/me/push", headers=s1, json={"subscription": SUB})
@@ -182,7 +182,7 @@ def test_04_withdraw_purges_new_tables():
     assert c.post("/api/s/plan/events", headers=s2, json={"date": "2026-12-20", "text": "면접"}).status_code == 200
     assert c.patch("/api/me", headers=s2, json={"push_ok": True, "labor_ai_ok": True}).status_code == 200
     assert c.post("/api/me/push", headers=s2,
-                  json={"subscription": dict(SUB, endpoint="https://push.example.com/send/s2")}).status_code == 200
+                  json={"subscription": dict(SUB, endpoint="https://fcm.googleapis.com/fcm/send/s2")}).status_code == 200
     with SessionLocal() as db:
         vv = VideoView(member_id=mid, video_key="newcomer")
         if hasattr(VideoView, "school_id"):   # s1 models.py 합치기 전 작업 공간

@@ -8,10 +8,11 @@ import Checkin from "./pages/Checkin.jsx";
 import Log from "./pages/Log.jsx";
 import Board from "./pages/Board.jsx";
 import MyInfo from "./pages/MyInfo.jsx";
+import Resume from "./pages/Resume.jsx";
 import LifePlan from "./pages/LifePlan.jsx";
 import Labor from "./pages/Labor.jsx";
 import Videos from "./pages/Videos.jsx";
-import { THome, TAlerts, TBoard, TStudents, TSchool, TEvents, TQuotes, TLabor, TVideos } from "./pages/Teacher.jsx";
+import { THome, TAlerts, TBoard, TStudents, TSchool, TResumes, TEvents, TQuotes, TLabor, TVideos } from "./pages/Teacher.jsx";
 import Counselor from "./pages/Counselor.jsx";
 import Admin from "./pages/Admin.jsx";
 import CoverLetters from "./pages/CoverLetters.jsx";
@@ -22,14 +23,15 @@ import { Privacy, Terms } from "./pages/Legal.jsx";
 
 // 메뉴: [주소, 이름, 기능 스위치(없으면 늘 보임)]. 2·3차 기능은 서버 스위치(GET /api/me features)가 켜졌을 때만 보인다.
 // 학교 일정은 인생플랜 달력에 [학교]로 나오므로 plan 스위치를 따른다.
-// 자기소개서 작성 (이직용)은 이미 운영에 나간 메뉴(2026-12-06, 기록해 자기소개서 화면을 옮김)라 그대로 둔다.
+// 이력관리(이력서·자기소개서)는 2026-12-06 대표 결정으로 앞당김 — 자기소개서 메뉴는 이 안에 합침(대표 결정 2번).
+// 먼저 나온 '자기소개서 작성 (이직용)' 화면(/cover-letters, 기록해 자기소개서 화면을 옮김)은 따로 메뉴를 두지 않고
+// 이력관리 > 자기소개서 칸의 링크로 연다. 그 화면에 있을 때도 '이력관리' 메뉴를 켜 둔다(onPath).
 const NAV = {
-  student: [["/", "홈"], ["/checkin", "한 주 체크하기"], ["/log", "기록"], ["/plan", "인생플랜", "plan"],
-    ["/cover-letters", "자기소개서 작성 (이직용)"], ["/board", "고민 게시판"],
-    ["/labor", "노동법", "labor"], ["/videos", "출근해 영상", "videos"], ["/me", "내 정보"]],
+  student: [["/", "홈"], ["/checkin", "한 주 체크하기"], ["/log", "기록"], ["/plan", "인생플랜", "plan"], ["/resume", "이력관리"],
+    ["/board", "고민 게시판"], ["/labor", "노동법", "labor"], ["/videos", "출근해 영상", "videos"], ["/me", "내 정보"]],
   teacher: [["/t", "이번 주 요약"], ["/t/alerts", "한 주 체크 알림"], ["/t/board", "고민 게시판"], ["/t/students", "학생 현황"],
-    ["/t/events", "학교 일정", "plan"], ["/t/quotes", "출근길 한마디", "quote_manage"], ["/t/labor", "노동법 질문", "labor"], ["/t/videos", "영상 시청", "videos"],
-    ["/t/school", "학교 설정"], ["/me", "내 정보"]],
+    ["/t/resumes", "학생 이력관리"], ["/t/events", "학교 일정", "plan"], ["/t/quotes", "출근길 한마디", "quote_manage"],
+    ["/t/labor", "노동법 질문", "labor"], ["/t/videos", "영상 시청", "videos"], ["/t/school", "학교 설정"], ["/me", "내 정보"]],
   counselor: [["/c", "고민 게시판"]],
   super: [["/admin", "운영"], ["/me", "내 정보"]],
   none: [],
@@ -68,8 +70,7 @@ export default function App() {
   useEffect(() => { document.body.classList.toggle("teacher", isT); }, [isT]);
   useEffect(() => {
     const items = navFor(role, me);
-    const hit = items.find(([p]) => p === loc.pathname)
-      || (loc.pathname.startsWith("/cover-letters/") ? items.find(([p]) => p === "/cover-letters") : null);
+    const hit = items.find(([p]) => onPath(loc.pathname, p));
     document.title = "출근해" + (hit ? " · " + hit[1] : "");
     window.scrollTo(0, 0);
   }, [loc.pathname, role, me]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -123,6 +124,7 @@ export default function App() {
                 <Route path="/" element={<Home me={me} />} />
                 <Route path="/checkin" element={<Checkin />} />
                 <Route path="/log" element={<Log />} />
+                <Route path="/resume" element={<Resume me={me} />} />
                 <Route path="/board" element={<Board me={me} />} />
                 {on("plan") && <Route path="/plan" element={<LifePlan />} />}
                 {on("labor") && <Route path="/labor" element={<Labor me={me} onChange={setMe} />} />}
@@ -137,6 +139,7 @@ export default function App() {
                 <Route path="/t/alerts" element={<TAlerts />} />
                 <Route path="/t/board" element={<TBoard />} />
                 <Route path="/t/students" element={<TStudents />} />
+                <Route path="/t/resumes" element={<TResumes />} />
                 {on("plan") && <Route path="/t/events" element={<TEvents />} />}
                 {on("quote_manage") && <Route path="/t/quotes" element={<TQuotes />} />}
                 {on("labor") && <Route path="/t/labor" element={<TLabor />} />}
@@ -157,9 +160,9 @@ export default function App() {
   );
 }
 
-// 자기소개서 쓰기·면접 질문 화면에서도 '자기소개서 작성 (이직용)' 메뉴를 켜 둔다.
+// 자기소개서 작성 (이직용)·면접 질문 화면(/cover-letters/…)에서는 '이력관리' 메뉴를 켜 둔다.
 function onPath(pathname, p) {
-  return pathname === p || (p === "/cover-letters" && pathname.startsWith("/cover-letters/"));
+  return pathname === p || (p === "/resume" && (pathname === "/cover-letters" || pathname.startsWith("/cover-letters/")));
 }
 
 function Public({ children }) {

@@ -69,13 +69,18 @@ async function raw(path, { method = "GET", body, params, timeoutMs } = {}) {
   if (!res.ok) {
     let data = null;
     try { data = await res.json(); } catch { data = null; }
+    // 오류 본문: {detail: "문장", code?} 가 기본. {detail: {code, message}} 모양도 받아 준다.
+    const dObj = data?.detail && typeof data.detail === "object" && !Array.isArray(data.detail) ? data.detail : null;
     const detail = typeof data?.detail === "string" ? data.detail
+      : typeof dObj?.message === "string" ? dObj.message
       : Array.isArray(data?.detail) ? "입력한 값을 다시 확인해 주세요." : `요청에 실패했어요 (${res.status})`;
     if (res.status === 401 && token) onUnauthorized();
     const err = new Error(detail);
     err.status = res.status;
-    // 자기소개서 API 는 401·403 이유를 머리글로 알려 준다(auth_expired·not_student·school_required·school_closed·ai_consent_required).
-    err.code = res.headers.get("X-Error-Code") || "";
+    // 본문 code(ai_limit·not_shared·stale 등)를 먼저, 없으면 X-Error-Code 머리글
+    // (자기소개서 API 의 auth_expired·not_student·school_required·school_closed·ai_consent_required 등).
+    err.code = data?.code || dObj?.code || res.headers.get("X-Error-Code") || "";
+    err.data = dObj ? { ...dObj, ...data, code: err.code } : data;   // 오류 본문 전체(예: AI 한도 초과 때 ai_quota) — 화면은 detail 을 그대로 보인다
     throw err;
   }
   return res;
@@ -91,14 +96,14 @@ export async function download(path, params, fallbackName) {
   const res = await raw(path, { params });
   const blob = await res.blob();
   const cd = res.headers.get("Content-Disposition") || "";
-  // 한글 이름(filename*=UTF-8'')이 있으면 그것을, 없으면 filename="..." 을 쓴다.
-  const u = cd.match(/filename\*=UTF-8''([^;]+)/i);
-  const m = cd.match(/filename="([^"]+)"/);
-  let name = m ? m[1] : fallbackName;
-  if (u) { try { name = decodeURIComponent(u[1].trim()); } catch { /* 그대로 둔다 */ } }
+  // filename*(UTF-8 한글 이름)를 먼저, 없으면 filename(ASCII 대체 이름)
+  let name = "";
+  const star = cd.match(/filename\*\s*=\s*UTF-8''([^;]+)/i);
+  if (star) { try { name = decodeURIComponent(star[1].trim().replace(/^"|"$/g, "")); } catch { name = ""; } }
+  if (!name) { const m = cd.match(/filename\s*=\s*"([^"]+)"/i) || cd.match(/filename\s*=\s*([^;]+)/i); name = m ? m[1].trim() : ""; }
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = name;
+  a.download = name || fallbackName;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -111,6 +116,6 @@ export const api = {
   put: (p, body) => request(p, { method: "PUT", body }),
   patch: (p, body) => request(p, { method: "PATCH", body }),
   del: (p, params) => request(p, { method: "DELETE", params }),
-  /** AI 를 부르는 요청(자기소개서·면접 질문). 화면 쪽 시간 제한 115초. */
+  /** AI 를 부르는 요청(자기소개서·면접 질문·이력관리 초안). 화면 쪽 시간 제한 115초. */
   ai: (p, body) => request(p, { method: "POST", body: body ?? {}, timeoutMs: 115000 }),
 };

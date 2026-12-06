@@ -146,8 +146,8 @@ def test_prefs_on_but_switches_off_sends_nothing_new(sent, people):
     s = Session()
     for k in ("a", "b"):
         s.add(models.NotifyPref(member_id=people[k], push_ok=True, kakao_ok=True))
-    s.add(models.PushSubscription(member_id=people["a"], endpoint="https://push.example/1",
-                                  endpoint_hash=push.endpoint_hash("https://push.example/1"), p256dh="p", auth="x"))
+    s.add(models.PushSubscription(member_id=people["a"], endpoint="https://fcm.googleapis.com/fcm/send/1",
+                                  endpoint_hash=push.endpoint_hash("https://fcm.googleapis.com/fcm/send/1"), p256dh="p", auth="x"))
     set_setting(s, "friday_channels", ["email", "sms", "push", "kakao"])
     s.commit()
     s.close()
@@ -204,7 +204,7 @@ def test_switches_on_adds_push_kakao_to_friday_only(sent, people, monkeypatch):
     s.add(models.NotifyPref(member_id=people["b"], push_ok=True, kakao_ok=True))   # b 는 번호 없음 → 카카오 없음
     s.add(models.NotifyPref(member_id=people["c"], push_ok=False, kakao_ok=False))
     for i, k in enumerate(("a", "b", "b")):
-        ep = f"https://push.example/{i}"
+        ep = f"https://fcm.googleapis.com/fcm/send/{i}"
         s.add(models.PushSubscription(member_id=people[k], endpoint=ep, endpoint_hash=push.endpoint_hash(ep),
                                       p256dh="p", auth="x"))
     set_setting(s, "friday_channels", ["email", "sms", "push", "kakao"])
@@ -257,8 +257,8 @@ def test_push_gone_disables_device(sent, people, monkeypatch):
     monkeypatch.setattr(push, "_deliver", lambda sub, payload: (False, 410, "푸시 응답 410"))
     s = Session()
     s.add(models.NotifyPref(member_id=people["a"], push_ok=True))
-    s.add(models.PushSubscription(member_id=people["a"], endpoint="https://push.example/z",
-                                  endpoint_hash=push.endpoint_hash("https://push.example/z"), p256dh="p", auth="x"))
+    s.add(models.PushSubscription(member_id=people["a"], endpoint="https://fcm.googleapis.com/fcm/send/z",
+                                  endpoint_hash=push.endpoint_hash("https://fcm.googleapis.com/fcm/send/z"), p256dh="p", auth="x"))
     set_setting(s, "friday_channels", ["email", "sms", "push"])
     s.commit()
     s.close()
@@ -323,11 +323,16 @@ def _routes_body(c, who, people, sent, monkeypatch):
 
     bad = [{}, {"subscription": {"endpoint": "http://x", "keys": {"p256dh": "p", "auth": "a"}}},
            {"subscription": {"endpoint": "https://x", "keys": {"p256dh": "", "auth": "a"}}},
-           {"subscription": {"endpoint": "https://x/" + "a" * 600, "keys": {"p256dh": "p", "auth": "a"}}}]
+           {"subscription": {"endpoint": "https://x/" + "a" * 600, "keys": {"p256dh": "p", "auth": "a"}}},
+           # 브라우저 회사 푸시 서버가 아닌 곳(SSRF 막기): 내부 주소·비슷한 이름·다른 포트·계정 붙은 주소
+           {"subscription": {"endpoint": "https://127.0.0.1/x", "keys": {"p256dh": "p", "auth": "a"}}},
+           {"subscription": {"endpoint": "https://fcm.googleapis.com.evil.example/x", "keys": {"p256dh": "p", "auth": "a"}}},
+           {"subscription": {"endpoint": "https://fcm.googleapis.com:8443/x", "keys": {"p256dh": "p", "auth": "a"}}},
+           {"subscription": {"endpoint": "https://u@fcm.googleapis.com/x", "keys": {"p256dh": "p", "auth": "a"}}}]
     for b in bad:
         res = c.post("/api/me/push", json=b)
         assert res.status_code == 400 and set(res.json()) == {"detail"}
-    good = {"subscription": {"endpoint": "https://push.example/dev1", "keys": {"p256dh": "p", "auth": "a"}}}
+    good = {"subscription": {"endpoint": "https://fcm.googleapis.com/fcm/send/dev1", "keys": {"p256dh": "p", "auth": "a"}}}
     assert c.post("/api/me/push", json=good).json() == {"ok": True}
     assert c.post("/api/me/push", json=good).json() == {"ok": True}         # 같은 기기는 1줄
     assert c.get("/api/me/notify").json()["devices"] == 1
@@ -340,7 +345,7 @@ def _routes_body(c, who, people, sent, monkeypatch):
     r = c.put("/api/me/notify", json={"kakao_ok": True}).json()            # a 는 번호 있음
     assert r["kakao_ok"] is True
 
-    assert c.request("DELETE", "/api/me/push", json={"endpoint": "https://push.example/dev1"}).json() == {"ok": True}
+    assert c.request("DELETE", "/api/me/push", json={"endpoint": "https://fcm.googleapis.com/fcm/send/dev1"}).json() == {"ok": True}
     assert c.get("/api/me/notify").json()["devices"] == 0
 
     for _ in range(9):                                                      # 10회/10분(a 는 위에서 1회)
@@ -360,7 +365,7 @@ def test_add_device_conflict_rereads(sent, people):
 
     from app import routes_notify
 
-    ep = "https://push.example/race"
+    ep = "https://fcm.googleapis.com/fcm/send/race"
     s = Session()
     try:
         s.query(models.RateEvent).delete()     # 앞 시험(test_routes)이 남긴 10회 제한 기록
@@ -414,14 +419,14 @@ def test_purge_disabled_after_30_days(sent, people):
     try:
         now = datetime.utcnow()
         for i, gone in enumerate([None, now - timedelta(days=29), now - timedelta(days=31)]):
-            ep = f"https://push.example/p{i}"
+            ep = f"https://fcm.googleapis.com/fcm/send/p{i}"
             s.add(models.PushSubscription(member_id=people["a"], endpoint=ep, endpoint_hash=push.endpoint_hash(ep),
                                           p256dh="p", auth="a", disabled_at=gone))
         s.commit()
         assert push.purge_disabled(s) == 1
         s.commit()
         left = sorted(r.endpoint for r in s.query(models.PushSubscription).all())
-        assert left == ["https://push.example/p0", "https://push.example/p1"]   # 쓰는 기기·30일 안 된 기기는 남김
+        assert left == ["https://fcm.googleapis.com/fcm/send/p0", "https://fcm.googleapis.com/fcm/send/p1"]   # 쓰는 기기·30일 안 된 기기는 남김
     finally:
         s.rollback()
         s.close()

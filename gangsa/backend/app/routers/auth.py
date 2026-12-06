@@ -57,7 +57,16 @@ def me_payload(db: Session, u: User) -> dict:
         out["name"] = u.admin_name or "총괄관리자"
         out["isCeo"] = u.is_ceo
     out["badges"] = badges(db, u)
+    if _eta_ready():
+        from .eta import eta_badges
+        out["badges"].update(eta_badges(db, u))  # t-eta·i-eta: 안 읽은 1:1 대화, a-eta: 에타 신고함
     return out
+
+
+def _eta_ready() -> bool:
+    """에타 표(models.py, s1)가 들어오기 전에도 로그인·탈퇴가 깨지지 않게."""
+    from .. import models
+    return hasattr(models, "EtaPost")
 
 
 @router.get("/boot")
@@ -486,6 +495,9 @@ def anonymize(db: Session, u: User):
             r.reject_reason = "탈퇴"
     u.email = f"deleted-{u.id}@deleted.invalid"
     u.pw_hash, u.deleted, u.token_ver, u.unsubscribed = "", True, u.token_ver + 1, True
+    if _eta_ready():
+        from .eta import on_withdraw
+        on_withdraw(db, u)  # 에타 글은 '탈퇴한 회원'으로 남기고, 공개 정보·공감·차단 지움, 대화방 닫음
     if u.teacher:
         t = u.teacher
         delete_file(db, t.doc_file_id)

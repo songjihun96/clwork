@@ -529,11 +529,22 @@ export function Terms() {
     <p className="tiny muted">이 약관은 출시 전 법률 검토를 받아 확정해야 합니다.</p>
   </Doc>
 }
+// 생년월일 앞 6자리 항목 개정 시행일(YYYY-MM-DD) = 서버 BIRTH6_REQUIRED_FROM(backend/app/config.py 기본값)과 같은 날.
+// 이날부터 내 프로필에 칸이 보이고 필수, 그 전에는 받지 않는다(7일 전 공지). 바꿀 때는 둘을 함께 바꾼다.
+const BIRTH6_EFFECTIVE = '2026-12-14'
+function birth6Rule() {
+  const eff = /^\d{4}-\d{2}-\d{2}$/.test(BIRTH6_EFFECTIVE) ? BIRTH6_EFFECTIVE : ''
+  if (!eff) return { eff: '', label: '강사(받지 않음)', note: '지금은 받지 않습니다.' }
+  const t = new Date(), today = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`
+  if (today >= eff) return { eff, label: '강사(필수, 프로필 저장 때)', note: `${eff}부터 프로필을 저장할 때 꼭 입력해야 합니다.` }
+  return { eff, label: `강사(필수 · ${eff}부터)`, note: `${eff}부터 내 프로필에서 받으며 저장할 때 꼭 입력해야 합니다. 그 전에는 받지 않습니다.` }
+}
 export function Privacy() {
   const { settings } = useApp()
   const o = settings.operator || {}
+  const b6 = birth6Rule()
   return <Doc title="개인정보처리방침">
-    <p className="small muted">운영자: <Op /> · 교사 인증 항목 개정: {CODE_TERMS_DATE} 시행</p>
+    <p className="small muted">운영자: <Op /> · 교사 인증 항목 개정: {CODE_TERMS_DATE} 시행 · 강사 생년월일 항목 개정: {b6.eff ? `${b6.eff} 시행` : '시행일 확정 전'}</p>
     <h3>1. 수집하는 개인정보와 목적</h3>
     <div className="tbl-wrap"><table className="t"><tbody>
       <tr><th>구분</th><th>항목</th><th>목적</th></tr>
@@ -543,10 +554,11 @@ export function Privacy() {
       <tr className="muted"><td colSpan={3} className="small"><details><summary style={{ cursor: 'pointer' }}>{codeTermsOn() ? `개정 전 교사 인증 항목 보기 (${CODE_TERMS_DATE} 전까지 적용)` : `지금 적용 중인 교사 인증 항목 보기 (${CODE_TERMS_DATE} 전까지)`}</summary>
         선생님 교사 인증 — 항목: 교육청 메일 주소 또는 재직증명서·교원자격증 / 목적: 교사 인증(서류는 관리자만 보고 승인 후 {settings.docKeepDays || 90}일 뒤 삭제)</details></td></tr>
       <tr><td>강사(필수)</td><td>이름, 이메일, 비밀번호</td><td>회원 관리</td></tr>
+      <tr><td>{b6.label}</td><td>생년월일 앞 6자리</td><td>강사 본인 확인(동명이인 구분)</td></tr>
       <tr><td>강사(선택)</td><td>사진, 휴대전화, 경력, 강의 가능 지역, 사업자 여부, 소속 회사</td><td>프로필 공개, 섭외 연락, 기사 작성</td></tr>
       <tr><td>일정 신청·섭외</td><td>담당 선생님 이름·전화·학교 정보</td><td>강사의 일정 조율(그 건마다 동의를 받고 기록)</td></tr>
     </tbody></table></div>
-    <p>주민등록번호·생년월일은 받지 않습니다.</p>
+    <p>주민등록번호는 받지 않습니다. 생년월일은 강사에게서만 앞 6자리(예: 850312)를 받으며, 다른 회원에게 보여 주지 않습니다. {b6.note}</p>
     <p>서비스 개선을 위해 화면 조회 수와 하루 방문자 수를 셉니다. 이름·IP 주소는 저장하지 않고, 브라우저에 만든 무작위 값을 되돌릴 수 없게 바꿔 하루 단위로만 셉니다. 화면 오류가 나면 오류 내용과 화면 주소를 운영진이 볼 수 있게 남깁니다.</p>
     <h3>2. 다른 회원에게 보이는 정보</h3><p>강사 이메일은 인증된 선생님에게, 전화번호는 프로 강사만 인증된 선생님에게 보입니다. 선생님 연락처는 선생님이 일정을 신청하거나 지원자를 선정할 때 동의한 그 강사에게만 보입니다. 시강 추천 점수·의견은 강사에게 공개하지 않습니다.</p>
     <h3>3. 보관 기간</h3><p>탈퇴하면 바로 지웁니다. 다만 관련 법이 정한 기록(전자상거래법의 계약·결제 기록 5년 등)은 그 기간 동안 따로 보관합니다. 관리자 행동 기록은 1년 보관합니다.</p>
