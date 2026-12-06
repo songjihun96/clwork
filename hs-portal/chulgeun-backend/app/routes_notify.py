@@ -15,6 +15,7 @@ from datetime import datetime
 from typing import Optional
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import kakao, push, ratelimit
@@ -82,8 +83,15 @@ def get_notify(db: Session = Depends(get_db), m: Member = Depends(current_member
 
 @router.put("/me/notify")
 def put_notify(body: dict = Body(...), db: Session = Depends(get_db), m: Member = Depends(current_member)):
-    apply_prefs(db, m, {k: body[k] for k in ("push_ok", "kakao_ok") if k in body})
-    db.commit()
+    want = {k: body[k] for k in ("push_ok", "kakao_ok") if k in body}
+    apply_prefs(db, m, want)
+    try:
+        db.commit()
+    except IntegrityError:
+        # 같은 사람의 첫 저장이 동시에 들어와 notify_prefs 줄이 이미 생김 → 되돌리고 그 줄에 다시 반영
+        db.rollback()
+        apply_prefs(db, m, want)
+        db.commit()
     return _notify_out(db, m)
 
 
@@ -109,16 +117,26 @@ def add_device(request: Request, body: dict = Body(...), db: Session = Depends(g
     endpoint, p256, auth = _clean_sub(body)
     ratelimit.hit(db, "push_sub", str(m.id), *LIMIT_SUB)
     h = push.endpoint_hash(endpoint)
-    row = db.query(PushSubscription).filter(PushSubscription.endpoint_hash == h).first()
-    if row is None:
-        row = PushSubscription(member_id=m.id, endpoint=endpoint, endpoint_hash=h)
-        db.add(row)
-    # 같은 기기에서 다른 계정으로 로그인했으면 지금 사람 것으로 옮긴다(앞 사람 알림이 이 기기로 오지 않게).
-    row.member_id = m.id
-    row.p256dh, row.auth = p256, auth
-    row.user_agent = (request.headers.get("user-agent") or "")[:200]
-    row.fail_count, row.disabled_at = 0, None
-    db.commit()
+    ua = (request.headers.get("user-agent") or "")[:200]
+
+    def _save() -> None:
+        row = db.query(PushSubscription).filter(PushSubscription.endpoint_hash == h).first()
+        if row is None:
+            row = PushSubscription(member_id=m.id, endpoint=endpoint, endpoint_hash=h)
+            db.add(row)
+        # 같은 기기에서 다른 계정으로 로그인했으면 지금 사람 것으로 옮긴다(앞 사람 알림이 이 기기로 오지 않게).
+        row.member_id = m.id
+        row.p256dh, row.auth = p256, auth
+        row.user_agent = ua
+        row.fail_count, row.disabled_at = 0, None
+        db.commit()
+
+    try:
+        _save()
+    except IntegrityError:
+        # 같은 기기 등록이 동시에 들어와 UNIQUE(endpoint_hash) 에 걸림 → 되돌리고 다시 읽어 고친다(db_agreement 5).
+        db.rollback()
+        _save()
     return {"ok": True}
 
 

@@ -15,7 +15,7 @@ import json
 import logging
 import os
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import List, Optional, Tuple
 
 from sqlalchemy.orm import Session
@@ -76,6 +76,19 @@ def active_subs(db: Session, member_id: int) -> list:
     if T is None:
         return []
     return (db.query(T).filter(T.member_id == member_id, T.disabled_at.is_(None)).order_by(T.id).all())
+
+
+DISABLED_KEEP_DAYS = 30   # 끝난 구독(disabled_at)은 이 날수가 지나면 지운다(db_agreement 기본값, 대표 확인)
+
+
+def purge_disabled(db: Session, now: Optional[datetime] = None) -> int:
+    """disabled_at 뒤 30일 지난 기기 줄을 지운다. 지운 수를 돌려준다(커밋은 부르는 쪽)."""
+    T = _table()
+    if T is None:
+        return 0
+    cut = (now or datetime.utcnow()) - timedelta(days=DISABLED_KEEP_DAYS)
+    return (db.query(T).filter(T.disabled_at.isnot(None), T.disabled_at < cut)
+            .delete(synchronize_session=False))
 
 
 def _deliver(sub, payload: str) -> Tuple[bool, int, str]:
