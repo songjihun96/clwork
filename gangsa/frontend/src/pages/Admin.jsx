@@ -135,13 +135,15 @@ export function ATop9() {
 /* ---------- 교사 인증 심사 ---------- */
 // 교사인증코드 발급 신청: 대기 → 승인(코드 메일)/거절(사유 메일) → 가입하면 '가입 완료'
 const CR_TABS = [['pending', '신청 대기'], ['approved', '코드 발급'], ['used', '가입 완료'], ['rejected', '거절'], ['all', '전체']]
+// 서버 날짜(dts)는 한국 시간 'YYYY-MM-DD'(날짜만) — 오늘 한국 날짜와 글자 비교(기한 당일은 아직 유효로 본다)
+const nowKst = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)
 const crBadge = (c) => {
   if (c.status === 'pending') return <span className="badge wait">신청 대기</span>
   if (c.status === 'used') return <span className="badge ok">가입 완료</span>
   if (c.status === 'rejected') return <span className="badge no" title={c.rejectReason}>거절</span>
   if (c.status === 'approved') {
     if ((c.attempts || 0) >= 5) return <span className="badge no">5번 틀려 잠김</span>
-    if (c.codeExpiresAt && c.codeExpiresAt < new Date().toISOString().slice(0, 10)) return <span className="badge no">기간 지남</span>
+    if (c.codeExpiresAt && c.codeExpiresAt < nowKst()) return <span className="badge no">기간 지남</span>
     return <span className="badge blue">코드 발급</span>
   }
   return <span className="badge">{c.status || '-'}</span>
