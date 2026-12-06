@@ -2,11 +2,12 @@
 
 1) 마감일 지난 공고 마감  2) 프로 기간 다시 계산·만료 7일 전·당일 안내  3) 보류 7일째 재도전 안내
 4) 강의 다음 날 후기 부탁  5) 관리자 하루 요약  6) 월요일: 무료 강사 주간 공고 모음  7) 오래된 교사 서류 지우기
+8) 오래된 기록 정리  9) 에타 1년 보관 정리(purge_eta)
 """
 import logging
 from datetime import datetime, time, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
 from . import mailer
@@ -115,7 +116,56 @@ def run_daily(db: Session) -> dict:
     db.query(ErrorLog).filter(ErrorLog.resolved.is_(True), ErrorLog.last_at < now() - timedelta(days=90)).delete()
     db.commit()
     prune_rate_events(db)
+    # 9) 에타 보관 기간(기본 365일) 지난 것 정리
+    out["etaPurged"] = purge_eta(db)
     log.info("daily %s", out)
+    return out
+
+
+def eta_keep_days(db: Session) -> int:
+    """에타 보관 일수. settings 에 eta_keep_days 줄이 없으면 365일."""
+    try:
+        return max(1, int(get_setting(db, "eta_keep_days") or 365))
+    except (TypeError, ValueError):
+        return 365
+
+
+def purge_eta_messages(db: Session, at: datetime | None = None, keep_days: int | None = None) -> int:
+    """보관 기간보다 오래된 1:1 대화 메시지를 지운다. at 은 '지금'(시험에서 미래 시각을 넣을 수 있게). 지운 개수를 돌려준다."""
+    from .models import EtaMessage
+    at = at or now()
+    cutoff = at - timedelta(days=keep_days if keep_days is not None else eta_keep_days(db))
+    n = db.query(EtaMessage).filter(EtaMessage.created_at < cutoff).delete(synchronize_session=False)
+    db.commit()
+    return n
+
+
+def purge_eta(db: Session, at: datetime | None = None) -> dict:
+    """에타 1년 보관 정리(DB 협의 9번).
+    a) 지운 지 보관 기간 지난 글·댓글 완전 삭제(댓글·공감은 FK CASCADE)
+    b) 오래된 1:1 메시지 삭제, 메시지가 없고 두 사람 모두 나간 대화방 삭제
+    c) 처리 끝난 신고(status != open) 중 처리한 지 보관 기간 지난 것 삭제(snapshot 에 개인정보가 있어서)
+    d) 기간 끝난 에타 이용 정지 삭제
+    탈퇴만 하고 지우지 않은 글은 남긴다('탈퇴한 회원' 표시)."""
+    from .models import EtaChat, EtaComment, EtaMessage, EtaPost, EtaReport, EtaSanction
+    at = at or now()
+    keep = eta_keep_days(db)
+    cutoff = at - timedelta(days=keep)
+    out = {}
+    out["comments"] = db.query(EtaComment).filter(EtaComment.deleted.is_(True), EtaComment.deleted_at.is_not(None),
+                                                  EtaComment.deleted_at < cutoff).delete(synchronize_session=False)
+    out["posts"] = db.query(EtaPost).filter(EtaPost.deleted.is_(True), EtaPost.deleted_at.is_not(None),
+                                            EtaPost.deleted_at < cutoff).delete(synchronize_session=False)
+    db.commit()
+    out["messages"] = purge_eta_messages(db, at, keep)
+    has_msg = exists().where(EtaMessage.chat_id == EtaChat.id)
+    out["chats"] = db.query(EtaChat).filter(EtaChat.a_left.is_(True), EtaChat.b_left.is_(True),
+                                            ~has_msg).delete(synchronize_session=False)
+    out["reports"] = db.query(EtaReport).filter(EtaReport.status != "open", EtaReport.handled_at.is_not(None),
+                                                EtaReport.handled_at < cutoff).delete(synchronize_session=False)
+    out["sanctions"] = db.query(EtaSanction).filter(EtaSanction.until.is_not(None),
+                                                    EtaSanction.until < at).delete(synchronize_session=False)
+    db.commit()
     return out
 
 

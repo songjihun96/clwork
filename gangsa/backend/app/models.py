@@ -99,6 +99,28 @@ class Instructor(Base):
     fields: Mapped[list["InstructorField"]] = relationship(cascade="all, delete-orphan", lazy="selectin")
     videos: Mapped[list["InstructorVideo"]] = relationship(cascade="all, delete-orphan", lazy="selectin",
                                                            order_by="InstructorVideo.sort")
+    # 강사에타 '우리 지역'. instructors 표에 칸을 더하면 create_all 이 기존 DB 에 ALTER 를 못 하므로 따로 된 표에 둔다.
+    # 읽을 때만 불러온다(lazy="select") — 다른 화면의 강사 조회에는 쿼리가 늘지 않는다.
+    eta_region: Mapped["EtaInstructorRegion | None"] = relationship(uselist=False, lazy="select",
+                                                                    cascade="all, delete-orphan")
+
+    @property
+    def home_region(self) -> str:
+        """강사에타 주 활동 지역(시·도). 정하지 않았으면 ''."""
+        return self.eta_region.home_region if self.eta_region else ""
+
+    @home_region.setter
+    def home_region(self, value: str):
+        """지역을 바꾸면 바꾼 시각도 함께 적는다(1일 1번 제한은 API 가 home_region_changed_at 으로 확인)."""
+        if self.eta_region is None:
+            self.eta_region = EtaInstructorRegion(home_region=value or "", home_region_changed_at=now())
+        elif self.eta_region.home_region != (value or ""):
+            self.eta_region.home_region = value or ""
+            self.eta_region.home_region_changed_at = now()
+
+    @property
+    def home_region_changed_at(self) -> datetime | None:
+        return self.eta_region.home_region_changed_at if self.eta_region else None
 
 
 class InstructorField(Base):
@@ -467,6 +489,161 @@ class PageViewDaily(Base):
     role: Mapped[str] = mapped_column(String(12), default="guest")
     views: Mapped[int] = mapped_column(Integer, default=0)
     __table_args__ = (UniqueConstraint("day", "path", "role"),)
+
+
+# ───────────── 에타(교사에타·강사에타 익명 게시판, 1:1 대화, 관리자 신고함) ─────────────
+# 새 표만 더한다(기존 표 ALTER 없음). 서버가 켜질 때 create_all 이 만든다.
+# 익명: user_id·sender_id·reporter_id·author_id 는 서버 안에서만 쓰고 이용자 응답에 내보내지 않는다.
+# 탈퇴는 소프트 삭제(users.deleted)라 FK SET NULL 이 저절로 돌지 않는다 → auth.withdraw(s2)가 직접 NULL 로 바꾼다.
+# 값 목록(board·category·reason 등)은 eta_rules.py(s2)에서 정한다. 아래 주석은 DB 협의 기준 값.
+
+
+class EtaInstructorRegion(Base):
+    """강사에타 주 활동 지역(강사 1명에 한 줄). Instructor.home_region 으로 읽고 쓴다."""
+    __tablename__ = "eta_instructor_regions"
+    instructor_id: Mapped[int] = mapped_column(ForeignKey("instructors.user_id", ondelete="CASCADE"), primary_key=True)
+    home_region: Mapped[str] = mapped_column(String(10), default="")  # util.REGIONS 중 하나, ''=아직 안 정함
+    home_region_changed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class EtaPost(Base):
+    __tablename__ = "eta_posts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    board: Mapped[str] = mapped_column(String(10), index=True)  # 교사에타 / 강사에타 구분 값
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    track: Mapped[str] = mapped_column(String(3), default="")  # 교사에타: Teacher.track(mid/voc), 그 밖에는 ''
+    category: Mapped[str] = mapped_column(String(20), default="free")
+    region: Mapped[str] = mapped_column(String(10), default="")  # 전국 또는 시·도
+    title: Mapped[str] = mapped_column(String(120))
+    body: Mapped[str] = mapped_column(Text)
+    nickname: Mapped[str] = mapped_column(String(20), default="")  # anon=false 일 때만. ''=익명. 탈퇴하면 지움
+    badge: Mapped[str] = mapped_column(String(20), default="")  # 쓴 순간의 표시(나중에 바뀌어도 그대로)
+    like_count: Mapped[int] = mapped_column(Integer, default=0)
+    comment_count: Mapped[int] = mapped_column(Integer, default=0)
+    report_count: Mapped[int] = mapped_column(Integer, default=0)  # 중복 없는 신고한 사람 수
+    blinded: Mapped[bool] = mapped_column(Boolean, default=False)
+    hidden: Mapped[bool] = mapped_column(Boolean, default=False)  # 관리자 숨김(이용자에게 404)
+    cleared: Mapped[bool] = mapped_column(Boolean, default=False)  # 관리자 '문제없음'(블라인드 안 함)
+    deleted: Mapped[bool] = mapped_column(Boolean, default=False)
+    deleted_by: Mapped[str] = mapped_column(String(6), default="")  # '' / user / admin
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now, index=True)
+    __table_args__ = (Index("ix_eta_posts_board_at", "board", "created_at"),
+                      Index("ix_eta_posts_board_cat_at", "board", "category", "created_at"),
+                      Index("ix_eta_posts_board_region_at", "board", "region", "created_at"))
+
+
+class EtaComment(Base):
+    __tablename__ = "eta_comments"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    post_id: Mapped[int] = mapped_column(ForeignKey("eta_posts.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    anon_no: Mapped[int] = mapped_column(Integer, default=0)  # 0=글쓴이, 1..N=이 글에서 처음 댓글 단 순서
+    body: Mapped[str] = mapped_column(Text)
+    badge: Mapped[str] = mapped_column(String(20), default="")
+    report_count: Mapped[int] = mapped_column(Integer, default=0)
+    blinded: Mapped[bool] = mapped_column(Boolean, default=False)
+    hidden: Mapped[bool] = mapped_column(Boolean, default=False)
+    cleared: Mapped[bool] = mapped_column(Boolean, default=False)
+    deleted: Mapped[bool] = mapped_column(Boolean, default=False)
+    deleted_by: Mapped[str] = mapped_column(String(6), default="")
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+    __table_args__ = (Index("ix_eta_comments_post_at", "post_id", "created_at"),)
+
+
+class EtaLike(Base):
+    """공감. 같은 사람이 같은 글에 두 번 못 누른다(DB 제약)."""
+    __tablename__ = "eta_likes"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    post_id: Mapped[int] = mapped_column(ForeignKey("eta_posts.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+    __table_args__ = (UniqueConstraint("post_id", "user_id", name="uq_eta_like_post_user"),)
+
+
+class EtaReport(Base):
+    """신고. 같은 사람이 같은 대상을 두 번 못 신고한다(DB 제약).
+    target_type: post / comment / message / chat(1:1 대화 전체 신고). snapshot 은 신고 순간의 신고된 글 한 개만 복사."""
+    __tablename__ = "eta_reports"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    board: Mapped[str] = mapped_column(String(10), default="")
+    target_type: Mapped[str] = mapped_column(String(8))
+    target_id: Mapped[int] = mapped_column(Integer)
+    post_id: Mapped[int | None] = mapped_column(ForeignKey("eta_posts.id", ondelete="SET NULL"), nullable=True)
+    reporter_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    author_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    reason: Mapped[str] = mapped_column(String(20), default="")
+    detail: Mapped[str] = mapped_column(String(300), default="")
+    snapshot: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(8), default="open", index=True)  # open / blinded / kept / deleted / done
+    handled_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    handled_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    memo: Mapped[str] = mapped_column(String(300), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now, index=True)
+    __table_args__ = (UniqueConstraint("target_type", "target_id", "reporter_id", name="uq_eta_report_target_reporter"),
+                      Index("ix_eta_reports_status_at", "status", "created_at"))
+
+
+class EtaChat(Base):
+    """1:1 대화방. user_a < user_b 로 맞춰 저장한다. 차단·읽음·나감은 양쪽 칸으로 둔다."""
+    __tablename__ = "eta_chats"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    board: Mapped[str] = mapped_column(String(10))
+    user_a: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    user_b: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    origin_post_id: Mapped[int | None] = mapped_column(ForeignKey("eta_posts.id", ondelete="SET NULL"), nullable=True)
+    origin_title: Mapped[str] = mapped_column(String(120), default="")  # 시작한 글 제목(글을 지워도 남김)
+    a_left: Mapped[bool] = mapped_column(Boolean, default=False)
+    b_left: Mapped[bool] = mapped_column(Boolean, default=False)
+    a_blocked: Mapped[bool] = mapped_column(Boolean, default=False)  # a 가 이 대화를 차단함
+    b_blocked: Mapped[bool] = mapped_column(Boolean, default=False)
+    a_read_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    b_read_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    closed: Mapped[bool] = mapped_column(Boolean, default=False)  # 한쪽이 탈퇴·정지
+    last_at: Mapped[datetime] = mapped_column(DateTime, default=now, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+    __table_args__ = (UniqueConstraint("board", "user_a", "user_b", name="uq_eta_chat_pair"),
+                      Index("ix_eta_chats_a_last", "user_a", "last_at"),
+                      Index("ix_eta_chats_b_last", "user_b", "last_at"))
+
+
+class EtaMessage(Base):
+    """1:1 대화 메시지. 1년 지나면 jobs.purge_eta_messages 가 지운다."""
+    __tablename__ = "eta_messages"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    chat_id: Mapped[int] = mapped_column(ForeignKey("eta_chats.id", ondelete="CASCADE"), index=True)
+    sender_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    body: Mapped[str] = mapped_column(String(1000))
+    read_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    deleted: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now, index=True)
+    __table_args__ = (Index("ix_eta_messages_chat_at", "chat_id", "created_at"),)
+
+
+class EtaReveal(Base):
+    """1:1 대화에서 내가 공개한 정보(되돌릴 수 없음). 공개한 순간의 이름·소개를 복사해 둔다. 탈퇴하면 지운다."""
+    __tablename__ = "eta_reveals"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    chat_id: Mapped[int] = mapped_column(ForeignKey("eta_chats.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    show_email: Mapped[bool] = mapped_column(Boolean, default=False)
+    name: Mapped[str] = mapped_column(String(50), default="")
+    info: Mapped[str] = mapped_column(String(200), default="")  # '선생님 · 학교' 또는 '강사 · 분야 3개'
+    email: Mapped[str] = mapped_column(String(200), default="")  # show_email 일 때만
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+    __table_args__ = (UniqueConstraint("chat_id", "user_id", name="uq_eta_reveal_chat_user"),)
+
+
+class EtaSanction(Base):
+    """관리자의 에타 이용 정지(users 에 칸을 더하지 않으려고 따로 둠). until=NULL 이면 무기한."""
+    __tablename__ = "eta_sanctions"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    reason: Mapped[str] = mapped_column(String(300), default="")
+    created_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
 
 
 class VisitorDaily(Base):
