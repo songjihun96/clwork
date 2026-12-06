@@ -11,18 +11,22 @@ import MyInfo from "./pages/MyInfo.jsx";
 import LifePlan from "./pages/LifePlan.jsx";
 import Labor from "./pages/Labor.jsx";
 import Videos from "./pages/Videos.jsx";
-import CoverLetter from "./pages/CoverLetter.jsx";
 import { THome, TAlerts, TBoard, TStudents, TSchool, TEvents, TQuotes, TLabor, TVideos } from "./pages/Teacher.jsx";
 import Counselor from "./pages/Counselor.jsx";
 import Admin from "./pages/Admin.jsx";
+import CoverLetters from "./pages/CoverLetters.jsx";
+import CoverLetterEdit from "./pages/CoverLetterEdit.jsx";
+import InterviewQuestions from "./pages/InterviewQuestions.jsx";
 import Footer from "./Footer.jsx";
 import { Privacy, Terms } from "./pages/Legal.jsx";
 
 // 메뉴: [주소, 이름, 기능 스위치(없으면 늘 보임)]. 2·3차 기능은 서버 스위치(GET /api/me features)가 켜졌을 때만 보인다.
 // 학교 일정은 인생플랜 달력에 [학교]로 나오므로 plan 스위치를 따른다.
+// 자기소개서 작성 (이직용)은 이미 운영에 나간 메뉴(2026-12-06, 기록해 자기소개서 화면을 옮김)라 그대로 둔다.
 const NAV = {
-  student: [["/", "홈"], ["/checkin", "한 주 체크하기"], ["/log", "기록"], ["/plan", "인생플랜", "plan"], ["/board", "고민 게시판"],
-    ["/labor", "노동법", "labor"], ["/resume", "자기소개서 작성", "resume"], ["/videos", "출근해 영상", "videos"], ["/me", "내 정보"]],
+  student: [["/", "홈"], ["/checkin", "한 주 체크하기"], ["/log", "기록"], ["/plan", "인생플랜", "plan"],
+    ["/cover-letters", "자기소개서 작성 (이직용)"], ["/board", "고민 게시판"],
+    ["/labor", "노동법", "labor"], ["/videos", "출근해 영상", "videos"], ["/me", "내 정보"]],
   teacher: [["/t", "이번 주 요약"], ["/t/alerts", "한 주 체크 알림"], ["/t/board", "고민 게시판"], ["/t/students", "학생 현황"],
     ["/t/events", "학교 일정", "plan"], ["/t/quotes", "출근길 한마디", "quote_manage"], ["/t/labor", "노동법 질문", "labor"], ["/t/videos", "영상 시청", "videos"],
     ["/t/school", "학교 설정"], ["/me", "내 정보"]],
@@ -64,10 +68,11 @@ export default function App() {
   useEffect(() => { document.body.classList.toggle("teacher", isT); }, [isT]);
   useEffect(() => {
     const items = navFor(role, me);
-    const hit = items.find(([p]) => p === loc.pathname);
+    const hit = items.find(([p]) => p === loc.pathname)
+      || (loc.pathname.startsWith("/cover-letters/") ? items.find(([p]) => p === "/cover-letters") : null);
     document.title = "출근해" + (hit ? " · " + hit[1] : "");
     window.scrollTo(0, 0);
-  }, [loc.pathname, role]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [loc.pathname, role, me]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!ready) return null;
 
@@ -99,7 +104,7 @@ export default function App() {
           <Link className="logo" to={HOME[role]}>출근해</Link>
           <nav className="nav" aria-label="주 메뉴">
             {!needJoin && items.map(([p, label]) => (
-              <Link key={p} to={p} className={loc.pathname === p ? "on" : ""} aria-current={loc.pathname === p ? "page" : undefined}>{label}</Link>
+              <Link key={p} to={p} className={onPath(loc.pathname, p) ? "on" : ""} aria-current={loc.pathname === p ? "page" : undefined}>{label}</Link>
             ))}
           </nav>
           <span className="who">{who(me)}</span>
@@ -121,8 +126,11 @@ export default function App() {
                 <Route path="/board" element={<Board me={me} />} />
                 {on("plan") && <Route path="/plan" element={<LifePlan />} />}
                 {on("labor") && <Route path="/labor" element={<Labor me={me} onChange={setMe} />} />}
-                {on("resume") && <Route path="/resume" element={<CoverLetter me={me} />} />}
                 {on("videos") && <Route path="/videos" element={<Videos />} />}
+                <Route path="/cover-letters" element={<CoverLetters />} />
+                <Route path="/cover-letters/new" element={<CoverLetterEdit onMe={setMe} />} />
+                <Route path="/cover-letters/:id" element={<CoverLetterEdit onMe={setMe} />} />
+                <Route path="/cover-letters/:id/interview" element={<InterviewQuestions onMe={setMe} />} />
               </>}
               {role === "teacher" && <>
                 <Route path="/t" element={<THome />} />
@@ -147,6 +155,11 @@ export default function App() {
       <Footer />
     </>
   );
+}
+
+// 자기소개서 쓰기·면접 질문 화면에서도 '자기소개서 작성 (이직용)' 메뉴를 켜 둔다.
+function onPath(pathname, p) {
+  return pathname === p || (p === "/cover-letters" && pathname.startsWith("/cover-letters/"));
 }
 
 function Public({ children }) {
