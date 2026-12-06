@@ -22,7 +22,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import create_engine, inspect, select, text  # noqa: E402
 from sqlalchemy.orm import sessionmaker  # noqa: E402
 
-from app import counsel  # noqa: E402
+from app import config, counsel  # noqa: E402
 from app.db import Base, SessionLocal, engine, ensure_schema  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Instructor, InstructorAdoptCount, RateEvent, Setting, User  # noqa: E402
@@ -327,6 +327,61 @@ def test_blocked_counselor(fake):
     assert j["suspended"] is True and j["items"] == []
     w = c.put("/api/instructor/concerns/chulgeun/7/answer", json={"body": "가" * 40})
     assert w.status_code == 403 and w.json()["detail"] == "답변이 정지되었습니다."
+
+
+def _screen_blocked(j):
+    """화면(Instructor.jsx)의 판정 그대로: chDown && /정지/.test(ch.message)."""
+    ch = (j.get("sources") or {}).get("chulgeun")
+    return bool(ch) and ch.get("ok") is False and "정지" in (ch.get("message") or "")
+
+
+@pytest.mark.parametrize("source", ["all", "chulgeun"])
+@pytest.mark.parametrize("detail", ["답변이 정지되었습니다.", "이용할 수 없어요."])
+def test_blocked_counselor_response_shape(fake, source, detail):
+    """막힌 강사 목록 응답 모양: 200 + suspended=true + sources.chulgeun{ok:false, '정지' 문구} — 화면이 정지 안내를 띄운다.
+    출근해 문구에 '정지'가 없어도 강사잇다 문구로 바꿔 준다. 기록해는 그대로 '준비 중', 메뉴 배지는 숨김."""
+    fake.routes[("GET", "/posts")] = (403, {"detail": detail})
+    c = login("instructor", "i1@example.com")
+    r = c.get(f"/api/instructor/concerns?source={source}")
+    assert r.status_code == 200, r.text
+    j = r.json()
+    assert set(j) == {"items", "hasMore", "sources", "suspended"}
+    assert j["suspended"] is True and j["items"] == [] and j["hasMore"] is False
+    assert _screen_blocked(j)
+    assert j["sources"]["diary"] == {"ok": False, "message": counsel.PREPARING_MSG}
+    assert "i-concern" not in c.get("/api/boot").json()["me"].get("badges", {})
+
+
+def test_not_blocked_shapes_do_not_look_suspended(fake):
+    """정상·연결 끊김 응답은 화면에서 정지로 보이지 않는다."""
+    fake.routes[("GET", "/posts")] = (200, {"items": [ITEM], "has_more": False, "open_count": 1})
+    c = login("instructor", "i1@example.com")
+    j = c.get("/api/instructor/concerns").json()
+    assert j["suspended"] is False and not _screen_blocked(j)
+    fake.down = True
+    j = c.get("/api/instructor/concerns").json()
+    assert j["suspended"] is False and not _screen_blocked(j) and j["sources"]["chulgeun"]["ok"] is False
+
+
+def test_call_secret_falls_back_to_bridge_secret(monkeypatch):
+    """GANGSA_TO_CHULGEUN_SECRET 이 비면 기존 CHULGEUN_BRIDGE_SECRET 으로 출근해를 부른다(계약: 같은 값)."""
+    monkeypatch.setenv("CHULGEUN_API_BASE", BASE)
+    assert config.chulgeun_call_secret() == "" and not counsel.ready()
+    monkeypatch.setenv("CHULGEUN_BRIDGE_SECRET", SECRET)
+    assert config.chulgeun_call_secret() == SECRET and counsel.ready()
+    monkeypatch.setenv("GANGSA_TO_CHULGEUN_SECRET", CALL_SECRET)
+    assert config.chulgeun_call_secret() == CALL_SECRET  # 전용 값이 있으면 그쪽이 먼저
+
+
+def test_call_uses_fallback_secret_header(monkeypatch):
+    f = FakeChulgeun()
+    monkeypatch.setattr(counsel, "_http", f)
+    monkeypatch.setenv("CHULGEUN_API_BASE", BASE)
+    monkeypatch.setenv("CHULGEUN_BRIDGE_SECRET", SECRET)
+    f.routes[("GET", "/posts")] = (200, {"items": [], "has_more": False, "open_count": 0})
+    c = login("instructor", "i1@example.com")
+    assert c.get("/api/instructor/concerns?source=chulgeun").status_code == 200
+    assert f.calls and f.calls[-1]["headers"].get("X-Bridge-Secret") == SECRET
 
 
 def test_bridge_secret_rejected_by_chulgeun_is_503(fake):

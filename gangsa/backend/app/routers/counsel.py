@@ -12,7 +12,8 @@ X-Gangsa-User-Id 로 보낸다. 받은 칸 중 계약에 있는 것만 골라 ca
 
 - 목록(source=all)·요약은 출근해가 꺼져 있어도 200: sources.chulgeun.ok=false + 마지막 저장값. 500 을 내지 않는다.
 - source=chulgeun 목록·상세·쓰기는 연결 실패 503, 해석 불가 502. 출근해 400/403/404/409/429 는 상태·문구 그대로.
-- 출근해 운영자가 막은 강사(목록 403)는 목록을 200 + suspended=true 로 준다(화면에 '답변이 정지되었습니다').
+- 출근해 운영자가 막은 강사(목록 403)는 목록을 200 + suspended=true + sources.chulgeun{ok:false, '정지' 문구}로 준다
+  (화면은 ok=false 와 '정지' 문구로 '답변이 정지되었습니다'를 띄운다).
 - 오류 본문은 {"detail": "한국어 문구"} 하나.
 """
 from fastapi import APIRouter, Body, Depends, HTTPException
@@ -114,8 +115,11 @@ def _chulgeun_list(u: User, tab: str, limit: int, offset: int) -> dict:
     st, data = counsel.call("GET", "/posts", uid=u.id, params={"tab": tab, "limit": limit, "offset": offset})
     if st == 403:  # 출근해 운영자가 막은 강사(비밀값 거절은 call 이 Down 으로 바꿈)
         counsel.badge_set(u.id, None)
-        return {"ok": True, "message": counsel.detail_of(data) or SUSPENDED_MSG, "items": [], "has_more": False,
-                "suspended": True}
+        # 화면은 sources.chulgeun.ok=false + 문구 속 '정지' 로 정지 안내를 띄운다(suspended 도 함께 준다).
+        msg = counsel.detail_of(data) or ""
+        if "정지" not in msg:
+            msg = SUSPENDED_MSG
+        return {"ok": False, "message": msg, "items": [], "has_more": False, "suspended": True}
     if st != 200:
         raise counsel.upstream_error(st, data)
     if not isinstance(data.get("items"), list):
