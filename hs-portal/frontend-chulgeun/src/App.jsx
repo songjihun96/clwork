@@ -19,10 +19,11 @@ import Footer from "./Footer.jsx";
 import { Privacy, Terms } from "./pages/Legal.jsx";
 
 // 1차 범위 메뉴(작업지시서 6장). 인생플랜·노동법·영상·구인구직은 2·3차라 아직 보이지 않는다.
-// 자기소개서 작성 (이직용)은 학생에게만(2026-12-06, 기록해 자기소개서 화면을 옮김).
-// 이력관리(이력서·자기소개서)는 2026-12-06 대표 결정으로 앞당김. 두 메뉴를 하나로 합칠지는 화면 담당(s3)이 정한다 — 병합 때는 둘 다 둠.
+// 이력관리(이력서·자기소개서)는 2026-12-06 대표 결정으로 앞당김 — 자기소개서 메뉴는 이 안에 합침(대표 결정 2번).
+// 먼저 나온 '자기소개서 작성 (이직용)' 화면(/cover-letters, 기록해 자기소개서 화면을 옮김)은 따로 메뉴를 두지 않고
+// 이력관리 > 자기소개서 칸의 링크로 연다. 그 화면에 있을 때도 '이력관리' 메뉴를 켜 둔다(onPath).
 const NAV = {
-  student: [["/", "홈"], ["/checkin", "한 주 체크하기"], ["/log", "기록"], ["/cover-letters", "자기소개서 작성 (이직용)"], ["/resume", "이력관리"], ["/board", "고민 게시판"], ["/me", "내 정보"]],
+  student: [["/", "홈"], ["/checkin", "한 주 체크하기"], ["/log", "기록"], ["/resume", "이력관리"], ["/board", "고민 게시판"], ["/me", "내 정보"]],
   teacher: [["/t", "이번 주 요약"], ["/t/alerts", "한 주 체크 알림"], ["/t/board", "고민 게시판"], ["/t/students", "학생 현황"], ["/t/resumes", "학생 이력관리"], ["/t/school", "학교 설정"], ["/me", "내 정보"]],
   counselor: [["/c", "고민 게시판"]],
   super: [["/admin", "운영"], ["/me", "내 정보"]],
@@ -61,8 +62,7 @@ export default function App() {
   useEffect(() => { document.body.classList.toggle("teacher", isT); }, [isT]);
   useEffect(() => {
     const items = NAV[role] || [];
-    const hit = items.find(([p]) => p === loc.pathname)
-      || (loc.pathname.startsWith("/cover-letters/") ? items.find(([p]) => p === "/cover-letters") : null);
+    const hit = items.find(([p]) => onPath(loc.pathname, p));
     document.title = "출근해" + (hit ? " · " + hit[1] : "");
     window.scrollTo(0, 0);
   }, [loc.pathname, role]);
@@ -144,9 +144,9 @@ export default function App() {
   );
 }
 
-// 자기소개서 쓰기·면접 질문 화면에서도 '자기소개서 작성 (이직용)' 메뉴를 켜 둔다.
+// 자기소개서 작성 (이직용)·면접 질문 화면(/cover-letters/…)에서는 '이력관리' 메뉴를 켜 둔다.
 function onPath(pathname, p) {
-  return pathname === p || (p === "/cover-letters" && pathname.startsWith("/cover-letters/"));
+  return pathname === p || (p === "/resume" && (pathname === "/cover-letters" || pathname.startsWith("/cover-letters/")));
 }
 
 function Public({ children }) {
