@@ -75,9 +75,11 @@ def _bad(msg: str):
     raise HTTPException(status_code=400, detail=msg)
 
 
-def _coded(status: int, detail: str, code: str, **extra) -> JSONResponse:
-    """오류 본문은 {detail} 이 기본이고, 회의 결정대로 code·ai_quota 같은 칸을 맨 위에 더한다."""
-    return JSONResponse(status_code=status, content={"detail": detail, "code": code, **extra})
+def _coded(status: int, detail: str, code: str, headers: Optional[dict] = None, **extra) -> JSONResponse:
+    """오류 본문은 {detail} 이 기본이고, 회의 결정대로 code·ai_quota 같은 칸을 맨 위에 더한다.
+    자기소개서 메뉴(cover_letters.py)와 같이 X-Error-Code 머리글에도 같은 code 를 싣는다."""
+    h = {"X-Error-Code": code, **(headers or {})}
+    return JSONResponse(status_code=status, content={"detail": detail, "code": code, **extra}, headers=h)
 
 
 class CodedError(Exception):
@@ -320,6 +322,12 @@ def _quota(used: int) -> dict:
     return {"used": used, "limit": AI_PER_DAY, "remaining": max(0, AI_PER_DAY - used), "resets_at": iso_kst(resets)}
 
 
+def _retry_after() -> str:
+    """다음 한국 시간 0시까지 남은 초(Retry-After 머리글)."""
+    left = (_day_start_utc() + timedelta(days=1)) - datetime.utcnow()
+    return str(max(1, int(left.total_seconds())))
+
+
 def _consent(db: Session, m: Member) -> Optional[ResumeAiConsent]:
     return db.query(ResumeAiConsent).filter(ResumeAiConsent.member_id == m.id).first()
 
@@ -452,20 +460,34 @@ def resume_share(body: dict = Body(...), db: Session = Depends(get_db), m: Membe
     return {"shared": r.shared_at is not None}
 
 
+def _consent_apply(cs: ResumeAiConsent, ok: bool) -> None:
+    """켜면 agreed_at·방침 날짜를 남기고 revoked_at 을 비운다. 끄면 agreed_at 을 비우고 revoked_at 을 남긴다."""
+    from .routes_auth import PRIVACY_DATE
+    now = datetime.utcnow()
+    if ok:
+        if cs.agreed_at is None:
+            cs.agreed_at, cs.policy_date = now, PRIVACY_DATE
+        cs.revoked_at = None
+    else:
+        if cs.agreed_at is not None:
+            cs.revoked_at = now
+        cs.agreed_at = None
+    cs.updated_at = now
+
+
 def _consent_set(body: dict, db: Session, m: Member) -> dict:
     ok = _bool(body, "ai_ok", "agree")
     cs = _consent(db, m)
     if cs is None:
         cs = ResumeAiConsent(member_id=m.id)
         db.add(cs)
-    cs.agreed_at = datetime.utcnow() if ok else None
-    cs.updated_at = datetime.utcnow()
+    _consent_apply(cs, ok)
     try:
         db.commit()
     except IntegrityError:        # 동시에 두 번 눌렀다
         db.rollback()
         cs = _consent(db, m)
-        cs.agreed_at = datetime.utcnow() if ok else None
+        _consent_apply(cs, ok)
         db.commit()
     return {"consented": cs.agreed_at is not None, "consented_at": iso_kst(cs.agreed_at), "at": iso_kst(cs.agreed_at)}
 
@@ -634,8 +656,10 @@ def ai_draft(lid: int, body: dict = Body(...), db: Session = Depends(get_db), m:
         return _coded(403, "AI 초안을 쓰려면 먼저 이력관리 AI 이용에 동의해 주세요.", "ai_consent_required")
     used = ai_used_today(db, m)
     if used >= AI_PER_DAY:
+        q = _quota(used)
         return _coded(429, f"오늘 AI 초안은 {AI_PER_DAY}번까지 쓸 수 있어요. 내일 다시 써 주세요.", "ai_limit",
-                      ai_quota=_quota(used))
+                      headers={"Retry-After": _retry_after()}, ai_quota=q,
+                      limit=q["limit"], used=q["used"], reset_at=q["resets_at"])
     if not llm.available():
         return _coded(503, "지금은 AI 초안을 쓸 수 없어요. 기록을 보며 직접 써 주세요.", "ai_unavailable",
                       ai_quota=_quota(used))

@@ -397,6 +397,9 @@ def test_08_ai_consent_limits_and_failures():
     r = c.post(f"/api/s/resume/cover-letters/{lid}/ai-draft", headers=h, json=body)
     assert r.status_code == 429 and r.json()["code"] == "ai_limit" and r.json()["ai_quota"]["limit"] == 10
     assert r.json()["ai_quota"]["remaining"] == 0
+    # 회의 결정: X-Error-Code·Retry-After 머리글, 본문 limit·used·reset_at
+    assert r.headers["X-Error-Code"] == "ai_limit" and int(r.headers["Retry-After"]) > 0
+    assert (r.json()["limit"], r.json()["used"]) == (10, 10) and r.json()["reset_at"]
     me = c.get("/api/me", headers=h).json()
     assert me["ai_ok"] is True and c.get("/api/s/resume/meta", headers=h).json()["ai"]["consented"] is True
     # 이력관리 동의는 자기소개서 메뉴 동의(cover_ai_consents)와 섞이지 않는다
@@ -407,7 +410,10 @@ def test_08_ai_consent_limits_and_failures():
     r = c.put("/api/s/resume/ai-consent", headers=h, json={"ai_ok": False})
     assert r.json()["consented"] is False
     r = c.post(f"/api/s/resume/cover-letters/{lid}/ai-draft", headers=h, json=body)
-    assert r.status_code == 403
+    assert r.status_code == 403 and r.headers["X-Error-Code"] == "ai_consent_required"
+    with SessionLocal() as db:      # 거둔 기록·동의 때 방침 날짜를 남긴다
+        cs = db.query(ResumeAiConsent).filter(ResumeAiConsent.member_id == S["sid"]).first()
+        assert cs.agreed_at is None and cs.revoked_at is not None and cs.policy_date
     c.post("/api/s/resume/ai-consent", headers=h, json={"agree": True})        # 약속 문서 모양(POST agree)도 받는다
 
 
