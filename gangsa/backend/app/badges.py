@@ -35,6 +35,11 @@ def badges(db: Session, u: User) -> dict:
         b["i-cal"] = _n(db, select(Booking.id).where(Booking.instructor_id == u.id, Booking.status == "신청"))
         b["i-cert"] = _n(db, select(Cert.id).where(Cert.instructor_id == u.id, Cert.status == "returned"))
         b["i-ask"] = unread
+        # 학생 고민 답변: 열린 고민 수(출근해, 60초 캐시, 연결 실패·설정 없음이면 키를 빼서 숨김, 2026-12-06)
+        from .counsel import open_count
+        n = open_count(u.id)
+        if n is not None:
+            b["i-concern"] = n
     elif u.role == "admin":
         # 교사인증코드 발급 신청 대기 + 예전 서류 심사 대기(남은 동안만)
         from .routers.admin import teacher_pending_counts

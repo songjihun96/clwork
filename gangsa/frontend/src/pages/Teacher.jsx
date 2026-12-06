@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { api, openFile, qs } from '../api.js'
 import {
-  Avatar, CertBadge, CertMark, Chk, Empty, Field, Loading, Pro, Stars, TRACKS, TrBadge, closeModal, copyText, dlabel, errToast,
+  Avatar, CertBadge, CertMark, Chk, Empty, Field, Loading, MarkBadge, MarkHelpBody, MarkQ, Pro, Stars, TRACKS, TrBadge, closeModal, copyText, dlabel, errToast,
   openModal, pbar, progBadge, toast, useApp, useBusy, useLoad,
 } from '../ui.jsx'
 import { RevCard, openProfile } from './Profile.jsx'
@@ -59,7 +59,7 @@ export function BestBlock({ admin }) {
       <select className="in" style={{ width: 'auto', minWidth: 220 }} value={d?.field || ''} onChange={(e) => setField(e.target.value)}>
         {tr ? opts.map(opt) : ['mid', 'voc'].map((x) => <optgroup key={x} label={TRACKS[x]}>{trFields(fields, x).map(opt)}</optgroup>)}</select></div>
     {!d ? <Loading /> : d.items.length ? d.items.map((x, k) => <div key={x.id} className="rank" onClick={() => openProfile(x.id, admin ? 'admin' : 'teacher')}><span className="n">{k + 1}</span><Avatar p={x} size={38} />
-      <div style={{ flex: 1 }}><b>{x.name}</b> <Pro on={x.pro} />{x.cert && <> <span className="cert-mark">✔ 인증</span></>}<div className="tiny muted">경력 {x.career} · {x.region}</div></div>
+      <div style={{ flex: 1 }}><b>{x.name}</b> <Pro on={x.pro} />{x.lightMark && <> <MarkBadge mark={x.lightMark} track={tr || 'voc'} /> <MarkQ track={tr || 'voc'} /></>}{x.cert && <> <span className="cert-mark">✔ 인증</span></>}<div className="tiny muted">경력 {x.career} · {x.region}</div></div>
       {sc && x.score && <div style={{ textAlign: 'right' }}><b>{x.score.avg.toFixed(2)}</b><div className="tiny muted">{x.score.n}건</div></div>}</div>)
       : <div className="empty small">이 분야에는 아직 후기를 받은 강사가 없어요</div>}
     {!sc && <p className="tiny muted" style={{ margin: '8px 0 0' }}>점수는 인증 교사에게만 보여요.</p>}</div>
@@ -91,6 +91,7 @@ export function THome() {
     <NoticeBar list={d.notices} /><VerifyBanner />
     <div className="page-title"><div><h1>{me.name} 선생님, 안녕하세요</h1><div className="muted small"><TrBadge tr={tr} /> {t.school} · {t.region}</div></div><button className="btn pri" onClick={() => nav('/t/hire')}>+ 특강 강사 구하기</button></div>
     <TrustCard tr={tr} />
+    {tr === 'voc' && <div className="banner info small">💬 강사 이름 옆 ✨반딧불·💡가로등·🗼등대는 출근해에서 현장실습 학생들의 고민에 답해 채택받은 강사에게 붙는 학생상담인증마크예요. <a href="#" onClick={(e) => { e.preventDefault(); openModal(<MarkHelpBody track="voc" />) }}>마크 설명 보기</a></div>}
     <div className="grid g4" style={{ marginBottom: 16 }}>
       {card('t-inst', `${TRACKS[tr]} 강의 강사`, d.instCount)}{card('t-open', '내 진행 중 공고', d.openPosts)}{card('t-apps', '새 지원서', d.newApps)}{card('t-rev', '후기 대기', d.pendingReviews)}
     </div>
@@ -157,9 +158,9 @@ export function THire() {
       <tr><td className="muted">잘 맞는 강사 수</td><td>1명</td><td>1~2명</td><td>2명 이상</td></tr></tbody></table></div></div></>
 }
 
-function InstCard({ p, field }) {
+function InstCard({ p, field, tr }) {
   return <div className="card click" onClick={() => openProfile(p.id, 'teacher')}><div className="row" style={{ alignItems: 'flex-start', flexWrap: 'nowrap' }}><Avatar p={p} size={52} /><div style={{ minWidth: 0, flex: 1 }}>
-    {p.certFields.length > 0 && <div style={{ marginBottom: 3 }}><CertMark fields={p.certFields} field={field} /></div>}
+    {(p.certFields.length > 0 || p.lightMark) && <div style={{ marginBottom: 3 }}>{p.certFields.length > 0 && <CertMark fields={p.certFields} field={field} />}{p.lightMark && <> <MarkBadge mark={p.lightMark} track={tr} /> <MarkQ track={tr} /></>}</div>}
     <div className="row between"><b>{p.name} <Pro on={p.pro} /></b>{p.score && p.score.n > 0 && <span className="small"><span className="stars">★</span> <b>{p.score.avg.toFixed(1)}</b> <span className="muted">({p.score.n})</span></span>}</div>
     <div className="tiny muted">경력 {p.career} · {p.region}</div>
     <div className="chips">{p.fields.map((f) => <span key={f.id} className="chip">{f.name}</span>)}{p.etc.map((x) => <span key={x.name} className="chip etc" title="강사가 직접 입력한 분야">{x.name}</span>)}{p.planCount > 0 && <span className="chip plan">📄 계획서 {p.planCount}</span>}</div>
@@ -189,10 +190,11 @@ export function TFind() {
       <select className="in" value={F.region} onChange={(e) => set('region', e.target.value)}><option value="">전체 지역</option>{regions.map((r) => <option key={r}>{r}</option>)}</select>
       <select className="in" value={F.sort} onChange={(e) => set('sort', e.target.value)}>{verified && <option value="score">평점 높은 순</option>}<option value="career">강의경력 순</option><option value="new">최신 등록 순</option></select>
       <input className="in" placeholder="이름·경력·강점·기타 분야 검색" value={qIn} onChange={(e) => setQIn(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') set('q', qIn) }} onBlur={() => qIn !== F.q && set('q', qIn)} />
-    </div><div className="row" style={{ marginTop: 12 }}><Chk on={F.cert} onChange={(v) => set('cert', v)}>✔ {TRACKS[tr]} 인증강사만 보기</Chk><span className="tiny muted">인증강사는 어떤 정렬에서도 맨 위에 보여요{F.field !== '' ? ' · 고른 분야로 인증받은 강사 기준' : ''}</span></div></div>
+    </div><div className="row" style={{ marginTop: 12 }}><Chk on={F.cert} onChange={(v) => set('cert', v)}>✔ {TRACKS[tr]} 인증강사만 보기</Chk><span className="tiny muted">인증강사는 어떤 정렬에서도 맨 위에 보여요{F.field !== '' ? ' · 고른 분야로 인증받은 강사 기준' : ''}</span></div>
+      {tr === 'voc' && <div className="row tiny muted" style={{ marginTop: 8, gap: 6 }}><span>✨💡🗼 마크는 출근해 학생 고민 답변 채택 수(30·60·100회)로 받아요. 현장실습 학생을 잘 아는 강사를 찾을 때 참고하세요.</span><MarkQ track="voc" /></div>}</div>
     {!d && page === 1 ? <Loading /> : <>
       {total > 0 && total < 4 && few}
-      {items.length ? <div className="grid g2">{items.map((p) => <InstCard key={p.id} p={p} field={F.field} />)}</div> : few}
+      {items.length ? <div className="grid g2">{items.map((p) => <InstCard key={p.id} p={p} field={F.field} tr={tr} />)}</div> : few}
       {d && items.length < total && <div style={{ textAlign: 'center', marginTop: 14 }}><button className="btn" onClick={() => setPage(page + 1)}>더 보기 ({items.length}/{total})</button></div>}
       {total >= 4 && <div style={{ marginTop: 18 }}>{few}</div>}</>}
   </>

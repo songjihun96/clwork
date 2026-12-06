@@ -16,6 +16,8 @@ function StBtn({ a, onChange }) {
 }
 
 const reasonText = (a) => a.reason;
+// 학생이 넣은 업종·직무(선생님은 보기만, 2026-12-06). 둘 다 비면 ''
+const jobText = (industry, job) => [industry, job].filter(Boolean).join(" / ");
 
 export function THome() {
   const toast = useToast();
@@ -170,6 +172,7 @@ function TComments({ p, setP, reloadList }) {
   return (
     <section className="tcm col" aria-labelledby="tcm-h">
       <h2 id="tcm-h" style={{ fontSize: 16 }}>담당 선생님 코멘트{p.comments.length ? ` ${p.comments.length}개` : ""}</h2>
+      <p className="small">코멘트는 학생과 함께 강사에게도 보입니다. 강사에게는 선생님 이름 없이 '담당 선생님'으로만 보여요.</p>
       {p.comments.map((c) => (
         <div key={c.id} className="tcm-item">
           <div className="tcm-meta"><span className="tcm-tag">담당 선생님</span><b>{c.teacher}</b><span className="small">{shortDate(c.created_at)}{c.edited ? " · 고침" : ""}</span></div>
@@ -240,7 +243,7 @@ export function TBoard() {
         {p && (
           <div className="wide">
             <section className="card col" style={{ gap: 10 }}>
-              <span className="small">{p.student}</span>
+              <span className="small">{p.student}{jobText(p.industry, p.job_role ?? p.job) ? " · " + jobText(p.industry, p.job_role ?? p.job) : ""}</span>
               <h2 style={{ fontSize: 20, lineHeight: 1.5 }}>{p.title}</h2>
               <p style={{ fontSize: 15, lineHeight: 1.7, color: "#343C52", whiteSpace: "pre-wrap" }}>{p.body}</p>
             </section>
@@ -329,7 +332,7 @@ export function TStudents() {
       <section className="card col">
         <div style={{ overflowX: "auto" }}>
           <table className="tbl">
-            <thead><tr><th>학생</th><th>회사</th><th>휴대폰</th><th>이번 달 체크 ({d.month_label})</th><th>이번 주 고른 일</th><th>이번 주 업무일지</th><th></th></tr></thead>
+            <thead><tr><th>학생</th><th>회사</th><th>업종 · 직무</th><th>휴대폰</th><th>이번 달 체크 ({d.month_label})</th><th>이번 주 고른 일</th><th>이번 주 업무일지</th><th></th></tr></thead>
             <tbody>
               {d.items.length ? d.items.map((s) => (
                 <Fragment key={s.id}>
@@ -342,15 +345,16 @@ export function TStudents() {
                       </div>
                     </td>
                     <td>{s.company}</td>
+                    <td className="small">{jobText(s.industry, s.job_role ?? s.job) || "—"}</td>
                     <td>{s.phone ? <a href={`tel:${s.phone}`}>{s.phone}</a> : <span className="small">-</span>}</td>
                     <td><Dots hist={s.hist} weeks={d.month_weeks} /></td>
                     <td className="small" style={{ minWidth: 140 }}>{s.picked}</td>
                     <td>{s.work_days} / 5일</td>
                     <td>{s.miss2 && <span className="stat s-warm">2주 연속 미응답</span>}</td>
                   </tr>
-                  {edit === s.id && <StudentEditRow s={s} colSpan={7} path={`/t/students/${s.id}`} depts={depts} onSaved={saved} onCancel={() => setEdit(null)} />}
+                  {edit === s.id && <StudentEditRow s={s} colSpan={8} path={`/t/students/${s.id}`} depts={depts} onSaved={saved} onCancel={() => setEdit(null)} />}
                 </Fragment>
-              )) : <tr><td colSpan={7} className="small">아직 학교 코드로 들어온 학생이 없어요. 학교 설정에서 코드를 확인해 학생에게 알려 주세요.</td></tr>}
+              )) : <tr><td colSpan={8} className="small">아직 학교 코드로 들어온 학생이 없어요. 학교 설정에서 코드를 확인해 학생에게 알려 주세요.</td></tr>}
             </tbody>
           </table>
         </div>

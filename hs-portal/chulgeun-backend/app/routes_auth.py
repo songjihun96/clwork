@@ -17,7 +17,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from . import cover_letters, crypto, gangsa, ratelimit, udj
+from . import cover_letters, crypto, gangsa, jobfields, ratelimit, udj
 from .auth import counselor_token, current_counselor, current_member, log_access, member_token
 from .board import adopt_counts, badge
 from .common import (DEPT_MAX, company_of, fmt_phone, grad_year_from_grade, is_locked, lock_from, need_text,
@@ -102,6 +102,9 @@ def me_out(db: Session, m: Member) -> dict:
         "start_date": m.start_date.isoformat() if m.start_date else None, "week_no": week_no(m),
         "phone": fmt_phone(phone), "sms_ok": bool(m.sms_ok), "email_ok": bool(m.email_ok),
         "ai_ok": bool(m.ai_ok), "joined": bool(m.school_id and m.joined_at) if m.role == "student" else True,
+        # 업종·직무(학생이 넣는 짧은 글, 미입력은 ''). 화면 업종 목록은 GET /api/s/post-options (2026-12-06)
+        # API 약속 이름은 job_role, job 은 같은 값(예전 이름)
+        "industry": m.industry or "", "job_role": m.job_role or "", "job": m.job_role or "",
         # 자기소개서·면접 질문 AI 동의(고민 게시판 ai_ok 와 따로). 회의 결정 이름 resume_ai_ok 도 같은 값으로 둔다.
         "cover_ai_ok": cover_ai, "resume_ai_ok": cover_ai,
     }
@@ -367,6 +370,10 @@ def _apply_profile_fields(db: Session, m: Member, body: dict, first: bool, today
         new["class_name"] = need_text(body.get("class_name"), "반", 20, required=False)
     if "start_date" in body or first:
         new["start_date"] = parse_start_date(body.get("start_date"))
+    if "industry" in body and jobfields.is_open():   # 업종·직무(2026-12-06, 선택, 방침 시행일부터) — 강사에게 '제조업 / 생산관리'처럼 보임
+        new["industry"] = jobfields.clean_industry(body.get("industry"))
+    if ("job_role" in body or "job" in body) and jobfields.is_open():      # API 약속 이름 job_role(DB 칸 같음), 예전 이름 job 도 받는다
+        new["job_role"] = jobfields.clean_job(body["job_role"] if "job_role" in body else body.get("job"))
     # 졸업 연도 1월 1일부터: 학생 본인은 학과·반·현장실습 시작일을 못 바꾼다(같은 값이면 통과).
     # 첫 등록(아직 학교에 들어온 적 없음)은 적어 둔 값이 없으니 막지 않는다.
     if student and is_locked(m, today) and not (first and not m.joined_at):
@@ -448,7 +455,7 @@ def update_me(request: Request, body: dict = Body(...), db: Session = Depends(ge
               m: Member = Depends(current_member)):
     allowed = {"phone", "sms_ok", "email_ok"}
     if m.role == "student":
-        allowed |= {"department", "class_name", "company", "start_date", "ai_ok", "companies"}
+        allowed |= {"department", "class_name", "company", "start_date", "ai_ok", "companies", "industry", "job_role", "job"}
     elif "companies" in body:
         raise HTTPException(status_code=403, detail=NOT_JOINED_DETAIL)
     _apply_profile_fields(db, m, {k: v for k, v in body.items() if k in allowed}, first=False)

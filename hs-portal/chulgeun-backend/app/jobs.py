@@ -61,7 +61,7 @@ def board_tick(db) -> dict:
             closed += 1
             continue
         if (age >= timedelta(days=board.REMIND_DAYS) and not p.remind_at
-                and db.query(Answer).filter(Answer.post_id == p.id, Answer.hidden.is_(False)).count()):
+                and db.query(Answer).filter(Answer.post_id == p.id, board.live_answer()).count()):
             p.remind_at = now
             db.commit()
             notify.adopt_remind(p.member_id)
