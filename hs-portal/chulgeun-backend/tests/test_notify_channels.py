@@ -362,32 +362,46 @@ def test_add_device_conflict_rereads(sent, people):
 
     ep = "https://push.example/race"
     s = Session()
-    s.query(models.RateEvent).delete()     # 앞 시험(test_routes)이 남긴 10회 제한 기록
-    s.commit()
-    real_commit = s.commit
-    state = {"n": 0}
+    try:
+        s.query(models.RateEvent).delete()     # 앞 시험(test_routes)이 남긴 10회 제한 기록
+        s.commit()
+        real_commit = s.commit
+        state = {"raced": 0, "sub_commits": 0}
 
-    def racing_commit():
-        state["n"] += 1
-        if state["n"] == 1:            # 첫 커밋(기기 저장) 직전에 다른 요청이 같은 기기를 먼저 넣음
-            o = Session()
-            o.add(models.PushSubscription(member_id=people["b"], endpoint=ep, endpoint_hash=push.endpoint_hash(ep),
-                                          p256dh="old", auth="old"))
-            o.commit()
-            o.close()
-        real_commit()
+        def racing_commit():
+            # 기기 줄을 저장하는 커밋만 센다. 횟수 제한(ratelimit.add)의 커밋은 그냥 통과시킨다.
+            # (예전에는 '첫 커밋'에 끼어들었는데, 그건 ratelimit 커밋이었고 ratelimit.add 가 2% 확률로
+            #  옛 기록 DELETE 를 먼저 실행해 s 가 쓰기 잠금을 쥔 상태라 끼어든 세션이 'database is locked'
+            #  로 실패했다 — 2026-12-06 간헐 실패 원인)
+            if any(isinstance(x, models.PushSubscription) for x in s.new):
+                state["sub_commits"] += 1
+                if not state["raced"]:     # 기기 저장 직전에 다른 요청이 같은 기기를 먼저 넣음
+                    state["raced"] = 1
+                    o = Session()
+                    try:
+                        o.add(models.PushSubscription(member_id=people["b"], endpoint=ep,
+                                                      endpoint_hash=push.endpoint_hash(ep), p256dh="old", auth="old"))
+                        o.commit()
+                    finally:
+                        o.close()
+            real_commit()
 
-    s.commit = racing_commit
-    m = s.get(Member, people["a"])
-    req = SimpleNamespace(headers={"user-agent": "시험"})
-    body = {"subscription": {"endpoint": ep, "keys": {"p256dh": "new", "auth": "new"}}}
-    assert routes_notify.add_device(request=req, body=body, db=s, m=m) == {"ok": True}
-    assert state["n"] == 2             # 충돌로 한 번 실패 → 되돌리고 다시 저장
-    s.close()
+        s.commit = racing_commit
+        m = s.get(Member, people["a"])
+        req = SimpleNamespace(headers={"user-agent": "시험"})
+        body = {"subscription": {"endpoint": ep, "keys": {"p256dh": "new", "auth": "new"}}}
+        assert routes_notify.add_device(request=req, body=body, db=s, m=m) == {"ok": True}
+        assert state == {"raced": 1, "sub_commits": 1}   # 새 줄 저장은 충돌로 실패 → 되돌린 뒤 기존 줄을 고쳐 저장
+    finally:
+        s.rollback()
+        s.close()
     s = Session()
-    rows = s.query(models.PushSubscription).filter(models.PushSubscription.endpoint_hash == push.endpoint_hash(ep)).all()
-    assert [(r.member_id, r.p256dh, r.auth) for r in rows] == [(people["a"], "new", "new")]
-    s.close()
+    try:
+        rows = (s.query(models.PushSubscription)
+                .filter(models.PushSubscription.endpoint_hash == push.endpoint_hash(ep)).all())
+        assert [(r.member_id, r.p256dh, r.auth) for r in rows] == [(people["a"], "new", "new")]
+    finally:
+        s.close()
     assert sent["push"] == []
 
 
@@ -397,16 +411,19 @@ def test_purge_disabled_after_30_days(sent, people):
 
     from app import jobs
     s = Session()
-    now = datetime.utcnow()
-    for i, gone in enumerate([None, now - timedelta(days=29), now - timedelta(days=31)]):
-        ep = f"https://push.example/p{i}"
-        s.add(models.PushSubscription(member_id=people["a"], endpoint=ep, endpoint_hash=push.endpoint_hash(ep),
-                                      p256dh="p", auth="a", disabled_at=gone))
-    s.commit()
-    assert push.purge_disabled(s) == 1
-    s.commit()
-    left = sorted(r.endpoint for r in s.query(models.PushSubscription).all())
-    assert left == ["https://push.example/p0", "https://push.example/p1"]   # 쓰는 기기·30일 안 된 기기는 남김
+    try:
+        now = datetime.utcnow()
+        for i, gone in enumerate([None, now - timedelta(days=29), now - timedelta(days=31)]):
+            ep = f"https://push.example/p{i}"
+            s.add(models.PushSubscription(member_id=people["a"], endpoint=ep, endpoint_hash=push.endpoint_hash(ep),
+                                          p256dh="p", auth="a", disabled_at=gone))
+        s.commit()
+        assert push.purge_disabled(s) == 1
+        s.commit()
+        left = sorted(r.endpoint for r in s.query(models.PushSubscription).all())
+        assert left == ["https://push.example/p0", "https://push.example/p1"]   # 쓰는 기기·30일 안 된 기기는 남김
+    finally:
+        s.rollback()
+        s.close()
     # 하루 한 번 정리(jobs.daily_retention)에서도 부른다
     assert "push.purge_disabled" in Path(jobs.__file__).read_text(encoding="utf-8")
-    s.close()
