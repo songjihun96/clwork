@@ -1,12 +1,53 @@
-import { useState } from "react";
-import { api } from "../api.js";
+import { useEffect, useState } from "react";
+import { api, featureOn } from "../api.js";
+import { isSubscribed, pushSupported, subscribe, unsubscribe, vapidKey } from "../push.js";
 import { Head, useToast } from "../ui.jsx";
+
+// 알림 채널: 메일·문자(지금처럼) + 웹 푸시·카카오(더하는 통로). 서버에서 꺼진 채널은 '준비 중'으로만 보인다.
+// 웹 푸시는 서버 VAPID 키가 있을 때만 버튼이 보이고, 카카오는 서버 스위치(features.notify_kakao)가 켜질 때까지 준비 중.
+function PushRow({ me, onChange }) {
+  const toast = useToast();
+  const [key, setKey] = useState(null);           // null=확인 중, ""=서버 미설정
+  const [sub, setSub] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    vapidKey().then((k) => alive && setKey(k));
+    isSubscribed().then((s) => alive && setSub(s));
+    return () => { alive = false; };
+  }, []);
+  const ready = key && pushSupported();
+  const on = !!me.push_ok && sub;
+  const flip = async () => {
+    setBusy(true);
+    try {
+      if (on) { await unsubscribe(); setSub(false); onChange(await api.patch("/me", { push_ok: false })); toast("이 기기 푸시 알림을 껐어요"); }
+      else { await subscribe(key); setSub(true); onChange(await api.patch("/me", { push_ok: true })); toast("이 기기에서 푸시 알림을 받아요"); }
+    } catch (x) { toast(x.message); } finally { setBusy(false); }
+  };
+  if (key === null) return null;
+  if (!ready) {
+    return (
+      <div className="chk" style={{ cursor: "default", opacity: 0.7 }} aria-disabled="true">
+        <span className="box" /><span>브라우저 푸시 알림 <span className="small">· {key ? "이 브라우저에서는 쓸 수 없어요" : "준비 중"}</span></span>
+      </div>
+    );
+  }
+  return (
+    <button type="button" className={"chk" + (on ? " on" : "")} aria-pressed={on} disabled={busy} onClick={flip}>
+      <span className="box">{on ? "✓" : ""}</span><span>브라우저 푸시 알림으로도 받을게요 (이 기기)</span>
+    </button>
+  );
+}
 
 export default function MyInfo({ me, onChange }) {
   const toast = useToast();
   const stu = me.role === "student";
+  const kakaoReady = featureOn(me, "notify_kakao");
+  const laborOn = stu && featureOn(me, "labor");
   const [f, setF] = useState({ class_name: me.class_name, company: me.company, start_date: me.start_date || "",
-    phone: me.phone, sms_ok: me.sms_ok, email_ok: me.email_ok, ai_ok: me.ai_ok });
+    phone: me.phone, sms_ok: me.sms_ok, email_ok: me.email_ok, ai_ok: me.ai_ok,
+    kakao_ok: !!me.kakao_ok, labor_ai_ok: !!me.labor_ai_ok });
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const Chk = ({ k, children }) => (
@@ -18,7 +59,13 @@ export default function MyInfo({ me, onChange }) {
     e.preventDefault();
     setBusy(true);
     try {
-      const body = stu ? f : { phone: f.phone, sms_ok: f.sms_ok, email_ok: f.email_ok };
+      const { kakao_ok, labor_ai_ok, ...base } = f;
+      const body = stu ? base : { phone: f.phone, sms_ok: f.sms_ok, email_ok: f.email_ok };
+      if (kakaoReady) {
+        if (kakao_ok && !String(f.phone || "").trim()) { toast("카카오 알림을 받으려면 휴대폰 번호를 넣어 주세요."); return; }
+        body.kakao_ok = kakao_ok;
+      }
+      if (laborOn) body.labor_ai_ok = labor_ai_ok;
       onChange(await api.patch("/me", body));
       toast("저장했어요");
     } catch (x) { toast(x.message); } finally { setBusy(false); }
@@ -56,12 +103,20 @@ export default function MyInfo({ me, onChange }) {
           <Chk k="email_ok">메일로 받을게요 ({me.email})</Chk>
           <label className="field"><span>휴대폰 번호</span><input type="tel" value={f.phone} onChange={set("phone")} placeholder="010-0000-0000" /></label>
           <Chk k="sms_ok">문자로도 받을게요</Chk>
+          {kakaoReady ? <Chk k="kakao_ok">카카오톡 알림으로도 받을게요 (휴대폰 번호로 보내요)</Chk> : (
+            <div className="chk" style={{ cursor: "default", opacity: 0.7 }} aria-disabled="true">
+              <span className="box" /><span>카카오톡 알림 <span className="small">· 준비 중</span></span>
+            </div>
+          )}
+          <PushRow me={me} onChange={onChange} />
+          <p className="small">브라우저 푸시 알림은 누르는 즉시 이 기기에 켜지고 꺼져요. 메일·문자 알림은 그대로 함께 와요.</p>
           {stu && <p className="small">휴대폰 번호는 담당 선생님도 봐요(급할 때 연락).</p>}
         </section>
         {stu && (
           <section className="col" style={{ gap: 8 }}>
             <span style={{ fontSize: 14, fontWeight: 700 }}>AI 첫 답변</span>
             <Chk k="ai_ok">고민 글을 올리면 AI가 먼저 짧게 답해 줘요 — 이름·학교·회사는 가리고 글 내용만 AI 업체(Anthropic)로 보내요. 끄면 강사님 답변만 받아요.</Chk>
+            {laborOn && <Chk k="labor_ai_ok">노동법 궁금해요에서 AI 답변을 받을게요 — 질문 글만 AI 업체(Anthropic)로 보내 공식 자료와 맞춰 답해요. 끄면 노동법 질문을 할 수 없어요.</Chk>}
           </section>
         )}
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>

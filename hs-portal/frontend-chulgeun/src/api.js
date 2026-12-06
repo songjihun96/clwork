@@ -15,6 +15,15 @@ export const LINKS = {
   gangsa: "https://gangsaitda.ggm.kr/",
 };
 
+/** 2·3차 기능 스위치(GET /api/me 의 features). 값이 없으면 꺼진 것으로 본다(메뉴 숨김). */
+export const FEATURE_KEYS = ["plan", "labor", "videos", "quote_manage", "resume"];
+export const featureOn = (me, key) => !!me?.features?.[key];
+
+/** 이 기기 시각 기준 YYYY-MM-DD */
+export function ymd(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 let onUnauthorized = () => {};
 export function setUnauthorizedHandler(fn) { onUnauthorized = fn; }
 
