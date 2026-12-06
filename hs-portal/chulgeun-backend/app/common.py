@@ -128,8 +128,133 @@ def ensure_school_open(db: Session, m: Member) -> School:
 
 
 # ── 개인정보 칸 ───────────────────────────────────────────
+def company_rows(m: Member) -> list:
+    """학생의 회사 이력 줄(CompanyHistory). 세션에 붙어 있지 않거나 줄이 없으면 []."""
+    from sqlalchemy.orm import object_session
+    from .models import CompanyHistory
+    db = object_session(m) if m is not None else None
+    if db is None or not m.id:
+        return []
+    return db.query(CompanyHistory).filter(CompanyHistory.member_id == m.id).all()
+
+
+def pick_current(rows: list):
+    """'지금 다니는 회사' 규칙(2026-12-06 대표 결정): 끝이 없는('현재') 줄이 하나면 그 줄,
+    없거나 여럿이면 시작이 가장 최근인 줄, 줄이 없으면 None.
+    rows 는 (name, start(y,m), end(y,m)|None, 순서키) 묶음."""
+    if not rows:
+        return None
+    cur = [r for r in rows if r[2] is None]
+    if len(cur) == 1:
+        return cur[0]
+    return max(rows, key=lambda r: (r[1], r[3]))
+
+
+def _row_tuples(rows: list) -> list:
+    return [(crypto.decrypt(r.company_enc) if r.company_enc else "", (r.start_year or 0, r.start_month or 0),
+             (r.end_year, r.end_month or 0) if r.end_year is not None else None, r.id or 0) for r in rows]
+
+
 def company_of(m: Member) -> str:
+    """지금 다니는 회사(선생님 화면·CSV·알림·내 정보의 company). 회사 이력이 아직 없으면(옮기기 전) 예전 칸을 본다."""
+    rows = company_rows(m)
+    if rows:
+        cur = pick_current(_row_tuples(rows))
+        return cur[0] if cur else ""
     return crypto.decrypt(m.company_enc) if m.company_enc else ""
+
+
+def all_company_names(m: Member) -> list:
+    """회사 이력의 모든 이름(지난 회사 포함) + 예전 칸. 강사·AI 에게 보낼 글에서 가리는 데 쓴다."""
+    names = [t[0] for t in _row_tuples(company_rows(m))]
+    if m is not None and m.company_enc:
+        names.append(crypto.decrypt(m.company_enc))
+    out = []
+    for n in names:
+        n = (n or "").strip()
+        if n and n not in out:
+            out.append(n)
+    return out
+
+
+# ── 졸업 연도·잠금 ─────────────────────────────────────────
+def school_year(today: Optional[date] = None) -> int:
+    """학년도(3월 시작). 1·2월은 지난해 학년도."""
+    d = today or today_kst()
+    return d.year - 1 if d.month < 3 else d.year
+
+
+def grad_year_from_grade(grade, today: Optional[date] = None) -> Optional[int]:
+    """우동직 학년(1~3)으로 졸업 연도 계산. 예: 2026-12 3학년 → 2027, 2027-01 3학년 → 2027."""
+    try:
+        g = int(grade)
+    except (TypeError, ValueError):
+        return None
+    if not 1 <= g <= 3:
+        return None
+    return school_year(today) + 4 - g
+
+
+def lock_from(m: Member) -> Optional[date]:
+    gy = getattr(m, "graduation_year", None)
+    return date(int(gy), 1, 1) if gy else None
+
+
+def is_locked(m: Member, today: Optional[date] = None) -> bool:
+    """졸업 연도 1월 1일(한국 시간 0시)부터 학과·반·현장실습 시작일은 학생이 못 고친다.
+    today 를 넣으면 그 날 기준(시험용). 기본은 today_kst()."""
+    lf = lock_from(m)
+    return bool(lf and (today or today_kst()) >= lf)
+
+
+def parse_start_date(raw) -> Optional[date]:
+    """현장실습 시작일. 빈 값이면 None, 형식이 틀리거나 1년 넘게 뒤면 400."""
+    if not raw:
+        return None
+    try:
+        d = date.fromisoformat(str(raw))
+    except ValueError:
+        raise HTTPException(status_code=400, detail="현장실습 시작일을 다시 확인해 주세요.")
+    t = today_kst()
+    try:
+        limit = t.replace(year=t.year + 1)
+    except ValueError:              # 2월 29일
+        limit = t.replace(year=t.year + 1, day=28)
+    if d > limit:
+        raise HTTPException(status_code=400, detail="현장실습 시작일을 다시 확인해 주세요.")
+    return d
+
+
+def parse_grad_year(raw) -> Optional[int]:
+    """선생님·운영자가 넣는 졸업 연도: 빈 값이면 None, 2015~올해+4."""
+    if raw is None or raw == "":
+        return None
+    try:
+        y = int(raw)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="졸업 연도를 다시 확인해 주세요.")
+    if isinstance(raw, bool) or not 2015 <= y <= today_kst().year + 4:
+        raise HTTPException(status_code=400, detail="졸업 연도를 다시 확인해 주세요.")
+    return y
+
+
+DEPT_MAX = 40
+
+
+def apply_staff_edit(m: Member, body: dict) -> None:
+    """담당 선생님·운영자가 학생의 학과·반·현장실습 시작일·졸업 연도를 고친다(잠금과 상관없음).
+    모든 칸을 먼저 검사하고 바꾼다."""
+    new = {}
+    if "department" in body:
+        new["department"] = need_text(body.get("department"), "학과", DEPT_MAX, required=False)
+    if "class_name" in body:
+        new["class_name"] = need_text(body.get("class_name"), "반", 20, required=False)
+    if "start_date" in body:
+        new["start_date"] = parse_start_date(body.get("start_date"))
+    if "grad_year" in body:
+        new["graduation_year"] = parse_grad_year(body.get("grad_year"))
+    for k, v in new.items():
+        setattr(m, k, v)
 
 
 def phone_of(m: Member) -> str:
