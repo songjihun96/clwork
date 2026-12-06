@@ -8,16 +8,18 @@ import Checkin from "./pages/Checkin.jsx";
 import Log from "./pages/Log.jsx";
 import Board from "./pages/Board.jsx";
 import MyInfo from "./pages/MyInfo.jsx";
-import { THome, TAlerts, TBoard, TStudents, TSchool } from "./pages/Teacher.jsx";
+import Resume from "./pages/Resume.jsx";
+import { THome, TAlerts, TBoard, TStudents, TSchool, TResumes } from "./pages/Teacher.jsx";
 import Counselor from "./pages/Counselor.jsx";
 import Admin from "./pages/Admin.jsx";
 import Footer from "./Footer.jsx";
 import { Privacy, Terms } from "./pages/Legal.jsx";
 
-// 1차 범위 메뉴(작업지시서 6장). 인생플랜·노동법·자기소개서·영상·구인구직은 2·3차라 아직 보이지 않는다.
+// 1차 범위 메뉴(작업지시서 6장). 인생플랜·노동법·영상·구인구직은 2·3차라 아직 보이지 않는다.
+// 이력관리(이력서·자기소개서)는 2026-12-06 대표 결정으로 앞당김 — 자기소개서 메뉴는 이 안에 합침.
 const NAV = {
-  student: [["/", "홈"], ["/checkin", "한 주 체크하기"], ["/log", "기록"], ["/board", "고민 게시판"], ["/me", "내 정보"]],
-  teacher: [["/t", "이번 주 요약"], ["/t/alerts", "한 주 체크 알림"], ["/t/board", "고민 게시판"], ["/t/students", "학생 현황"], ["/t/school", "학교 설정"], ["/me", "내 정보"]],
+  student: [["/", "홈"], ["/checkin", "한 주 체크하기"], ["/log", "기록"], ["/resume", "이력관리"], ["/board", "고민 게시판"], ["/me", "내 정보"]],
+  teacher: [["/t", "이번 주 요약"], ["/t/alerts", "한 주 체크 알림"], ["/t/board", "고민 게시판"], ["/t/students", "학생 현황"], ["/t/resumes", "학생 이력관리"], ["/t/school", "학교 설정"], ["/me", "내 정보"]],
   counselor: [["/c", "고민 게시판"]],
   super: [["/admin", "운영"], ["/me", "내 정보"]],
   none: [],
@@ -108,6 +110,7 @@ export default function App() {
                 <Route path="/" element={<Home me={me} />} />
                 <Route path="/checkin" element={<Checkin />} />
                 <Route path="/log" element={<Log />} />
+                <Route path="/resume" element={<Resume me={me} />} />
                 <Route path="/board" element={<Board me={me} />} />
               </>}
               {role === "teacher" && <>
@@ -115,6 +118,7 @@ export default function App() {
                 <Route path="/t/alerts" element={<TAlerts />} />
                 <Route path="/t/board" element={<TBoard />} />
                 <Route path="/t/students" element={<TStudents />} />
+                <Route path="/t/resumes" element={<TResumes />} />
                 <Route path="/t/school" element={<TSchool me={me} />} />
               </>}
               {role === "counselor" && <Route path="/c" element={<Counselor me={me} />} />}
