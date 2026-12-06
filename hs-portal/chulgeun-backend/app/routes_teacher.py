@@ -25,7 +25,7 @@ from .database import get_db
 from .labor import TOPIC_LABEL, TOPICS
 from .models import (Alert, Answer, Counselor, LaborQuestion, Member, Post, Record, School, SchoolEvent, StaffInvite,
                      TeacherComment, TeacherQuote, VideoView, WeeklyCheck)
-from .routes_plan import event_dates, feature_gate, parse_date
+from .routes_plan import delete_school_event_done, event_dates, feature_gate, parse_date
 
 router = APIRouter(prefix="/api/t", tags=["teacher"])
 ASTATE = ["확인 전", "연락함", "해결"]
@@ -471,7 +471,9 @@ def school_event_edit(eid: int, body: dict = Body(...), db: Session = Depends(ge
 
 @router.delete("/school-events/{eid}", dependencies=[Depends(feature_gate("plan"))])
 def school_event_delete(eid: int, db: Session = Depends(get_db), m: Member = Depends(_teacher)):
-    db.delete(_my_sevent(db, m, eid))
+    ev = _my_sevent(db, m, eid)
+    delete_school_event_done(db, ev.id)   # 학생 완료 표시 줄을 먼저 지운다(DB 협의)
+    db.delete(ev)
     db.commit()
     return {"ok": True}
 
@@ -593,11 +595,15 @@ def stats_labor(period: str = "month", db: Session = Depends(get_db), m: Member 
     if period not in ("month", "3months", "all"):
         period = "month"
     q = db.query(LaborQuestion.topic, func.count(LaborQuestion.id)).filter(LaborQuestion.school_id == m.school_id)
-    now = datetime.utcnow()
-    if period == "month":
-        q = q.filter(LaborQuestion.created_at >= now - timedelta(days=30))
-    elif period == "3months":
-        q = q.filter(LaborQuestion.created_at >= now - timedelta(days=92))
+    days = {"month": 30, "3months": 92}.get(period)
+    if days:
+        # DB 협의: 시각 없이 한국 날짜(asked_on)만 저장 → today_kst 기준 날짜 비교.
+        # 과도기(s1 models.py 합치기 전, asked_on 칸 없음)에는 created_at(UTC) 으로 비교한다.
+        col = getattr(LaborQuestion, "asked_on", None)
+        if col is not None:
+            q = q.filter(col >= today_kst() - timedelta(days=days))
+        else:
+            q = q.filter(LaborQuestion.created_at >= datetime.utcnow() - timedelta(days=days))
     counts = dict(q.group_by(LaborQuestion.topic).all())
     min_count = settings_flags.labor_stats_min(db)
     shown, hidden = [], 0
@@ -615,8 +621,11 @@ def stats_labor(period: str = "month", db: Session = Depends(get_db), m: Member 
 @router.get("/stats/videos", dependencies=[Depends(feature_gate("videos"))])
 def stats_videos(db: Session = Depends(get_db), m: Member = Depends(_teacher)):
     total = db.query(Member).filter(Member.school_id == m.school_id, Member.role == "student").count()
+    # DB 협의: video_views 에 학교 칸을 두지 않고 members 와 이어 지금 그 학교 학생만 센다(학교 옮긴 학생은 빠짐)
     counts = dict(db.query(VideoView.video_key, func.count(func.distinct(VideoView.member_id)))
-                  .filter(VideoView.school_id == m.school_id).group_by(VideoView.video_key).all())
+                  .join(Member, Member.id == VideoView.member_id)
+                  .filter(Member.school_id == m.school_id, Member.role == "student")
+                  .group_by(VideoView.video_key).all())
     return {"students_total": total,
             "items": [{"key": v["key"], "title": v.get("title", ""), "students": int(counts.get(v["key"], 0))}
                       for v in settings_flags.videos(db)]}

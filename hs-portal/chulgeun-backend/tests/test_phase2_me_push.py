@@ -184,7 +184,10 @@ def test_04_withdraw_purges_new_tables():
     assert c.post("/api/me/push", headers=s2,
                   json={"subscription": dict(SUB, endpoint="https://push.example.com/send/s2")}).status_code == 200
     with SessionLocal() as db:
-        db.add(VideoView(member_id=mid, school_id=S["school_id"], video_key="newcomer"))
+        vv = VideoView(member_id=mid, video_key="newcomer")
+        if hasattr(VideoView, "school_id"):   # s1 models.py 합치기 전 작업 공간
+            vv.school_id = S["school_id"]
+        db.add(vv)
         db.add(CoverLetter(member_id=mid, items="{}"))
         db.commit()
         for T in (LifePlan, PlanEvent, VideoView, CoverLetter, PushSubscription, NotifyPref):

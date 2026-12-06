@@ -14,9 +14,10 @@ from datetime import date, datetime
 from typing import Optional
 
 from fastapi import APIRouter, Body, Depends, HTTPException
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import settings_flags
+from . import models, settings_flags
 from .auth import current_member, require_student
 from .common import ensure_school_open, iso_kst, need_text
 from .database import get_db
@@ -46,8 +47,10 @@ EVENT_MAX = 200
 EVENTS_LIMIT = 500
 STEP_KEYS = ("1y", "3y", "5y")
 MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
-# 학생이 이미 표시한(done) 학교 일정 id. 학생별 '완료' 표를 따로 두지 않으려고 life_plans.stages JSON 안에 둔다
-# (s1 표 초안에 school_event_done 표가 없음 — 표가 생기면 옮긴다).
+# 학생이 완료 표시한 학교 일정은 school_event_done 표(DB 협의, 줄 있음=완료)에 둔다.
+# 과도기: s1 의 models.py(SchoolEventDone)가 아직 합쳐지지 않은 작업 공간에서는 예전처럼 life_plans.stages 의
+# '_school_done' 목록을 쓴다. 합친 뒤에는 SchoolEventDone 쪽만 돈다(이 분기는 그때 지워도 된다).
+SchoolEventDone = getattr(models, "SchoolEventDone", None)
 SCHOOL_DONE = "_school_done"
 
 
@@ -94,10 +97,16 @@ def _stages(p: Optional[LifePlan]) -> dict:
     return _loads(p.stages if p else None, {})
 
 
+def _school_done_ids(db: Session, m: Member, p: Optional[LifePlan]) -> set:
+    if SchoolEventDone is not None:
+        return {i for (i,) in db.query(SchoolEventDone.school_event_id).filter(SchoolEventDone.member_id == m.id).all()}
+    return set(i for i in _stages(p).get(SCHOOL_DONE, []) if isinstance(i, int))
+
+
 def plan_payload(db: Session, m: Member) -> dict:
     p = _plan(db, m)
     st = _stages(p)
-    done = set(i for i in st.get(SCHOOL_DONE, []) if isinstance(i, int))
+    done = _school_done_ids(db, m, p)
     events = (db.query(PlanEvent).filter(PlanEvent.member_id == m.id)
               .order_by(PlanEvent.start_date, PlanEvent.id).all())
     sevents = (db.query(SchoolEvent).filter(SchoolEvent.school_id == m.school_id)
@@ -161,7 +170,10 @@ def save_plan(body: dict = Body(...), db: Session = Depends(get_db), m: Member =
     if not p:
         p = LifePlan(member_id=m.id, life_goal="", stages="{}", months="{}", weeks="{}")
         db.add(p)
-    st = _stages(p)
+    old = _stages(p)
+    st = {k: old[k] for k in STEP_KEYS if k in old}   # stages 에는 1y·3y·5y 만(DB 협의)
+    if SchoolEventDone is None and SCHOOL_DONE in old:   # 과도기 저장 자리 유지
+        st[SCHOOL_DONE] = old[SCHOOL_DONE]
     if "life_goal" in body:
         p.life_goal = _text(body.get("life_goal"), "인생 목표")
     if "steps" in body:
@@ -226,17 +238,35 @@ def toggle_school_event(eid: int, db: Session = Depends(get_db), m: Member = Dep
     ev = db.get(SchoolEvent, eid)
     if not ev or ev.school_id != m.school_id:
         raise HTTPException(status_code=404, detail="학교 일정을 찾지 못했어요.")
+    if SchoolEventDone is not None:
+        row = (db.query(SchoolEventDone)
+               .filter(SchoolEventDone.member_id == m.id, SchoolEventDone.school_event_id == eid).first())
+        if row:   # 다시 누르면 줄을 지운다
+            db.delete(row)
+        else:
+            db.add(SchoolEventDone(member_id=m.id, school_event_id=eid, done_at=datetime.utcnow()))
+        try:
+            db.commit()
+        except IntegrityError:   # 두 번 빠르게 눌러 같은 줄이 동시에 들어간 경우
+            db.rollback()
+        return plan_payload(db, m)
     p = _plan(db, m)
     if not p:
         p = LifePlan(member_id=m.id, life_goal="", stages="{}", months="{}", weeks="{}")
         db.add(p)
     st = _stages(p)
     done = [i for i in st.get(SCHOOL_DONE, []) if isinstance(i, int)]
-    # 지워진 학교 일정 id 는 이참에 뺀다
     alive = {i for (i,) in db.query(SchoolEvent.id).filter(SchoolEvent.school_id == m.school_id).all()}
     done = [i for i in done if i in alive]
     done = [i for i in done if i != eid] if eid in done else done + [eid]
     st[SCHOOL_DONE] = done
     p.stages = json.dumps(st, ensure_ascii=False)
+    p.updated_at = datetime.utcnow()
     db.commit()
     return plan_payload(db, m)
+
+
+def delete_school_event_done(db: Session, eid: int) -> None:
+    """학교 일정을 지우기 전에 그 일정의 완료 표시 줄을 먼저 지운다(FK, DB 협의). 커밋은 부르는 쪽이 한다."""
+    if SchoolEventDone is not None:
+        db.query(SchoolEventDone).filter(SchoolEventDone.school_event_id == eid).delete(synchronize_session=False)

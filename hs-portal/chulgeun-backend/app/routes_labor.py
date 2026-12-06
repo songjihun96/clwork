@@ -4,16 +4,16 @@
 질문 원문·학생 ID 는 저장하지 않으므로 '내 질문 기록'은 서버에 없다(화면이 기기 안에만 둔다).
 """
 
-from datetime import datetime
+from datetime import datetime, time, timedelta
 
 from fastapi import APIRouter, Body, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from . import labor, llm, ratelimit
 from .auth import require_student
-from .common import company_of, ensure_school_open, get_setting, set_setting
+from .common import company_of, ensure_school_open, get_setting, set_setting, today_kst
 from .database import get_db
-from .models import LaborQuestion, Member, School, Setting
+from .models import LaborQuestion, Member, NotifyPref, School, Setting
 from .routes_plan import feature_gate
 
 router = APIRouter(prefix="/api/s/labor", tags=["labor"])
@@ -27,20 +27,40 @@ def _student(m: Member = Depends(require_student), db: Session = Depends(get_db)
 
 
 # ── 노동법 AI 동의(labor_ai_ok) ──────────────────────────────
-# 고민 게시판 AI 동의(members.ai_ok)와 따로 받는다(API 약속). members 에 칸을 더하지 않기로 해서
-# 지금은 settings 표에 학생마다 'labor_ai_ok:<members.id>' 줄로 둔다(구조 변경 없음).
-# 표 담당(s1)이 notify_prefs 에 labor_ai_ok 칸을 더하면 아래 두 함수만 바꾼다. 탈퇴 때 retention.purge_member 가 지운다.
+# 고민 게시판 AI 동의(members.ai_ok)와 따로 받는다(API 약속).
+# DB 협의 확정: notify_prefs.labor_ai_ok·labor_ai_ok_at 칸(줄 없으면 false). 탈퇴 때 retention 이 notify_prefs 줄을 지운다.
+# 과도기: s1 의 models.py(NotifyPref.labor_ai_ok)가 아직 합쳐지지 않은 작업 공간에서는 settings 'labor_ai_ok:<id>' 줄을 쓴다.
+_PREF = hasattr(NotifyPref, "labor_ai_ok")
+
+
 def consent_key(member_id: int) -> str:
     return f"labor_ai_ok:{member_id}"
 
 
 def consent_ok(db: Session, m: Member) -> bool:
+    if _PREF:
+        p = db.get(NotifyPref, m.id)
+        return bool(p and p.labor_ai_ok)
     v = get_setting(db, consent_key(m.id), None)
     return bool(isinstance(v, dict) and v.get("on"))
 
 
 def set_consent(db: Session, m: Member, on: bool) -> None:
-    """커밋은 부르는 쪽이 한다. 끄면 줄을 지운다(남길 이유가 없음)."""
+    """커밋은 부르는 쪽이 한다."""
+    if _PREF:
+        p = db.get(NotifyPref, m.id)
+        if not p:
+            if not on:
+                return   # 줄 없음 = false, 만들 필요 없음
+            p = NotifyPref(member_id=m.id, push_ok=False, kakao_ok=False)
+            db.add(p)
+        if on and not p.labor_ai_ok:
+            p.labor_ai_ok_at = datetime.utcnow()
+        elif not on:
+            p.labor_ai_ok_at = None
+        p.labor_ai_ok = bool(on)
+        p.updated_at = datetime.utcnow()
+        return
     if on:
         if not consent_ok(db, m):
             set_setting(db, consent_key(m.id), {"on": True, "at": datetime.utcnow().isoformat(timespec="seconds")})
@@ -72,6 +92,10 @@ def ask(body: dict = Body(...), db: Session = Depends(get_db), m: Member = Depen
         raise HTTPException(status_code=400, detail="전화번호·주민번호 같은 개인정보는 빼고 물어봐 주세요.")
     # 통계용: 학교·주제·근거 찾음만(누가·무엇을 물었는지는 남기지 않음)
     row = LaborQuestion(school_id=m.school_id, topic=r["topic"], grounded=r["state"] == "answered")
+    if hasattr(LaborQuestion, "asked_on"):   # DB 협의: 시각 없이 한국 날짜만
+        row.asked_on = today_kst()
+    else:   # 회의 결정: 질문 시각은 일 단위로 줄여 저장 — 그날 한국 0시(UTC naive)로 남긴다
+        row.created_at = datetime.combine(today_kst(), time()) - timedelta(hours=9)
     db.add(row)
     db.commit()
     db.refresh(row)
