@@ -113,7 +113,7 @@ def check_remind(student_ids: Iterable[int]) -> None:
          f"이번 주 회사 생활은 어땠어요? 맑음·흐림을 고르면 30초면 끝나요.\n\n{url}\n\n"
          "고른 내용은 담당 선생님만 봐요. 알림은 출근해 '내 정보'에서 끌 수 있어요.",
          f"[출근해] 오늘은 한 주 체크하는 날이에요. 30초면 끝나요 {url}",
-         push_text="이번 주 회사 생활은 어땠어요? 30초면 끝나요.", url=url)
+         push_text="이번 주 회사 생활은 어땠어요? 30초면 끝나요.", url="/checkin")  # 푸시는 sw.js 규칙대로 상대 경로
 
 
 def answer_arrived(student_id: int) -> None:

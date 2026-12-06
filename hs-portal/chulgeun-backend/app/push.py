@@ -101,7 +101,9 @@ def send(db: Session, member_id: int, title: str, body: str, url: str = "") -> L
     결과는 기기마다 (성공, 오류). 커밋은 부르는 쪽(notify)이 한다."""
     if not is_ready(db):
         return []
-    payload = json.dumps({"title": title, "body": body, "url": url}, ensure_ascii=False)
+    # sw.js 는 '/' 로 시작하는 상대 경로만 연다. 바깥 주소·'//' 는 '/' 로 바꿔 보낸다.
+    path = url if isinstance(url, str) and url.startswith("/") and not url.startswith("//") else "/"
+    payload = json.dumps({"title": title, "body": body, "url": path}, ensure_ascii=False)
     out: List[Tuple[bool, str]] = []
     for sub in active_subs(db, member_id):
         ok, code, err = _deliver(sub, payload)
