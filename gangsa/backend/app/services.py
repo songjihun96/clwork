@@ -18,9 +18,7 @@ DEFAULTS = {
     "fee_rate": 20,
     "fee_min": 30000,
     "min_reviews": 1,
-    "edu_domains": ['sen.go.kr', 'goe.go.kr', 'ice.go.kr', 'pen.go.kr', 'dge.go.kr', 'gen.go.kr', 'dje.go.kr',
-                    'use.go.kr', 'sje.go.kr', 'gwe.go.kr', 'cbe.go.kr', 'cne.go.kr', 'jbe.go.kr', 'jne.go.kr',
-                    'gbe.go.kr', 'gne.go.kr', 'jje.go.kr'],
+    # edu_domains(교육청 메일 자동 인증)는 2026-12-06 없앴다. DB 에 남은 값은 그대로 두고 읽지 않는다.
     "price": {"proMonth": 19900, "plans": [
         {"m": 1, "total": 19900, "label": "1개월", "tag": ""},
         {"m": 3, "total": 53700, "label": "3개월", "tag": "10% 할인"},
