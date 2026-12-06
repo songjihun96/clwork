@@ -73,15 +73,15 @@ def status(gangsa_user_id: int) -> Optional[dict]:
 # (board.adopt_counts: 같은 학생 3회까지, 선생님 추천 1회 포함)를 강사잇다 POST /api/bridge/chulgeun/adopt-count 로
 # {source:'chulgeun', gangsa_user_id, adopt_count} 덮어쓰기로 보낸다(같은 값을 여러 번 보내도 안전, 제한 5초).
 # 실패해도 채택은 막지 않고 로그만 남긴다 — 강사잇다가 하루 한 번 GET /api/bridge/gangsa/adopt-counts 로 다시 맞춘다.
-# 비밀값: CHULGEUN_TO_GANGSA_SECRET(이 방향 전용, 있으면 우선) → 없으면 API 약속의 GANGSA_BRIDGE_SECRET
-#         (강사잇다 CHULGEUN_BRIDGE_SECRET 과 같은 값). 둘 다 비면 보내기만 꺼진다(채택은 그대로).
+# 비밀값: API 약속의 GANGSA_BRIDGE_SECRET 하나(강사잇다 .env 의 CHULGEUN_BRIDGE_SECRET 과 같은 값 — 강사잇다
+#         adopt-count 창구가 이 값으로 확인한다). 비면 보내기만 꺼진다(채택은 그대로).
 ADOPT_TIMEOUT = 5
 ADOPT_PATH = "/api/bridge/chulgeun/adopt-count"
 log = logging.getLogger("chulgeun.gangsa")
 
 
 def adopt_secret() -> str:
-    return _env("CHULGEUN_TO_GANGSA_SECRET") or _env("GANGSA_BRIDGE_SECRET")
+    return _env("GANGSA_BRIDGE_SECRET")
 
 
 def adopt_push_ready() -> bool:
