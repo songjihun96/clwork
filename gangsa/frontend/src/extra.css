@@ -27,3 +27,11 @@ button.plan-row.pick>span:first-child{flex:1}
 .school-pop{position:absolute;left:0;right:0;top:100%;z-index:30;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 26px rgba(0,0,0,.12);max-height:280px;overflow:auto;margin-top:4px}
 .school-pop button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:#fff;padding:9px 12px;font:inherit;cursor:pointer}
 .school-pop button:last-child{border-bottom:0}.school-pop button:hover{background:var(--priL)}
+/* 일정 안내 — 번호 단계 (강사 일정 캘린더 · 선생님 일정 신청 내역) */
+.cal-guide ol.cal-steps{list-style:none;padding-left:0;counter-reset:cs;gap:6px}
+.cal-steps li{counter-increment:cs;position:relative;padding-left:30px;min-height:22px}
+.cal-steps li:before{content:counter(cs);position:absolute;left:0;top:0;width:22px;height:22px;border-radius:50%;background:var(--pri);color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center}
+.cal-guide>.btn{margin-top:4px}
+.book-legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:4px;padding-top:10px;border-top:1px dashed #ead9ac}
+.book-legend>span{display:inline-flex;align-items:center;gap:6px}
+@media (max-width:560px){.book-legend{flex-direction:column;align-items:flex-start}}

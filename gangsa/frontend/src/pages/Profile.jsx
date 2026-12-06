@@ -91,7 +91,7 @@ export function ProfileView({ p, reload }) {
         const done = s.state === 'done'
         return <button key={s.id} className={'slotbtn ' + (done ? 'booked' : '')} disabled={done || !teacher} onClick={() => openBook(p, s, reload)}>{dlabel(s.date)} {s.part}{done ? ' · 마감' : ''}{s.mine ? ' · 신청함' : ''}{s.memo && <span className="tiny" style={{ display: 'block', fontWeight: 500, color: 'var(--sub)' }}>{s.memo}</span>}</button>
       })}</div>
-        <p className="tiny muted" style={{ margin: '8px 0 0' }}>{teacher ? '날짜를 누르면 신청서가 열려요. 신청하면 선생님 연락처와 학교 정보가 이 강사에게 전달되고, 강사가 직접 연락해서 조율해요.' : '선생님에게는 이 날짜들이 신청 버튼으로 보여요.'}</p></>
+        <p className="tiny muted" style={{ margin: '8px 0 0' }}>{teacher ? <>날짜를 누르면 신청서가 열려요. 신청하면 선생님 연락처와 학교 정보가 이 강사에게 전달되고, 강사가 직접 연락해서 조율해요. 신청한 일정의 진행 상태는 <a href="#" onClick={(e) => { e.preventDefault(); closeModal(); nav('/t/book') }}>강사 일정 신청 내역</a>에서 볼 수 있어요.</> : '선생님에게는 이 날짜들이 신청 버튼으로 보여요. 「마감」은 확정된 일정이에요.'}</p></>
         : <p className="muted small">지금은 올라온 일정이 없어요</p>}</>}
     {p.canScore ? <Reviews st={p.reviews} /> : p.viewerRole === 'instructor' ? <div className="banner info" style={{ marginTop: 18 }}>평점과 후기는 인증된 선생님에게만 공개돼요. 강사 본인에게는 보이지 않아요.</div>
       : teacher ? <div className="banner wait" style={{ marginTop: 18 }}>교사 인증이 끝나면 이 강사의 평점과 후기를 볼 수 있어요.</div> : null}

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, openFile, qs } from '../api.js'
 import {
-  Avatar, CertBadge, Chk, Field, Loading, MARKS, MarkBadge, TRACKS, TRACK_IC, TrBadge, closeModal, copyText, dlabel, errToast, fsize, openModal,
+  Avatar, CertBadge, Chk, Field, Icon, Loading, MARKS, MarkBadge, TRACKS, TRACK_IC, TRACK_ICON, TrBadge, closeModal, copyText, dlabel, errToast, fsize, openModal,
   pad2, pbar, todayL, toast, useApp, useBusy, useLoad, won, perMonth, ytOk,
 } from '../ui.jsx'
 import { PricingCards, ProRequest, certPerks } from './Public.jsx'
@@ -120,7 +120,7 @@ export function IProfile() {
         <Field label="로그인 이메일" help="로그인에 쓰는 주소예요. 선생님께 보이는 연락 메일은 아래 연락처에서 바꿀 수 있어요."><input className="in" value={d.loginEmail} disabled /></Field></div>
 
       <div id="pf-fields" className="f" style={{ borderRadius: 10 }}><span>전문분야 <em>*</em> <span className="muted" style={{ fontWeight: 400 }}>(중학교·직업계고 탭마다 최대 {MAX}개)</span></span><div className="field-tip">💡 다재다능하신 거 다 알아요! 그래도 <b>"이건 내가 제일 잘한다"</b> 싶은 분야를 탭마다 딱 {MAX}개만 골라주세요. 중학교 탭에서 고른 분야는 <b>중학교 선생님</b>에게, 직업계고 탭에서 고른 분야는 <b>직업계고 선생님</b>에게 보여요 😉</div>
-        <div className="tr-seg pf-seg" style={{ margin: '10px 0' }}>{['mid', 'voc'].map((tr) => <button type="button" key={tr} className={tab === tr ? 'on' : ''} onClick={() => setTab(tr)}>{TRACK_IC[tr]} {TRACKS[tr]}용 분야 <b className="pf-cnt">{cnt(tr)}</b>/{MAX}</button>)}</div>
+        <div className="tr-seg pf-seg" style={{ margin: '10px 0' }}>{['mid', 'voc'].map((tr) => <button type="button" key={tr} className={tab === tr ? 'on' : ''} onClick={() => setTab(tr)}><Icon name={TRACK_ICON[tr]} size={17} />{TRACKS[tr]}용 분야 <span className={'pf-n' + (cnt(tr) >= MAX ? ' full' : '')}><b className="pf-cnt">{cnt(tr)}</b>/{MAX}</span></button>)}</div>
         <div className="pf-grp"><div className="checks">{fields.filter((x) => x.tr === tab).map((x) => <Chk key={x.id} on={f.fields.includes(x.id)} onChange={(v) => togField(x.id, tab, v)}>{x.name}</Chk>)}</div>
           <div className="etc-box"><div className="small" style={{ marginBottom: 8 }}><b>✏️ 기타 (직접 입력)</b> <span className="tiny muted">목록에 없는 {TRACKS[tab]} 분야를 여러 개 적을 수 있어요</span></div>
             {f.etc[tab].map((n, i) => <div key={i} className="row etc-row" style={{ gap: 6, flexWrap: 'nowrap', marginBottom: 6 }}><input className="in" maxLength={20} placeholder={`목록에 없는 분야 이름 (예: ${tab === 'mid' ? '유튜브 크리에이터 체험' : '취업 포트폴리오 디자인'})`} value={n} onChange={(e) => setEtc(tab, f.etc[tab].map((x, j) => j === i ? e.target.value : x))} style={{ maxWidth: 320 }} /><button type="button" className="btn sm" title="지우기" onClick={() => setEtc(tab, f.etc[tab].filter((_, j) => j !== i))}>✕</button></div>)}
@@ -273,7 +273,8 @@ export function ICal() {
   if (!d) return <Loading err={err} />
   if (!d.pro) return <><div className="page-title"><h1>일정 캘린더 공유</h1></div>
     <div className="lock" style={{ marginBottom: 16 }}>🔒 일정 캘린더 공유는 <b>프로 회원</b> 기능이에요. <Link to="/i/plan">멤버십 보기</Link></div>
-    <div className="card"><h3>이런 기능이에요</h3><ol className="small" style={{ paddingLeft: 18, margin: 0 }}><li>강의할 수 있는 날짜와 시간대(오전·오후·종일)를 캘린더에 올려요. <b>올린 날짜만</b> 선생님께 보이고, 비워둔 날짜는 보이지 않아요.</li><li>선생님이 내 프로필에서 날짜를 골라 바로 신청해요.</li><li>신청할 때 선생님이 전화번호와 학교 정보를 함께 보내줘요.</li><li>강사님이 직접 학교에 연락해서 일정을 조율해요.</li></ol></div>
+    <div className="cal-guide"><div className="cal-guide-key"><b>이런 기능이에요</b> · 강의할 수 있는 날을 올려두면, 선생님이 내 프로필에서 그 날짜를 보고 바로 신청해요.</div>
+      <ol className="cal-steps"><li><b>일정 올리기</b> · 강의할 수 있는 날짜와 시간대(오전·오후·종일)를 캘린더에 올려요. <b>올린 날짜만</b> 선생님께 보이고, 비워둔 날짜는 보이지 않아요.</li><li><b>선생님 신청</b> · 선생님이 내 프로필에서 날짜를 골라 바로 신청해요.</li><li><b>연락처 전달</b> · 신청할 때 선생님이 전화번호와 학교 정보를 함께 보내줘요.</li><li><b>직접 연락</b> · 강사님이 직접 학교에 연락해서 일정을 조율해요.</li></ol></div>
     {d.bookings.length > 0 && <><h3 style={{ marginTop: 24 }}>전에 받은 신청 {d.bookings.length}건</h3>{d.bookings.map((b) => <BookCard key={b.id} b={b} reload={reload} />)}</>}</>
   const base = new Date(); base.setDate(1); base.setMonth(base.getMonth() + m)
   const y = base.getFullYear(), mo = base.getMonth(), first = new Date(y, mo, 1).getDay(), days = new Date(y, mo + 1, 0).getDate()
@@ -288,8 +289,9 @@ export function ICal() {
   const up = d.slots.filter((s) => s.date >= today).length
   return <><div className="page-title"><div><h1>일정 캘린더 공유</h1><div className="small muted">강의할 수 있는 날짜를 누르면 오전·오후·종일로 올릴 수 있어요. 올린 일정은 선생님들이 내 프로필에서 보고 신청해요.</div></div><button className="btn" onClick={() => openProfile(0, 'instructor')}>선생님께 보이는 화면</button></div>
     <div className="cal-guide"><div className="cal-guide-key">📌 <b>내가 올린 날짜만 선생님께 '강의 가능 일정'으로 보여요.</b> 비워둔 날짜는 선생님 화면에 아예 나오지 않아요. 비워두면 가능한 날로 보이는 게 아니니, 강의할 수 있는 날은 꼭 올려주세요.</div>
-      <ol><li><b>일정 올리기</b> · 달력에서 강의 가능한 날짜를 누르고 오전·오후·종일 중 하나를 골라 올려요. 이동 가능 지역 같은 메모도 붙일 수 있어요.</li><li><b>선생님 신청</b> · 선생님이 내 프로필의 「강의 가능 일정」에서 그 날짜를 눌러 신청해요.</li><li><b>직접 연락</b> · 신청이 오면 아래 「선생님 신청」에 선생님 연락처와 학교 정보가 와요(메일로도 알려드려요). 강사님이 직접 연락해서 조율해요.</li><li><b>확정</b> · 「일정 확정」을 누르면 선생님 화면에 그 일정이 「마감」으로 바뀌고, 같은 시간대의 다른 신청은 자동으로 마감돼요.</li></ol>
-      <div className="tiny muted">💡 다른 일정이 생기면 그 날짜를 눌러 지워주세요. 신청이 들어온 일정은 지울 수 없으니 「이 일정은 어려워요」를 눌러주세요. 프로필에는 가까운 날짜부터 12개까지 보여요.</div></div>
+      <ol className="cal-steps"><li><b>일정 올리기</b> · 달력에서 강의 가능한 날짜를 누르고 오전·오후·종일 중 하나를 골라 올려요. 이동 가능 지역 같은 메모도 붙일 수 있어요.</li><li><b>선생님 신청</b> · 선생님이 내 프로필의 「강의 가능 일정」에서 그 날짜를 눌러 신청해요.</li><li><b>직접 연락</b> · 신청이 오면 아래 「선생님 신청」에 선생님 연락처와 학교 정보가 와요(메일로도 알려드려요). 강사님이 직접 연락해서 조율해요.</li><li><b>확정</b> · 「일정 확정」을 누르면 선생님 화면에 그 일정이 「마감」으로 바뀌고, 같은 시간대의 다른 신청은 자동으로 마감돼요.</li></ol>
+      <div className="tiny muted">💡 다른 일정이 생기면 그 날짜를 눌러 지워주세요. 신청이 들어온 일정은 지울 수 없으니 「이 일정은 어려워요」를 눌러주세요. 프로필에는 가까운 날짜부터 12개까지 보여요.</div>
+      <div className="tiny muted" style={{ marginTop: 4 }}>선생님 화면에는 진행 상태가 「강사 확인 중 → 연락 완료 → 확정」으로 보여요. 연락한 뒤 「연락했어요」를 눌러두면 선생님이 진행 상황을 알 수 있어요.</div></div>
     <div className="card"><div className="row between" style={{ marginBottom: 10 }}><button className="btn sm" onClick={() => setM(m - 1)} disabled={m <= 0}>‹ 이전 달</button><b style={{ fontSize: 17 }}>{y}년 {mo + 1}월</b><button className="btn sm" onClick={() => setM(m + 1)} disabled={m >= 5}>다음 달 ›</button></div>
       <div className="cal">{WD.map((w) => <div key={w} className="dow">{w}</div>)}{cells}</div>
       <div className="row small muted" style={{ marginTop: 12, gap: 14 }}><span><span className="slot">오전</span> 신청 받는 중</span><span><span className="slot req">오후 신청</span> 신청이 들어옴</span><span><span className="slot done">종일 확정</span> 확정</span><span>앞으로 올린 일정 {up}개</span></div></div>
