@@ -48,7 +48,6 @@ OK2 = "고친 답변입니다. 근로계약서를 먼저 확인하고, 받지 �
 def _env(monkeypatch):
     monkeypatch.setenv("GANGSA_TO_CHULGEUN_SECRET", SECRET)
     monkeypatch.setenv("GANGSA_BRIDGE_SECRET", "login-secret")
-    monkeypatch.delenv("CHULGEUN_TO_GANGSA_SECRET", raising=False)
     monkeypatch.setenv("COMMENT_VISIBLE_FROM", "2000-01-01T00:00:00Z")
     monkeypatch.setattr(gangsa, "status", lambda gid: {"active": True})   # /c 로그인 상태 확인을 부르지 않게
     yield
@@ -91,7 +90,8 @@ def sent(monkeypatch):
         box.append({"url": url, "json": json, "secret": (headers or {}).get("X-Bridge-Secret")})
         return R()
 
-    monkeypatch.setenv("CHULGEUN_TO_GANGSA_SECRET", "push-secret")
+    # 채택 수 보내기는 약속의 공용 값 GANGSA_BRIDGE_SECRET(강사잇다 CHULGEUN_BRIDGE_SECRET)만 쓴다
+    monkeypatch.setenv("GANGSA_BRIDGE_SECRET", "push-secret")
     monkeypatch.setattr(gangsa.requests, "post", fake_post)
     return box
 
@@ -329,7 +329,7 @@ def test_07_adopt_pushes_and_locks(sent):
 
 
 def test_08_push_failure_does_not_block(monkeypatch):
-    monkeypatch.setenv("CHULGEUN_TO_GANGSA_SECRET", "push-secret")
+    monkeypatch.setenv("GANGSA_BRIDGE_SECRET", "push-secret")
     calls = []
 
     def boom(*a, **k):
@@ -342,6 +342,15 @@ def test_08_push_failure_does_not_block(monkeypatch):
     r = c.post(f"/api/s/posts/{pid}/adopt", headers=S["kim"], json={"answer_id": _aid(pid, 502)})
     assert r.status_code == 200 and r.json()["state"] == "adopted"
     assert calls == [1]
+
+
+def test_08b_push_secret_is_shared_value_only(monkeypatch):
+    """채택 수 보내기 비밀값은 GANGSA_BRIDGE_SECRET 하나뿐(강사잇다가 모르는 별도 이름은 안 씀)."""
+    monkeypatch.setenv("CHULGEUN_TO_GANGSA_SECRET", "other")
+    monkeypatch.setenv("GANGSA_BRIDGE_SECRET", "shared")
+    assert gangsa.adopt_secret() == "shared"
+    monkeypatch.setenv("GANGSA_BRIDGE_SECRET", "")
+    assert gangsa.adopt_secret() == "" and not gangsa.adopt_push_ready()
 
 
 def test_09_adopt_count_cap_and_teacher(sent):

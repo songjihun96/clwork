@@ -1,7 +1,7 @@
 """강사잇다 서버 전용 창구(2026-12-06): 강사잇다 '학생 고민 답변' 메뉴가 서버끼리 부른다.
 
 비밀값(머리글 X-Bridge-Secret, hmac.compare_digest)
-    GANGSA_TO_CHULGEUN_SECRET  이 창구 전용 새 값(있으면 이 값만 받는다)
+    GANGSA_TO_CHULGEUN_SECRET  이 창구 전용 새 값(있으면 이 값만 받는다, 강사잇다 .env 의 같은 이름 값과 같음)
     GANGSA_BRIDGE_SECRET       위 값이 비어 있으면 API 약속대로 이 값(강사잇다 CHULGEUN_BRIDGE_SECRET 과 같은 값)
     둘 다 비었거나 머리글이 없거나 틀리면 모든 경로 403 bridge_forbidden(창구 닫힘).
 
