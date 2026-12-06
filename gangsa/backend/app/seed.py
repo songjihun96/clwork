@@ -92,6 +92,10 @@ def seed(db):
         db.add(t)
         T[key] = t
     db.flush()
+    # 교사인증코드 발급 신청 대기 1건(관리자 심사 화면 예시)
+    from .models import TeacherCodeRequest
+    db.add(TeacherCodeRequest(email="hj.kang@example.com", name="강하준", school="전북○○상업고등학교", school_type="특성화고",
+                              track="voc", region="전북", phone="063-000-0000", memo="취업부 · 상업 교과"))
 
     # 추천용 선생님(직업계고 22명, 중학교 22명)
     fam = "김이박최정강조윤장임한오서신권황안송류홍전고"

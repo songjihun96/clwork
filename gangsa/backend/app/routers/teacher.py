@@ -1,7 +1,7 @@
 """선생님 화면 API. 모든 목록에 선생님의 학교급(track) 조건이 들어간다."""
 from datetime import timedelta
 
-from fastapi import APIRouter, Body, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Body, Depends, HTTPException
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
@@ -15,7 +15,6 @@ from ..profile import build_profile, get_instructor, review_dict
 from ..security import need_teacher, need_verified_teacher, rate_limit
 from ..services import (cert_calc, cert_fields_bulk, eval_block, fields_map, get_setting, inst_card, inst_etc,
                         inst_fields, is_pro, photo_url, region_str, review_stats, rule, career_str, teaches_track)
-from ..storage import DOC_EXT, delete_file, save_upload
 from ..util import (NEG_TAGS, POS_TAGS, PHONE_RE, PROG_STATUS, REGIONS, bad, career_years, clean, ds, now,
                     parse_date, today)
 
@@ -509,17 +508,7 @@ def save_me(body: dict = Body(...), u: User = Depends(need_teacher), db: Session
     return {"ok": True}
 
 
-@router.post("/me/doc")
-def re_doc(doc: UploadFile = File(...), u: User = Depends(need_teacher), db: Session = Depends(get_db)):
-    t = u.teacher
-    if t.verify == "approved":
-        bad("이미 인증된 계정이에요")
-    old = t.doc_file_id
-    f = save_upload(db, doc, "teacher_doc", u.id, DOC_EXT, 10)
-    t.doc_file_id, t.doc_name, t.verify, t.verify_method, t.reject_reason = f.id, f.orig_name, "pending", "doc", ""
-    delete_file(db, old)
-    db.commit()
-    return {"ok": True}
+# 재직증명서 다시 올리기(/me/doc)는 2026-12-06 없앴다. 반려된 선생님은 교사인증코드 발급을 신청한다.
 
 
 # ---------------- 시강 추천 ----------------
