@@ -1,17 +1,19 @@
 """노동법 궁금해요 API(2·3차 범위, 2026-12-06 T-20261206-75e91c). 원칙은 labor.py 머리말.
 
-스위치(settings_flags 'labor')가 꺼져 있으면 모두 404 'Not Found'. 노무사 검수 전에는 켜지 않는다.
+스위치(settings_flags 'labor')가 꺼져 있으면 모두 403 '아직 열리지 않은 기능이에요.'. 노무사 검수 전에는 켜지 않는다.
 질문 원문·학생 ID 는 저장하지 않으므로 '내 질문 기록'은 서버에 없다(화면이 기기 안에만 둔다).
 """
+
+from datetime import datetime
 
 from fastapi import APIRouter, Body, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from . import labor, llm, ratelimit
 from .auth import require_student
-from .common import company_of, ensure_school_open
+from .common import company_of, ensure_school_open, get_setting, set_setting
 from .database import get_db
-from .models import LaborQuestion, Member, School
+from .models import LaborQuestion, Member, School, Setting
 from .routes_plan import feature_gate
 
 router = APIRouter(prefix="/api/s/labor", tags=["labor"])
@@ -24,10 +26,26 @@ def _student(m: Member = Depends(require_student), db: Session = Depends(get_db)
     return m
 
 
-def consent_ok(m: Member) -> bool:
-    """AI 로 글을 보내도 된다는 동의. API 약속의 labor_ai_ok 칸을 둘 곳(표·칸)이 아직 없어
-    지금은 고민 게시판 AI 동의(members.ai_ok)를 같이 쓴다 — 저장 자리가 정해지면 여기만 바꾼다."""
-    return bool(m.ai_ok)
+# ── 노동법 AI 동의(labor_ai_ok) ──────────────────────────────
+# 고민 게시판 AI 동의(members.ai_ok)와 따로 받는다(API 약속). members 에 칸을 더하지 않기로 해서
+# 지금은 settings 표에 학생마다 'labor_ai_ok:<members.id>' 줄로 둔다(구조 변경 없음).
+# 표 담당(s1)이 notify_prefs 에 labor_ai_ok 칸을 더하면 아래 두 함수만 바꾼다. 탈퇴 때 retention.purge_member 가 지운다.
+def consent_key(member_id: int) -> str:
+    return f"labor_ai_ok:{member_id}"
+
+
+def consent_ok(db: Session, m: Member) -> bool:
+    v = get_setting(db, consent_key(m.id), None)
+    return bool(isinstance(v, dict) and v.get("on"))
+
+
+def set_consent(db: Session, m: Member, on: bool) -> None:
+    """커밋은 부르는 쪽이 한다. 끄면 줄을 지운다(남길 이유가 없음)."""
+    if on:
+        if not consent_ok(db, m):
+            set_setting(db, consent_key(m.id), {"on": True, "at": datetime.utcnow().isoformat(timespec="seconds")})
+    else:
+        db.query(Setting).filter(Setting.key == consent_key(m.id)).delete(synchronize_session=False)
 
 
 @router.get("/meta", dependencies=_ON)
@@ -37,8 +55,8 @@ def meta(m: Member = Depends(require_student)):
 
 @router.post("/ask", dependencies=_ON)
 def ask(body: dict = Body(...), db: Session = Depends(get_db), m: Member = Depends(_student)):
-    if not consent_ok(m):
-        raise HTTPException(status_code=400, detail="AI 답변을 받으려면 먼저 AI 이용에 동의해 주세요.")
+    if not consent_ok(db, m):
+        raise HTTPException(status_code=400, detail="AI 답변을 받으려면 먼저 노동법 AI 답변 이용에 동의해 주세요.")
     q = body.get("question")
     q = q.strip() if isinstance(q, str) else ""
     if not (labor.Q_MIN <= len(q) <= labor.Q_MAX):

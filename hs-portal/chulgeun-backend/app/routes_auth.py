@@ -15,12 +15,14 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from . import crypto, gangsa, ratelimit, udj
+from . import crypto, gangsa, ratelimit, settings_flags, udj
 from .auth import counselor_token, current_counselor, current_member, member_token
 from .board import adopt_counts, badge
 from .common import (company_of, fmt_phone, need_text, norm_phone, phone_of, school_open, today_kst, week_no)
 from .database import get_db
-from .models import Counselor, Member, School, StaffInvite
+from .models import Counselor, Member, NotifyPref, School, StaffInvite
+from .routes_labor import consent_ok, set_consent
+from .routes_notify import apply_prefs, prefs_out
 
 router = APIRouter(prefix="/api", tags=["auth"])
 
@@ -87,6 +89,10 @@ def me_out(db: Session, m: Member) -> dict:
         "start_date": m.start_date.isoformat() if m.start_date else None, "week_no": week_no(m),
         "phone": fmt_phone(phone), "sms_ok": bool(m.sms_ok), "email_ok": bool(m.email_ok),
         "ai_ok": bool(m.ai_ok), "joined": bool(m.school_id and m.joined_at) if m.role == "student" else True,
+        # 2·3차 범위(2026-12-06): 메뉴 숨김용 기능 스위치, 알림 통로 동의, 노동법 AI 동의(학생만 켤 수 있음)
+        "features": settings_flags.api_features(db),
+        **prefs_out(db, m),
+        "labor_ai_ok": consent_ok(db, m) if m.role == "student" else False,
     }
 
 
@@ -231,6 +237,15 @@ def update_me(body: dict = Body(...), db: Session = Depends(get_db), m: Member =
     if m.role == "student":
         allowed |= {"class_name", "company", "start_date", "ai_ok"}
     _apply_profile_fields(m, {k: v for k, v in body.items() if k in allowed}, first=False)
+    # 알림 통로(웹 푸시·카카오): 번호를 같이 바꿨으면 바뀐 번호로 확인한다. 카카오인데 번호 없으면 400
+    apply_prefs(db, m, {k: body[k] for k in ("push_ok", "kakao_ok") if k in body})
+    if "phone" in body and not phone_of(m):       # 번호를 지우면 문자처럼 카카오도 끈다
+        p = db.get(NotifyPref, m.id)
+        if p is not None and p.kakao_ok:
+            p.kakao_ok = False
+    # 노동법 AI 동의는 학생만(선생님이 보내면 무시)
+    if "labor_ai_ok" in body and m.role == "student":
+        set_consent(db, m, bool(body.get("labor_ai_ok")))
     db.commit()
     return me_out(db, m)
 
