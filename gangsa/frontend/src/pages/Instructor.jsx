@@ -379,6 +379,8 @@ export function IConcerns() {
   const [d, reloadList, listErr] = useLoad('/api/instructor/concerns' + qs({ tab, source: src, limit: W_LIMIT, offset }))
   useEffect(() => { if (d) setItems((old) => (offset === 0 ? d.items || [] : [...old, ...(d.items || [])])) }, [d]) // eslint-disable-line
   useEffect(() => { if (listErr?.status === 403) setBlockedHit(true) }, [listErr])
+  // 막힌 강사의 목록은 200 + suspended:true 로 온다(sources.chulgeun.ok 는 true 일 수 있음)
+  useEffect(() => { if (d?.suspended === true) setBlockedHit(true) }, [d])
   const go = (t, s) => { if (t === tab && s === src && offset === 0) return; setOffset(0); setItems([]); setTab(t); setSrc(s) }
   const refresh = () => { if (offset === 0) reloadList(); else setOffset(0); reloadSum(); refreshMe() }
 
@@ -386,8 +388,8 @@ export function IConcerns() {
   const dy = d?.sources?.diary
   const diaryReady = dy?.ok === true
   const chDown = !!ch && ch.ok === false
-  // 정지된 강사: 출근해만 고르면 403, 전체에서는 sources.chulgeun.ok=false 로 '정지' 문구가 온다
-  const blocked = blockedHit || (chDown && /정지/.test(ch.message || ''))
+  // 정지된 강사: 목록은 200 + suspended:true, 상세·쓰기는 403. 옛 응답(ok=false + '정지' 문구)도 함께 본다
+  const blocked = blockedHit || d?.suspended === true || (chDown && /정지/.test(ch.message || ''))
   const cnt = sum?.counts || {}
   const total = cnt.total ?? ((cnt.chulgeun || 0) + (cnt.diary || 0))
   const next = sum?.next
@@ -445,7 +447,7 @@ export function IConcerns() {
             <div className="row" style={{ gap: 6, marginTop: 6 }}>{x.answeredByMe && <span className="badge blue">내가 답함</span>}{x.myAnswerAdopted && <span className="badge ok">✔ {wAdopted(x.adoptedBy, true)}</span>}{x.danger && <span className="badge no">선생님이 함께 봐요</span>}{!x.danger && x.labor && <span className="badge wait">1350 안내</span>}{x.commentCount > 0 && <span className="badge">담당 선생님 코멘트 {x.commentCount}</span>}
               <span className="tiny muted">{[wProfile(x.profile), wAgo(x.days), `답변 ${x.answerCount}개`].filter(Boolean).join(' · ')}</span></div></div> })}
             {d?.hasMore && <div style={{ textAlign: 'center', marginTop: 14 }}><button className="btn" onClick={() => setOffset(items.length)}>더 보기</button></div>}</>
-            : <div className="empty">{W_EMPTY[tab]}</div>}
+            : <div className="empty">{blocked ? '답변이 정지되었습니다. 지금은 고민 글을 볼 수 없어요.' : W_EMPTY[tab]}</div>}
   </>
 }
 
