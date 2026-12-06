@@ -133,8 +133,6 @@ OFF_ROUTES = [
     ("get", "/api/s/labor/meta", "s1"), ("post", "/api/s/labor/ask", "s1"), ("get", "/api/s/labor/history", "s1"),
     ("get", "/api/t/stats/labor", "t"),
     ("get", "/api/s/videos", "s1"), ("post", "/api/s/videos/newcomer/open", "s1"), ("get", "/api/t/stats/videos", "t"),
-    ("get", "/api/s/resume", "s1"), ("put", "/api/s/resume/strength", "s1"), ("get", "/api/s/resume/export", "s1"),
-    ("post", "/api/s/resume/strength/draft", "s1"),
 ]
 
 
@@ -437,49 +435,24 @@ def test_40_videos():
 
 
 # ── 이직용 자기소개서 ──────────────────────────────────────
-def test_50_resume():
-    set_features(cover_letter=True)
-    s1 = S["s1"]
-    from app.content import KIND_FIELDS
-    f = KIND_FIELDS["work"][0][0]
-    rid = c.post("/api/s/records", headers=s1, json={"kind": "work", "entry_date": "2026-12-03",
-                                                     "content": {f: "불량 원인을 찾아 고쳤다"},
-                                                     "resume_categories": ["problem_solving"]}).json()["id"]
-    r = c.get("/api/s/resume", headers=s1)
-    assert r.status_code == 200, r.text
-    data = r.json()
-    cats = {x["key"]: x for x in data["categories"]}
-    assert len(cats) == 11 and cats["problem_solving"]["record_count"] == 1 and cats["strength"]["record_count"] == 0
-    assert len(data["questions"]) == 13 and data["questions_status"] == "초안"
-    assert all(q["category"] in cats for q in data["questions"])
-    assert [x["id"] for x in c.get("/api/s/resume/problem_solving/records", headers=s1).json()["items"]] == [rid]
-    assert c.get("/api/s/resume/nope/records", headers=s1).status_code == 404
-    # 저장한 글 없으면 내려받기 404
-    assert c.get("/api/s/resume/export", headers=s1).status_code == 404
-    assert c.put("/api/s/resume/strength", headers=s1, json={"body": "가" * 1501}).status_code == 400
-    r = c.put("/api/s/resume/strength", headers=s1, json={"body": "저는 꼼꼼함이 강점입니다."})
-    assert r.status_code == 200 and r.json()["updated_at"]
-    assert {x["key"]: x["body"] for x in c.get("/api/s/resume", headers=s1).json()["categories"]}["strength"]
-    # 남의 글은 안 보인다
-    assert {x["key"]: x["body"] for x in c.get("/api/s/resume", headers=S["s2"]).json()["categories"]}["strength"] == ""
-    r = c.get("/api/s/resume/export", headers=s1)
-    assert r.status_code == 200 and "chulgeunhae-resume-2026-12-04.docx" in r.headers["content-disposition"]
-    # AI 초안: 가짜 AI, 저장하지 않음, 이름 가림, 남의 기록 id 는 안 씀
-    calls = []
-
-    def fake_gen(prompt, **kw):
-        calls.append(prompt)
-        return llm.LLMResult(True, text="[[PERSON_1]]은 불량 원인을 찾아 해결했습니다.")
-    llm.generate = fake_gen
-    r = c.post("/api/s/resume/problem_solving/draft", headers=s1, json={})
-    assert r.status_code == 200, r.text
-    assert r.json()["used_record_ids"] == [rid] and "홍길순" in r.json()["draft"]
-    assert "홍길순" not in calls[0] and "불량 원인" in calls[0]
-    assert {x["key"]: x["body"] for x in c.get("/api/s/resume", headers=s1).json()["categories"]}["problem_solving"] == ""
-    r = c.post("/api/s/resume/teamwork/draft", headers=S["s2"], json={"record_ids": [rid]})
-    assert r.status_code == 400   # s2 에게는 쓸 기록이 없음(남의 기록 id 무시)
-    with SessionLocal() as db:
-        m = db.query(Member).filter(Member.udj_user_id == 813).first()
-        m.ai_ok = False
-        db.commit()
-    assert c.post("/api/s/resume/problem_solving/draft", headers=S["s3"], json={}).status_code == 400
+# 통합 검토(2026-12-06): 이미 운영에 있는 /api/s/cover-letters(cover_letters.py)를 그대로 쓰고,
+# 같은 기능을 두 번 만들던 /api/s/resume 은 등록하지 않는다. 스위치가 꺼져도 배포된 자기소개서 API 는 그대로다.
+def test_50_resume_merged_into_cover_letters():
+    from app import resume_categories as rc
+    for on in (False, True):
+        set_features(cover_letter=on)
+        for method, path in (("get", "/api/s/resume"), ("put", "/api/s/resume/strength"),
+                             ("get", "/api/s/resume/export"), ("post", "/api/s/resume/strength/draft")):
+            r = _call(method, path, "s1")
+            assert r.status_code in (404, 405), (on, method, path, r.status_code)   # 등록하지 않은 주소
+        r = c.get("/api/s/cover-letters", headers=S["s1"])
+        assert r.status_code == 200, (on, r.status_code, r.text)
+        r = c.get("/api/s/cover-letters/meta", headers=S["s1"])
+        assert r.status_code == 200 and "resume_categories" in r.json(), r.text
+    set_features()
+    # 이직용 13문항은 '초안' 표시 자료로만 남긴다(화면 연결은 대표 확인 뒤)
+    qs = rc.cover_letter_questions()
+    assert qs["status"] == "초안" and len(qs["questions"]) == 13
+    assert all(q["category"] in rc.LABEL for q in qs["questions"])
+    # cover_letters 표는 운영 배포분 하나만(2·3차 초안의 items 칸 정의가 없어야 한다)
+    assert "items" not in models.CoverLetter.__table__.columns

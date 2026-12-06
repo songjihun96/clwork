@@ -146,3 +146,15 @@ def code_hash(email: str, code: str) -> str:
 
 def new_code() -> str:
     return f"{secrets.randbelow(1000000):06d}"
+
+
+TEACHER_CODE_ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # 헷갈리는 0·O·1·I 는 뺀다
+
+
+def new_teacher_code() -> str:
+    """교사인증코드 8자리(대문자+숫자)."""
+    return "".join(secrets.choice(TEACHER_CODE_ABC) for _ in range(8))
+
+
+def norm_teacher_code(code) -> str:
+    return "".join(str(code or "").split()).replace("-", "").upper()

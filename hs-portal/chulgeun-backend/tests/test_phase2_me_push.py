@@ -188,7 +188,7 @@ def test_04_withdraw_purges_new_tables():
         if hasattr(VideoView, "school_id"):   # s1 models.py 합치기 전 작업 공간
             vv.school_id = S["school_id"]
         db.add(vv)
-        db.add(CoverLetter(member_id=mid, items="{}"))
+        db.add(CoverLetter(member_id=mid, content="{}"))   # 운영 배포분 칸(content)
         db.commit()
         for T in (LifePlan, PlanEvent, VideoView, CoverLetter, PushSubscription, NotifyPref):
             assert db.query(T).filter(T.member_id == mid).count() == 1, T.__tablename__

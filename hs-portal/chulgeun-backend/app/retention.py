@@ -1,6 +1,7 @@
 """보관 기간·탈퇴(개인정보 처리방침 4장과 맞춘다).
 
-  · 학생 탈퇴: 바로 지운다(한 주 체크·기록·고민 글과 거기 달린 답변·알림·알림 발송 기록·학생 정보).
+  · 학생 탈퇴: 바로 지운다(한 주 체크·기록·고민 글과 거기 달린 답변·알림·알림 발송 기록·회사 이력·
+    자기소개서·면접 질문·자기소개서 AI 동의·학생 정보).
   · 학교 이용 기간이 끝나고 1년이 지나면 그 학교 학생을 같은 방식으로 지운다(그 전에 연장하면 계속 보관).
   · 선생님·운영자 접속 기록 2년, 알림 발송 기록 1년, 로그인 횟수 기록 하루.
   · 2·3차 범위(2026-12-06): 학생 탈퇴·파기 때 인생플랜·개인 일정·영상 누름·이직용 자기소개서·웹 푸시 기기·
@@ -18,12 +19,14 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from .common import today_kst
-from .models import AccessLog, Alert, Answer, Member, NotifyLog, Post, RateEvent, Reask, Record, School, TeacherComment, WeeklyCheck
-from .models import (CoverLetter, LaborQuestion, LifePlan, NotifyPref, PlanEvent, PushSubscription, SchoolEvent, Setting,
+from .models import (AccessLog, Alert, Answer, CompanyHistory, CoverAiConsent, CoverLetter, InterviewQuestionSet, Member,
+                     NotifyLog, Post, RateEvent, Reask, Record, School, TeacherComment, WeeklyCheck)
+from .models import (LaborQuestion, LifePlan, NotifyPref, PlanEvent, PushSubscription, SchoolEvent, Setting,
                      TeacherQuote, VideoView)
 
-# member_id 를 가진 2·3차 새 표
-MEMBER_TABLES_P2 = (LifePlan, PlanEvent, VideoView, CoverLetter, PushSubscription, NotifyPref)
+# member_id 를 가진 2·3차 새 표. cover_letters(자기소개서)는 위 purge_member 의 자기소개서 순서(면접 질문 → 자기소개서 →
+# AI 동의)로 따로 지우므로 여기 넣지 않는다(FK 순서).
+MEMBER_TABLES_P2 = (LifePlan, PlanEvent, VideoView, PushSubscription, NotifyPref)
 # school_id 를 가진 학교 단위 2·3차 새 표
 SCHOOL_TABLES_P2 = (SchoolEvent, TeacherQuote, LaborQuestion)
 
@@ -75,7 +78,14 @@ def purge_member(db: Session, m: Member) -> None:
         db.query(Reask).filter(Reask.post_id.in_(post_ids)).delete(synchronize_session=False)
         db.query(TeacherComment).filter(TeacherComment.post_id.in_(post_ids)).delete(synchronize_session=False)
         db.query(Post).filter(Post.id.in_(post_ids)).delete(synchronize_session=False)
-    for model in (Alert, WeeklyCheck, Record, NotifyLog, TeacherComment):   # TeacherComment: 선생님이 쓴 코멘트
+    # 자기소개서: 면접 질문 → 자기소개서 → AI 동의 순(FK 가 가리키는 쪽을 나중에 지운다)
+    letter_ids = [i for (i,) in db.query(CoverLetter.id).filter(CoverLetter.member_id == m.id).all()]
+    if letter_ids:   # 이 학생 글을 가리키는 묶음은 member_id 가 무엇이든 함께 지운다(FK 남김 방지)
+        db.query(InterviewQuestionSet).filter(InterviewQuestionSet.cover_letter_id.in_(letter_ids)).delete(
+            synchronize_session=False)
+    for model in (InterviewQuestionSet, CoverLetter, CoverAiConsent):
+        db.query(model).filter(model.member_id == m.id).delete(synchronize_session=False)
+    for model in (Alert, WeeklyCheck, Record, NotifyLog, TeacherComment, CompanyHistory):   # TeacherComment: 선생님이 쓴 코멘트
         db.query(model).filter(model.member_id == m.id).delete(synchronize_session=False)
     for model in MEMBER_TABLES_P2:
         db.query(model).filter(model.member_id == m.id).delete(synchronize_session=False)

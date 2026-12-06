@@ -123,6 +123,12 @@
           "sql": "select user_id as id, concat(name, ' · ', school) as title, concat_ws(' · ', region, track) as sub, created_at from teachers where verify = 'pending' and verify_method = 'doc' order by created_at desc"
         },
         {
+          "kind": "teacher_code_request",
+          "label": "교사인증코드 발급 신청",
+          "link": "https://gangsaitda.ggm.kr/admin",
+          "sql": "select id, concat(name, ' · ', school) as title, concat_ws(' · ', region, track) as sub, created_at from teacher_code_requests where status = 'pending' order by created_at desc"
+        },
+        {
           "kind": "inquiry",
           "label": "문의",
           "link": "https://gangsaitda.ggm.kr/admin",

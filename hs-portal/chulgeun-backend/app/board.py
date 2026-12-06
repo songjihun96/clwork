@@ -18,7 +18,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from . import llm, privacy
-from .common import company_of
+from .common import all_company_names
 from .database import SessionLocal
 from .models import Answer, Counselor, Member, Post, School, TeacherComment
 
@@ -63,7 +63,8 @@ def mask_for_counselor(text: str, student: Member, school: Optional[School]) -> 
     t = text or ""
     words = []
     if student:
-        words += [student.name or "", company_of(student), student.class_name or ""]
+        # 회사는 지금 회사만이 아니라 회사 이력의 모든 이름(지난 회사 포함)을 가린다(2026-12-06)
+        words += [student.name or "", student.class_name or ""] + all_company_names(student)
         if student.name and len(student.name) >= 3:
             words.append(student.name[1:])          # 성 빼고 이름만 부르는 경우
     if school:
@@ -242,7 +243,7 @@ def _ai_job(post_id: int) -> None:
         s = db.get(School, p.school_id)
         mask = privacy.build(m, extra=[])
         mask.learn("SCHOOL", s.name if s else "")
-        mask.learn("PLACE", company_of(m))
+        mask.learn_many("PLACE", all_company_names(m) if m else [])
         text = mask.mask(f"제목: {p.title}\n내용: {p.body}")
         if privacy.find_leaks(text):
             p.ai_state = "skip"      # 가리지 못한 연락처가 남았다 → 보내지 않는다

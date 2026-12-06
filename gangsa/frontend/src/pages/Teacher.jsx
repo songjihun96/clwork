@@ -13,8 +13,12 @@ const trFields = (fields, tr) => fields.filter((f) => f.tr === tr)
 export function VerifyBanner() {
   const { t } = useT()
   if (t.verify === 'approved') return null
-  return <div className="banner wait"><b>교사 인증 {t.verify === 'rejected' ? '반려' : '대기 중'}</b> — {t.verify === 'rejected' ? `제출 서류를 다시 올려주세요.${t.rejectReason ? ` (사유: ${t.rejectReason})` : ''}` : '관리자가 서류를 확인하고 있어요.'} 인증 전에는 평점·후기·연락처 열람과 공고 등록이 제한돼요. <Link to="/t/me">내 정보에서 확인</Link></div>
+  return <div className="banner wait"><b>교사 인증 {t.verify === 'rejected' ? '반려' : '대기 중'}</b> — {t.verify === 'rejected' ? <>교사인증코드 발급을 신청해주세요.{t.rejectReason ? ` (사유: ${t.rejectReason})` : ''} <Link to="/teacher-code">발급 신청하기</Link> ·</> : '관리자가 인증을 확인하고 있어요.'} 인증 전에는 평점·후기·연락처 열람과 공고 등록이 제한돼요. <Link to="/t/me">내 정보에서 확인</Link></div>
 }
+
+// 인증 방법 이름. 모르는 값이 와도 화면이 깨지지 않게 '-'
+export const VERIFY_METHOD = { code: '교사인증코드', email: '교육청 메일 인증 (이전 방식)', doc: '서류 인증 (이전 방식)' }
+export const methodName = (m) => VERIFY_METHOD[m] || '-'
 
 export function NoticeBar({ list }) {
   return (list || []).map((n) => <div key={n.id} className="notice"><span className="notice-tag">📢 공지</span><div style={{ flex: 1 }}><b>{n.title}</b> <span className="small" style={{ whiteSpace: 'pre-wrap' }}>{n.body}</span></div><span className="tiny muted">{n.date}</span></div>)
@@ -391,17 +395,14 @@ export function TMe() {
   const [jy, setJy] = useState(t.jobYears || 0)
   const [ev, setEv] = useState(t.evaluator)
   const [phone, setPhone] = useState(t.phone || '')
-  const [doc, setDoc] = useState(null)
   const [busy, run] = useBusy()
   return <><div className="page-title"><h1>내 정보 · 교사 인증</h1></div><div className="card">
     <div className="grid g2 small"><div><span className="muted tiny">이름</span><br />{me.name}</div><div><span className="muted tiny">학교</span><br />{t.school} ({t.level}) <TrBadge tr={t.track} /></div><div><span className="muted tiny">이메일</span><br />{me.email}</div><div><span className="muted tiny">지역</span><br />{t.region}</div></div>
     <p className="tiny muted">학교급·학교·지역을 바꿔야 하면 <Link to="/t/ask">관리자에게 건의하기</Link>로 알려주세요.</p>
     <div className="sec" style={{ marginTop: 16 }}><b>인증 상태</b> {t.verify === 'approved' ? <span className="badge ok">인증 완료</span> : t.verify === 'rejected' ? <span className="badge no">반려</span> : <span className="badge wait">심사 중</span>}
-      <p className="small muted">방법: {t.method === 'email' ? '교육청 메일 인증' : '서류 인증'}{t.docName ? ` · 제출 서류: ${t.docName}` : ''}{t.rejectReason ? ` · 반려 사유: ${t.rejectReason}` : ''}</p>
-      {t.verify !== 'approved' && <div className="row"><input type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => setDoc(e.target.files[0])} /><button className="btn sm" disabled={busy} onClick={() => run(async () => {
-        if (!doc) { toast('파일을 선택해주세요'); return }
-        const fd = new FormData(); fd.append('doc', doc); await api.form('/api/teacher/me/doc', fd); toast('다시 제출했어요'); refreshMe()
-      })}>서류 다시 제출</button></div>}</div>
+      <p className="small muted">방법: {methodName(t.method)}{t.docName ? ` · 제출 서류: ${t.docName}` : ''}{t.rejectReason ? ` · 반려 사유: ${t.rejectReason}` : ''}</p>
+      {t.verify === 'pending' && <p className="small">관리자가 인증을 확인하고 있어요. 끝나면 메일로 알려드려요.</p>}
+      {t.verify === 'rejected' && <p className="small">서류 인증은 없어졌어요. <Link to="/teacher-code"><b>교사인증코드 발급 신청</b></Link>을 해주시면 관리자가 확인한 뒤 코드를 보내드려요. 잘 안 되면 <Link to="/t/ask">관리자에게 건의하기</Link>로 알려주세요.</p>}</div>
     <div className="sec" style={{ marginTop: 16 }}><b>연락처 · 시강 추천 참여</b><p className="small muted" style={{ margin: '4px 0 10px' }}>경력은 시강을 추천하실 때 운영진이 참고하는 정보예요. 다른 선생님이나 강사에게는 보이지 않아요.</p>
       <div className="grid g3"><Field label="학교 연락처" help="섭외를 확정한 강사에게만 보여요"><input className="in" value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>
         <Field label={t.track === 'mid' ? '진로·학생 지도 업무 경력 (년)' : '취업·진로 업무 경력 (년)'} help="취업부·진로 담당·현장실습 지도를 맡은 기간을 합쳐서 적어주세요"><input className="in" type="number" min="0" max="45" value={jy} onChange={(e) => setJy(e.target.value)} /></Field>
@@ -431,7 +432,7 @@ function Withdraw({ onDone }) {
 /* ---------- 시강 추천 ---------- */
 function FairRules({ r, tr }) {
   const items = [
-    ['강사잇다 회원 선생님이 추천해요', '강사가 강의할 학교의 선생님이 아니라, 강사잇다에 가입해 교육청 메일이나 재직증명서로 인증한 전국의 선생님들이 추천해요. 중학교 분야 시강은 중학교 선생님이, 직업계고 분야 시강은 직업계고 선생님이 맡고, 강사 계정과 이메일·전화번호가 같으면 추천할 수 없어요.'],
+    ['강사잇다 회원 선생님이 추천해요', '강사가 강의할 학교의 선생님이 아니라, 강사잇다에 가입해 교사 인증을 마친 전국의 선생님들이 추천해요. 중학교 분야 시강은 중학교 선생님이, 직업계고 분야 시강은 직업계고 선생님이 맡고, 강사 계정과 이메일·전화번호가 같으면 추천할 수 없어요.'],
     ['강사마다 한 번만', '강사·분야마다 한 번만 추천하고, 제출하면 고칠 수 없어요.'],
     ['아는 강사는 건너뛰어요', '친분이 있거나 함께 일한 적이 있는 강사는 추천하지 않고 건너뛰어요. 불이익은 없어요.'],
     ['영상을 본 뒤에 점수를 줘요', `영상을 열고 끝까지 봤다고 확인해야 점수를 고를 수 있어요. 의견은 ${r.minOpinion}자 이상 써야 해요.`],
