@@ -1,0 +1,14 @@
+-- 강사잇다: 20261206_add_instructor_birth6.sql 되돌리기 안내 — 운영 PostgreSQL 용
+--
+-- 이 파일에는 실행되는 문장이 없다(협의대로 되돌리기 문장은 주석으로만 둔다).
+-- 실수로 이 파일을 돌려도 아무 일도 일어나지 않는다.
+--
+-- !! 주의: 강사들이 입력한 생년월일 앞 6자리가 모두 지워진다. 운영자 승인 뒤에만 실행한다.
+-- !! 먼저 백엔드를 birth6 를 쓰지 않는 예전 판으로 되돌린 "뒤에" 실행한다
+--    (새 백엔드가 떠 있는 채로 칸을 지우면 instructors 조회가 UndefinedColumn 오류로 실패한다).
+-- 실행 전 pg_dump 백업을 받아 둔다. 아래 문장은 여러 번 돌려도 안전하다(IF EXISTS).
+--
+-- 승인 뒤 서버에서 직접 입력:
+--   sudo -u postgres psql -v ON_ERROR_STOP=1 -d gangsa -c "ALTER TABLE instructors DROP COLUMN IF EXISTS birth6;"
+--
+-- ALTER TABLE instructors DROP COLUMN IF EXISTS birth6;
