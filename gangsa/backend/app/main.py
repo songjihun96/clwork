@@ -16,23 +16,9 @@ app = FastAPI(title="강사잇다", docs_url=None if config.IS_PRODUCTION else "
               openapi_url=None if config.IS_PRODUCTION else "/api/openapi.json")
 
 
-_STARTUP_LOCK = 7_420_461  # 워커끼리 표 만들기가 겹치지 않게 쓰는 PostgreSQL advisory lock 번호
-
-
-def _create_tables():
-    """gunicorn 워커 여러 개가 동시에 켜지며 같은 새 표를 만들다 충돌하던 것(2026-12-06 배포 실패)을 막는다."""
-    if engine.dialect.name != "postgresql":
-        Base.metadata.create_all(engine)
-        return
-    from sqlalchemy import text
-    with engine.begin() as conn:  # 트랜잭션 잠금이라 끝나면 저절로 풀린다
-        conn.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": _STARTUP_LOCK})
-        Base.metadata.create_all(conn)
-
-
 @app.on_event("startup")
 def _startup():
-    _create_tables()
+    Base.metadata.create_all(engine)
     db = SessionLocal()
     try:
         ensure_fields(db)
