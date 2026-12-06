@@ -1,5 +1,5 @@
 // 담당 선생님 화면(시안 tHome·tAlerts·tBoard·tStudents 그대로 + 학교 설정)
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, download } from "../api.js";
 import { ASTATE, Badge, Dots, Head, Legend, Loading, shortDate, useLoad, useToast, whenText } from "../ui.jsx";
@@ -270,9 +270,59 @@ export function TBoard() {
   );
 }
 
+/** 학생 학적 고치기(학과·반·현장실습 시작일·졸업 연도). 졸업 후 잠긴 학생도 선생님·운영자는 고칠 수 있다(2026-12-06). 선생님·운영자 화면이 같이 쓴다. */
+export function StudentEditRow({ s, colSpan, path, depts, onSaved, onCancel }) {
+  const toast = useToast();
+  const [f, setF] = useState({ department: s.department || "", class_name: s.class_name || "", start_date: s.start_date || "",
+    grad_year: s.grad_year ? String(s.grad_year) : "" });
+  const [busy, setBusy] = useState(false);
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const save = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const row = await api.patch(path, { department: f.department, class_name: f.class_name, start_date: f.start_date || null,
+        grad_year: f.grad_year ? Number(f.grad_year) : null });
+      onSaved(row);
+      toast("저장했어요");
+    } catch (x) { toast(x.message); } finally { setBusy(false); }
+  };
+  const box = { flex: "1 1 140px", minWidth: 0 };
+  const listId = `dept-${s.id}`;
+  return (
+    <tr><td colSpan={colSpan}>
+      <form className="col" style={{ gap: 10, background: "#F7F9FF", borderRadius: 12, padding: 12 }} onSubmit={save}>
+        <b style={{ fontSize: 14 }}>{s.name} 학생 정보 고치기</b>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          <label className="field" style={box}><span>학과</span>
+            <input value={f.department} maxLength={40} onChange={set("department")} list={depts?.length ? listId : undefined} />
+            {depts?.length ? <datalist id={listId}>{depts.map((x) => <option key={x} value={x} />)}</datalist> : null}
+          </label>
+          <label className="field" style={box}><span>반</span><input value={f.class_name} maxLength={20} onChange={set("class_name")} /></label>
+          <label className="field" style={box}><span>현장실습 시작일</span><input type="date" value={f.start_date} onChange={set("start_date")} style={{ minWidth: 0 }} /></label>
+          <label className="field" style={box}><span>졸업 연도</span>
+            <input type="number" inputMode="numeric" min={2015} max={new Date().getFullYear() + 4} value={f.grad_year} onChange={set("grad_year")} placeholder="예) 2027" />
+          </label>
+        </div>
+        <p className="small">졸업 연도 1월 1일부터 학생은 학과·반·현장실습 시작일을 고칠 수 없어요. 유급·휴학처럼 졸업 연도가 바뀌면 여기서 고쳐 주세요.</p>
+        <div style={{ display: "flex", gap: 8 }}>
+          <button className="btn" style={{ height: 40 }} disabled={busy}>{busy ? "저장하는 중…" : "저장"}</button>
+          <button type="button" className="btn ghost" style={{ height: 40 }} onClick={onCancel}>취소</button>
+        </div>
+      </form>
+    </td></tr>
+  );
+}
+
+const studentSub = (s) => [s.department, s.class_name].filter(Boolean).join(" · ");
+
 export function TStudents() {
-  const [d, err] = useLoad(() => api.get("/t/students"));
+  const [d, err, , setD] = useLoad(() => api.get("/t/students"));
+  const [edit, setEdit] = useState(null);
+  const [depts, setDepts] = useState([]);
+  useEffect(() => { api.get("/departments").then((x) => setDepts(x?.items || [])).catch(() => setDepts([])); }, []);
   if (!d) return <Loading error={err} />;
+  const saved = (row) => { setD({ ...d, items: d.items.map((x) => (x.id === row.id ? { ...x, ...row } : x)) }); setEdit(null); };
   return (
     <>
       <Head title="학생 현황" sub="맑음·흐림 한 주 체크 흐름과 기록 습관을 한눈에 봐요. 기록 내용은 보이지 않고, 쓴 날 수만 보여요." />
@@ -282,15 +332,24 @@ export function TStudents() {
             <thead><tr><th>학생</th><th>회사</th><th>휴대폰</th><th>이번 달 체크 ({d.month_label})</th><th>이번 주 고른 일</th><th>이번 주 업무일지</th><th></th></tr></thead>
             <tbody>
               {d.items.length ? d.items.map((s) => (
-                <tr key={s.id}>
-                  <td><b>{s.name}</b> {s.class_name && <span className="small">({s.class_name})</span>}</td>
-                  <td>{s.company}</td>
-                  <td>{s.phone ? <a href={`tel:${s.phone}`}>{s.phone}</a> : <span className="small">-</span>}</td>
-                  <td><Dots hist={s.hist} weeks={d.month_weeks} /></td>
-                  <td className="small" style={{ minWidth: 140 }}>{s.picked}</td>
-                  <td>{s.work_days} / 5일</td>
-                  <td>{s.miss2 && <span className="stat s-warm">2주 연속 미응답</span>}</td>
-                </tr>
+                <Fragment key={s.id}>
+                  <tr>
+                    <td>
+                      <b>{s.name}</b> {studentSub(s) && <span className="small">({studentSub(s)})</span>}
+                      <div className="small" style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", marginTop: 2 }}>
+                        {s.grad_year ? <span>{s.grad_year}년 졸업{s.locked ? " · 잠김" : ""}</span> : null}
+                        <button className="chip" style={{ minHeight: 24 }} onClick={() => setEdit(edit === s.id ? null : s.id)} aria-expanded={edit === s.id}>고치기</button>
+                      </div>
+                    </td>
+                    <td>{s.company}</td>
+                    <td>{s.phone ? <a href={`tel:${s.phone}`}>{s.phone}</a> : <span className="small">-</span>}</td>
+                    <td><Dots hist={s.hist} weeks={d.month_weeks} /></td>
+                    <td className="small" style={{ minWidth: 140 }}>{s.picked}</td>
+                    <td>{s.work_days} / 5일</td>
+                    <td>{s.miss2 && <span className="stat s-warm">2주 연속 미응답</span>}</td>
+                  </tr>
+                  {edit === s.id && <StudentEditRow s={s} colSpan={7} path={`/t/students/${s.id}`} depts={depts} onSaved={saved} onCancel={() => setEdit(null)} />}
+                </Fragment>
               )) : <tr><td colSpan={7} className="small">아직 학교 코드로 들어온 학생이 없어요. 학교 설정에서 코드를 확인해 학생에게 알려 주세요.</td></tr>}
             </tbody>
           </table>
