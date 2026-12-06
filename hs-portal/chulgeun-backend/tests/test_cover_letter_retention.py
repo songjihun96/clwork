@@ -4,7 +4,8 @@
 
   · 새 DB: 앱을 켜면 cover_letters·interview_question_sets·cover_ai_consents 가 생긴다.
   · 옛 개발 DB(새 표가 없는 DB): 앱을 켜도 오류 없이 새 표만 더해지고 옛 자료는 그대로다.
-  · Member.cover_ai_ok(= resume_ai_ok) 은 cover_ai_consents 로 읽고 쓴다.
+  · 자기소개서 AI 동의는 cover_ai_consents 표 하나로만 둔다(Member 에 cover_ai_ok·resume_ai_ok 속성 없음).
+    cover_letters.set_ai_consent 가 동의/철회 시각과 정책 날짜를 남긴다.
   · retention.purge_member·retention.run 이 자기소개서·면접 질문·동의를 지운다(다른 학생 것은 남긴다).
 test_flow.py·test_resume_categories.py 와 한 번에 돌려도 되게, app 을 아직 아무도 불러오지 않았을 때만 임시 DB 를 만든다.
 """
@@ -28,7 +29,7 @@ sys.path.insert(0, str(ROOT))
 
 from sqlalchemy import create_engine, inspect, text  # noqa: E402
 
-from app import common, retention  # noqa: E402
+from app import common, cover_letters, retention  # noqa: E402
 from app.database import Base, SessionLocal, engine  # noqa: E402
 import app.main  # noqa: E402,F401  (켤 때 표 만들기)
 from app.models import (CoverAiConsent, CoverLetter, InterviewQuestionSet, Member, Record,  # noqa: E402
@@ -92,7 +93,8 @@ def test_old_dev_db_starts(tmp_path):
             "from app.database import SessionLocal\n"
             "from app.models import Member\n"
             "db = SessionLocal(); m = db.query(Member).filter_by(udj_user_id=777).one()\n"
-            "assert m.cover_ai_ok is False and m.cover_ai_ok_at is None\n"
+            "from app import cover_letters\n"
+            "assert cover_letters.ai_consented(db, m) is False\n"
             "print('OK', m.name)\n")
     p = subprocess.run([sys.executable, "-c", code], cwd=str(ROOT), env=env, capture_output=True, text=True,
                        encoding="utf-8", errors="replace", timeout=120)
@@ -107,33 +109,50 @@ def test_old_dev_db_starts(tmp_path):
 
 
 # ── AI 동의 ───────────────────────────────────────────────
+def _agreed_at(db, mid):
+    c = db.query(CoverAiConsent).filter_by(member_id=mid).first()
+    return c.agreed_at if (c and c.agreed) else None
+
+
+def test_member_has_no_consent_attrs():
+    """동의는 표 하나로만 다룬다 — Member 에 같은 이름의 읽기 전용 속성이 있으면 s2 코드가 그쪽으로 빠져 깨진다."""
+    for name in ("cover_ai_ok", "cover_ai_ok_at", "resume_ai_ok", "resume_ai_ok_at"):
+        assert not hasattr(Member, name), name
+    assert cover_letters.CoverAiConsent is CoverAiConsent   # s2 가 models 의 표를 그대로 씀
+
+
 def test_cover_ai_consent():
     with SessionLocal() as db:
         m = _member(db, 1)
-        assert m.cover_ai_ok is False and m.resume_ai_ok is False and m.cover_ai_ok_at is None
+        assert cover_letters.ai_consented(db, m) is False
         assert not m.ai_ok                     # 게시판 동의와 따로
-        m.cover_ai_ok = False                   # 끄기만 하면 줄을 만들지 않는다
+        assert cover_letters.set_ai_consent(db, m, False) is False   # 끄기만 하면 줄을 만들지 않는다
+        db.flush()
         assert db.query(CoverAiConsent).filter_by(member_id=m.id).count() == 0
-        m.cover_ai_ok = True
+        assert cover_letters.set_ai_consent(db, m, True, policy_date="2026-12-12") is True
         db.commit()
         mid = m.id
     with SessionLocal() as db:
         m = db.get(Member, mid)
-        assert m.cover_ai_ok is True and m.resume_ai_ok is True and m.cover_ai_ok_at is not None
+        c = db.query(CoverAiConsent).filter_by(member_id=mid).one()
+        assert cover_letters.ai_consented(db, m) is True and c.agreed_at is not None
+        assert c.policy_date == "2026-12-12"
         assert not m.ai_ok                     # 고민 게시판 ai_ok 는 그대로
-        first_at = m.cover_ai_ok_at
-        m.cover_ai_ok = True                   # 다시 켜도 처음 동의 시각 유지
-        assert m.cover_ai_ok_at == first_at
-        m.resume_ai_ok = False                 # 다른 이름으로도 같은 값
+        first_at = c.agreed_at
+        assert cover_letters.set_ai_consent(db, m, True) is False   # 다시 켜도 처음 동의 시각 유지
+        db.commit()
+        assert _agreed_at(db, mid) == first_at
+        assert cover_letters.set_ai_consent(db, m, False) is True
         db.commit()
     with SessionLocal() as db:
         m = db.get(Member, mid)
         c = db.query(CoverAiConsent).filter_by(member_id=mid).one()
-        assert m.cover_ai_ok is False and m.cover_ai_ok_at is None and c.revoked_at is not None and not c.agreed
-        m.cover_ai_ok = True
+        assert cover_letters.ai_consented(db, m) is False and _agreed_at(db, mid) is None
+        assert c.revoked_at is not None and not c.agreed
+        cover_letters.set_ai_consent(db, m, True, policy_date="2026-12-12")
         db.commit()
         c = db.query(CoverAiConsent).filter_by(member_id=mid).one()
-        assert c.agreed and c.revoked_at is None and m.cover_ai_ok
+        assert c.agreed and c.revoked_at is None and cover_letters.ai_consented(db, m)
 
 
 # ── 탈퇴 ─────────────────────────────────────────────────
@@ -144,8 +163,8 @@ def test_purge_member_removes_cover_letters():
         _letter_with_set(db, a, "a1")
         _letter_with_set(db, a, "a2")
         _letter_with_set(db, b, "b1")
-        a.cover_ai_ok = True
-        b.cover_ai_ok = True
+        cover_letters.set_ai_consent(db, a, True)
+        cover_letters.set_ai_consent(db, b, True)
         db.commit()
         aid, bid = a.id, b.id
         assert _counts(db, aid) == (2, 2, 1)
@@ -168,8 +187,8 @@ def test_period_end_purge_includes_cover_letters():
         x, y = _member(db, 4, gone.id), _member(db, 5, kept.id)
         _letter_with_set(db, x)
         _letter_with_set(db, y)
-        x.cover_ai_ok = True
-        y.cover_ai_ok = True
+        cover_letters.set_ai_consent(db, x, True)
+        cover_letters.set_ai_consent(db, y, True)
         db.commit()
         xid, yid, gone_id, kept_id = x.id, y.id, gone.id, kept.id
 
