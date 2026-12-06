@@ -656,6 +656,16 @@ def ai_draft(lid: int, body: dict = Body(...), db: Session = Depends(get_db), m:
             raise HTTPException(status_code=404, detail="고른 기록해 일지를 찾지 못했어요. 화면을 새로고침해 주세요.")
         items += [found[i] for i in d_ids]
 
+    # 전화·이메일 같은 연락처가 있으면 AI 에 보내지 않고 어느 칸인지 알려 준다(약속: 400, detail 에 '메모에'·'고른 기록에').
+    where = []
+    if privacy.find_leaks(memo):
+        where.append("메모에")
+    if any(privacy.find_leaks(_source_text(it)) for it in items):
+        where.append("고른 기록에")
+    if where:
+        _bad(f"{'·'.join(where)} 전화번호·이메일 같은 연락처가 있어 AI 에 보낼 수 없어요. "
+             "메모를 고치거나 다른 기록을 골라 주세요.")
+
     lc = letter_content(L)
     school = db.get(School, m.school_id) if m.school_id else None
     mask = privacy.build(m, extra=[])
@@ -668,8 +678,8 @@ def ai_draft(lid: int, body: dict = Body(...), db: Session = Depends(get_db), m:
         f"분량: 공백 포함 {length}자 안팎(최대 {resume_questions.MAX_CHARS}자)\n\n"
         "내 기록:\n" + ("\n\n".join(_source_text(it) for it in items) or "(고른 기록 없음)") +
         f"\n\n메모: {memo or '(없음)'}")
-    if privacy.find_leaks(prompt):
-        _bad("고른 기록이나 메모에 전화번호·이메일 같은 개인정보가 있어 AI 에 보낼 수 없어요. 메모를 고치거나 다른 기록을 골라 주세요.")
+    if privacy.find_leaks(prompt):       # 가린 뒤에도 남은 것(희망 회사 이름 등)
+        _bad("지원할 회사 칸이나 고른 기록·메모에 연락처 같은 개인정보가 있어 AI 에 보낼 수 없어요. 고친 뒤 다시 시도해 주세요.")
 
     # 횟수는 부르기 전에 센다(연타 방지). AI 가 실패하면 그 한 번은 되돌린다.
     ev = RateEvent(bucket=AI_BUCKET, key_hash=ratelimit._key(str(m.id)))
@@ -686,7 +696,7 @@ def ai_draft(lid: int, body: dict = Body(...), db: Session = Depends(get_db), m:
     db.commit()
     used = ai_used_today(db, m)
     return {"draft": text[:resume_questions.MAX_CHARS], "question_key": qk,
-            "used": {"chulgeun": c_ids, "diary": d_ids}, "ai_drafts_today": used,
+            "used": {"chulgeun": c_ids, "diary": d_ids}, "ai_drafts_today": used,      # 약속: int[]
             "ai_drafts_per_day": AI_PER_DAY, "left_today": max(0, AI_PER_DAY - used), "ai_quota": _quota(used)}
 
 
@@ -755,6 +765,8 @@ def t_resumes(request: Request, db: Session = Depends(get_db), t: Member = Depen
     items = []
     for s in studs:
         r = res.get(s.id)
+        if r is None and not lets.get(s.id):
+            continue                 # 약속: 이력서나 자소서를 하나라도 보이기로 켠 학생만
         items.append({"member_id": s.id, "name": s.name or "", "class_name": s.class_name or "",
                       "department": s.department or "", "resume_shared": r is not None,
                       "shared_cover_letters": len(lets.get(s.id, [])), "comment_count": cnt.get(s.id, 0),
