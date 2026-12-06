@@ -8,6 +8,7 @@ from datetime import date
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from . import config
 from .models import (AuditLog, Cert, CertRecommendation, Field, Instructor, InstructorField, Review,
                      Setting, StoredFile, Subscription, Teacher, User)
 from .util import add_days, ds, today
@@ -75,12 +76,21 @@ def limits(db: Session) -> dict:
     return get_setting(db, "limits")
 
 
+def birth6_required_from() -> str:
+    """설정값 BIRTH6_REQUIRED_FROM 을 YYYY-MM-DD 로 돌려준다. 비었거나 형식이 틀리면 ''(필수 아님).
+    방침 화면이 서버가 실제로 막기 시작하는 날을 그대로 보여 주게 하려는 값(생년월일 값 자체는 아님)."""
+    try:
+        return date.fromisoformat((config.BIRTH6_REQUIRED_FROM or "").strip()).isoformat()
+    except ValueError:
+        return ""
+
+
 def public_settings(db: Session) -> dict:
     return {"rule": rule(db), "price": get_setting(db, "price"), "limits": limits(db),
             "minReviews": get_setting(db, "min_reviews"), "feeRate": get_setting(db, "fee_rate"),
             "feeMin": get_setting(db, "fee_min"), "showCampCertLine": get_setting(db, "show_camp_cert_line"),
             "promoText": get_setting(db, "promo_text"), "operator": get_setting(db, "operator"),
-            "docKeepDays": get_setting(db, "doc_keep_days")}
+            "docKeepDays": get_setting(db, "doc_keep_days"), "birth6RequiredFrom": birth6_required_from()}
 
 
 def audit(db: Session, admin: User | None, action: str, target: str = "", before=None, after=None):

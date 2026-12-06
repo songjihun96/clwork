@@ -7,14 +7,14 @@ from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadF
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import config, mailer
+from .. import mailer
 from ..config import PUBLIC_BASE_URL
 from ..db import get_db
 from ..models import (Application, Article, Booking, Cert, Field, Instructor, InstructorField, InstructorPlan,
                       InstructorVideo, Posting, PressRelease, ProfileView, Slot, StoredFile, Subscription, Teacher, User)
 from ..profile import build_profile, news_list, slot_state
 from ..security import need_instructor, rate_limit
-from ..services import (cert_calc, fields_map, file_meta, get_setting, inst_etc, inst_fields, is_pro, limits,
+from ..services import (birth6_required_from, cert_calc, fields_map, file_meta, get_setting, inst_etc, inst_fields, is_pro, limits,
                         photo_url, plan_keys, region_str, rule)
 from ..storage import IMG_EXT, PLAN_EXT, delete_file, save_upload
 from ..util import (ART_ACT, ART_REACT, PARTS, REGIONS, bad, career_years, clean, ds, now, parse_date, today, yt_ok)
@@ -58,11 +58,8 @@ def parse_birth6(v) -> str | None:
 
 def birth6_required() -> bool:
     """설정값 BIRTH6_REQUIRED_FROM(YYYY-MM-DD) 그날부터만 필수. 비었거나 형식이 틀리면 필수 아님."""
-    try:
-        start = date.fromisoformat(config.BIRTH6_REQUIRED_FROM or "")
-    except ValueError:
-        return False
-    return today() >= start
+    start = birth6_required_from()  # 방침 화면(/api/boot settings.birth6RequiredFrom)과 같은 판정
+    return bool(start) and today() >= date.fromisoformat(start)
 
 
 def required_missing(p: Instructor) -> list[str]:
