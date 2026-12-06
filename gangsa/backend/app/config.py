@@ -54,3 +54,7 @@ MAIL_FROM = env("MAIL_FROM", SMTP_USER or "no-reply@localhost")
 MAIL_DEV_ECHO = (not IS_PRODUCTION) and env("MAIL_DEV_ECHO", "1") == "1"
 
 TIMEZONE = env("TZ_NAME", "Asia/Seoul")
+
+# 생년월일 앞 6자리를 필수로 막기 시작하는 날(YYYY-MM-DD). 비어 있거나 형식이 틀리면 필수 아님.
+# 개인정보처리방침 개정·사전 공지 기간이 끝난 날로 정한다.
+BIRTH6_REQUIRED_FROM = env("BIRTH6_REQUIRED_FROM")
