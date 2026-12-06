@@ -57,6 +57,10 @@ class Member(Base):
     last_seen_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
+    # 자기소개서·면접 질문 AI 동의(2026-12-06)는 members 표·Member 속성에 두지 않고 cover_ai_consents 표(CoverAiConsent)
+    # 하나에만 둔다(DB 협의: 이미 있는 표는 ALTER 하지 않음). 읽고 쓰기는 cover_letters.ai_consented / set_ai_consent 로만
+    # 한다(정책 날짜·동의/철회 시각을 거기서 함께 기록). 2026-12-06 통합 검토로 Member.cover_ai_ok·resume_ai_ok 속성은 없앴다.
+
 
 class CompanyHistory(Base):
     """학생의 현장실습·취업 회사 이력(여러 줄, 2026-12-06).
@@ -156,6 +160,54 @@ class Record(Base):
     resume_categories = Column(Text, nullable=True, default="[]", server_default="[]")
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow)
+
+
+class CoverLetter(Base):
+    """학생 자기소개서(이직용, 2026-12-06). 기록해 cover_letters 와 칸이 같다(user_id → member_id).
+    본인만 본다. 학교 이용 기간이 끝나도 읽기·내려받기·지우기는 된다. 탈퇴·기간 종료 1년 뒤 retention 이 지운다."""
+    __tablename__ = "cover_letters"
+
+    id = Column(Integer, primary_key=True)
+    member_id = Column(Integer, ForeignKey("members.id"), nullable=False, index=True)
+    title = Column(String(120), default="")
+    content = Column(Text, default="{}")              # {항목키: 본문} JSON
+    job_category = Column(String(40), default="")     # 기록해 JOB_CATEGORIES 키 또는 ''
+    # 지원동기·입사 후 목표의 AI 질문과 학생의 답. {"apply_motive": {"questions": [...], "answers": {...}}, ...}
+    question_answers = Column(Text, default="{}")
+    # 항목마다 고른 기록 {항목키: [records.id, ...]}(본인 work·selfdev 만). 지운 기록 id 는 읽을 때 건너뛴다.
+    picked_records = Column(Text, default="{}")
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class InterviewQuestionSet(Base):
+    """자기소개서로 만든 예상 면접 질문 묶음. 만들 때마다 한 줄씩 남긴다(기록해와 같음).
+    letter_hash 가 지금 글과 다르면 '그 뒤로 자소서가 바뀌었다'고 알린다. 자소서를 지우면 먼저 지운다(FK CASCADE 안 씀)."""
+    __tablename__ = "interview_question_sets"
+
+    id = Column(Integer, primary_key=True)
+    member_id = Column(Integer, ForeignKey("members.id"), nullable=False, index=True)
+    cover_letter_id = Column(Integer, ForeignKey("cover_letters.id"), nullable=False, index=True)
+    letter_title = Column(String(120), default="")
+    letter_hash = Column(String(64), default="")
+    questions_json = Column(Text, default="[]")       # [{"id","category","question","intent","source"}]
+    model_name = Column(String(80), default="")
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+
+
+class CoverAiConsent(Base):
+    """자기소개서·면접 질문 AI 외부 전송 동의(고민 게시판 Member.ai_ok 와 따로).
+    한 학생에 한 줄. 줄이 없으면 동의 안 함. 철회하면 agreed=False·revoked_at 을 남긴다.
+    코드에서는 cover_letters.ai_consented / set_ai_consent 로만 읽고 쓴다(API 응답 이름은 cover_ai_ok)."""
+    __tablename__ = "cover_ai_consents"
+
+    id = Column(Integer, primary_key=True)
+    member_id = Column(Integer, ForeignKey("members.id"), unique=True, nullable=False, index=True)
+    agreed = Column(Boolean, default=False)
+    policy_date = Column(String(20), default="")      # 동의 때의 개인정보 처리방침 날짜(넣을 수 있으면)
+    agreed_at = Column(DateTime, nullable=True)
+    revoked_at = Column(DateTime, nullable=True)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
 
 class Post(Base):
