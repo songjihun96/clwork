@@ -58,7 +58,7 @@ gangsa.status = lambda gid: {"active": True}
 
 from app.main import app  # noqa: E402
 from app.database import SessionLocal  # noqa: E402
-from app.models import Alert, Answer, Counselor, Member, Post, Record, School, StaffInvite, WeeklyCheck  # noqa: E402
+from app.models import Alert, Answer, CompanyHistory, Counselor, Member, Post, Record, School, StaffInvite, WeeklyCheck  # noqa: E402
 
 
 def seed():
@@ -79,13 +79,30 @@ def seed():
         ("윤OO", "3-5", "OO테크", ["x", "x", ("s", 3), ("s", 3)], [2], 2, ""),
         ("강OO", "3-5", "OO식품", [("s", 3), "x", "x", "x"], [], 0, ""),
     ]
+    # 회사 이력(임의 값): 이름 → (학과, 앞서 다닌 회사 [(회사, 시작 연, 월, 끝 연, 월)]). 마지막 줄은 위 '회사'가 '현재'.
+    # 2026-12-06: 현재 회사 시작 연·월은 앞 줄들 뒤로, 졸업 연도는 모두 2027(3학년).
+    extra = {
+        "이OO": ("기계과", [("OO정밀", 2026, 9, 2026, 10)], (2026, 11)),
+        "최OO": ("기계과", [("OO금속", 2026, 9, 2026, 9), ("OO공업", 2026, 10, 2026, 10)], (2026, 11)),
+        "한OO": ("화학공업과", [], (2026, 9)),
+        "박OO": ("전자과", [("OO부품", 2026, 9, 2026, 11)], (2026, 12)),
+        "윤OO": ("전자과", [], (2026, 9)),
+        "강OO": ("식품가공과", [("OO푸드", 2026, 9, 2026, 10)], (2026, 11)),
+    }
     uid = 9500
     for name, cls, comp, hist, items, wd, phone in people:
         uid += 1
+        dept, prev, cur_start = extra[name]
         m = Member(udj_user_id=uid, role="student", name=name, email=f"s{uid}@demo.kr", school_id=s.id, class_name=cls,
                    company_enc=crypto.encrypt(comp), phone_enc=crypto.encrypt(phone) if phone else "",
+                   department=dept, graduation_year=2027,
                    start_date=datetime(2026, 9, 14).date(), joined_at=now, privacy_ok_at=now)
         db.add(m)
+        db.commit()
+        rows = prev + [(comp, cur_start[0], cur_start[1], None, None)]
+        for k, (cname, sy, sm, ey, em) in enumerate(rows):
+            db.add(CompanyHistory(member_id=m.id, sort_order=k, company_enc=crypto.encrypt(cname),
+                                  start_year=sy, start_month=sm, end_year=ey, end_month=em))
         db.commit()
         for w, h in zip(weeks, hist):
             if h == "x":

@@ -8,7 +8,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import (Boolean, Column, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint)
+from sqlalchemy import (Boolean, Column, Date, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint)
 
 from .database import Base
 
@@ -39,6 +39,10 @@ class Member(Base):
     # 학생이 넣는 회사명(2026-12-03 사용자 결정: 학생이 넣고, 학생 본인과 담당 선생님만 본다). 암호화해 둔다.
     company_enc = Column(Text, default="")
     start_date = Column(Date, nullable=True)          # 현장실습 시작일(○주차 계산)
+    # 2026-12-06 추가(scripts/migrate_company_history.py 로 운영 DB 에 칸을 더한다).
+    # company_enc 는 지우지 않는다 — 회사 이력(CompanyHistory)을 저장할 때마다 '현재' 회사 사본으로 맞춰 둔다(되돌리기·옛 코드용).
+    department = Column(String(60), nullable=True, default="", server_default="")   # 학과(평문). 비어 있으면 로그인 때 우동직 값으로 채움
+    graduation_year = Column(Integer, nullable=True)  # 졸업 연도. NULL=모름(잠그지 않음). 이 해 1월 1일(KST)부터 학과·반·시작일 잠금
     phone_enc = Column(Text, default="")              # 문자 받을 번호(선택). 암호화
     sms_ok = Column(Boolean, default=False)           # 문자 받기 동의
     email_ok = Column(Boolean, default=True)          # 메일 받기
@@ -52,6 +56,25 @@ class Member(Base):
     udj_block = Column(String(300), default="")
     last_seen_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class CompanyHistory(Base):
+    """학생의 현장실습·취업 회사 이력(여러 줄, 2026-12-06).
+    회사 이름은 members.company_enc 와 같은 방식(crypto.encrypt)으로 암호화한다.
+    끝 연도가 NULL 이면 '현재'. '현재' 줄은 학생마다 하나, 끝<시작 금지는 API 에서 검사한다(DB 제약 없음)."""
+    __tablename__ = "company_history"
+    __table_args__ = (Index("ix_company_history_member_sort", "member_id", "sort_order"),)
+
+    id = Column(Integer, primary_key=True)
+    member_id = Column(Integer, ForeignKey("members.id"), nullable=False, index=True)
+    sort_order = Column(Integer, nullable=False, default=0, server_default="0")
+    company_enc = Column(Text, nullable=False, default="", server_default="")
+    start_year = Column(Integer, nullable=False)
+    start_month = Column(Integer, nullable=True)      # 1~12
+    end_year = Column(Integer, nullable=True)         # NULL = 현재
+    end_month = Column(Integer, nullable=True)        # 1~12
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow)
 
 
 class StaffInvite(Base):
