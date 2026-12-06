@@ -8,7 +8,10 @@
 40자 넘으면 기존 need_text 문구로 400.
 """
 
-from .common import need_text
+import os
+from datetime import date
+
+from .common import need_text, today_kst
 
 # 대표 결정(2026-12-06): 제조업·건설·IT·서비스·사무·유통·기타
 INDUSTRIES = ["제조업", "건설", "IT", "서비스", "사무", "유통", "기타"]
@@ -16,8 +19,27 @@ INDUSTRY_MAX = 40
 JOB_MAX = 40
 
 
+# 개인정보 처리방침 개정(업종·직무 수집, 상담 강사에게 학년·현장실습 주차·업종·직무 보이기) 시행일.
+# 공지 7일 뒤 — 이 날 전에는 업종·직무를 받지 않고(보내도 저장 안 함), 강사에게 학생 정보 줄을 주지 않는다.
+# 운영 공지 날짜가 늦어지면 .env JOBFIELDS_FROM=YYYY-MM-DD 로 미룬다(화면 방침 문구 Legal.jsx JOB_DATE 도 같이).
+JOBFIELDS_FROM_DEFAULT = date(2026, 12, 14)
+
+
+def opens_on() -> date:
+    raw = (os.getenv("JOBFIELDS_FROM", "") or "").split("#", 1)[0].strip()
+    try:
+        return date.fromisoformat(raw) if raw else JOBFIELDS_FROM_DEFAULT
+    except ValueError:
+        return JOBFIELDS_FROM_DEFAULT
+
+
+def is_open(today: date | None = None) -> bool:
+    return (today or today_kst()) >= opens_on()
+
+
 def options() -> dict:
-    return {"industries": list(INDUSTRIES), "industry_max": INDUSTRY_MAX, "job_max": JOB_MAX}
+    return {"industries": list(INDUSTRIES), "industry_max": INDUSTRY_MAX, "job_max": JOB_MAX,
+            "open": is_open(), "opens_on": opens_on().isoformat()}
 
 
 def _clean(raw, label: str, limit: int) -> str:

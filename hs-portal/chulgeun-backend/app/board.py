@@ -292,7 +292,10 @@ def student_profile(stu: Optional[Member], school: Optional[School]) -> dict:
     """API 약속 profile {grade, status, industry, job}(모두 string). 이름·학교·반·회사는 넣지 않는다.
     grade '직업계고 3학년'|'졸업생', status '현장실습 n주차'|'현장실습 전'|'취업 n개월차'.
     업종·직무는 학생이 넣은 글이라 가림 처리한다. 출근해에는 학과 칸이 없어 비면 ''(화면이 '업종 미입력')."""
+    from . import jobfields
     from .common import today_kst, week_no
+    if not jobfields.is_open():          # 개인정보 처리방침 개정 시행일 전: 강사에게 학생 정보 줄을 주지 않는다
+        return {"grade": "", "status": "", "industry": "", "job": ""}
     today = today_kst()
     grad = _grad_date(school)
     if grad and today > grad:

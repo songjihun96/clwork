@@ -370,9 +370,9 @@ def _apply_profile_fields(db: Session, m: Member, body: dict, first: bool, today
         new["class_name"] = need_text(body.get("class_name"), "반", 20, required=False)
     if "start_date" in body or first:
         new["start_date"] = parse_start_date(body.get("start_date"))
-    if "industry" in body:   # 업종·직무(2026-12-06, 선택) — 강사에게 '제조업 / 생산관리'처럼 보임
+    if "industry" in body and jobfields.is_open():   # 업종·직무(2026-12-06, 선택, 방침 시행일부터) — 강사에게 '제조업 / 생산관리'처럼 보임
         new["industry"] = jobfields.clean_industry(body.get("industry"))
-    if "job_role" in body or "job" in body:      # API 약속 이름 job_role(DB 칸 같음), 예전 이름 job 도 받는다
+    if ("job_role" in body or "job" in body) and jobfields.is_open():      # API 약속 이름 job_role(DB 칸 같음), 예전 이름 job 도 받는다
         new["job_role"] = jobfields.clean_job(body["job_role"] if "job_role" in body else body.get("job"))
     # 졸업 연도 1월 1일부터: 학생 본인은 학과·반·현장실습 시작일을 못 바꾼다(같은 값이면 통과).
     # 첫 등록(아직 학교에 들어온 적 없음)은 적어 둔 값이 없으니 막지 않는다.

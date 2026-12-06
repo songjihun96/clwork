@@ -351,7 +351,7 @@ const wAdopted = (by, mine) => (by === 'teacher' ? `담당 선생님이 추천�
 const wLocked = (st) => st === 'adopted' || st === 'closed'
 // '직업계고 3학년 · 현장실습 3주차 · 제조업 / 생산관리' — 업종·직무가 비면 '업종 미입력'
 const wProfile = (pf) => {
-  if (!pf) return ''
+  if (!pf || !(pf.grade || pf.status || pf.industry || pf.job)) return ''   // 출근해 방침 시행일 전에는 모두 빈 값
   const job = [pf.industry, pf.job].filter(Boolean).join(' / ')
   return [pf.grade, pf.status, job || '업종 미입력'].filter(Boolean).join(' · ')
 }

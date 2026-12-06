@@ -31,6 +31,12 @@ from app import board, common, crypto, gangsa  # noqa: E402
 from app.auth import counselor_token, member_token  # noqa: E402
 from app.database import SessionLocal  # noqa: E402
 from app.main import app  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _jobfields_open(monkeypatch):
+    """업종·직무 방침 시행일이 지난 것으로 둔다(닫힌 때는 test_11b). 다른 시험 파일이 먼저 app 을 불러도 맞게 시험마다."""
+    monkeypatch.setenv("JOBFIELDS_FROM", "2026-01-01")
 from app.models import Answer, Counselor, Member, Post, School, TeacherComment  # noqa: E402
 
 SECRET = "gb-bridge-secret"
@@ -455,3 +461,19 @@ def test_11_member_industry_job():
     c.patch("/api/me", headers=S["park"], json={"industry": ""})
     item = next(x for x in c.get(f"{BASE}/posts?limit=200", headers=H(999)).json()["items"] if x["id"] == pid)
     assert item["profile"]["industry"] == "" and item["profile"]["status"] == "현장실습 전"
+
+
+def test_11b_jobfields_closed_before_policy_date(monkeypatch):
+    """방침 시행일 전: 업종·직무를 받지 않고, 강사에게 학생 정보 줄(학년·주차·업종·직무)을 주지 않는다."""
+    monkeypatch.setenv("JOBFIELDS_FROM", "2099-01-01")
+    o = c.get("/api/s/post-options", headers=S["park"]).json()
+    assert o["open"] is False and o["opens_on"] == "2099-01-01"
+    with SessionLocal() as db:
+        before = db.get(Member, c.get("/api/me", headers=S["park"]).json()["id"]).industry or ""
+    r = c.patch("/api/me", headers=S["park"], json={"industry": "건설", "job_role": "현장 보조"})
+    assert r.status_code == 200 and r.json()["industry"] == before and r.json()["job_role"] != "현장 보조"
+    with SessionLocal() as db:
+        stu = db.query(Member).filter(Member.industry == "제조업").first()
+        assert board.student_profile(stu, db.get(School, stu.school_id)) == {"grade": "", "status": "", "industry": "", "job": ""}
+    monkeypatch.setenv("JOBFIELDS_FROM", "2026-01-01")
+    assert c.get("/api/s/post-options", headers=S["park"]).json()["open"] is True

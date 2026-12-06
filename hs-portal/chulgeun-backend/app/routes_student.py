@@ -326,9 +326,9 @@ def post_create(body: dict = Body(...), db: Session = Depends(get_db), m: Member
     title = need_text(body.get("title"), "제목", 120)
     text = need_text(body.get("body"), "내용", 3000)
     # 업종·직무(선택): 글마다가 아니라 학생 정보(members)에 저장한다 — 내 정보에서 넣은 값과 같은 칸
-    if "industry" in body:
+    if "industry" in body and jobfields.is_open():          # 방침 시행일(jobfields.opens_on) 전에는 저장하지 않는다
         m.industry = jobfields.clean_industry(body.get("industry"))
-    if "job_role" in body or "job" in body:
+    if ("job_role" in body or "job" in body) and jobfields.is_open():
         m.job_role = jobfields.clean_job(body["job_role"] if "job_role" in body else body.get("job"))
     since = datetime.utcnow() - timedelta(hours=24)
     if db.query(Post).filter(Post.member_id == m.id, Post.created_at >= since).count() >= 10:
