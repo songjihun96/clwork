@@ -312,6 +312,78 @@ class AccessLog(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
 
+# ── 이력관리(2026-12-06) ─────────────────────────────────────
+# 새 표 4개만 더한다(기존 표·칸 변경 없음 — members 에 칸을 더하지 않는다). 앱 시작 때 create_all 로 생기고,
+# 운영은 scripts/migrate_add_resume_tables.py(s2) 로 미리 만들 수 있다.
+# 본문(이력서 전체·자소서 제목·답·코멘트 글)은 crypto.encrypt(CHULGEUN_FIELD_KEY) 로 암호화한다.
+# 클래스 이름은 ResumeCoverLetter — 자기소개서 메뉴의 CoverLetter(cover_letters 표)와 다른 표다.
+# 지우는 순서(FK ondelete 없음): resume_comments → chulgeun_cover_letters → chulgeun_resumes·resume_ai_consents
+# (retention.purge_member).
+class Resume(Base):
+    """학생 1명당 이력서 1줄. content_enc = 암호화한 JSON(이름·연락처·한 줄 소개·학력·경력·자격증·수상·활동·기술).
+    항목 키는 routes_resume.py 상수. shared_at 이 있으면 담당 선생님이 읽기 전용으로 본다(NULL=숨김, 기본)."""
+    __tablename__ = "chulgeun_resumes"
+    __table_args__ = (UniqueConstraint("member_id", name="uq_resumes_member"),)
+
+    id = Column(Integer, primary_key=True)
+    member_id = Column(Integer, ForeignKey("members.id"), nullable=False)
+    content_enc = Column(Text, nullable=False, default="", server_default="")
+    shared_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow)
+
+
+class ResumeCoverLetter(Base):
+    """이력관리 탭의 이직용 자기소개서(학생 1:N, 20개까지 — API 검사). 문항은 resume_questions.py 13개 고정(자유 문항 없음).
+    title_enc = 암호화한 제목, content_enc = 암호화한 JSON {"target_company": 글, "answers": {문항키: 글}}.
+    고른 기록은 저장하지 않는다(picked_records 칸 없음 — 회의 결정: 운영 표를 처음 만들기 전에 뺌)."""
+    __tablename__ = "chulgeun_cover_letters"
+    __table_args__ = (Index("ix_chulgeun_cover_letters_member_updated", "member_id", "updated_at"),)
+
+    id = Column(Integer, primary_key=True)
+    member_id = Column(Integer, ForeignKey("members.id"), nullable=False)
+    title_enc = Column(Text, nullable=False, default="", server_default="")
+    content_enc = Column(Text, nullable=False, default="", server_default="")
+    ai_drafted_at = Column(DateTime, nullable=True)
+    shared_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow)
+
+
+class ResumeComment(Base):
+    """담당 선생님 코멘트(이력서·자소서 공용, 고민 글용 teacher_comments 와 따로).
+    target_type 'resume'|'cover_letter', section = 자소서 문항 키(빈 값=전체). 선생님 1명이 한 자리(이력서 전체·
+    자소서 전체·자소서 문항 하나)에 하나만 단다. 알림(문자·메일)은 보내지 않는다. body 는 암호화.
+    학생 탈퇴·보관 만료 때 student_member_id·member_id 둘 다로 지운다."""
+    __tablename__ = "resume_comments"
+    __table_args__ = (Index("ix_chulgeun_resume_comments_target", "target_type", "target_id"),)
+
+    id = Column(Integer, primary_key=True)
+    target_type = Column(String(12), nullable=False)
+    target_id = Column(Integer, nullable=False)
+    student_member_id = Column(Integer, ForeignKey("members.id"), nullable=False, index=True)
+    member_id = Column(Integer, ForeignKey("members.id"), nullable=False, index=True)   # 쓴 선생님
+    section = Column(String(40), nullable=True, default="", server_default="")
+    body = Column(Text, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow)
+    deleted_at = Column(DateTime, nullable=True)
+
+
+class ResumeAiConsent(Base):
+    """이력관리 AI 초안 동의(학생 1명당 1줄). 고민 게시판 members.ai_ok 와 따로 받는다.
+    agreed_at 이 NULL 이면 동의 안 함(거둔 경우 줄은 남기고 NULL 로 바꾸고 revoked_at 을 남긴다).
+    policy_date = 동의 때의 개인정보 처리방침 날짜(비워 둘 수 있음)."""
+    __tablename__ = "resume_ai_consents"
+
+    id = Column(Integer, primary_key=True)
+    member_id = Column(Integer, ForeignKey("members.id"), nullable=False, unique=True)
+    agreed_at = Column(DateTime, nullable=True)
+    policy_date = Column(String(20), nullable=True, default="", server_default="")
+    revoked_at = Column(DateTime, nullable=True)
+    updated_at = Column(DateTime, default=datetime.utcnow)
+
+
 class RateEvent(Base):
     __tablename__ = "rate_events"
 

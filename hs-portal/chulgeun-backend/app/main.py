@@ -15,7 +15,7 @@ load_dotenv()
 from fastapi import FastAPI  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 
-from . import jobs, routes_admin, routes_auth, routes_counselor, routes_student, routes_teacher  # noqa: E402
+from . import jobs, routes_admin, routes_auth, routes_counselor, routes_resume, routes_student, routes_teacher  # noqa: E402
 from . import cover_letters  # noqa: E402  (자기소개서·면접 질문, 표가 models 에 없으면 여기서 등록)
 from .database import Base, engine  # noqa: E402
 from . import models  # noqa: E402,F401  (표 등록)
@@ -48,6 +48,10 @@ if _origins:
 
 for r in (routes_auth, routes_student, routes_teacher, routes_counselor, routes_admin, cover_letters):
     app.include_router(r.router)
+app.include_router(routes_resume.student_router)    # 이력관리(2026-12-06)
+app.include_router(routes_resume.teacher_router)
+# 이력관리 오류 {detail, code, ...} (회의 결정: detail 은 늘 한국어 한 문장)
+app.add_exception_handler(routes_resume.CodedError, routes_resume.coded_error_handler)
 
 
 @app.get("/api/health")
