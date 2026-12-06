@@ -347,3 +347,215 @@ export function TSchool({ me }) {
     </>
   );
 }
+
+// ── 2·3차(2026-12-06): 학교 일정·출근길 한마디·노동법 질문 통계·영상 시청. 메뉴는 서버 기능 스위치가 켜졌을 때만 보인다. ──
+const WDN = "일월화수목금토";
+const todayYmd = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const dLabel = (s) => { const [y, m, d] = s.split("-").map(Number); return `${m}/${d} (${WDN[new Date(y, m - 1, d).getDay()]})`; };
+const rangeText = (e) => (e.end && e.end !== e.date ? `${dLabel(e.date)} ~ ${dLabel(e.end)}` : dLabel(e.date));
+
+// 학교 일정: 같은 학교 선생님 누구나 넣고 고친다. 학생 인생플랜 달력에 [학교]로 보인다.
+export function TEvents() {
+  const toast = useToast();
+  const [showPast, setShowPast] = useState(false);
+  const today = todayYmd();
+  const [d, err, reload] = useLoad(() => api.get("/t/school-events", showPast ? {} : { from: today }), [showPast]);
+  const blank = { date: today, end: today, text: "" };
+  const [f, setF] = useState(blank);
+  const [edit, setEdit] = useState(null);         // 고치는 일정 id
+  const [busy, setBusy] = useState(false);
+  if (!d) return <Loading error={err} />;
+  const body = () => ({ date: f.date, text: f.text.trim(), end: f.end && f.end !== f.date ? f.end : null });
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!f.text.trim()) return toast("일정 내용을 적어 주세요.");
+    if (f.end && f.end < f.date) return toast("끝 날짜가 시작보다 빨라요.");
+    setBusy(true);
+    try {
+      if (edit) await api.put(`/t/school-events/${edit}`, body());
+      else await api.post("/t/school-events", body());
+      toast(edit ? "일정을 고쳤어요" : "학교 일정을 넣었어요. 학생 인생플랜 달력에 [학교]로 보여요.");
+      setF(blank); setEdit(null); reload();
+    } catch (x) { toast(x.message); } finally { setBusy(false); }
+  };
+  const del = async (e) => {
+    if (!window.confirm(`'${e.text}' 일정을 지울까요? 학생 달력에서도 사라져요.`)) return;
+    try { await api.del(`/t/school-events/${e.id}`); if (edit === e.id) { setEdit(null); setF(blank); } reload(); toast("지웠어요"); } catch (x) { toast(x.message); }
+  };
+  return (
+    <>
+      <Head title="학교 일정" sub="현장실습 중간 점검, 학교 방문일처럼 학생이 알아야 할 일정을 넣어요. 학생 인생플랜 달력에 [학교]로 보여요." />
+      <div className="row">
+        <section className="card wide" style={{ gap: 10 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+            <h2>{showPast ? "모든 학교 일정" : "다가오는 학교 일정"} {d.items.length}개</h2>
+            <button className={"chip" + (showPast ? " on" : "")} aria-pressed={showPast} onClick={() => setShowPast(!showPast)}>지난 일정도 보기</button>
+          </div>
+          {d.items.length ? d.items.map((e) => (
+            <div key={e.id} style={{ display: "flex", gap: 14, padding: "10px 0", borderBottom: "1px solid #EEF0F5", alignItems: "center", flexWrap: "wrap" }}>
+              <span className="small" style={{ minWidth: 150, fontWeight: 700 }}>{rangeText(e)}</span>
+              <span className="col" style={{ gap: 2, flex: 1, minWidth: 160 }}>
+                <span style={{ fontSize: 15 }}>{e.text}</span>
+                {e.created_by && <span className="small">{e.created_by} 선생님이 넣음</span>}
+              </span>
+              <span style={{ display: "flex", gap: 6 }}>
+                <button className="chip" onClick={() => { setEdit(e.id); setF({ date: e.date, end: e.end || e.date, text: e.text }); }}>고치기</button>
+                <button className="chip" onClick={() => del(e)}>지우기</button>
+              </span>
+            </div>
+          )) : <p className="small">아직 넣은 학교 일정이 없어요.</p>}
+        </section>
+        <aside className="side">
+          <form className="card col" style={{ gap: 12, boxShadow: edit ? "0 0 0 2px #0F7A6B" : undefined }} onSubmit={submit}>
+            <h2 style={{ fontSize: 16 }}>{edit ? "학교 일정 고치기" : "학교 일정 넣기"}</h2>
+            <label className="field"><span>내용</span><input type="text" maxLength={120} value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} placeholder="예) 현장실습 중간 점검" /></label>
+            <div style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
+              <label className="field" style={{ flex: 1 }}><span>시작 날짜</span><input type="date" required value={f.date} onChange={(e) => setF({ ...f, date: e.target.value, end: f.end < e.target.value ? e.target.value : f.end })} /></label>
+              <span style={{ paddingBottom: 12 }}>~</span>
+              <label className="field" style={{ flex: 1 }}><span>끝 날짜</span><input type="date" required min={f.date} value={f.end} onChange={(e) => setF({ ...f, end: e.target.value })} /></label>
+            </div>
+            <p className="small">하루 일정이면 두 날짜를 같게 두세요.</p>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button className="btn" disabled={busy}>{edit ? "고친 내용 저장" : "넣기"}</button>
+              {edit && <button type="button" className="btn ghost" onClick={() => { setEdit(null); setF(blank); }}>취소</button>}
+            </div>
+          </form>
+        </aside>
+      </div>
+    </>
+  );
+}
+
+// 출근길 한마디: 고전 명언이 날마다 자동으로 나가고, 선생님이 날짜를 골라 우리 학교 한마디를 넣으면 그날은 그 한마디가 먼저 나온다.
+export function TQuotes() {
+  const toast = useToast();
+  const today = todayYmd();
+  const [month, setMonth] = useState(today.slice(0, 7));
+  const [d, err, reload] = useLoad(() => api.get("/t/quotes", { month }), [month]);
+  const blank = { date: today, text: "", source: "" };
+  const [f, setF] = useState(blank);
+  const [edit, setEdit] = useState(null);
+  const [busy, setBusy] = useState(false);
+  if (!d) return <Loading error={err} />;
+  const shift = (n) => { const [y, m] = month.split("-").map(Number); const x = new Date(y, m - 1 + n, 1); setMonth(`${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}`); };
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!f.text.trim()) return toast("한마디를 적어 주세요.");
+    const body = { date: f.date, text: f.text.trim() };
+    if (f.source.trim()) body.source = f.source.trim();
+    setBusy(true);
+    try {
+      if (edit) await api.put(`/t/quotes/${edit}`, body); else await api.post("/t/quotes", body);
+      toast(edit ? "한마디를 고쳤어요" : "선생님 한마디를 예약했어요");
+      setF(blank); setEdit(null); reload();
+    } catch (x) { toast(x.message); } finally { setBusy(false); }
+  };
+  const del = async (q) => {
+    if (!window.confirm("이 한마디를 지울까요? 그날은 자동 명언이 나가요.")) return;
+    try { await api.del(`/t/quotes/${q.id}`); if (edit === q.id) { setEdit(null); setF(blank); } reload(); toast("지웠어요"); } catch (x) { toast(x.message); }
+  };
+  return (
+    <>
+      <Head title="출근길 한마디" sub="저작권 걱정 없는 고전 명언이 날마다 자동으로 나가요. 날짜를 골라 선생님 한마디를 넣으면 그날 학생 홈에 먼저 보여요." />
+      <div className="row">
+        <section className="card wide" style={{ gap: 10 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+            <h2>{Number(d.month.slice(0, 4))}년 {Number(d.month.slice(5))}월에 나갈 한마디</h2>
+            <span style={{ display: "flex", gap: 6 }}>
+              <button className="chip" onClick={() => shift(-1)}>‹ 이전 달</button>
+              <button className="chip" onClick={() => shift(1)}>다음 달 ›</button>
+            </span>
+          </div>
+          {d.days.map((q) => {
+            const mine = q.by === "teacher" && q.id;
+            const future = q.date >= today;
+            return (
+              <div key={q.date} style={{ display: "flex", gap: 14, padding: "10px 0", borderBottom: "1px solid #EEF0F5", alignItems: "baseline", flexWrap: "wrap", opacity: future ? 1 : 0.6 }}>
+                <span className="small" style={{ minWidth: 76, fontWeight: 700 }}>{dLabel(q.date)}</span>
+                <span className="col" style={{ gap: 2, flex: 1, minWidth: 180 }}>
+                  {mine && <span className="tcm-tag" style={{ alignSelf: "flex-start" }}>선생님 한마디{q.teacher ? ` · ${q.teacher}` : ""}</span>}
+                  <span style={{ fontSize: 15, whiteSpace: "pre-wrap" }}>{q.text}</span>
+                  <span className="small">{q.source}</span>
+                </span>
+                {future && (mine ? (
+                  <span style={{ display: "flex", gap: 6 }}>
+                    <button className="chip" onClick={() => { setEdit(q.id); setF({ date: q.date, text: q.text, source: q.source || "" }); }}>고치기</button>
+                    <button className="chip" onClick={() => del(q)}>지우기</button>
+                  </span>
+                ) : <button className="chip" onClick={() => { setEdit(null); setF({ ...blank, date: q.date }); }}>이 날 한마디 넣기</button>)}
+              </div>
+            );
+          })}
+        </section>
+        <aside className="side">
+          <form className="card col" style={{ gap: 12, boxShadow: edit ? "0 0 0 2px #0F7A6B" : undefined }} onSubmit={submit}>
+            <h2 style={{ fontSize: 16 }}>{edit ? "선생님 한마디 고치기" : "선생님 한마디 더하기 (선택)"}</h2>
+            <label className="field"><span>날짜</span><input type="date" required min={today} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
+            <label className="field"><span>한마디</span><textarea rows={3} maxLength={200} value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} placeholder="예) 이번 주도 잘 버텨 줘서 고마워요. 힘든 일은 언제든 말해 주세요." /></label>
+            <label className="field"><span>보내는 사람</span><input type="text" maxLength={60} value={f.source} onChange={(e) => setF({ ...f, source: e.target.value })} placeholder="비우면 '담당 선생님'" /></label>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button className="btn" disabled={busy}>{edit ? "고친 내용 저장" : "예약하기"}</button>
+              {edit && <button type="button" className="btn ghost" onClick={() => { setEdit(null); setF(blank); }}>취소</button>}
+            </div>
+            <p className="small">하루에 우리 학교 한마디는 하나예요. 이미 있는 날이면 고치기를 써 주세요. "참고 버텨라" 같은 말은 피해 주세요.</p>
+          </form>
+        </aside>
+      </div>
+    </>
+  );
+}
+
+const PERIODS = [["month", "이번 달"], ["3months", "최근 3개월"], ["all", "전체"]];
+
+// 노동법 질문 통계: 주제별 조회 수만. 누가 물었는지·질문 글은 서버가 저장하지 않고, 적은 수는 서버가 '기타'로 합쳐 가린다.
+export function TLabor() {
+  const [period, setPeriod] = useState("month");
+  const [d, err] = useLoad(() => api.get("/t/stats/labor", { period }), [period]);
+  return (
+    <>
+      <Head title="노동법 질문" sub="학생들이 '노동법 궁금해요'에서 물어본 주제별 조회 수예요. 누가 물었는지, 무엇을 물었는지는 보이지 않아요." />
+      <div className="seg" role="group" aria-label="기간">
+        {PERIODS.map(([k, l]) => <button key={k} className={period === k ? "on" : ""} aria-pressed={period === k} onClick={() => setPeriod(k)}>{l}</button>)}
+      </div>
+      {!d ? <Loading error={err} /> : (
+        <section className="card col" style={{ gap: 14 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><h2>질문 주제</h2><span className="sub">모두 {d.total}건</span></div>
+          {d.topics.length ? (() => {
+            const max = Math.max(1, ...d.topics.map((t) => t.count || 0));
+            return d.topics.map((t) => (
+              <div key={t.key} className="col" style={{ gap: 4 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14 }}><span>{t.label}</span><b>{t.count == null ? "적어서 가림" : `${t.count}건`}</b></div>
+                <div className="bar"><div style={{ width: Math.round(((t.count || 0) / max) * 100) + "%" }} /></div>
+              </div>
+            ));
+          })() : <p className="small">이 기간에는 아직 질문이 없어요.</p>}
+          <span className="small" style={{ lineHeight: 1.6 }}>
+            학생이 누군지 짐작되지 않도록 {d.min_count}건이 안 되는 주제는 '기타'로 합쳐 보여요{d.hidden_small ? ` (이번에 합친 질문 ${d.hidden_small}건)` : ""}. 질문이 많은 주제는 수업·상담 때 공식 자료로 한 번 더 짚어 주세요.
+          </span>
+        </section>
+      )}
+    </>
+  );
+}
+
+// 영상 시청: '시청해에서 보기'를 누른 학생 수(같은 학생은 한 번만). 실제로 끝까지 봤는지는 알 수 없다.
+export function TVideos() {
+  const [d, err] = useLoad(() => api.get("/t/stats/videos"));
+  if (!d) return <Loading error={err} />;
+  const all = Math.max(1, d.students_total);
+  return (
+    <>
+      <Head title="영상 시청" sub="출근해 영상(시청해 연결)을 보러 간 우리 학교 학생 수예요. 누가 봤는지는 보이지 않아요." />
+      <div className="grid g340">
+        {d.items.map((v) => (
+          <section key={v.key} className="card col" style={{ gap: 10 }}>
+            <h2 style={{ fontSize: 17 }}>{v.title}</h2>
+            <div style={{ display: "flex", justifyContent: "space-between" }}><span className="sub">보러 간 학생</span><b>{v.students} / {d.students_total}명</b></div>
+            <div className="bar"><div style={{ width: Math.min(100, Math.round((v.students / all) * 100)) + "%" }} /></div>
+          </section>
+        ))}
+      </div>
+      <p className="small">'시청해에서 보기'를 누른 학생을 한 번씩만 세요. 시청해에서 끝까지 봤는지는 알 수 없어요.</p>
+    </>
+  );
+}
