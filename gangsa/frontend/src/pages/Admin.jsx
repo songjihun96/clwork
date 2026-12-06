@@ -39,7 +39,7 @@ export function AHome() {
     <div className="row"><input className="in" placeholder="강사·선생님·학교·공고 통합 검색" style={{ width: 280 }} onKeyDown={(e) => { if (e.key === 'Enter') nav('/a/search?q=' + encodeURIComponent(e.target.value)) }} /><button className="btn sm" onClick={() => openModal(<NoticeForm />)}>+ 공지 쓰기</button></div></div>
     <div className="card" style={{ marginBottom: 16 }}><div className="row between"><h3 style={{ margin: 0 }}>✅ 오늘 할 일</h3><span className="tiny muted">누르면 해당 화면으로 바로 이동해요 · 매일 아침 요약 메일로도 보내드려요</span></div>
       <div className="todo-grid">{d.todo.map((x) => <div key={x.t} className={'todo ' + (x.n ? '' : 'done')} onClick={() => nav(x.go)}><span className={'todo-n ' + x.lv}>{x.n}</span><div><b>{x.t}</b><div className="tiny muted">{x.d}</div></div></div>)}</div></div>
-    <div className="grid g4">{st('a-inst', '강사', d.inst, `프로 ${d.pro}명`)}{st('a-teach', '선생님', d.teachers, `인증 대기 ${d.pendingTeachers}`)}{st('a-open', '모집 중 공고', d.openPosts, `지원서 ${d.apps}건`)}{st('a-pro', '예상 월 구독매출', won(d.mrr), `프로 × ${won(d.proMonth)}`)}</div>
+    <div className="grid g4">{st('a-inst', '강사', d.inst, `프로 ${d.pro}명`)}{st('a-teach', '선생님', d.teachers, `코드 신청 대기 ${d.codeRequests || 0}${d.pendingTeachers ? ` · 서류 대기 ${d.pendingTeachers}` : ''}`)}{st('a-open', '모집 중 공고', d.openPosts, `지원서 ${d.apps}건`)}{st('a-pro', '예상 월 구독매출', won(d.mrr), `프로 × ${won(d.proMonth)}`)}</div>
     <div className="grid g3" style={{ marginTop: 14 }}>{st('a-rev', '누적 후기', d.reviews)}{st('a-prog', '새 프로그램 의뢰', d.newPrograms)}{st('a-art', '기사 게재 대기', d.articles)}</div>
     <div style={{ marginTop: 16 }}><BestBlock admin /></div></>
 }
