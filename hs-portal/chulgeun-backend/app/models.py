@@ -331,6 +331,8 @@ class RateEvent(Base):
 # 새 표만 더한다(위 표의 칸은 그대로). 서버가 켜질 때 main._init_db 의 create_all 이 없는 표만 만든다.
 # JSON 칸은 Text 에 json.dumps(ensure_ascii=False) 로 넣는다. 날짜(Date)는 한국 날짜(common.today_kst), DateTime 은 UTC.
 # 기능은 settings_flags 의 스위치로 켜고 끈다(기본 꺼짐).
+# 이직용 자기소개서는 새 표를 만들지 않고 위의 CoverLetter(cover_letters, 2026-12-06 T-20261206-c89101 운영 배포분)를
+# 그대로 쓴다 — 항목별 글은 content({항목키: 본문} JSON) 칸. 'items' 칸은 없다(운영 표에도 없음).
 
 
 class LifePlan(Base):
@@ -416,10 +418,6 @@ class VideoView(Base):
     last_at = Column(DateTime, default=datetime.utcnow)
 
 
-# 이직용 자기소개서 표(cover_letters)는 위쪽 CoverLetter(운영 배포분, 기록해와 같은 칸)를 그대로 쓴다.
-# 2·3차 초안의 items 칸 정의는 운영 표와 달라 지웠다(통합 검토 2026-12-06).
-
-
 class PushSubscription(Base):
     """웹 푸시 구독(기기 하나에 1줄). 보내다 410/404 가 오면 disabled_at 을 채운다."""
     __tablename__ = "push_subscriptions"
@@ -451,4 +449,3 @@ class NotifyPref(Base):
     labor_ai_ok = Column(Boolean, default=False)
     labor_ai_ok_at = Column(DateTime, nullable=True)
     updated_at = Column(DateTime, default=datetime.utcnow)
-

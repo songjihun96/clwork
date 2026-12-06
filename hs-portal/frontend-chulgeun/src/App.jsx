@@ -22,10 +22,11 @@ import { Privacy, Terms } from "./pages/Legal.jsx";
 
 // 메뉴: [주소, 이름, 기능 스위치(없으면 늘 보임)]. 2·3차 기능은 서버 스위치(GET /api/me features)가 켜졌을 때만 보인다.
 // 학교 일정은 인생플랜 달력에 [학교]로 나오므로 plan 스위치를 따른다.
-// 자기소개서 작성 (이직용)은 이미 운영에 있는 /cover-letters 화면을 그대로 쓴다(2026-12-06 배포분, 늘 보임).
+// 자기소개서 작성 (이직용)은 이미 운영에 나간 메뉴(2026-12-06, 기록해 자기소개서 화면을 옮김)라 그대로 둔다.
 const NAV = {
-  student: [["/", "홈"], ["/checkin", "한 주 체크하기"], ["/log", "기록"], ["/plan", "인생플랜", "plan"], ["/cover-letters", "자기소개서 작성 (이직용)"],
-    ["/board", "고민 게시판"], ["/labor", "노동법", "labor"], ["/videos", "출근해 영상", "videos"], ["/me", "내 정보"]],
+  student: [["/", "홈"], ["/checkin", "한 주 체크하기"], ["/log", "기록"], ["/plan", "인생플랜", "plan"],
+    ["/cover-letters", "자기소개서 작성 (이직용)"], ["/board", "고민 게시판"],
+    ["/labor", "노동법", "labor"], ["/videos", "출근해 영상", "videos"], ["/me", "내 정보"]],
   teacher: [["/t", "이번 주 요약"], ["/t/alerts", "한 주 체크 알림"], ["/t/board", "고민 게시판"], ["/t/students", "학생 현황"],
     ["/t/events", "학교 일정", "plan"], ["/t/quotes", "출근길 한마디", "quote_manage"], ["/t/labor", "노동법 질문", "labor"], ["/t/videos", "영상 시청", "videos"],
     ["/t/school", "학교 설정"], ["/me", "내 정보"]],
@@ -71,7 +72,7 @@ export default function App() {
       || (loc.pathname.startsWith("/cover-letters/") ? items.find(([p]) => p === "/cover-letters") : null);
     document.title = "출근해" + (hit ? " · " + hit[1] : "");
     window.scrollTo(0, 0);
-  }, [loc.pathname, role]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [loc.pathname, role, me]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!ready) return null;
 

@@ -52,6 +52,8 @@ function PushRow({ nt, onNotify }) {
   );
 }
 
+
+
 // ── 회사 이력(현장실습 및 취업한 회사) — 2026-12-06. API: companies [{id,name,start_ym,end_ym(null=현재)}] ──
 const NOW = new Date();
 const THIS_YM = `${NOW.getFullYear()}-${String(NOW.getMonth() + 1).padStart(2, "0")}`;
@@ -168,7 +170,7 @@ export default function MyInfo({ me, onChange }) {
   // nt: undefined=불러오는 중, null=못 받음(준비 중으로 둠), 객체=서버 값
   const [nt, setNt] = useState(undefined);
   const kakaoReady = !!nt?.kakao_ready;
-  // 노동법 AI 동의 칸은 서버가 labor_ai_ok 를 내려줄 때만 보인다(아직이면 위 'AI 첫 답변' 동의를 같이 씀).
+  // 노동법 AI 동의 칸은 서버가 labor_ai_ok 를 내려주고 labor 스위치가 켜졌을 때만 보인다.
   const laborOn = stu && featureOn(me, "labor") && "labor_ai_ok" in me;
   const [f, setF] = useState({ department: me.department || "", class_name: me.class_name, start_date: me.start_date || "",
     phone: me.phone, sms_ok: me.sms_ok, email_ok: me.email_ok, ai_ok: me.ai_ok, cover_ai_ok: !!me.cover_ai_ok,
@@ -247,10 +249,12 @@ export default function MyInfo({ me, onChange }) {
     } else {
       body = { phone: f.phone, sms_ok: f.sms_ok, email_ok: f.email_ok };
     }
+    if (laborOn && f.labor_ai_ok !== !!me.labor_ai_ok) body.labor_ai_ok = f.labor_ai_ok;
+    if (kakaoReady && f.kakao_ok && !String(f.phone || "").trim()) {
+      const msg = "카카오 알림을 받으려면 휴대폰 번호를 넣어 주세요."; setErr(msg); toast(msg); return;
+    }
     setBusy(true);
     try {
-      if (kakaoReady && f.kakao_ok && !String(f.phone || "").trim()) { toast("카카오 알림을 받으려면 휴대폰 번호를 넣어 주세요."); return; }
-      if (laborOn) body.labor_ai_ok = f.labor_ai_ok;
       const m = await api.patch("/me", body);
       onChange(m);
       if (stu) { const r = companiesFromMe(m); setRows(r.length ? r : [emptyCompany()]); setOpenHint(null); }
