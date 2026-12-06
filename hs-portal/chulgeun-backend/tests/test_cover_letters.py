@@ -316,6 +316,9 @@ def test_ai_needs_consent():
     with SessionLocal() as db:
         mid = db.query(Member).filter(Member.udj_user_id == 802).first().id
         assert db.query(AccessLog).filter(AccessLog.member_id == mid, AccessLog.action == "cover_ai.consent").count() == 1
+        from app.models import CoverAiConsent
+        row = db.query(CoverAiConsent).filter(CoverAiConsent.member_id == mid).one()
+        assert row.agreed and row.agreed_at is not None and row.revoked_at is None and row.policy_date
     # 키가 없으면 503(정해진 문구)
     r = c.post("/api/s/cover-letters/generate", headers=a, json=body)
     assert r.status_code == 503 and r.json() == {"detail": llm._USER_MESSAGE["no_key"]}
@@ -423,7 +426,11 @@ def test_downloads():
     assert r.status_code == 200 and 'filename="interview.docx"' in r.headers["content-disposition"]
     assert any("질문 0번" in p.text for p in Document(io.BytesIO(r.content)).paragraphs)
     r = c.get(f"/api/s/interview-questions/{sid}/download?fmt=pdf", headers=a)
-    assert r.status_code in (200, 503) and (r.status_code == 503 or r.content[:5] == b"%PDF-")
+    if c.get("/api/s/cover-letters/meta", headers=a).json()["pdf_available"]:
+        assert r.status_code == 200 and r.content[:5] == b"%PDF-", r.text
+        assert 'filename="interview.pdf"' in r.headers["content-disposition"]
+    else:
+        assert r.status_code == 503
     assert c.get(f"/api/s/interview-questions/{sid}/download?fmt=txt", headers=a).status_code == 400
     for who in ("b", "t", "c"):
         assert c.get(f"/api/s/interview-questions/{sid}/download?fmt=docx", headers=S[who]).status_code in (403, 404)
@@ -469,3 +476,9 @@ def test_delete_letter_removes_sets_and_consent_off():
         mid = db.query(Member).filter(Member.udj_user_id == 802).first().id
         assert db.query(AccessLog).filter(AccessLog.member_id == mid,
                                           AccessLog.action == "cover_ai.consent_revoke").count() == 1
+        from app.models import CoverAiConsent
+        row = db.query(CoverAiConsent).filter(CoverAiConsent.member_id == mid).one()
+        assert not row.agreed and row.revoked_at is not None
+    # 끈 뒤에는 AI 경로가 다시 403
+    r = c.post("/api/s/cover-letters/motive-questions", headers=a, json={"topic": "apply_motive"})
+    assert r.status_code == 403 and r.headers.get("x-error-code") == "ai_consent_required"
