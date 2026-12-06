@@ -40,12 +40,12 @@ from app.models import AccessLog, Member, School  # noqa: E402
 SCHOOL_NAME = "자소서시험고등학교"
 DIARY_AI = ROOT.parent / "diary-backend" / "app" / "ai.py"
 BOSS = os.environ.get("CHULGEUN_SUPER_EMAILS", "boss@ggm.kr").split(",")[0].strip()
-USERS = {
+USERS = {   # 다른 시험(test_company_history 801~805)과 겹치지 않는 번호 — 겹치면 같은 회원으로 잡혀 역할이 섞인다
     BOSS: (1, "school", "운영자"),
-    "cl-t@school.kr": (801, "teacher", "자소서선생"),
-    "cl-a@s.kr": (802, "student", "가학생"),
-    "cl-b@s.kr": (803, "student", "나학생"),
-    "cl-n@s.kr": (804, "student", "미가입"),
+    "cl-t@school.kr": (851, "teacher", "자소서선생"),
+    "cl-a@s.kr": (852, "student", "가학생"),
+    "cl-b@s.kr": (853, "student", "나학생"),
+    "cl-n@s.kr": (854, "student", "미가입"),
 }
 COUNSELOR = {"gangsa_user_id": 881, "name": "자소서강사", "email": "cl-c@g.kr", "certified": False, "active": True}
 c = TestClient(app)
@@ -314,7 +314,7 @@ def test_ai_needs_consent():
     assert c.get("/api/me", headers=a).json()["cover_ai_ok"] is True
     assert c.get("/api/s/cover-letters/meta", headers=a).json()["ai"]["consented"] is True
     with SessionLocal() as db:
-        mid = db.query(Member).filter(Member.udj_user_id == 802).first().id
+        mid = db.query(Member).filter(Member.udj_user_id == 852).first().id
         assert db.query(AccessLog).filter(AccessLog.member_id == mid, AccessLog.action == "cover_ai.consent").count() == 1
         from app.models import CoverAiConsent
         row = db.query(CoverAiConsent).filter(CoverAiConsent.member_id == mid).one()
@@ -473,7 +473,7 @@ def test_delete_letter_removes_sets_and_consent_off():
     me = c.patch("/api/me", headers=a, json={"cover_ai_ok": False}).json()
     assert me["cover_ai_ok"] is False
     with SessionLocal() as db:
-        mid = db.query(Member).filter(Member.udj_user_id == 802).first().id
+        mid = db.query(Member).filter(Member.udj_user_id == 852).first().id
         assert db.query(AccessLog).filter(AccessLog.member_id == mid,
                                           AccessLog.action == "cover_ai.consent_revoke").count() == 1
         from app.models import CoverAiConsent

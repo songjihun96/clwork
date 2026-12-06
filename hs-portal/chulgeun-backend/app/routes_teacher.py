@@ -17,8 +17,8 @@ from sqlalchemy.orm import Session
 
 from . import board, notify
 from .auth import log_access, require_teacher
-from .common import (company_of, current_week, ensure_school_open, fmt_phone, iso_kst, need_text, new_code,
-                     phone_of, today_kst, week_no)
+from .common import (apply_staff_edit, company_of, current_week, ensure_school_open, fmt_phone, is_locked, iso_kst,
+                     need_text, new_code, phone_of, today_kst, week_no)
 from .content import ETC, GOODS, RISKS_SHORT
 from .database import get_db
 from .models import Alert, Answer, Counselor, Member, Post, Record, School, StaffInvite, TeacherComment, WeeklyCheck
@@ -300,8 +300,11 @@ def _student_rows(db: Session, school_id: int) -> list:
     out = []
     for s in studs:
         h = hist[s.id]
-        out.append({"id": s.id, "name": s.name, "class_name": s.class_name or "", "company": company_of(s),
+        out.append({"id": s.id, "name": s.name, "class_name": s.class_name or "", "department": s.department or "",
+                    "company": company_of(s),       # 지금 다니는 회사('현재' 규칙)
                     "phone": fmt_phone(phone_of(s)), "week_no": week_no(s), "hist": h,
+                    "start_date": s.start_date.isoformat() if s.start_date else None,
+                    "grad_year": s.graduation_year, "locked": is_locked(s),
                     "picked": _picked(this[s.id]) if s.id in this else "-", "work_days": int(work.get(s.id, 0)),
                     "miss2": all(x == "x" for x in last2[s.id]),
                     "joined_at": iso_kst(s.joined_at)})
@@ -314,6 +317,20 @@ def students(request: Request, db: Session = Depends(get_db), m: Member = Depend
     return {"items": _student_rows(db, m.school_id), **_month_meta()}
 
 
+@router.patch("/students/{sid}")
+def student_edit(sid: int, request: Request, body: dict = Body(...), db: Session = Depends(get_db),
+                 m: Member = Depends(_teacher)):
+    """담당 선생님이 우리 학교 학생의 학과·반·현장실습 시작일·졸업 연도를 고친다(졸업 뒤 잠긴 칸 포함).
+    회사 이력은 학생만 고친다."""
+    s = db.get(Member, sid)
+    if not s or s.role != "student" or s.school_id != m.school_id:
+        raise HTTPException(status_code=404, detail="학생을 찾지 못했어요.")
+    apply_staff_edit(s, body)
+    db.commit()
+    log_access(db, m, "student_edit", str(sid), request)
+    return next(r for r in _student_rows(db, m.school_id) if r["id"] == sid)
+
+
 @router.get("/export.csv")
 def export_csv(request: Request, db: Session = Depends(get_db), m: Member = Depends(_teacher)):
     """결과 자료 내려받기: 학생별 이번 달 체크·이번 주 고른 일·업무일지 일수 + 최근 4주 알림."""
@@ -321,12 +338,12 @@ def export_csv(request: Request, db: Session = Depends(get_db), m: Member = Depe
     weeks = _month_weeks()
     buf = io.StringIO()
     w = csv.writer(buf)
-    w.writerow(["학생", "반", "회사", "휴대폰"] + [f"{(d + timedelta(days=4)).month}/{(d + timedelta(days=4)).day} 금요일 체크" for d in weeks]
+    w.writerow(["학생", "학과", "반", "회사", "휴대폰"] + [f"{(d + timedelta(days=4)).month}/{(d + timedelta(days=4)).day} 금요일 체크" for d in weeks]
                + ["이번 주 고른 일", "이번 주 업무일지(일)", "2주 연속 미응답"])
     for r in rows:
         cells = ["미응답" if x == "x" else "" if x == "f" else ("맑음" if x[0] == "s" else "흐림") + f" {x[1]}점"
                  for x in r["hist"]]
-        w.writerow([r["name"], r["class_name"], r["company"], r["phone"]] + cells
+        w.writerow([r["name"], r["department"], r["class_name"], r["company"], r["phone"]] + cells
                    + [r["picked"], r["work_days"], "예" if r["miss2"] else ""])
     w.writerow([])
     w.writerow(["알림 받은 때", "학생", "내용", "처리"])
