@@ -253,8 +253,8 @@ function EtaDetail({ id, em, listUrl }) {
   const cmts = p.comments || []
   const cm = cmts.map((x) => {
     if (x.blind && !(x.id in cOpen)) return <div key={x.id} className="eta-cmt"><div className="eta-blind">🚫 신고가 쌓여 블라인드된 댓글이에요 <button className="eta-x" onClick={() => openCmt(x.id)}>보기</button></div></div>
-    const anonOp = x.author === '익명(글쓴이)'
-    return <div key={x.id} className="eta-cmt"><div className="eta-cmt-h"><b className={x.isOp ? 'op' : ''}>{x.author}</b>{x.isOp && !anonOp && <> <span className="eta-catpill">글쓴이</span></>}<Badge b={x.badge} /><span>{etaAgo(x.at)}</span>{x.canDm && dmBtn(x.id)}
+    // 서버가 글쓴이 댓글을 '익명(글쓴이)'·'닉네임(글쓴이)'로 주므로 따로 표시를 더하지 않는다
+    return <div key={x.id} className="eta-cmt"><div className="eta-cmt-h"><b className={x.isOp ? 'op' : ''}>{x.author}</b><Badge b={x.badge} /><span>{etaAgo(x.at)}</span>{x.canDm && dmBtn(x.id)}
       {x.mine ? <button className="eta-x" onClick={() => delCmt(x.id)}>삭제</button> : <button className="eta-x" onClick={() => (x.myReported ? toast('이미 신고했어요. 운영진이 확인할게요') : report('comment', x.id))}>{x.myReported ? '신고함' : '신고'}</button>}</div>
       <p>{x.blind ? cOpen[x.id] : x.body}</p></div>
   })
@@ -262,7 +262,7 @@ function EtaDetail({ id, em, listUrl }) {
   return <>
     <div className="eta-post"><div className="eta-row-top"><span className="eta-catpill">{cat[2]} {cat[1]}</span><span className="eta-rgtag">{p.region === 'nat' ? '🌏 전국' : '📍 ' + rgLabel(p.region)}</span>{p.likes >= hotN && <span className="eta-hotpill">🔥 인기글</span>}</div>
       <div className="eta-who" style={{ marginTop: 8 }}><span className="eta-av">{p.author && p.author !== '익명' ? '🙂' : '🎭'}</span><div style={{ minWidth: 0 }}><b>{p.author || '익명'}</b> <Badge b={p.badge} /> {p.canDm && dmBtn('')}<div className="tiny muted">{etaAgo(p.at)}</div></div></div>
-      <h2>{p.title}</h2><div className="eta-body">{p.body}</div>
+      <h2>{p.title || (p.blind ? '(블라인드된 글)' : '')}</h2><div className="eta-body">{p.body}</div>
       <div className="eta-acts"><button className={'eta-like ' + (p.liked ? 'on' : '')} disabled={!p.canLike} title={p.mine ? '내 글에는 공감할 수 없어요' : !p.canWrite ? '내 지역 게시판에서만 공감할 수 있어요' : ''} onClick={like}>♥ 공감 {p.likes}</button><span className="small muted">💬 댓글 {cmts.length}</span><div style={{ flex: 1 }} />
         {p.mine ? <button className="btn sm red" onClick={delPost}>내 글 삭제</button> : <button className="btn sm" onClick={() => (p.myReported ? toast('이미 신고했어요. 운영진이 확인할게요') : report('post', p.id))}>{p.myReported ? '🚨 신고함' : '🚨 신고'}</button>}</div></div>
     <h3 style={{ margin: '18px 0 6px' }}>댓글 {cmts.length}</h3><div className="eta-cmts">{cm.length ? cm : <div className="empty small">첫 댓글을 남겨보세요</div>}</div>
