@@ -460,6 +460,15 @@ code { font-size: 13px; background: var(--sunken); padding: 1px 6px; border-radi
 .logo em, .footer-logo em { font-style: normal; font-family: var(--font-body); font-weight: 700; font-size: .4em; letter-spacing: 0;
   vertical-align: .45em; margin-left: 6px; padding: 2px 6px; border-radius: 5px; background: var(--navy); color: var(--navy-ink); }
 .auth-hero .logo em { background: var(--yellow); color: var(--yellow-ink); }
+/* 어두운 화면(2026-12-06): --navy 가 노랑이 돼서 노란 글씨 로고가 배경에 묻혔다 → 짙은 글씨로 */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .auth-hero .logo { color: var(--navy-ink); background-image: linear-gradient(var(--navy-ink), var(--navy-ink)); }
+  :root:not([data-theme="light"]) .auth-hero .logo em { background: var(--navy-ink); color: var(--yellow); }
+  :root:not([data-theme="light"]) .auth-hero li b { color: var(--navy-ink); }
+}
+:root[data-theme="dark"] .auth-hero .logo { color: var(--navy-ink); background-image: linear-gradient(var(--navy-ink), var(--navy-ink)); }
+:root[data-theme="dark"] .auth-hero .logo em { background: var(--navy-ink); color: var(--yellow); }
+:root[data-theme="dark"] .auth-hero li b { color: var(--navy-ink); }
 
 /* 우리 기수 게시판(2026-11-22) */
 .bposts { display: flex; flex-direction: column; }

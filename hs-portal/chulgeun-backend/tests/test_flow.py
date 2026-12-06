@@ -395,3 +395,38 @@ def test_11_withdraw_and_retention():
         assert db.query(Post).filter(Post.member_id == kid).count() == 0
         assert jobs.daily_retention(db, datetime(2026, 12, 5, 4, 0)) is True
         assert jobs.daily_retention(db, datetime(2026, 12, 5, 5, 0)) is False
+
+
+def test_12_admin_settings():
+    """운영자 '기능 설정'(2026-12-06): 스위치·영상 주소·금요일 알림 방법·인증마크 기준을 화면에서 바꾼다."""
+    boss, _ = login("boss@ggm.kr")
+    lee, _ = login("lee@s.kr")
+    assert c.get("/api/admin/settings", headers=lee).status_code == 403
+    d = c.get("/api/admin/settings", headers=boss).json()
+    assert {x["key"] for x in d["features"]} >= {"life_plan", "labor", "videos", "quote_admin"}
+    assert all(x["on"] is False for x in d["features"])
+    assert d["friday_channels"] == ["email", "sms"]
+    r = c.put("/api/admin/settings", headers=boss, json={"features": {"quote_admin": True}})
+    assert r.status_code == 200
+    assert next(x for x in r.json()["features"] if x["key"] == "quote_admin")["on"] is True
+    assert c.get("/api/me", headers=lee).json()["features"]["quote_manage"] is True
+    assert c.put("/api/admin/settings", headers=boss, json={"features": {"nope": True}}).status_code == 400
+    r = c.put("/api/admin/settings", headers=boss,
+              json={"videos": [{"key": "newcomer", "title": "", "url": "https://example.com/v/1"}]})
+    assert r.json()["videos"][0]["url"] == "https://example.com/v/1"
+    assert r.json()["videos"][0]["title"] == "사랑받는 신입사원이 되는 방법"
+    assert c.put("/api/admin/settings", headers=boss,
+                 json={"videos": [{"key": "newcomer", "url": "http://x"}]}).status_code == 400
+    assert c.put("/api/admin/settings", headers=boss, json={"friday_channels": []}).status_code == 400
+    r = c.put("/api/admin/settings", headers=boss, json={"friday_channels": ["sms", "email", "push"]})
+    assert r.json()["friday_channels"] == ["email", "sms", "push"]
+    bad = {"thresholds": [30, 20, 100], "same_student_cap": 3}
+    assert c.put("/api/admin/settings", headers=boss, json={"badge_rules": bad}).status_code == 400
+    ok = {"thresholds": [10, 20, 40], "same_student_cap": 2, "min_students": 3, "min_schools": 0,
+          "min_adopt_rate": 0.2, "revoke_on_report": False, "revoke_report_count": 0}
+    r = c.put("/api/admin/settings", headers=boss, json={"badge_rules": ok})
+    assert r.json()["badge_rules"]["thresholds"] == [10, 20, 40]
+    # 원래대로 돌려 둔다(뒤 시험에 영향 없게)
+    c.put("/api/admin/settings", headers=boss, json={"features": {"quote_admin": False},
+                                                     "badge_rules": {"thresholds": [30, 60, 100], "same_student_cap": 3},
+                                                     "friday_channels": ["email", "sms"]})

@@ -8,8 +8,8 @@ from sqlalchemy.orm import Session
 
 from . import board, gangsa, udj
 from .auth import log_access, require_super
-from .common import (DEFAULT_RULES, alert_rules, apply_staff_edit, is_locked, iso_kst, need_text, new_code,
-                     set_setting)
+from .common import (DEFAULT_RULES, alert_rules, apply_staff_edit, get_setting, is_locked, iso_kst, need_text,
+                     new_code, set_setting)
 from .database import get_db
 from .models import Alert, Answer, Counselor, Member, NotifyLog, Post, School, StaffInvite, WeeklyCheck
 
@@ -228,3 +228,133 @@ def stats(db: Session = Depends(get_db), m: Member = Depends(require_super)):
             "posts": db.query(Post).filter(Post.deleted_at.is_(None)).count(),
             "alerts_open": db.query(Alert).filter(Alert.status == 0).count(),
             "notify_fail_7d": db.query(NotifyLog).filter(NotifyLog.ok.is_(False)).count()}
+
+
+# ── 기능 설정(2026-12-06) ─────────────────────────────────
+# settings_flags 가 DB settings 로 읽는 값(features·videos·badge_rules·friday_channels·labor_stats_min)을
+# 운영자 화면에서 바꾼다. 환경변수로 정해 둔 스위치는 화면에서 못 바꾼다(환경변수가 앞섬).
+FEATURE_INFO = {
+    "life_plan": ("인생플랜·학교 일정", "학생이 목표·계획과 학교 일정을 달력에 적어요.",
+                  "개인정보 처리방침에 '목표·일정' 수집을 더하고 7일 공지한 뒤 켜요."),
+    "labor": ("노동법 궁금해요", "학생이 노동법 질문을 고르고 답을 봐요. 선생님은 학교 통계를 봐요.",
+              "노무사 검수와 개인정보 처리방침(질문 통계) 개정·7일 공지 뒤 켜요."),
+    "videos": ("출근해 영상", "시청해 영상 3편을 보여 주고 본 기록을 남겨요.",
+               "아래 영상 주소를 넣고, 개인정보 처리방침(시청 기록) 개정·7일 공지 뒤 켜요."),
+    "quote_admin": ("출근길 한마디 선생님 관리", "담당 선생님이 학생 홈의 출근길 한마디를 직접 정해요.",
+                    "개인정보 처리방침에 '선생님 한마디·이름' 한 줄을 더한 뒤 켜요."),
+    "cover_letter": ("이직용 자기소개서", "졸업생이 이직할 때 쓸 자기소개서를 만들어요.",
+                     "문항을 대표가 확인한 뒤 켜요."),
+    "notify_push": ("웹 푸시 알림", "금요일 체크 등 알림을 휴대폰 웹 푸시로도 보내요.",
+                    "서버 VAPID 키와 개인정보 처리방침(푸시 구독 정보) 개정·7일 공지 뒤 켜요."),
+    "notify_kakao": ("카카오 알림톡", "알림을 카카오 알림톡으로도 보내요.",
+                     "알림톡 계약·템플릿 심사와 개인정보 처리방침(위탁) 개정 뒤 켜요."),
+}
+CHANNEL_NAMES = {"email": "메일", "sms": "문자", "push": "웹 푸시", "kakao": "카카오 알림톡"}
+
+
+def _settings_out(db: Session) -> dict:
+    from . import kakao, push, settings_flags as sf
+    on = sf.features(db)
+    items = []
+    for k, env in sf.FEATURE_ENV.items():
+        label, desc, before = FEATURE_INFO.get(k, (k, "", ""))
+        items.append({"key": k, "label": label, "desc": desc, "before": before, "on": bool(on.get(k)),
+                      "env_locked": sf._env_bool(env)})
+    saved_ch = get_setting(db, "friday_channels", None)
+    return {
+        "features": items,
+        "videos": sf.videos(db),
+        "friday_channels": [c for c in saved_ch if c in sf.CHANNELS] if isinstance(saved_ch, list)
+        else list(sf.DEFAULT_FRIDAY_CHANNELS),
+        "channels": [{"key": c, "label": CHANNEL_NAMES[c]} for c in sf.CHANNELS],
+        "ready": {"push": bool(push.keys_ready() and push._lib() is not None),
+                  "kakao": bool(kakao.provider() == "solapi" and kakao._env("KAKAO_PF_ID"))},
+        "badge_rules": board.badge_rules(db),
+        "badge_default": sf.DEFAULT_BADGE_RULES,
+        "labor_stats_min": sf.labor_stats_min(db),
+    }
+
+
+@router.get("/settings")
+def settings_get(db: Session = Depends(get_db), m: Member = Depends(require_super)):
+    return _settings_out(db)
+
+
+def _int(v, lo: int, hi: int, what: str) -> int:
+    try:
+        n = int(v)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail=f"{what}은(는) 숫자로 넣어 주세요.")
+    if isinstance(v, bool) or not lo <= n <= hi:
+        raise HTTPException(status_code=400, detail=f"{what}은(는) {lo}~{hi} 사이로 넣어 주세요.")
+    return n
+
+
+@router.put("/settings")
+def settings_put(request: Request, body: dict = Body(...), db: Session = Depends(get_db),
+                 m: Member = Depends(require_super)):
+    """바꿀 부분만 보낸다: features {키: bool} · videos [{key,title,url}] · friday_channels [..] ·
+    badge_rules {...} · labor_stats_min n."""
+    from . import settings_flags as sf
+    changed = []
+    if "features" in body:
+        f = body.get("features")
+        if not isinstance(f, dict) or any(k not in sf.FEATURE_ENV for k in f):
+            raise HTTPException(status_code=400, detail="모르는 기능이 있어요.")
+        saved = get_setting(db, "features", {}) or {}
+        saved = {k: bool(v) for k, v in saved.items() if k in sf.FEATURE_ENV} if isinstance(saved, dict) else {}
+        saved.update({k: bool(v) for k, v in f.items()})
+        set_setting(db, "features", saved)
+        changed.append("features:" + ",".join(f"{k}={'on' if v else 'off'}" for k, v in f.items()))
+    if "videos" in body:
+        v = body.get("videos")
+        base = {x["key"]: x for x in sf.DEFAULT_VIDEOS}
+        if not isinstance(v, list):
+            raise HTTPException(status_code=400, detail="영상 목록을 다시 확인해 주세요.")
+        out = []
+        for x in v:
+            if not isinstance(x, dict) or x.get("key") not in base:
+                raise HTTPException(status_code=400, detail="모르는 영상이 있어요.")
+            url = str(x.get("url") or "").strip()
+            if url and not url.startswith("https://"):
+                raise HTTPException(status_code=400, detail="영상 주소는 https:// 로 시작해야 해요.")
+            title = str(x.get("title") or "").strip()[:80] or base[x["key"]]["title"]
+            out.append({"key": x["key"], "title": title, "url": url[:500]})
+        set_setting(db, "videos", out)
+        changed.append("videos")
+    if "friday_channels" in body:
+        ch = body.get("friday_channels")
+        if not isinstance(ch, list) or not ch or any(c not in sf.CHANNELS for c in ch):
+            raise HTTPException(status_code=400, detail="알림 방법을 하나 이상 골라 주세요.")
+        set_setting(db, "friday_channels", [c for c in sf.CHANNELS if c in ch])
+        changed.append("friday_channels")
+    if "badge_rules" in body:
+        b = body.get("badge_rules")
+        if not isinstance(b, dict):
+            raise HTTPException(status_code=400, detail="인증마크 기준을 다시 확인해 주세요.")
+        th = b.get("thresholds")
+        if (not isinstance(th, list) or len(th) != 3
+                or any(isinstance(x, bool) or not isinstance(x, int) or x < 1 for x in th)
+                or not th[0] < th[1] < th[2]):
+            raise HTTPException(status_code=400, detail="반딧불·가로등·등대 채택 수는 1 이상, 앞보다 크게 넣어 주세요.")
+        rate = b.get("min_adopt_rate", 0)
+        if isinstance(rate, bool) or not isinstance(rate, (int, float)) or not 0 <= rate <= 1:
+            raise HTTPException(status_code=400, detail="채택률은 0~100% 사이로 넣어 주세요.")
+        r = {"thresholds": th,
+             "same_student_cap": _int(b.get("same_student_cap", 3), 1, 100, "같은 학생 채택 상한"),
+             "min_students": _int(b.get("min_students", 0), 0, 1000, "서로 다른 학생 수"),
+             "min_schools": _int(b.get("min_schools", 0), 0, 1000, "서로 다른 학교 수"),
+             "min_adopt_rate": rate,
+             "revoke_on_report": bool(b.get("revoke_on_report")),
+             "revoke_report_count": _int(b.get("revoke_report_count", 0), 0, 1000, "회수 신고 건수")}
+        set_setting(db, "badge_rules", r)
+        changed.append("badge_rules")
+    if "labor_stats_min" in body:
+        set_setting(db, "labor_stats_min", _int(body.get("labor_stats_min"), 0, 100, "통계 최소 인원"))
+        changed.append("labor_stats_min")
+    if not changed:
+        raise HTTPException(status_code=400, detail="바꿀 내용이 없어요.")
+    db.commit()
+    log_access(db, m, "admin_settings", ";".join(changed)[:120], request)
+    db.commit()
+    return _settings_out(db)

@@ -1,10 +1,10 @@
-// 운영자 화면: 학교 열기 · 담당 선생님 · 학생 학적 고치기 · 알림 조건 · 상담 강사 · 답변 숨기기
+// 운영자 화면: 학교 열기 · 담당 선생님 · 학생 학적 고치기 · 알림 조건 · 상담 강사 · 답변 숨기기 · 기능 설정
 import { Fragment, useState } from "react";
 import { api } from "../api.js";
 import { Badge, Head, Loading, useLoad, useToast } from "../ui.jsx";
 import { StudentEditRow } from "./Teacher.jsx";
 
-const TABS = [["schools", "학교"], ["students", "학생"], ["rules", "알림 조건"], ["counselors", "상담 강사"], ["answers", "답변 관리"]];
+const TABS = [["schools", "학교"], ["students", "학생"], ["rules", "알림 조건"], ["counselors", "상담 강사"], ["answers", "답변 관리"], ["settings", "기능 설정"]];
 
 export default function Admin() {
   const [tab, setTab] = useState("schools");
@@ -18,6 +18,7 @@ export default function Admin() {
       {tab === "rules" && <Rules />}
       {tab === "counselors" && <Counselors />}
       {tab === "answers" && <Answers />}
+      {tab === "settings" && <Settings />}
     </>
   );
 }
@@ -220,6 +221,126 @@ function Answers() {
           <button className="chip" style={{ alignSelf: "flex-start" }} onClick={() => toggle(a)}>{a.hidden ? "다시 보이기" : "숨기기"}</button>
         </section>
       )) : <p className="small">아직 답변이 없어요.</p>}
+    </div>
+  );
+}
+
+// 기능 설정(2026-12-06): 2·3차 기능 켜고 끄기 · 영상 주소 · 금요일 알림 방법 · 인증마크 기준 · 노동법 통계
+function Settings() {
+  const toast = useToast();
+  const [d, err, , setD] = useLoad(() => api.get("/admin/settings"));
+  const [videos, setVideos] = useState(null);
+  const [badge, setBadge] = useState(null);
+  const [laborMin, setLaborMin] = useState(null);
+  if (!d) return <Loading error={err} />;
+  const vids = videos || d.videos;
+  const b = badge || d.badge_rules;
+  const lmin = laborMin ?? d.labor_stats_min;
+  const save = async (body, done) => {
+    try { const r = await api.put("/admin/settings", body); setD(r); done && done(); toast("저장했어요"); }
+    catch (x) { toast(x.message); }
+  };
+  const flip = (f) => {
+    const next = !f.on;
+    if (next && f.before && !window.confirm(`'${f.label}'을(를) 켤까요?\n\n켜기 전에: ${f.before}\n\n켜면 바로 이용자 화면에 메뉴가 보여요.`)) return;
+    save({ features: { [f.key]: next } });
+  };
+  const chOn = (k) => d.friday_channels.includes(k);
+  const flipCh = (k) => save({ friday_channels: chOn(k) ? d.friday_channels.filter((x) => x !== k) : [...d.friday_channels, k] });
+  const setB = (k, v) => setBadge({ ...b, [k]: v });
+  const num = (v) => (v === "" ? "" : Number(v));
+  return (
+    <div className="col" style={{ gap: 16, maxWidth: 820 }}>
+      <section className="card col" style={{ gap: 10 }}>
+        <h2>기능 켜고 끄기</h2>
+        <p className="small">2·3차 기능은 처음엔 모두 꺼져 있어요. 켜면 학생·선생님 화면에 메뉴가 바로 보여요. 각 줄의 '켜기 전에'를 먼저 마쳐 주세요.</p>
+        {d.features.map((f) => {
+          const locked = f.env_locked !== null && f.env_locked !== undefined;
+          return (
+            <div key={f.key} className="chk" style={{ alignItems: "flex-start", cursor: "default" }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <b>{f.label}</b> {f.on ? <span className="small" style={{ color: "#0F7A6B", fontWeight: 700 }}>켜짐</span> : <span className="small">꺼짐</span>}
+                <div className="small">{f.desc}</div>
+                {f.before && <div className="small" style={{ color: "#A15C00" }}>켜기 전에: {f.before}</div>}
+                {locked && <div className="small" style={{ color: "#B42318" }}>서버 설정으로 {f.env_locked ? "켜짐" : "꺼짐"}에 고정돼 있어 여기서 못 바꿔요.</div>}
+              </div>
+              <button className={"btn" + (f.on ? "" : " ghost")} disabled={locked} onClick={() => flip(f)} style={{ whiteSpace: "nowrap" }}>{f.on ? "끄기" : "켜기"}</button>
+            </div>
+          );
+        })}
+      </section>
+
+      <section className="card col" style={{ gap: 10 }}>
+        <h2>출근해 영상 주소</h2>
+        <p className="small">시청해에 올린 영상 주소(https://…)를 넣어요. 비워 두면 학생 화면에 '준비 중'으로 보여요. '출근해 영상' 기능이 켜져야 메뉴가 보여요.</p>
+        {vids.map((v, i) => (
+          <div key={v.key} className="col" style={{ gap: 4 }}>
+            <label className="field"><span>제목</span>
+              <input value={v.title} maxLength={80} onChange={(e) => setVideos(vids.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} />
+            </label>
+            <label className="field"><span>주소</span>
+              <input value={v.url} placeholder="https://" onChange={(e) => setVideos(vids.map((x, j) => (j === i ? { ...x, url: e.target.value } : x)))} />
+            </label>
+          </div>
+        ))}
+        <button className="btn" style={{ alignSelf: "flex-start" }} onClick={() => save({ videos: vids }, () => setVideos(null))}>영상 주소 저장</button>
+      </section>
+
+      <section className="card col" style={{ gap: 10 }}>
+        <h2>금요일 체크 알림 방법</h2>
+        <p className="small">금요일에 아직 체크하지 않은 학생에게 보낼 방법이에요. 웹 푸시·카카오는 위 스위치가 켜지고 서버 준비가 끝나야 실제로 나가요.</p>
+        {d.channels.map((ch) => {
+          const note = ch.key === "push" ? (d.ready.push ? "" : " (서버 키 준비 전)") : ch.key === "kakao" ? (d.ready.kakao ? "" : " (알림톡 계약·설정 전)") : "";
+          return (
+            <button key={ch.key} className={"chk" + (chOn(ch.key) ? " on" : "")} aria-pressed={chOn(ch.key)} onClick={() => flipCh(ch.key)}>
+              <span className="box">{chOn(ch.key) ? "✓" : ""}</span>{ch.label}<span className="small">{note}</span>
+            </button>
+          );
+        })}
+      </section>
+
+      <section className="card col" style={{ gap: 10 }}>
+        <h2>상담 강사 인증마크 기준</h2>
+        <p className="small">채택을 이만큼 받으면 반딧불·가로등·등대 마크가 붙어요. 아래 부정 방지 값은 0이면 쓰지 않아요.</p>
+        <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+          {["반딧불", "가로등", "등대"].map((n, i) => (
+            <label key={n} className="field" style={{ width: 120 }}><span>{n}(채택 수)</span>
+              <input type="number" min={1} value={b.thresholds[i]} onChange={(e) => setB("thresholds", b.thresholds.map((x, j) => (j === i ? num(e.target.value) : x)))} />
+            </label>
+          ))}
+        </div>
+        <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+          <label className="field" style={{ width: 180 }}><span>같은 학생 채택은 몇 번까지</span>
+            <input type="number" min={1} value={b.same_student_cap} onChange={(e) => setB("same_student_cap", num(e.target.value))} /></label>
+          <label className="field" style={{ width: 180 }}><span>서로 다른 학생 수 최소</span>
+            <input type="number" min={0} value={b.min_students} onChange={(e) => setB("min_students", num(e.target.value))} /></label>
+          <label className="field" style={{ width: 180 }}><span>서로 다른 학교 수 최소</span>
+            <input type="number" min={0} value={b.min_schools} onChange={(e) => setB("min_schools", num(e.target.value))} /></label>
+          <label className="field" style={{ width: 180 }}><span>채택률 최소(%)</span>
+            <input type="number" min={0} max={100} value={Math.round((b.min_adopt_rate || 0) * 100)} onChange={(e) => setB("min_adopt_rate", Number(e.target.value || 0) / 100)} /></label>
+        </div>
+        <button className={"chk" + (b.revoke_on_report ? " on" : "")} aria-pressed={!!b.revoke_on_report} onClick={() => setB("revoke_on_report", !b.revoke_on_report)}>
+          <span className="box">{b.revoke_on_report ? "✓" : ""}</span>신고가 쌓이면 마크 회수
+        </button>
+        {b.revoke_on_report && (
+          <label className="field" style={{ width: 180 }}><span>회수하는 신고 건수</span>
+            <input type="number" min={1} value={b.revoke_report_count} onChange={(e) => setB("revoke_report_count", num(e.target.value))} /></label>
+        )}
+        <div className="row" style={{ gap: 8 }}>
+          <button className="btn" onClick={() => save({ badge_rules: b }, () => setBadge(null))}>기준 저장</button>
+          <button className="btn ghost" onClick={() => setBadge({ ...d.badge_default })}>처음 값(30/60/100·3회)으로</button>
+        </div>
+      </section>
+
+      <section className="card col" style={{ gap: 10 }}>
+        <h2>노동법 질문 학교 통계</h2>
+        <p className="small">선생님이 보는 학교 통계에서 이 수보다 적게 물어본 주제는 가려요(누가 물었는지 짐작되지 않게).</p>
+        <div className="row" style={{ gap: 8, alignItems: "flex-end" }}>
+          <label className="field" style={{ width: 180 }}><span>최소 인원</span>
+            <input type="number" min={0} max={100} value={lmin} onChange={(e) => setLaborMin(num(e.target.value))} /></label>
+          <button className="btn" onClick={() => save({ labor_stats_min: lmin }, () => setLaborMin(null))}>저장</button>
+        </div>
+      </section>
     </div>
   );
 }
