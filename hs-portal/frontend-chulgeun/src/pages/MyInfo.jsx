@@ -6,7 +6,7 @@ export default function MyInfo({ me, onChange }) {
   const toast = useToast();
   const stu = me.role === "student";
   const [f, setF] = useState({ class_name: me.class_name, company: me.company, start_date: me.start_date || "",
-    phone: me.phone, sms_ok: me.sms_ok, email_ok: me.email_ok, ai_ok: me.ai_ok });
+    phone: me.phone, sms_ok: me.sms_ok, email_ok: me.email_ok, ai_ok: me.ai_ok, cover_ai_ok: !!me.cover_ai_ok });
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const Chk = ({ k, children }) => (
@@ -18,7 +18,9 @@ export default function MyInfo({ me, onChange }) {
     e.preventDefault();
     setBusy(true);
     try {
-      const body = stu ? f : { phone: f.phone, sms_ok: f.sms_ok, email_ok: f.email_ok };
+      const body = stu ? { ...f } : { phone: f.phone, sms_ok: f.sms_ok, email_ok: f.email_ok };
+      // 자기소개서 AI 동의는 바뀌었을 때만 보낸다(동의·철회 기록이 저장할 때마다 쌓이지 않게).
+      if (stu && f.cover_ai_ok === !!me.cover_ai_ok) delete body.cover_ai_ok;
       onChange(await api.patch("/me", body));
       toast("저장했어요");
     } catch (x) { toast(x.message); } finally { setBusy(false); }
@@ -62,6 +64,18 @@ export default function MyInfo({ me, onChange }) {
           <section className="col" style={{ gap: 8 }}>
             <span style={{ fontSize: 14, fontWeight: 700 }}>AI 첫 답변</span>
             <Chk k="ai_ok">고민 글을 올리면 AI가 먼저 짧게 답해 줘요 — 이름·학교·회사는 가리고 글 내용만 AI 업체(Anthropic)로 보내요. 끄면 강사님 답변만 받아요.</Chk>
+          </section>
+        )}
+        {stu && (
+          // 자기소개서 AI 동의(2026-12-06) — 고민 게시판 AI 첫 답변(ai_ok)과 따로. 켜기는 자기소개서 화면의 동의 창에서, 여기서는 보고 끈다.
+          <section className="col" style={{ gap: 8 }}>
+            <span style={{ fontSize: 14, fontWeight: 700 }}>자기소개서 AI</span>
+            {f.cover_ai_ok || me.cover_ai_ok ? (
+              <Chk k="cover_ai_ok">자기소개서 초안·기록 요약·예상 면접 질문에 AI를 써요 — 이름·학교·회사·연락처는 가리고 고른 기록과 자기소개서 내용만 AI 업체(Anthropic, 미국)로 보내요. 끄면 AI 없이 직접 써요.</Chk>
+            ) : (
+              <p className="small" style={{ lineHeight: 1.6 }}>동의하지 않았어요. 자기소개서 작성 화면에서 AI 버튼을 누르면 동의 창이 떠요. AI 없이도 직접 쓸 수 있어요.</p>
+            )}
+            {me.cover_ai_ok && !f.cover_ai_ok && <p className="small" role="status">저장하면 자기소개서 AI 동의가 꺼져요.</p>}
           </section>
         )}
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
