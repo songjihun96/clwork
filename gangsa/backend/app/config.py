@@ -54,3 +54,8 @@ MAIL_FROM = env("MAIL_FROM", SMTP_USER or "no-reply@localhost")
 MAIL_DEV_ECHO = (not IS_PRODUCTION) and env("MAIL_DEV_ECHO", "1") == "1"
 
 TIMEZONE = env("TZ_NAME", "Asia/Seoul")
+
+# 생년월일 앞 6자리를 받기 시작하는 날 = 개인정보처리방침 개정 시행일(YYYY-MM-DD). 이날부터 화면에 칸이 보이고 필수.
+# 그 전에는 화면에 칸이 없다(방침 7일 사전 공지 — clwork/CLAUDE.md). 화면 상수 BIRTH6_EFFECTIVE(pages/Public.jsx)와 같은 날.
+# 비우거나 형식이 틀리면 칸을 열지 않고 필수도 아님.
+BIRTH6_REQUIRED_FROM = env("BIRTH6_REQUIRED_FROM", "2026-12-14")

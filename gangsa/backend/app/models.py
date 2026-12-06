@@ -82,6 +82,8 @@ class Instructor(Base):
     name: Mapped[str] = mapped_column(String(50))
     photo_file_id: Mapped[int | None] = mapped_column(ForeignKey("files.id", ondelete="SET NULL"), nullable=True)
     start_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # 생년월일 앞 6자리(YYMMDD). 강사 본인 내 프로필(GET/PUT)에서만 읽고 쓴다 — 선생님·관리자·공개 응답에 넣지 않는다.
+    birth6: Mapped[str | None] = mapped_column(String(6), nullable=True, default=None)
     biz: Mapped[str] = mapped_column(String(8), default="nonbiz")
     regions_all: Mapped[bool] = mapped_column(Boolean, default=False)
     regions: Mapped[list] = mapped_column(JSON, default=list)
