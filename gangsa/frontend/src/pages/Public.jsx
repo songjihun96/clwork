@@ -1,9 +1,16 @@
 import React, { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { api } from '../api.js'
-import { Avatar, Chk, Field, TRACKS, TRACK_IC, errToast, toast, useApp, won, perMonth, useBusy, openModal, closeModal } from '../ui.jsx'
+import { api, teacherCode } from '../api.js'
+import { Avatar, Field, TRACKS, TRACK_IC, errToast, toast, useApp, won, perMonth, useBusy, openModal, closeModal } from '../ui.jsx'
 
 const HOME = { teacher: '/t/home', instructor: '/i/profile', admin: '/a/home' }
+
+// 교사 인증 방식 개정(교사인증코드) 약관·개인정보 표 시행일. 한 곳에서만 바꾼다 — 배포 때 '공지일 + 7일'로 확정할 것.
+export const CODE_TERMS_DATE = '2026-12-14'
+const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+const codeTermsOn = () => todayStr() >= CODE_TERMS_DATE
+// 발급 신청서 보관 기간 안내(신청 화면·개인정보 표 같은 문구)
+const CODE_REQ_KEEP = '가입하면 회원 정보로 옮겨 탈퇴할 때까지, 반려되거나 가입하지 않은 신청은 처리한 날부터 1년'
 
 export function TopBar() {
   const nav = useNavigate()
@@ -87,7 +94,7 @@ function SiteIntro() {
     {tab === 't' ? <div>
       <div className="intro-head"><div><h3>믿을 만한 강사를, 선생님들의 추천으로 고르세요</h3><p className="small muted">강사 찾기부터 섭외, 후기까지 한곳에서 해요. 선생님은 <b>모든 기능이 무료</b>예요.</p></div>
         <div className="row"><button className="btn pri" onClick={() => nav('/signup/teacher')}>선생님 무료 가입</button><button className="btn" onClick={() => nav('/login/teacher')}>로그인</button></div></div>
-      {steps([['1', '교사 인증', '교육청 메일(@goe.go.kr 등)로 가입하면 바로 인증돼요. 개인 메일이면 재직증명서를 올리면 관리자가 확인해요.'],
+      {steps([['1', '교사 인증', '교사인증코드 발급을 신청하면 관리자가 확인한 뒤 메일로 8자리 코드를 보내드려요. 이 코드로 가입하면 인증이 끝나요. 서류는 받지 않아요.'],
         ['2', '강사 찾기', '분야·지역으로 검색하면 인증강사가 맨 위, 그다음은 평점 높은 순이에요. 평점·후기·분야별 교육계획서를 보고 고르세요.'],
         ['3', '섭외하기', '공고를 올려 지원자를 비교하거나, 강사 일정 캘린더에서 빈 날을 바로 신청해요. 강사 여러 명이 필요한 캠프는 저희가 대신 섭외해요.'],
         ['4', '후기·추천', '강의가 끝나면 10점 만점으로 후기를 남겨요. 새 강사의 10분 시강을 보고 추천해 인증강사 선정에도 참여할 수 있어요.']])}
@@ -129,11 +136,12 @@ export function Landing() {
             : <div className="empty small">강사님들이 곧 모여요. <Link to="/signup/instructor">강사 무료 등록 →</Link></div>}</div>
         <div className="card"><h3>선생님 인증은 이렇게 해요</h3>
           <ol className="small" style={{ paddingLeft: 18, margin: 0 }}>
-            <li><b>교육청 공식 메일 인증</b> — 시도교육청 도메인(예: @goe.go.kr, @sen.go.kr) 메일로 인증코드를 받으면 즉시 인증</li>
-            <li><b>재직증명서·교원자격증 업로드</b> — 개인 메일로 가입한 경우 서류를 올리면 관리자가 확인 후 승인</li>
-            <li><b>학교 대표번호 확인</b> — 서류가 애매할 때 관리자가 학교 교무실로 재직 여부 확인</li>
+            <li><b>교사인증코드 발급 신청</b> — 이름·학교·학교급·지역·이메일·휴대폰을 적어 신청해요. 서류는 올리지 않아요.</li>
+            <li><b>관리자 확인</b> — 관리자가 학교 대표번호로 재직 여부를 확인하거나 신청 내용을 보고 승인해요.</li>
+            <li><b>코드로 가입</b> — 신청한 이메일로 8자리 코드가 가요(7일 동안 한 번만 쓸 수 있어요). 코드로 가입하면 바로 인증 교사가 돼요.</li>
           </ol>
-          <p className="tiny muted" style={{ marginTop: 10 }}>인증 전에는 강사 프로필만 볼 수 있고, 평점·후기·연락처와 공고 등록은 인증 후 열려요.</p></div>
+          <div className="row" style={{ marginTop: 10 }}><button className="btn sm pri" onClick={() => nav('/teacher-code')}>교사인증코드 발급 신청</button><button className="btn sm" onClick={() => nav('/signup/teacher')}>코드 받았어요 · 가입하기</button></div>
+          <p className="tiny muted" style={{ marginTop: 10 }}>평점·후기·연락처와 공고 등록은 인증된 선생님께만 열려요.</p></div>
       </div>
       <h2 id="intro-price" style={{ margin: '34px 0 14px', scrollMarginTop: 80 }}>강사 멤버십</h2>
       <PricingCards cur={null} />
@@ -194,13 +202,13 @@ export function LoginPage({ role }) {
       {t && <div className="tr-seg">{['mid', 'voc'].map((x) => <button key={x} className={tr === x ? 'on' : ''} onClick={() => setTr(x)}>{TRACK_IC[x]} {TRACKS[x]} 선생님</button>)}</div>}
       <h2>{t ? `${TRACKS[tr]} 선생님 로그인` : '강사 로그인'}</h2>
       <p className="muted small" style={{ margin: '0 0 22px' }}>{t ? '학교 선생님 전용 서비스예요. 가입은 무료예요.' : '강사 프로필 등록·공고 지원은 로그인 후 이용할 수 있어요.'}</p>
-      <label className="f"><span>이메일</span><div className="lg-in"><input className="in" type="email" autoComplete="username" placeholder={t ? 'name@goe.go.kr' : 'name@example.com'} value={email} onChange={(e) => setEmail(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') document.getElementById('lg-pw')?.focus() }} /></div></label>
+      <label className="f"><span>이메일</span><div className="lg-in"><input className="in" type="email" autoComplete="username" placeholder="name@example.com" value={email} onChange={(e) => setEmail(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') document.getElementById('lg-pw')?.focus() }} /></div></label>
       <label className="f"><span>비밀번호</span><div className="lg-in"><input className="in" id="lg-pw" type={show ? 'text' : 'password'} autoComplete="current-password" placeholder="비밀번호" value={pw} onChange={(e) => setPw(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') go() }} /><button type="button" className="eye" onClick={() => setShow(!show)}>{show ? '숨기기' : '보기'}</button></div></label>
       <div className="lg-err">{err}{needEmail && <> <a href="#" onClick={(e) => { e.preventDefault(); resend() }}>확인 메일 다시 받기</a></>}</div>
       <div className="row between" style={{ marginBottom: 18 }}><label className="row small" style={{ gap: 6, cursor: 'pointer' }}><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} style={{ accentColor: 'var(--pri)' }} /> 로그인 상태 유지</label><a href="#" className="small" onClick={(e) => { e.preventDefault(); openModal(<FindPw email={email} />) }}>비밀번호 찾기</a></div>
       <button className={'lg-btn ' + k} disabled={busy} onClick={go}>로그인</button>
       <p className="small" style={{ textAlign: 'center', margin: '18px 0 0' }}>아직 회원이 아니신가요? <Link to={t ? `/signup/teacher?tr=${tr}` : '/signup/instructor'}><b>{t ? `${TRACKS[tr]} 선생님 무료 회원가입` : '강사 무료 등록'}</b></Link></p>
-      {t && <div className="banner info tiny" style={{ margin: '16px 0 0' }}>교육청 메일(@goe.go.kr, @sen.go.kr 등)로 가입하면 교사 인증이 바로 끝나요.</div>}
+      {t && <div className="banner info tiny" style={{ margin: '16px 0 0' }}>선생님 가입에는 교사인증코드가 필요해요. 코드가 없으면 <Link to="/teacher-code"><b>교사인증코드 발급 신청</b></Link>부터 해주세요. 관리자가 확인한 뒤 메일로 보내드려요.</div>}
     </div></div></div>
 }
 
@@ -308,64 +316,121 @@ function SchoolInput({ tr, value, onChange, onPick }) {
   </div>
 }
 
-export function SignupTeacher() {
+// 코드 오류마다 다음에 할 일을 같이 보여 준다(서버 문구 + 링크)
+function CodeErr({ e }) {
+  if (!e) return null
+  const go = { expired: ['/teacher-code', '다시 신청하기'], used: ['/login/teacher', '로그인하기'], registered: ['/login/teacher', '로그인하기'], pending: null, approved: null }[e.code]
+  return <div className="lg-err">{e.message}{go && <> <Link to={go[0]}>{go[1]}</Link></>}{e.code === 'locked' && <span className="tiny" style={{ display: 'block' }}>운영 문의 메일로 신청한 이메일을 적어 재발급을 요청해주세요.</span>}</div>
+}
+
+/* ---------- 교사인증코드 발급 신청 (로그인 없이) ---------- */
+export function TeacherCodeRequest() {
   const { regions, levels, settings } = useApp()
   const [sp] = useSearchParams()
   const nav = useNavigate()
   const [tr, setTr] = useState(sp.get('tr') === 'mid' ? 'mid' : 'voc')
-  const [f, setF] = useState({ name: '', school: '', level: '', region: '서울', phone: '', email: '', password: '', password2: '', jobYears: '', code: '' })
-  const [method, setMethod] = useState('email')
-  const [doc, setDoc] = useState(null)
-  const [agree, setAgree] = useState({ terms: false, privacy: false, marketing: false })
-  const [codeMsg, setCodeMsg] = useState('')
-  const [done, setDone] = useState(null)
+  const [f, setF] = useState({ name: '', school: '', level: '', region: '서울', email: sp.get('email') || '', phone: '', memo: '' })
+  const [agree, setAgree] = useState(false)
+  const [err, setErr] = useState(null)
+  const [done, setDone] = useState(false)
   const [busy, run] = useBusy()
   const lv = levels[tr]
   const level = lv.includes(f.level) ? f.level : lv[0]
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
-  const dom = (f.email.split('@')[1] || '').toLowerCase()
-  const eduOk = f.email.includes('@') && /\.go\.kr$/.test(dom)
-  const sendCode = () => run(async () => {
-    const r = await api.post('/api/auth/teacher/send-code', { email: f.email })
-    setCodeMsg(r.devCode ? `발송했어요 (개발용 코드: ${r.devCode})` : '발송했어요. 메일함을 확인해주세요 (10분 안에 입력)')
-  })
   const submit = () => run(async () => {
-    if (!f.name || !f.school || !f.email) { toast('이름, 학교명, 이메일을 확인해주세요'); return }
-    if (f.password !== f.password2) { toast('비밀번호 확인이 맞지 않아요'); return }
-    const fd = new FormData()
-    Object.entries({ name: f.name, school: f.school, track: tr, level, region: f.region, phone: f.phone, email: f.email, password: f.password, job_years: f.jobYears || 0, method, code: f.code,
-      agree_terms: agree.terms ? '1' : '', agree_privacy: agree.privacy ? '1' : '', agree_marketing: agree.marketing ? '1' : '' }).forEach(([k, v]) => fd.append(k, v))
-    if (method === 'doc' && doc) fd.append('doc', doc)
-    const r = await api.form('/api/auth/signup/teacher', fd)
-    if (r.needEmail) { setDone(r); return }
-    toast(r.verified ? '인증 교사로 가입했어요' : '가입 완료! 서류 확인 후 인증돼요')
-    window.location.href = '/t/home'
+    setErr(null)
+    if (!f.name.trim() || !f.school.trim() || !f.email.trim()) { setErr({ message: '이름, 학교명, 이메일을 입력해주세요.' }); return }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) { setErr({ message: '이메일 형식을 확인해주세요.' }); return }
+    if (!agree) { setErr({ message: '개인정보 수집·이용에 동의해주세요.' }); return }
+    try {
+      await teacherCode.request({ name: f.name.trim(), school: f.school.trim(), track: tr, level, region: f.region, email: f.email.trim(), phone: f.phone.trim(), memo: f.memo.trim(), agreePrivacy: true })
+      setDone(true)
+    } catch (e) {
+      if (e.status === 429) setErr({ message: e.message || '신청이 너무 잦아요. 잠시 뒤 다시 해주세요.' })
+      else setErr(e)
+    }
   })
   if (done) return <><SimpleTop /><div style={{ maxWidth: 560, margin: '0 auto', padding: '24px 20px 60px' }}><div className="card">
-    <h2>가입 신청을 받았어요</h2><p>입력하신 <b>{f.email}</b> 로 이메일 확인 링크를 보냈어요. 링크를 누르면 로그인할 수 있고, 관리자가 재직 서류를 확인하면(보통 1영업일) 교사 인증이 끝나요.</p>
-    {done.devLink && <p className="small">개발용 링크: <a href={done.devLink}>{done.devLink}</a></p>}
-    <button className="btn" onClick={() => nav('/login/teacher')}>로그인 화면으로</button></div></div></>
+    <h2>교사인증코드 발급을 신청했어요</h2>
+    <p>관리자가 확인한 뒤 <b>{f.email}</b> 로 8자리 교사인증코드를 메일로 보내드려요. 메일에 있는 링크에서 코드를 넣으면 바로 인증 교사로 가입돼요.</p>
+    <p className="small muted">코드는 받은 날부터 7일 동안 한 번만 쓸 수 있어요. 메일이 안 보이면 스팸함도 확인해주세요. 확인이 어려우면 관리자가 신청하신 학교 대표번호로 연락드릴 수 있어요.</p>
+    <div className="row"><button className="btn" onClick={() => nav('/')}>처음 화면으로</button><button className="btn" onClick={() => nav('/signup/teacher?email=' + encodeURIComponent(f.email.trim()))}>코드 받았어요 · 가입하기</button></div></div></div><Footer /></>
   return <><SimpleTop />
     <div style={{ maxWidth: 720, margin: '0 auto', padding: '24px 20px 60px' }}><div className="card">
       <div className="tr-seg">{['mid', 'voc'].map((x) => <button key={x} className={tr === x ? 'on' : ''} onClick={() => setTr(x)}>{TRACK_IC[x]} {TRACKS[x]} 선생님</button>)}</div>
-      <h2>{TRACKS[tr]} 선생님 회원가입 (무료)</h2><p className="small muted">{tr === 'mid' ? '중학교 선생님은 중학생용 분야(진로탐색·직업체험, 학교폭력 예방 등) 강사를 찾고, 중학교 인증강사 시강 추천에 참여할 수 있어요.' : '직업계고(특성화고·마이스터고·일반고 직업계열) 선생님은 취업·현장실습 분야 강사를 찾고, 인증강사 시강 추천에 참여할 수 있어요.'} 학교급은 가입 뒤 바꿀 수 없어요(바꿔야 하면 관리자에게 알려주세요).</p>
-      <div className="grid g2"><Field label="이름" req><input className="in" value={f.name} onChange={set('name')} /></Field>
-        <Field label="학교명" req help="두 글자 이상 치면 나이스 학교 목록에서 골라 학교급·지역이 자동으로 채워져요"><SchoolInput tr={tr} value={f.school} onChange={(v) => setF((x) => ({ ...x, school: v }))} onPick={(s) => setF((x) => ({ ...x, school: s.name, region: s.region || x.region, level: s.level, phone: x.phone || s.phone }))} /></Field></div>
-      <div className="grid g3"><Field label="학교급" req><select className="in" value={level} onChange={set('level')}>{lv.map((x) => <option key={x}>{x}</option>)}</select></Field>
-        <Field label="지역(시·도)" req><select className="in" value={f.region} onChange={set('region')}>{regions.map((r) => <option key={r}>{r}</option>)}</select></Field>
-        <Field label="학교 연락처"><input className="in" placeholder="교무실 대표번호" value={f.phone} onChange={set('phone')} /></Field></div>
-      <div className="grid g2"><Field label="이메일" req help={f.email.includes('@') ? (eduOk ? <span style={{ color: 'var(--pri)' }}>✓ 교육청 메일이면 인증코드로 바로 인증돼요.</span> : '교육청 메일이 아니면 서류 인증을 선택해주세요.') : ''}>
-        <input className="in" type="email" placeholder="교육청 메일이면 바로 인증돼요 (예: name@goe.go.kr)" value={f.email} onChange={set('email')} /></Field>
-        <Field label={tr === 'mid' ? '진로·학생 지도 업무 경력 (년)' : '취업·진로 업무 경력 (년)'} help="시강 추천 참여 기준에 써요"><input className="in" type="number" min="0" max="45" value={f.jobYears} onChange={set('jobYears')} /></Field></div>
-      <div className="grid g2"><Field label="비밀번호" req help="8자 이상, 영문·숫자 섞어서"><input className="in" type="password" autoComplete="new-password" value={f.password} onChange={set('password')} /></Field>
-        <Field label="비밀번호 확인" req><input className="in" type="password" autoComplete="new-password" value={f.password2} onChange={set('password2')} /></Field></div>
-      <div className="sec"><b>교사 인증 방법</b>
-        <div className="checks" style={{ margin: '10px 0' }}><Chk type="radio" name="vm" on={method === 'email'} onChange={() => setMethod('email')}>교육청 메일 인증</Chk><Chk type="radio" name="vm" on={method === 'doc'} onChange={() => setMethod('doc')}>재직증명서·교원자격증 업로드</Chk></div>
-        {method === 'email' ? <div className="row"><button className="btn sm" disabled={busy} onClick={sendCode}>인증코드 받기</button><input className="in" placeholder="인증코드 6자리" style={{ maxWidth: 180 }} value={f.code} onChange={set('code')} inputMode="numeric" maxLength={6} /><span className="tiny muted">{codeMsg}</span></div>
-          : <div><input type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => setDoc(e.target.files[0])} /><div className="help">PDF·JPG·PNG, 10MB 이하. 관리자가 서류를 확인한 뒤 승인해요 (보통 1영업일). 주민등록번호 뒷자리는 가린 뒤 올려주세요. 서류는 관리자만 보고, 승인 후 {settings.docKeepDays || 90}일이 지나면 지워요.</div></div>}
-      </div>
-      <Agree v={agree} set={setAgree} />
-      <div className="row" style={{ marginTop: 20 }}><button className="btn pri" disabled={busy} onClick={submit}>가입하기</button><button className="btn" onClick={() => nav('/')}>취소</button></div>
+      <h2>교사인증코드 발급 신청</h2>
+      <p className="small muted">선생님 가입에는 교사인증코드가 필요해요. 아래 내용을 보내주시면 관리자가 학교 대표번호로 재직 여부를 확인하거나 신청 내용을 보고 승인한 뒤, 적어주신 이메일로 코드를 보내드려요. <b>서류는 올리지 않아요.</b> 학교급은 가입 뒤 바꿀 수 없어요.</p>
+      <div className="grid g2"><Field label="이름" req><input className="in" maxLength={50} value={f.name} onChange={set('name')} /></Field>
+        <Field label="학교명" req help="두 글자 이상 치면 나이스 학교 목록에서 골라 학교급·지역이 자동으로 채워져요"><SchoolInput tr={tr} value={f.school} onChange={(v) => setF((x) => ({ ...x, school: v }))} onPick={(s) => setF((x) => ({ ...x, school: s.name, region: s.region || x.region, level: s.level }))} /></Field></div>
+      <div className="grid g2"><Field label="학교급" req><select className="in" value={level} onChange={set('level')}>{lv.map((x) => <option key={x}>{x}</option>)}</select></Field>
+        <Field label="지역(시·도)" req><select className="in" value={f.region} onChange={set('region')}>{regions.map((r) => <option key={r}>{r}</option>)}</select></Field></div>
+      <div className="grid g2"><Field label="이메일" req help="코드를 받을 메일이에요. 가입할 때도 이 메일을 써야 해요."><input className="in" type="email" placeholder="name@example.com" value={f.email} onChange={set('email')} /></Field>
+        <Field label="휴대폰" help="확인이 필요할 때 연락드려요 (선택)"><input className="in" maxLength={40} placeholder="010-0000-0000" value={f.phone} onChange={set('phone')} /></Field></div>
+      <Field label="관리자에게 남길 말 (선택)" help={`${f.memo.length}/300자`}><textarea className="in" style={{ minHeight: 70 }} maxLength={300} placeholder="예: 3학년 취업부 담당이에요" value={f.memo} onChange={set('memo')} /></Field>
+      <div className="sec" style={{ marginTop: 8 }}><b className="small">개인정보 수집·이용 동의 (필수)</b>
+        <div className="tbl-wrap" style={{ marginTop: 8 }}><table className="t"><tbody>
+          <tr><th>수집 항목</th><td className="small">이름, 학교명, 학교급, 시·도, 이메일 / 선택: 휴대폰, 남길 말</td></tr>
+          <tr><th>목적</th><td className="small">교사 재직 여부 확인, 교사인증코드 발급·안내 메일 발송</td></tr>
+          <tr><th>보유 기간</th><td className="small">{CODE_REQ_KEEP}</td></tr>
+        </tbody></table></div>
+        <p className="tiny muted" style={{ margin: '6px 0' }}>동의하지 않을 수 있지만, 그러면 교사인증코드를 받을 수 없어요. 자세한 내용은 <Link to="/privacy" target="_blank">개인정보처리방침</Link>에 있어요.</p>
+        <label className="row small" style={{ gap: 8, flexWrap: 'nowrap' }}><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} /> <span><b>(필수)</b> 위 개인정보 수집·이용에 동의해요</span></label></div>
+      <CodeErr e={err} />
+      <div className="row" style={{ marginTop: 16 }}><button className="btn pri" disabled={busy} onClick={submit}>발급 신청하기</button><button className="btn" onClick={() => nav('/')}>취소</button>
+        <span className="small muted">이미 코드를 받으셨나요? <Link to={'/signup/teacher' + (f.email ? '?email=' + encodeURIComponent(f.email.trim()) : '')}>코드로 가입하기</Link></span></div>
+      {settings.operator?.email && <p className="tiny muted" style={{ marginTop: 12 }}>문의: {settings.operator.email}</p>}
+    </div></div><Footer /></>
+}
+
+/* ---------- 선생님 가입 (교사인증코드) ---------- */
+export function SignupTeacher() {
+  const { setMe, refreshMe } = useApp()
+  const [sp] = useSearchParams()
+  const nav = useNavigate()
+  const [f, setF] = useState({ email: sp.get('email') || '', code: sp.get('code') || '', phone: '', jobYears: '', password: '', password2: '' })
+  const [info, setInfo] = useState(null)
+  const [agree, setAgree] = useState({ terms: false, privacy: false, marketing: false })
+  const [err, setErr] = useState(null)
+  const [busy, run] = useBusy()
+  const set = (k) => (e) => { setF({ ...f, [k]: e.target.value }); if (k === 'email' || k === 'code') setInfo(null) }
+  const fail = (e) => setErr(e.status === 429 ? { message: e.message || '시도가 너무 잦아요. 잠시 뒤 다시 해주세요.' } : e)
+  const check = () => run(async () => {
+    setErr(null)
+    if (!f.email.trim() || !f.code.trim()) { setErr({ message: '신청한 이메일과 메일로 받은 8자리 코드를 입력해주세요.' }); return }
+    try { setInfo(await teacherCode.check(f.email.trim(), f.code)) } catch (e) { fail(e) }
+  })
+  const submit = () => run(async () => {
+    setErr(null)
+    if (!info) { setErr({ message: '먼저 코드 확인을 눌러주세요.' }); return }
+    if (f.password !== f.password2) { setErr({ message: '비밀번호 확인이 맞지 않아요.' }); return }
+    if (!agree.terms || !agree.privacy) { setErr({ message: '필수 약관에 동의해주세요.' }); return }
+    try {
+      const r = await teacherCode.signup({ email: f.email.trim(), code: f.code, password: f.password, phone: f.phone.trim(), jobYears: f.jobYears === '' ? undefined : +f.jobYears || 0,
+        agreeTerms: agree.terms, agreePrivacy: agree.privacy, agreeMarketing: agree.marketing })
+      setMe(r.me); refreshMe()
+      toast('인증 교사로 가입했어요')
+      nav(HOME[r.me?.role] || '/t/home')
+    } catch (e) { if (['invalid', 'expired', 'locked', 'used'].includes(e.code)) setInfo(null); fail(e) }
+  })
+  return <><SimpleTop />
+    <div style={{ maxWidth: 720, margin: '0 auto', padding: '24px 20px 60px' }}><div className="card">
+      <h2>선생님 회원가입 (무료)</h2>
+      <p className="small muted">관리자가 보낸 <b>교사인증코드</b>로 가입해요. 이름·학교·학교급·지역은 신청하신 내용으로 들어가고, 가입하면 바로 인증 교사가 돼요.</p>
+      <div className="banner info small">아직 코드가 없으신가요? <Link to="/teacher-code"><b>교사인증코드 발급 신청</b></Link> — 관리자가 확인한 뒤 메일로 보내드려요.</div>
+      <div className="grid g2"><Field label="이메일" req help="교사인증코드를 신청한 이메일이에요"><input className="in" type="email" autoComplete="username" placeholder="name@example.com" value={f.email} onChange={set('email')} /></Field>
+        <Field label="교사인증코드" req help="메일로 받은 8자리 (7일 안에 한 번만, 5번 틀리면 잠겨요)"><div className="row" style={{ flexWrap: 'nowrap' }}><input className="in" placeholder="예: AB3K7Q9Z" maxLength={12} style={{ letterSpacing: 3, fontWeight: 700, textTransform: 'uppercase' }} value={f.code} onChange={set('code')} onKeyDown={(e) => { if (e.key === 'Enter') check() }} />
+          <button type="button" className="btn sm" disabled={busy} onClick={check}>코드 확인</button></div></Field></div>
+      {info && <div className="sec" style={{ marginTop: 4 }}><b className="small">✓ 확인된 신청 정보</b> <span className="tiny muted">코드 사용 기한 {info.expiresAt}</span>
+        <div className="grid g2 small" style={{ marginTop: 8 }}><div><span className="muted tiny">이름</span><br />{info.name}</div><div><span className="muted tiny">학교</span><br />{info.school} ({info.level}) {TRACK_IC[info.track]} {TRACKS[info.track] || ''}</div><div><span className="muted tiny">지역</span><br />{info.region}</div></div>
+        <p className="tiny muted" style={{ margin: '8px 0 0' }}>정보가 다르면 가입한 뒤 「관리자에게 건의하기」로 알려주세요. 학교급은 관리자만 바꿀 수 있어요.</p></div>}
+      {info && <>
+        <div className="grid g2" style={{ marginTop: 12 }}><Field label="학교 연락처" help="비우면 신청 때 적은 번호를 써요"><input className="in" maxLength={40} value={f.phone} onChange={set('phone')} /></Field>
+          <Field label={info.track === 'mid' ? '진로·학생 지도 업무 경력 (년)' : '취업·진로 업무 경력 (년)'} help="시강 추천 참여 기준에 써요"><input className="in" type="number" min="0" max="45" value={f.jobYears} onChange={set('jobYears')} /></Field></div>
+        <div className="grid g2"><Field label="비밀번호" req help="8자 이상, 영문·숫자 섞어서"><input className="in" type="password" autoComplete="new-password" value={f.password} onChange={set('password')} /></Field>
+          <Field label="비밀번호 확인" req><input className="in" type="password" autoComplete="new-password" value={f.password2} onChange={set('password2')} /></Field></div>
+        <Agree v={agree} set={setAgree} /></>}
+      <CodeErr e={err} />
+      <div className="row" style={{ marginTop: 20 }}>{info ? <button className="btn pri" disabled={busy} onClick={submit}>가입하기</button> : <button className="btn pri" disabled={busy} onClick={check}>코드 확인</button>}<button className="btn" onClick={() => nav('/')}>취소</button></div>
     </div></div><Footer /></>
 }
 
@@ -447,9 +512,11 @@ export function Terms() {
   const o = settings.operator || {}
   const L = settings.limits
   return <Doc title="이용약관">
-    <p className="small muted">시행일: 서비스 출시일 · 운영자: <Op /></p>
+    <p className="small muted">시행일: 서비스 출시일 (제2조③ 개정: {CODE_TERMS_DATE} 시행) · 운영자: <Op /></p>
     <h3>제1조 (목적)</h3><p>이 약관은 <Op />(이하 "회사")가 운영하는 강사잇다(이하 "서비스")를 이용하는 선생님·강사와 회사 사이의 권리·의무와 책임을 정합니다.</p>
-    <h3>제2조 (회원)</h3><p>① 회원은 선생님 회원과 강사 회원으로 나뉩니다. 한 이메일로 한 계정만 만들 수 있습니다.<br />② 선생님 회원은 가입 때 학교급(중학교/직업계고)을 고르며, 가입 뒤에는 회사만 학교급을 바꿀 수 있습니다.<br />③ 선생님 회원은 교육청 메일 인증 또는 재직 서류 심사로 교사 인증을 받아야 평점·후기 열람, 공고 등록, 강사 연락처 열람, 시강 추천을 할 수 있습니다.</p>
+    <h3>제2조 (회원)</h3><p>① 회원은 선생님 회원과 강사 회원으로 나뉩니다. 한 이메일로 한 계정만 만들 수 있습니다.<br />② 선생님 회원은 가입 때 학교급(중학교/직업계고)을 고르며, 가입 뒤에는 회사만 학교급을 바꿀 수 있습니다.<br />③ 선생님 회원은 교사인증코드 발급을 신청하고, 회사가 재직 여부를 확인해 발급한 교사인증코드로 가입하여 교사 인증을 받아야 평점·후기 열람, 공고 등록, 강사 연락처 열람, 시강 추천을 할 수 있습니다. 회사는 학교 대표번호로 재직 여부를 확인하거나 신청 내용을 보고 판단해 발급하며, 사실과 다른 신청은 거절할 수 있습니다. 교사인증코드는 신청한 이메일로만, 발급일부터 7일 동안 한 번만 쓸 수 있습니다. 이전 방식(교육청 메일 인증·재직 서류 심사)으로 인증받은 회원의 인증은 그대로 유지됩니다. <span className="tiny muted">({CODE_TERMS_DATE} 시행)</span></p>
+    <details className="small" style={{ margin: '-4px 0 12px' }}><summary className="muted" style={{ cursor: 'pointer' }}>제2조③ {codeTermsOn() ? `개정 전 문구 보기 (${CODE_TERMS_DATE} 전까지 적용)` : `지금 적용 중인 문구 보기 (${CODE_TERMS_DATE} 전까지)`}</summary>
+      <p className="muted">③ 선생님 회원은 교육청 메일 인증 또는 재직 서류 심사로 교사 인증을 받아야 평점·후기 열람, 공고 등록, 강사 연락처 열람, 시강 추천을 할 수 있습니다.</p></details>
     <h3>제3조 (서비스 내용)</h3><p>회사는 강사 찾기, 강사 모집 공고와 지원, 캠프·프로그램 섭외 대행, 강의 후기, 인증강사 심사, 강사 일정 신청, 특성화고신문 기사 신청 등을 제공합니다. 선생님 회원은 무료로 이용합니다.</p>
     <h3>제4조 (강사 멤버십)</h3><p>① 강사 회원은 무료로 이용할 수 있고, 프로 멤버십(월 {won(settings.price.proMonth)})으로 추가 기능을 쓸 수 있습니다. 무료 회원의 공고 지원은 한 달에 {L.freeAppsPerMonth}건입니다.<br />② 프로 기간이 끝나면 자동으로 무료로 바뀌며, 프로 전용 자료(현장 영상·교육계획서·전화번호 공개·인증 표시)는 지우지 않고 다른 회원에게 보이지 않게만 합니다.<br />③ 결제·환불은 결제 기능을 연결할 때 이 약관에 따로 정하고 최소 7일 전에 알립니다. 그전에는 회사가 프로 기간을 직접 넣어 드립니다(출시 프로모션).</p>
     <h3>제5조 (인증강사)</h3><p>인증강사는 프로 회원이 올린 10분 시강 영상을 같은 학교급의 인증 교사 회원이 보고 추천한 점수가 기준 이상이고, 회사가 최종 승인한 경우에 정해집니다. 추천 점수·의견·추천한 선생님은 강사에게 공개하지 않습니다.</p>
@@ -477,13 +544,15 @@ export function Privacy() {
   const o = settings.operator || {}
   const b6 = birth6Rule(settings)
   return <Doc title="개인정보처리방침">
-    <p className="small muted">운영자: <Op /> · 개정 시행일: {b6.eff || '(시행일 확정 전)'}</p>
+    <p className="small muted">운영자: <Op /> · 개정 시행일: {b6.eff || '(시행일 확정 전)'} · 교사 인증 항목 개정: {CODE_TERMS_DATE} 시행</p>
     <h3>1. 수집하는 개인정보와 목적</h3>
     <div className="tbl-wrap"><table className="t"><tbody>
       <tr><th>구분</th><th>항목</th><th>목적</th></tr>
       <tr><td>선생님(필수)</td><td>이름, 이메일, 비밀번호, 학교명, 학교급, 시·도</td><td>회원 관리, 학교급별 강사 보여 주기</td></tr>
       <tr><td>선생님(선택)</td><td>학교 연락처, 업무 경력(년)</td><td>섭외 연락, 시강 추천 참여 기준</td></tr>
-      <tr><td>선생님 교사 인증</td><td>교육청 메일 주소 또는 재직증명서·교원자격증</td><td>교사 인증(서류는 관리자만 보고 승인 후 {settings.docKeepDays || 90}일 뒤 삭제)</td></tr>
+      <tr><td>선생님 교사 인증<div className="tiny muted">({CODE_TERMS_DATE} 시행)</div></td><td>교사인증코드 발급 신청: 이름, 학교명, 학교급, 시·도, 이메일 / 선택: 휴대폰, 남길 말. 서류는 받지 않습니다.</td><td>재직 여부 확인(필요하면 학교 대표번호로 확인), 교사인증코드 발급·안내 메일. 보유: {CODE_REQ_KEEP}. 코드는 되돌릴 수 없게 바꿔 저장합니다.{' '}이전 방식으로 이미 받은 재직 서류는 관리자만 보고 승인 후 {settings.docKeepDays || 90}일 뒤 삭제합니다.</td></tr>
+      <tr className="muted"><td colSpan={3} className="small"><details><summary style={{ cursor: 'pointer' }}>{codeTermsOn() ? `개정 전 교사 인증 항목 보기 (${CODE_TERMS_DATE} 전까지 적용)` : `지금 적용 중인 교사 인증 항목 보기 (${CODE_TERMS_DATE} 전까지)`}</summary>
+        선생님 교사 인증 — 항목: 교육청 메일 주소 또는 재직증명서·교원자격증 / 목적: 교사 인증(서류는 관리자만 보고 승인 후 {settings.docKeepDays || 90}일 뒤 삭제)</details></td></tr>
       <tr><td>강사(필수)</td><td>이름, 이메일, 비밀번호</td><td>회원 관리</td></tr>
       <tr><td>{b6.label}</td><td>생년월일 앞 6자리</td><td>강사 본인 확인(동명이인 구분)</td></tr>
       <tr><td>강사(선택)</td><td>사진, 휴대전화, 경력, 강의 가능 지역, 사업자 여부, 소속 회사</td><td>프로필 공개, 섭외 연락, 기사 작성</td></tr>

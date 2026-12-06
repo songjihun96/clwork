@@ -7366,3 +7366,6 @@ app.include_router(_community.admin_router)
 # 엑셀로 선생님 권한 + 담당 과목 한꺼번에 등록(학교 계정, 2026-12-01)
 from . import teacher_subject_import as _teacher_subject_import  # noqa: E402
 app.include_router(_teacher_subject_import.router)
+# 출근해 이력관리 → 본인 일지 3종 읽기(서버 간, X-Bridge-Secret, 2026-12-06)
+from . import chulgeun_bridge as _chulgeun_bridge  # noqa: E402
+app.include_router(_chulgeun_bridge.router)

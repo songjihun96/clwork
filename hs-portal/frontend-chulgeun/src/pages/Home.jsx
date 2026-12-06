@@ -11,10 +11,12 @@ const I = {
   meet: '<path d="M4 5h16v10H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
   up: '<path d="M12 19V6M6 12l6-6 6 6"/><path d="M5 21h14"/>',
   board: '<path d="M4 5h16v11h-7l-4 4v-4H4z"/><path d="M10 9.5a2 2 0 1 1 3 1.7c-.6.4-1 .8-1 1.5"/>',
+  resume: '<rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="9" r="2.5"/><path d="M8 17c.6-2 2.2-3 4-3s3.4 1 4 3"/>',
 };
-// 1차 범위 메뉴만(인생플랜·노동법·영상·자기소개서·구인구직은 다음 단계)
+// 1차 범위 메뉴 + 이력관리(2026-12-06 앞당김). 인생플랜·노동법·영상·구인구직은 다음 단계
 const TILES = [["/log?k=work", "log", "업무일지", "오늘 한 일과 배운 점"], ["/log?k=meeting", "meet", "회의록", "결정된 것과 내 할 일"],
-  ["/log?k=selfdev", "up", "자기개발일지", "자격증·공부 기록"], ["/board", "board", "고민 게시판", "강사님이 답해 줘요"]];
+  ["/log?k=selfdev", "up", "자기개발일지", "자격증·공부 기록"], ["/resume", "resume", "이력관리", "이력서·자기소개서"],
+  ["/board", "board", "고민 게시판", "강사님이 답해 줘요"]];
 
 export default function Home({ me }) {
   const [q, setQ] = useState(0);
@@ -31,6 +33,13 @@ export default function Home({ me }) {
   return (
     <>
       <Head title={`안녕하세요, ${first}님. 오늘도 출근 수고했어요`} />
+      {/* 개인정보 처리방침 개정 안내(2026-12-06 게시, 12-13 시행 — 출근해는 공지 게시판이 없어 홈에 한 줄). 12-20 까지 보임 */}
+      {String(d.today || "").slice(0, 10) <= "2026-12-20" && (
+        <Link to="/privacy" className="tile" style={{ padding: "14px 20px" }}>
+          <span style={{ width: 10, height: 10, borderRadius: 5, background: "#A3470C", flexShrink: 0 }} />
+          <span><b>개인정보 처리방침이 바뀌어요(12월 13일 시행)</b><small>이력관리(이력서·자기소개서)와 기록해 일지 불러오기 내용을 더했어요 · 눌러서 보기</small></span>
+        </Link>
+      )}
       <div className="grid g340">
         <section style={{ background: "#FFF1E3", borderRadius: 20, padding: 28, display: "flex", flexDirection: "column", gap: 14 }}>
           <span style={{ fontSize: 13, fontWeight: 700, color: "#A3470C" }}>오늘의 출근길 한마디 · {longDate(d.today)}</span>

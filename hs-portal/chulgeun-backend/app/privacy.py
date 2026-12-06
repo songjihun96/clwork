@@ -131,6 +131,11 @@ class Pseudonymizer:
             return
         self._token_for(kind, v)
 
+    def learn_many(self, kind: str, values) -> None:
+        """여러 개를 한꺼번에 등록한다(예: 회사 이력의 모든 회사 이름 — 지난 회사도 가린다)."""
+        for v in values or []:
+            self.learn(kind, v)
+
     def mask(self, text: str) -> str:
         """글에서 개인을 알아볼 수 있는 것을 자리표로 바꾼다."""
         out = text or ""

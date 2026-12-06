@@ -39,7 +39,9 @@ def count(db: Session, bucket: str, raw_key: str, window_sec: int) -> int:
 
 def check(db: Session, bucket: str, raw_key: str, limit: int, window_sec: int, detail: str = BUSY) -> None:
     if count(db, bucket, raw_key, window_sec) >= limit:
-        raise HTTPException(status_code=429, detail=detail)
+        # 회의 결정(2026-12-06): 429 에도 X-Error-Code·Retry-After 머리글을 붙인다(본문 {detail} 은 그대로).
+        raise HTTPException(status_code=429, detail=detail,
+                            headers={"X-Error-Code": "rate_limited", "Retry-After": str(max(1, int(window_sec)))})
 
 
 def add(db: Session, bucket: str, raw_key: str) -> None:
