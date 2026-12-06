@@ -429,3 +429,36 @@ def test_14_withdraw_deletes_history():
     with SessionLocal() as db:
         assert db.query(CompanyHistory).filter(CompanyHistory.member_id == mid).count() == 0
         assert db.get(Member, mid) is None
+
+
+# ── 시작 연·월 비움(QA 재작업 2026-12-06) ─────────────────────
+def test_15_blank_start_when_table_allows(monkeypatch):
+    """대표 답 '현장실습 시작일이 없으면 시작 연·월을 비워 둠'. 표가 NULL 을 받을 때만 허용하고,
+    지금 표(NOT NULL)에서는 예전처럼 시작 연·월을 반드시 받는다."""
+    from datetime import date
+    from app import routes_auth as ra
+    today = date(2026, 12, 4)
+    if not ra.start_optional():
+        with pytest.raises(HTTPException) as e:
+            ra.validate_companies([{"name": "가람"}], today)
+        assert e.value.detail == "근무 기간을 다시 확인해 주세요."
+        assert ra._legacy_company({"company": "가람"}, None, today)[0]["start_ym"] == "2026-12"
+    monkeypatch.setattr(ra, "start_optional", lambda: True)
+    # 시작이 빈 '현재' 한 줄
+    out = ra.validate_companies([{"name": "가람", "start_ym": None}], today)
+    assert out[0]["start"] is None and out[0]["end"] is None
+    # 예전 화면 company 만 + 시작일 없음 → 시작 비움
+    assert ra._legacy_company({"company": "가람"}, None, today)[0]["start_ym"] is None
+    assert ra._legacy_company({"company": "가람"}, date(2026, 9, 1), today)[0]["start_ym"] == "2026-09"
+    # 시작이 빈 지난 회사 + 시작 있는 지금 회사는 됨(빈 시작은 가장 이른 것으로 봄)
+    out = ra.validate_companies([{"name": "가람", "start_ym": "", "end_ym": "2026-08"},
+                                 {"name": "나래", "start_ym": "2026-09", "end_ym": None}], today)
+    assert [r["start"] for r in out] == [None, (2026, 9)]
+    # 시작이 빈 '현재' 줄이 시작 있는 줄보다 앞서면 막힘
+    with pytest.raises(HTTPException) as e:
+        ra.validate_companies([{"name": "가람", "start_ym": None, "end_ym": None},
+                               {"name": "나래", "start_ym": "2026-09", "end_ym": "2026-10"}], today)
+    assert e.value.detail == "이전 회사의 끝난 달을 먼저 정해 주세요."
+    # 형식이 틀린 시작은 여전히 거부
+    with pytest.raises(HTTPException):
+        ra.validate_companies([{"name": "가람", "start_ym": "2026-9"}], today)
