@@ -220,6 +220,7 @@ export function ICert() {
       <h2 style={{ fontSize: 24, fontWeight: 900, letterSpacing: -0.5, margin: '6px 0 10px' }}>학교 현장 경험이 풍부한 선생님 {r.target}명이 강사님의 10분 시강을 함께 봐드려요</h2>
       <p style={{ margin: 0 }}>강사잇다에 가입해 교사 인증을 마친 {r.minYears ? `진로·취업 업무 경력 ${r.minYears}년 이상의 ` : '현직 '}선생님 {r.target}명이, 오랫동안 교실에서 학생들을 만나 온 눈으로 강사님의 시강 영상을 보고 <b>추천 의견</b>을 남겨드려요. 강사님이 강의하실 학교가 아니라 전국의 회원 선생님들이 함께해요. <b>중학교 분야는 중학교 선생님</b>이, <b>직업계고 분야는 직업계고 선생님</b>이 맡고, 인증도 분야별로 받아요. 선생님들의 추천 점수가 <b>10점 만점에 {r.pass}점 이상</b>이고 운영진 최종 승인을 받으면 인증강사가 되어, 학교 선생님들께 <b>가장 먼저 소개</b>됩니다.</p>
     </div></div>
+    <div className="field-tip" style={{ margin: '0 0 16px' }}>🎬 <b>시강 영상을 올려 주시면 좋은 이유</b><br />학교 선생님들은 섭외하기 전에 강사님의 강의를 직접 보실 기회가 많지 않아요. 10분 시강 영상으로 <b>강의 스타일·말투·수업 흐름</b>을 미리 보여 주시면, 선생님들은 우리 학생들과 잘 맞는 강의인지 안심하고 살펴보실 수 있고, 강사님도 강의를 믿고 맡겨 주실 학교를 더 쉽게 만나실 수 있어요.</div>
     <div className="perk-box"><div className="row between" style={{ marginBottom: 10 }}><h3 style={{ margin: 0 }}>인증강사가 되면 이런 혜택이 있어요</h3>{pro ? <span className="badge pro">PRO 이용 중 · 도전 가능</span> : <Link className="small" to="/i/plan">프로 회원만 도전할 수 있어요 →</Link>}</div>
       <div className="grid g3">{certPerks().map((x) => <div key={x[1]} className="perk"><div className="perk-ic">{x[0]}</div><b>{x[1]}</b><p className="small muted" style={{ margin: '4px 0 0' }}>{x[2]}</p></div>)}</div>
       <div className="tiny muted" style={{ marginTop: 10 }}>프로가 끝나면 인증 표시와 맨 위 노출이 잠시 꺼지고, 프로를 다시 시작하면 바로 돌아와요.</div></div>
@@ -227,7 +228,7 @@ export function ICert() {
     <div className="grid g2" style={{ alignItems: 'start' }}>
       <div className="card"><h3>영상은 이렇게 찍어주세요</h3><ul className="rule-list small">
         <li><b>실제 학교 강의 현장 영상도 좋아요.</b> 따로 찍지 않아도 수업 장면 중 <b>10분 안팎</b>을 잘라서 올리면 돼요. 학생 얼굴이 나오면 <b>모자이크하거나 뒷모습만</b> 나오게 해주세요.</li>
-        <li><b>얼굴이 정면으로 또렷하게</b> 보이게 찍어주세요. 흐리거나 어두운 영상은 다시 요청드려요.</li>
+        <li><b>얼굴이 정면으로 또렷하게</b> 보이게 찍어주세요. 화면이 흐리거나 어두우면 선생님들이 강의를 살펴보시기 어려워서, 다시 올려 주시길 부탁드릴 수 있어요.</li>
         <li>밝은 곳에서, 가능하면 <b>1080p 이상</b> 화질로 찍어주세요.</li>
         <li>목소리가 잘 들리도록 <b>마이크 사용을 추천</b>드려요. 마이크를 쓰기 어렵다면 <b>소리가 최대한 잘 녹음되게</b> 촬영해주세요 (조용한 곳에서, 카메라를 가까이 두고).</li>
         <li>유튜브에 <b>'일부 공개'</b>로 올린 뒤 링크를 붙여 넣어주세요. '비공개'로 올리면 선생님들이 볼 수 없어요.</li>
