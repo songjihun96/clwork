@@ -13,7 +13,7 @@ from datetime import datetime, timedelta
 
 from sqlalchemy.exc import IntegrityError
 
-from . import board, notify, retention
+from . import board, notify, push, retention
 from .common import check_window, now_kst, school_open
 from .database import SessionLocal
 from .models import Answer, JobMark, Member, Post, School, WeeklyCheck
@@ -76,6 +76,8 @@ def daily_retention(db, at=None) -> bool:
     if at.hour < 3 or not _mark(db, f"retention:{at.date().isoformat()}"):
         return False
     retention.run(db)
+    push.purge_disabled(db)      # 끝난 푸시 기기 줄(disabled_at 30일 지남) 정리 — 2026-12-06
+    db.commit()
     return True
 
 

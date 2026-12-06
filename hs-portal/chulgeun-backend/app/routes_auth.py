@@ -17,13 +17,15 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from . import cover_letters, crypto, gangsa, jobfields, ratelimit, udj
+from . import cover_letters, crypto, gangsa, jobfields, ratelimit, settings_flags, udj
 from .auth import counselor_token, current_counselor, current_member, log_access, member_token
 from .board import adopt_counts, badge
 from .common import (DEPT_MAX, company_of, fmt_phone, grad_year_from_grade, is_locked, lock_from, need_text,
                      norm_phone, parse_start_date, phone_of, pick_current, school_open, today_kst, week_no)
 from .database import get_db
-from .models import CompanyHistory, Counselor, Member, School, StaffInvite
+from .models import CompanyHistory, Counselor, Member, NotifyPref, School, StaffInvite
+from .routes_labor import consent_ok, set_consent
+from .routes_notify import apply_prefs, prefs_out
 
 router = APIRouter(prefix="/api", tags=["auth"])
 
@@ -107,6 +109,10 @@ def me_out(db: Session, m: Member) -> dict:
         "industry": m.industry or "", "job_role": m.job_role or "", "job": m.job_role or "",
         # 자기소개서·면접 질문 AI 동의(고민 게시판 ai_ok 와 따로). 회의 결정 이름 resume_ai_ok 도 같은 값으로 둔다.
         "cover_ai_ok": cover_ai, "resume_ai_ok": cover_ai,
+        # 2·3차 범위(2026-12-06): 메뉴 숨김용 기능 스위치, 알림 통로 동의, 노동법 AI 동의(학생만 켤 수 있음)
+        "features": settings_flags.api_features(db),
+        **prefs_out(db, m),
+        "labor_ai_ok": consent_ok(db, m) if m.role == "student" else False,
     }
 
 
@@ -459,6 +465,15 @@ def update_me(request: Request, body: dict = Body(...), db: Session = Depends(ge
     elif "companies" in body:
         raise HTTPException(status_code=403, detail=NOT_JOINED_DETAIL)
     _apply_profile_fields(db, m, {k: v for k, v in body.items() if k in allowed}, first=False)
+    # 알림 통로(웹 푸시·카카오): 번호를 같이 바꿨으면 바뀐 번호로 확인한다. 카카오인데 번호 없으면 400
+    apply_prefs(db, m, {k: body[k] for k in ("push_ok", "kakao_ok") if k in body})
+    if "phone" in body and not phone_of(m):       # 번호를 지우면 문자처럼 카카오도 끈다
+        p = db.get(NotifyPref, m.id)
+        if p is not None and p.kakao_ok:
+            p.kakao_ok = False
+    # 노동법 AI 동의는 학생만(선생님이 보내면 무시)
+    if "labor_ai_ok" in body and m.role == "student":
+        set_consent(db, m, bool(body.get("labor_ai_ok")))
     # 자기소개서 AI 동의: 학생만(다른 역할이 보내면 조용히 무시). cover_ai_ok(API 약속)·resume_ai_ok(회의 결정) 둘 다 받는다.
     cover_key = next((k for k in ("cover_ai_ok", "resume_ai_ok") if k in body), None)
     changed = None

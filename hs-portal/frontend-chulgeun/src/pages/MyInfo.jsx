@@ -1,10 +1,62 @@
 import { useEffect, useState } from "react";
-import { api } from "../api.js";
+import { api, featureOn } from "../api.js";
+import { isSubscribed, pushSupported, subscribe, unsubscribe, vapidKey } from "../push.js";
 import { Head, useLoad, useToast } from "../ui.jsx";
 
 // 업종 목록(2026-12-06 대표 결정: 목록에서 고르기)은 서버(/api/s/post-options, app/jobfields.INDUSTRIES)가 원본이라
 // 화면에 박아 두지 않는다. 직무는 짧은 글(선택).
 const noop = () => Promise.resolve(null);
+
+// 알림 채널: 메일·문자(지금처럼) + 웹 푸시·카카오(더하는 통로). 서버에서 꺼진 채널은 '준비 중'으로만 보인다.
+// 웹 푸시·카카오를 쓸 수 있는지·켜 두었는지는 서버가 실제로 내려주는 GET /api/me/notify
+// {push_ok, kakao_ok, push_ready, kakao_ready} 로 정하고, 바꿀 때는 PUT /api/me/notify 로 저장한다.
+// 이 주소를 못 받으면(서버에 아직 없음 등) 두 통로 모두 '준비 중'으로 둔다.
+const NotReady = ({ label, why = "준비 중" }) => (
+  <div className="chk" style={{ cursor: "default", opacity: 0.7 }} aria-disabled="true">
+    <span className="box" /><span>{label} <span className="small">· {why}</span></span>
+  </div>
+);
+
+function PushRow({ nt, onNotify }) {
+  const toast = useToast();
+  const [key, setKey] = useState(null);           // null=확인 중, ""=서버 미설정
+  const [sub, setSub] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const serverReady = !!nt?.push_ready;
+  useEffect(() => {
+    if (!serverReady) return undefined;
+    let alive = true;
+    vapidKey().then((k) => alive && setKey(k));
+    isSubscribed().then((s) => alive && setSub(s));
+    return () => { alive = false; };
+  }, [serverReady]);
+  if (!serverReady) return <NotReady label="브라우저 푸시 알림" />;
+  if (key === null) return null;
+  if (!key) return <NotReady label="브라우저 푸시 알림" />;
+  if (!pushSupported()) return <NotReady label="브라우저 푸시 알림" why="이 브라우저에서는 쓸 수 없어요" />;
+  const on = !!nt.push_ok && sub;
+  const flip = async () => {
+    setBusy(true);
+    try {
+      if (on) {
+        await unsubscribe(); setSub(false);
+        onNotify(await api.put("/me/notify", { push_ok: false }));
+        toast("이 기기 푸시 알림을 껐어요");
+      } else {
+        await subscribe(key); setSub(true);
+        onNotify(await api.put("/me/notify", { push_ok: true }));
+        toast("이 기기에서 푸시 알림을 받아요");
+      }
+    } catch (x) { toast(x.message); } finally { setBusy(false); }
+  };
+  return (
+    <button type="button" className={"chk" + (on ? " on" : "")} aria-pressed={on} disabled={busy} onClick={flip}>
+      <span className="box">{on ? "✓" : ""}</span><span>브라우저 푸시 알림으로도 받을게요 (이 기기)</span>
+    </button>
+  );
+}
+
+
 
 // ── 회사 이력(현장실습 및 취업한 회사) — 2026-12-06. API: companies [{id,name,start_ym,end_ym(null=현재)}] ──
 const NOW = new Date();
@@ -124,9 +176,15 @@ export default function MyInfo({ me, onChange }) {
   const jobOpen = !!opt?.open;
   const JOB_MAX = opt?.job_max || 40;
   const locked = stu && !!me.locked;
+  // nt: undefined=불러오는 중, null=못 받음(준비 중으로 둠), 객체=서버 값
+  const [nt, setNt] = useState(undefined);
+  const kakaoReady = !!nt?.kakao_ready;
+  // 노동법 AI 동의 칸은 서버가 labor_ai_ok 를 내려주고 labor 스위치가 켜졌을 때만 보인다.
+  const laborOn = stu && featureOn(me, "labor") && "labor_ai_ok" in me;
   const [f, setF] = useState({ department: me.department || "", class_name: me.class_name, start_date: me.start_date || "",
     industry: me.industry || "", job_role: me.job_role || "",
-    phone: me.phone, sms_ok: me.sms_ok, email_ok: me.email_ok, ai_ok: me.ai_ok, cover_ai_ok: !!me.cover_ai_ok });
+    phone: me.phone, sms_ok: me.sms_ok, email_ok: me.email_ok, ai_ok: me.ai_ok, cover_ai_ok: !!me.cover_ai_ok,
+    kakao_ok: false, labor_ai_ok: !!me.labor_ai_ok });
   const [rows, setRows] = useState(() => { const r = companiesFromMe(me); return r.length ? r : [emptyCompany()]; });
   const hadCompanies = companiesFromMe(me).length > 0;
   const [openHint, setOpenHint] = useState(null); // '현재' 줄 key — 새 회사를 더했을 때 끝 날짜 안내
@@ -135,6 +193,13 @@ export default function MyInfo({ me, onChange }) {
   const [err, setErr] = useState("");
   const [rowErr, setRowErr] = useState(null); // { key, hint } — 저장을 막은 회사 줄
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    api.get("/me/notify")
+      .then((n) => { if (!alive) return; setNt(n); setF((o) => ({ ...o, kakao_ok: !!n?.kakao_ok })); })
+      .catch(() => alive && setNt(null));
+    return () => { alive = false; };
+  }, []);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
   useEffect(() => {
@@ -195,11 +260,17 @@ export default function MyInfo({ me, onChange }) {
     } else {
       body = { phone: f.phone, sms_ok: f.sms_ok, email_ok: f.email_ok };
     }
+    if (laborOn && f.labor_ai_ok !== !!me.labor_ai_ok) body.labor_ai_ok = f.labor_ai_ok;
+    if (kakaoReady && f.kakao_ok && !String(f.phone || "").trim()) {
+      const msg = "카카오 알림을 받으려면 휴대폰 번호를 넣어 주세요."; setErr(msg); toast(msg); return;
+    }
     setBusy(true);
     try {
       const m = await api.patch("/me", body);
       onChange(m);
       if (stu) { const r = companiesFromMe(m); setRows(r.length ? r : [emptyCompany()]); setOpenHint(null); }
+      // 휴대폰 번호를 먼저 저장한 뒤 카카오 설정을 저장한다(서버가 번호를 확인함).
+      if (kakaoReady && f.kakao_ok !== !!nt?.kakao_ok) setNt(await api.put("/me/notify", { kakao_ok: f.kakao_ok }));
       toast("저장했어요");
     } catch (x) { setErr(x.message); toast(x.message); } finally { setBusy(false); }
   };
@@ -282,12 +353,18 @@ export default function MyInfo({ me, onChange }) {
           <Chk k="email_ok">메일로 받을게요 ({me.email})</Chk>
           <label className="field"><span>휴대폰 번호</span><input type="tel" value={f.phone} onChange={set("phone")} placeholder="010-0000-0000" /></label>
           <Chk k="sms_ok">문자로도 받을게요</Chk>
+          {nt !== undefined && (kakaoReady
+            ? <Chk k="kakao_ok">카카오톡 알림으로도 받을게요 (휴대폰 번호로 보내요)</Chk>
+            : <NotReady label="카카오톡 알림" />)}
+          {nt !== undefined && <PushRow nt={nt} onNotify={setNt} />}
+          <p className="small">브라우저 푸시 알림은 누르는 즉시 이 기기에 켜지고 꺼져요. 메일·문자 알림은 그대로 함께 와요.</p>
           {stu && <p className="small">휴대폰 번호는 담당 선생님도 봐요(급할 때 연락).</p>}
         </section>
         {stu && (
           <section className="col" style={{ gap: 8 }}>
             <span style={{ fontSize: 14, fontWeight: 700 }}>AI 첫 답변</span>
             <Chk k="ai_ok">고민 글을 올리면 AI가 먼저 짧게 답해 줘요 — 이름·학교·회사는 가리고 글 내용만 AI 업체(Anthropic)로 보내요. 끄면 강사님 답변만 받아요.</Chk>
+            {laborOn && <Chk k="labor_ai_ok">노동법 궁금해요에서 AI 답변을 받을게요 — 질문 글만 AI 업체(Anthropic)로 보내 공식 자료와 맞춰 답해요. 끄면 노동법 질문을 할 수 없어요.</Chk>}
           </section>
         )}
         {stu && (

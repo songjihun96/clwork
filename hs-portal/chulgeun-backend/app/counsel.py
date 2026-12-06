@@ -171,9 +171,10 @@ def open_count(db: Session, me: Optional[Counselor]) -> int:
 
 def stats(db: Session, c: Optional[Counselor]) -> dict:
     """/api/c/stats(예전 그대로): 출근해 수 기준."""
+    rules = board.badge_rules(db)   # 운영자 설정 기준(없으면 기본 30/60/100·같은 학생 3회)
     n = board.adopt_counts(db, [c.id]).get(c.id, 0) if c else 0
     total = board.answer_counts(db, [c.id]).get(c.id, 0) if c else 0
-    nxt = next(((need, name) for need, name, _ in reversed(board.BADGES) if n < need), None)
-    return {"answers": total, "adopt_count": n, "badge": board.badge(n),
+    nxt = next(((need, name) for need, name, _ in reversed(board.badges(rules)) if n < need), None)
+    return {"answers": total, "adopt_count": n, "badge": board.badge(n, rules),
             "next": ({"name": nxt[1], "need": nxt[0], "left": nxt[0] - n} if nxt else None),
-            "same_student_cap": board.SAME_STUDENT_CAP}
+            "same_student_cap": board.same_student_cap(rules)}

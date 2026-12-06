@@ -12,7 +12,8 @@ from sqlalchemy.orm import Session
 from . import alerts, board, gangsa, jobfields, ncs, resume_categories
 from .auth import require_student
 from .common import (check_window, ensure_school_open, monday, need_text, today_kst)
-from .content import (ETC, FIELD_LIMIT, GOODS, HELPS, KIND_FIELDS, KIND_LABEL, QUOTES, RECORD_KINDS, RISKS)
+from .content import (ETC, FIELD_LIMIT, GOODS, HELPS, KIND_FIELDS, KIND_LABEL, RECORD_KINDS, RISKS, auto_quote,
+                      quote_of_day)
 from .database import get_db
 from .models import Answer, Counselor, Member, Post, Reask, Record, WeeklyCheck
 
@@ -25,8 +26,8 @@ def _student(m: Member = Depends(require_student), db: Session = Depends(get_db)
 
 
 def quote_for(d: date, offset: int = 0) -> dict:
-    q = QUOTES[(d.toordinal() + offset) % len(QUOTES)]
-    return {"text": q[0], "source": q[1]}
+    """자동 명언({text, source, by:'auto'}). 선생님 한마디까지 보려면 content.quote_of_day."""
+    return auto_quote(d, offset)
 
 
 def _check_out(c: Optional[WeeklyCheck]) -> Optional[dict]:
@@ -54,7 +55,7 @@ def home(q: int = 0, db: Session = Depends(get_db), m: Member = Depends(_student
                                    Post.adopted_answer_id.is_(None), Post.closed_at.is_(None)).all():
         pending += db.query(Answer).filter(Answer.post_id == p.id, board.live_answer()).count()
     return {
-        "today": t.isoformat(), "quote": quote_for(t, q),
+        "today": t.isoformat(), "quote": quote_of_day(db, m.school_id, t, max(q, 0)),
         "check": {"open": w["open"], "done": bool(chk), "label": w["label"],
                   "opens_at": w["opens_at"].isoformat()},
         "week_work_days": len(work_days), "wrote_today": wrote_today,

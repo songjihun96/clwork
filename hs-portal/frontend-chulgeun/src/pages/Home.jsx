@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { api } from "../api.js";
+import { api, featureOn } from "../api.js";
 import { Head, Loading, longDate, useLoad } from "../ui.jsx";
 
 const ic = (d) => (
@@ -12,11 +12,16 @@ const I = {
   up: '<path d="M12 19V6M6 12l6-6 6 6"/><path d="M5 21h14"/>',
   board: '<path d="M4 5h16v11h-7l-4 4v-4H4z"/><path d="M10 9.5a2 2 0 1 1 3 1.7c-.6.4-1 .8-1 1.5"/>',
   resume: '<rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="9" r="2.5"/><path d="M8 17c.6-2 2.2-3 4-3s3.4 1 4 3"/>',
+  plan: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
+  law: '<path d="M12 4v16M7 20h10M5 8h14"/><path d="M5 8l-2.5 6h5zM19 8l-2.5 6h5z"/>',
+  video: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/>',
 };
-// 1차 범위 메뉴 + 이력관리(2026-12-06 앞당김). 인생플랜·노동법·영상·구인구직은 다음 단계
+// 시안 순서. 마지막 칸이 기능 스위치 — 꺼진 기능 타일은 보이지 않는다(구인구직은 아직 없음).
+// 자기소개서는 이력관리 안으로 합침(2026-12-06 대표 결정).
 const TILES = [["/log?k=work", "log", "업무일지", "오늘 한 일과 배운 점"], ["/log?k=meeting", "meet", "회의록", "결정된 것과 내 할 일"],
-  ["/log?k=selfdev", "up", "자기개발일지", "자격증·공부 기록"], ["/resume", "resume", "이력관리", "이력서·자기소개서"],
-  ["/board", "board", "고민 게시판", "강사님이 답해 줘요"]];
+  ["/log?k=selfdev", "up", "자기개발일지", "자격증·공부 기록"], ["/plan", "plan", "인생플랜", "1년·3년·5년 목표", "plan"],
+  ["/resume", "resume", "이력관리", "이력서·자기소개서"], ["/board", "board", "고민 게시판", "강사님이 답해 줘요"],
+  ["/labor", "law", "노동법 궁금해요", "공식 자료로 답해요", "labor"], ["/videos", "video", "출근해 영상", "사랑받는 신입사원 외", "videos"]];
 
 export default function Home({ me }) {
   const [q, setQ] = useState(0);
@@ -43,7 +48,10 @@ export default function Home({ me }) {
       <div className="grid g340">
         <section style={{ background: "#FFF1E3", borderRadius: 20, padding: 28, display: "flex", flexDirection: "column", gap: 14 }}>
           <span style={{ fontSize: 13, fontWeight: 700, color: "#A3470C" }}>오늘의 출근길 한마디 · {longDate(d.today)}</span>
-          <p style={{ fontSize: 22, fontWeight: 700, lineHeight: 1.55 }}>{d.quote.text}</p>
+          {(d.quote.by === "teacher" || d.quote.kind === "teacher") && (
+            <span style={{ alignSelf: "flex-start", fontSize: 12, fontWeight: 700, color: "#0B5E52", background: "#E3F4F0", borderRadius: 8, padding: "3px 10px" }}>우리 학교 선생님 한마디</span>
+          )}
+          <p style={{ fontSize: 22, fontWeight: 700, lineHeight: 1.55, whiteSpace: "pre-wrap" }}>{d.quote.text}</p>
           <span className="sub">{d.quote.source}</span>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button className="pill" onClick={() => setQ(q + 1)}>다른 한마디</button>
@@ -71,7 +79,7 @@ export default function Home({ me }) {
       </div>
       <section className="col"><h2>메뉴</h2>
         <div className="grid g200">
-          {TILES.map((t) => (
+          {TILES.filter((t) => !t[4] || featureOn(me, t[4])).map((t) => (
             <Link key={t[2]} className="tile" to={t[0]}>{ic(I[t[1]])}<span><b>{t[2]}</b><small>{t[3]}</small></span></Link>
           ))}
         </div>

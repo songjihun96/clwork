@@ -1,0 +1,19 @@
+{
+  "status": "초안",
+  "note": "이직용 자기소개서 13문항 — 초안(가정). 대표 확인 전이며 문구·순서는 바뀔 수 있다. category 는 app/resume_categories.py 의 KEYS(기록해와 같은 11문항)에 잇는다.",
+  "questions": [
+    {"no": 1, "category": "problem_solving", "text": "지금까지 일한 회사에서 맡았던 일과, 그 일에서 낸 성과를 적어 주세요."},
+    {"no": 2, "category": "job_motive", "text": "회사를 옮기려는 이유와, 새 회사에서 이루고 싶은 것을 적어 주세요."},
+    {"no": 3, "category": "job_motive", "text": "지원하는 직무를 고른 계기와, 그 직무를 위해 준비해 온 것을 적어 주세요."},
+    {"no": 4, "category": "strength", "text": "일하면서 키운 나의 강점과, 관리하고 있는 약점을 적어 주세요."},
+    {"no": 5, "category": "problem_solving", "text": "업무 중 문제가 생겼을 때 내가 맡은 역할과 해결한 과정을 적어 주세요."},
+    {"no": 6, "category": "teamwork", "text": "팀에서 맡은 역할을 책임감 있게 해낸 경험을 적어 주세요."},
+    {"no": 7, "category": "conflict", "text": "동료·선배와 의견이 달랐을 때 관계를 풀어 간 경험을 적어 주세요."},
+    {"no": 8, "category": "rule", "text": "회사의 규정이나 안전 수칙을 지키려고 노력한 경험을 적어 주세요."},
+    {"no": 9, "category": "sacrifice", "text": "팀을 위해 내 일정이나 일을 조정해 도운 경험을 적어 주세요."},
+    {"no": 10, "category": "challenge", "text": "스스로 목표를 세우고 이뤄 낸 경험을 적어 주세요."},
+    {"no": 11, "category": "failure", "text": "일이 계획대로 되지 않았던 경험과, 그 과정에서 배운 점을 적어 주세요."},
+    {"no": 12, "category": "learning", "text": "일하면서 새로 배운 지식·기술(자격증 포함)과 그것을 익힌 방법을 적어 주세요."},
+    {"no": 13, "category": "weakness", "text": "나의 부족한 점과, 그것을 채우려고 지금 하고 있는 노력을 적어 주세요."}
+  ]
+}
