@@ -82,9 +82,21 @@ if InterviewQuestionSet is None:
         model_name = Column(String(80), default="")
         created_at = Column(DateTime, default=datetime.utcnow, index=True)
 
-# 자기소개서 AI 동의: Member.cover_ai_ok(API 약속) → Member.resume_ai_ok(회의 결정) → 동의 표(DB 협의) 순으로 찾는다.
-_CONSENT_COL = next((c for c in ("cover_ai_ok", "resume_ai_ok") if hasattr(Member, c)), None)
+# 자기소개서 AI 동의: 동의 표 models.CoverAiConsent(DB 협의)가 있으면 그 표를 직접 읽고 쓴다(policy_date 도 저장).
+# 표가 없을 때만 Member 의 실제 DB 칸(cover_ai_ok/resume_ai_ok)을 쓴다. Member 의 같은 이름 속성(property)은
+# 칸이 아니므로 건드리지 않는다(cover_ai_ok_at 등은 setter 가 없어 setattr 하면 500 이 났다).
 CoverAiConsent = getattr(models, "CoverAiConsent", None)
+
+
+def _is_column(name: str) -> bool:
+    try:
+        return name in Member.__table__.columns
+    except Exception:  # noqa: BLE001
+        return False
+
+
+_CONSENT_COL = None if CoverAiConsent is not None else next(
+    (c for c in ("cover_ai_ok", "resume_ai_ok") if _is_column(c)), None)
 if _CONSENT_COL is None and CoverAiConsent is None:
     class CoverAiConsent(Base):  # noqa: D101
         __tablename__ = "cover_ai_consents"
@@ -111,7 +123,7 @@ def set_ai_consent(db: Session, m: Member, on: bool, policy_date: str = "") -> b
     now = datetime.utcnow()
     if _CONSENT_COL:
         setattr(m, _CONSENT_COL, on)
-        if on and not before and hasattr(Member, _CONSENT_COL + "_at"):
+        if on and not before and _is_column(_CONSENT_COL + "_at"):
             setattr(m, _CONSENT_COL + "_at", now)
         return before != on
     row = db.query(CoverAiConsent).filter(CoverAiConsent.member_id == m.id).first()
