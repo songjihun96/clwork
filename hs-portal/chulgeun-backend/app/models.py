@@ -9,6 +9,7 @@
 from datetime import datetime
 
 from sqlalchemy import (Boolean, Column, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint)
+from sqlalchemy.orm import object_session
 
 from .database import Base
 
@@ -52,6 +53,53 @@ class Member(Base):
     udj_block = Column(String(300), default="")
     last_seen_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
+
+    # ── 자기소개서·면접 질문 AI 동의(2026-12-06) ──
+    # members 표에 칸을 더하지 않고 cover_ai_consents 표에 둔다(DB 협의: 이미 있는 표는 ALTER 하지 않음 →
+    # 옛 개발 DB·운영 DB 에서도 따로 마이그레이션 없이 켜진다). 고민 게시판용 ai_ok 와는 따로다.
+    # 읽을 때마다 DB 에서 바로 읽는다(캐시 없음). 바꾸면 그 세션에 flush 까지 해 두고, commit 은 부르는 쪽이 한다.
+    def _cover_consent(self):
+        db = object_session(self)
+        if db is None or self.id is None:
+            return None
+        return db.query(CoverAiConsent).filter(CoverAiConsent.member_id == self.id).first()
+
+    @property
+    def cover_ai_ok(self) -> bool:
+        c = self._cover_consent()
+        return bool(c and c.agreed)
+
+    @cover_ai_ok.setter
+    def cover_ai_ok(self, value) -> None:
+        db = object_session(self)
+        if db is None:
+            raise RuntimeError("cover_ai_ok 는 DB 세션에 들어 있는 Member 에서만 바꿀 수 있다")
+        if self.id is None:
+            db.flush()
+        value = bool(value)
+        now = datetime.utcnow()
+        c = self._cover_consent()
+        if c is None:
+            if not value:
+                return   # 기록 없음 = 동의 안 함
+            c = CoverAiConsent(member_id=self.id)
+            db.add(c)
+        if value and not c.agreed:
+            c.agreed, c.agreed_at, c.revoked_at = True, now, None
+        elif not value and c.agreed:
+            c.agreed, c.revoked_at = False, now
+        c.updated_at = now
+        db.flush()
+
+    @property
+    def cover_ai_ok_at(self):
+        """동의한 때(동의 중일 때만). 철회했으면 None."""
+        c = self._cover_consent()
+        return c.agreed_at if (c and c.agreed) else None
+
+    # 회의 기록의 이름(resume_ai_ok)으로 불러도 같은 값을 쓴다.
+    resume_ai_ok = cover_ai_ok
+    resume_ai_ok_at = cover_ai_ok_at
 
 
 class StaffInvite(Base):
@@ -131,6 +179,54 @@ class Record(Base):
     resume_categories = Column(Text, nullable=True, default="[]", server_default="[]")
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow)
+
+
+class CoverLetter(Base):
+    """학생 자기소개서(이직용, 2026-12-06). 기록해 cover_letters 와 칸이 같다(user_id → member_id).
+    본인만 본다. 학교 이용 기간이 끝나도 읽기·내려받기·지우기는 된다. 탈퇴·기간 종료 1년 뒤 retention 이 지운다."""
+    __tablename__ = "cover_letters"
+
+    id = Column(Integer, primary_key=True)
+    member_id = Column(Integer, ForeignKey("members.id"), nullable=False, index=True)
+    title = Column(String(120), default="")
+    content = Column(Text, default="{}")              # {항목키: 본문} JSON
+    job_category = Column(String(40), default="")     # 기록해 JOB_CATEGORIES 키 또는 ''
+    # 지원동기·입사 후 목표의 AI 질문과 학생의 답. {"apply_motive": {"questions": [...], "answers": {...}}, ...}
+    question_answers = Column(Text, default="{}")
+    # 항목마다 고른 기록 {항목키: [records.id, ...]}(본인 work·selfdev 만). 지운 기록 id 는 읽을 때 건너뛴다.
+    picked_records = Column(Text, default="{}")
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class InterviewQuestionSet(Base):
+    """자기소개서로 만든 예상 면접 질문 묶음. 만들 때마다 한 줄씩 남긴다(기록해와 같음).
+    letter_hash 가 지금 글과 다르면 '그 뒤로 자소서가 바뀌었다'고 알린다. 자소서를 지우면 먼저 지운다(FK CASCADE 안 씀)."""
+    __tablename__ = "interview_question_sets"
+
+    id = Column(Integer, primary_key=True)
+    member_id = Column(Integer, ForeignKey("members.id"), nullable=False, index=True)
+    cover_letter_id = Column(Integer, ForeignKey("cover_letters.id"), nullable=False, index=True)
+    letter_title = Column(String(120), default="")
+    letter_hash = Column(String(64), default="")
+    questions_json = Column(Text, default="[]")       # [{"id","category","question","intent","source"}]
+    model_name = Column(String(80), default="")
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+
+
+class CoverAiConsent(Base):
+    """자기소개서·면접 질문 AI 외부 전송 동의(고민 게시판 Member.ai_ok 와 따로).
+    한 학생에 한 줄. 줄이 없으면 동의 안 함. 철회하면 agreed=False·revoked_at 을 남긴다.
+    코드에서는 Member.cover_ai_ok / cover_ai_ok_at 으로 읽고 쓴다."""
+    __tablename__ = "cover_ai_consents"
+
+    id = Column(Integer, primary_key=True)
+    member_id = Column(Integer, ForeignKey("members.id"), unique=True, nullable=False, index=True)
+    agreed = Column(Boolean, default=False)
+    policy_date = Column(String(20), default="")      # 동의 때의 개인정보 처리방침 날짜(넣을 수 있으면)
+    agreed_at = Column(DateTime, nullable=True)
+    revoked_at = Column(DateTime, nullable=True)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
 
 class Post(Base):
