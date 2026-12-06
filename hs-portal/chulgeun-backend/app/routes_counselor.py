@@ -106,9 +106,10 @@ def answer(pid: int, body: dict = Body(...), db: Session = Depends(get_db), c: C
 
 @router.get("/stats")
 def stats(db: Session = Depends(get_db), c: Counselor = Depends(current_counselor)):
+    rules = board.badge_rules(db)
     n = board.adopt_counts(db, [c.id]).get(c.id, 0)
     total = db.query(Answer).filter(Answer.counselor_id == c.id, Answer.hidden.is_(False)).count()
-    nxt = next(((need, name) for need, name, _ in reversed(board.BADGES) if n < need), None)
-    return {"answers": total, "adopt_count": n, "badge": board.badge(n),
+    nxt = next(((need, name) for need, name, _ in reversed(board.badges(rules)) if n < need), None)
+    return {"answers": total, "adopt_count": n, "badge": board.badge(n, rules),
             "next": ({"name": nxt[1], "need": nxt[0], "left": nxt[0] - n} if nxt else None),
-            "same_student_cap": board.SAME_STUDENT_CAP}
+            "same_student_cap": board.same_student_cap(rules)}
