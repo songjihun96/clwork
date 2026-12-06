@@ -18,7 +18,7 @@ export const LINKS = {
 let onUnauthorized = () => {};
 export function setUnauthorizedHandler(fn) { onUnauthorized = fn; }
 
-async function raw(path, { method = "GET", body, params } = {}) {
+async function raw(path, { method = "GET", body, params, timeoutMs } = {}) {
   const url = new URL("/api" + path, window.location.origin);
   for (const [k, v] of Object.entries(params || {})) {
     if (v !== undefined && v !== null && v !== "") url.searchParams.set(k, v);
@@ -29,19 +29,37 @@ async function raw(path, { method = "GET", body, params } = {}) {
   let payload;
   if (body !== undefined) { headers["Content-Type"] = "application/json"; payload = JSON.stringify(body); }
   let res;
+  // AI 처럼 오래 걸리는 요청은 화면 쪽에서도 끊는다(서버 110초 + 여유, API 약속 2026-12-06).
+  const ctrl = timeoutMs ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
   try {
-    res = await fetch(url, { method, headers, body: payload });
-  } catch {
+    res = await fetch(url, { method, headers, body: payload, signal: ctrl?.signal });
+  } catch (x) {
+    if (x?.name === "AbortError") {
+      const err = new Error("시간이 오래 걸려 멈췄어요. 잠시 뒤에 다시 해 주세요.");
+      err.status = 0;
+      err.code = "timeout";
+      throw err;
+    }
     throw new Error("서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.");
+  } finally {
+    if (timer) clearTimeout(timer);
   }
   if (!res.ok) {
     let data = null;
     try { data = await res.json(); } catch { data = null; }
+    // 오류 본문: {detail: "문장", code?} 가 기본. {detail: {code, message}} 모양도 받아 준다.
+    const dObj = data?.detail && typeof data.detail === "object" && !Array.isArray(data.detail) ? data.detail : null;
     const detail = typeof data?.detail === "string" ? data.detail
+      : typeof dObj?.message === "string" ? dObj.message
       : Array.isArray(data?.detail) ? "입력한 값을 다시 확인해 주세요." : `요청에 실패했어요 (${res.status})`;
     if (res.status === 401 && token) onUnauthorized();
     const err = new Error(detail);
     err.status = res.status;
+    // 본문 code(ai_limit·not_shared·stale 등)를 먼저, 없으면 X-Error-Code 머리글
+    // (자기소개서 API 의 auth_expired·not_student·school_required·school_closed·ai_consent_required 등).
+    err.code = data?.code || dObj?.code || res.headers.get("X-Error-Code") || "";
+    err.data = dObj ? { ...dObj, ...data, code: err.code } : data;   // 오류 본문 전체(예: AI 한도 초과 때 ai_quota) — 화면은 detail 을 그대로 보인다
     throw err;
   }
   return res;
@@ -57,10 +75,14 @@ export async function download(path, params, fallbackName) {
   const res = await raw(path, { params });
   const blob = await res.blob();
   const cd = res.headers.get("Content-Disposition") || "";
-  const m = cd.match(/filename="([^"]+)"/);
+  // filename*(UTF-8 한글 이름)를 먼저, 없으면 filename(ASCII 대체 이름)
+  let name = "";
+  const star = cd.match(/filename\*\s*=\s*UTF-8''([^;]+)/i);
+  if (star) { try { name = decodeURIComponent(star[1].trim().replace(/^"|"$/g, "")); } catch { name = ""; } }
+  if (!name) { const m = cd.match(/filename\s*=\s*"([^"]+)"/i) || cd.match(/filename\s*=\s*([^;]+)/i); name = m ? m[1].trim() : ""; }
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = m ? m[1] : fallbackName;
+  a.download = name || fallbackName;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -73,4 +95,6 @@ export const api = {
   put: (p, body) => request(p, { method: "PUT", body }),
   patch: (p, body) => request(p, { method: "PATCH", body }),
   del: (p, params) => request(p, { method: "DELETE", params }),
+  /** AI 를 부르는 요청(자기소개서·면접 질문·이력관리 초안). 화면 쪽 시간 제한 115초. */
+  ai: (p, body) => request(p, { method: "POST", body: body ?? {}, timeoutMs: 115000 }),
 };

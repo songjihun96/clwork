@@ -205,10 +205,12 @@ def _call(prompt: str, op: str, temperature: float = 0.2,
           max_tokens: Optional[int] = None,
           image_b64: Optional[str] = None, image_media_type: str = "image/jpeg",
           model: Optional[str] = None, system: Optional[str] = None,
-          timeout: Optional[int] = None) -> LLMResult:
+          timeout: Optional[int] = None, deadline: Optional[float] = None) -> LLMResult:
     """AI 를 한 번 부른다. 어떤 경우에도 예외를 던지지 않는다.
 
     timeout 을 주면 이 요청만 그 초로 끊는다(화면이 바로 기다리는 짧은 답 — AI 도우미 등). 안 주면 TIMEOUT.
+    deadline(time.time() 기준 절대 시각)을 주면 자리 기다리기·응답 기다리기를 모두 그 시각 안에 끝낸다
+    — 한 요청에서 AI 를 여러 번 부를 때 합쳐서 정해진 시간을 넘지 않게 한다(2026-12-06, 자기소개서).
 
     image_b64 를 주면 사진 설명(caption) 처럼 이미지를 함께 보내는 요청이
     된다 — 사용자가 명시적으로 "사진 설명 생성" 을 눌렀을 때만 이 값이
@@ -237,10 +239,27 @@ def _call(prompt: str, op: str, temperature: float = 0.2,
         return LLMResult(False, error=_USER_MESSAGE["circuit_open"],
                          error_type="circuit_open")
 
+    wait = 30.0
+    if deadline is not None:
+        left = deadline - time.time()
+        if left < 3:
+            _log(request_id, op, False, 0, "timeout", model=model)
+            return LLMResult(False, error=_USER_MESSAGE["timeout"], error_type="timeout")
+        wait = min(wait, left - 2)
+
     # 자리가 날 때까지 기다린다. 너무 오래 기다리면 포기한다.
-    if not _gate.acquire(timeout=30):
+    if not _gate.acquire(timeout=wait):
         _log(request_id, op, False, 0, "busy", model=model)
         return LLMResult(False, error=_USER_MESSAGE["busy"], error_type="busy")
+
+    call_timeout = timeout or TIMEOUT
+    if deadline is not None:
+        left = deadline - time.time()
+        if left < 2:
+            _gate.release()
+            _log(request_id, op, False, 0, "timeout", model=model)
+            return LLMResult(False, error=_USER_MESSAGE["timeout"], error_type="timeout")
+        call_timeout = min(call_timeout, left)
 
     if image_b64:
         content = [
@@ -272,7 +291,7 @@ def _call(prompt: str, op: str, temperature: float = 0.2,
                        if system else {}),
                     "messages": [{"role": "user", "content": content}],
                 },
-                timeout=timeout or TIMEOUT,
+                timeout=call_timeout,
             )
             if res.status_code != 429 or attempt == _RATE_LIMIT_RETRIES - 1:
                 break
@@ -390,7 +409,7 @@ def generate_json(prompt: str, temperature: float = 0.1,
                   image_b64: Optional[str] = None,
                   image_media_type: str = "image/jpeg",
                   model: Optional[str] = None, system: Optional[str] = None,
-                  timeout: Optional[int] = None) -> LLMResult:
+                  timeout: Optional[int] = None, deadline: Optional[float] = None) -> LLMResult:
     """JSON 을 받아 온다.
 
     형식이 어긋나면 한 번 더 물어본다. 그 이상은 하지 않는다.
@@ -404,7 +423,7 @@ def generate_json(prompt: str, temperature: float = 0.1,
     call_tokens = max_tokens or MAX_OUTPUT_TOKENS
     for attempt in range(retry + 1):
         r = _call(prompt, op, temperature, call_tokens, image_b64, image_media_type,
-                  model=model, system=system, timeout=timeout)
+                  model=model, system=system, timeout=timeout, deadline=deadline)
         if not r.ok:
             return r
 

@@ -16,7 +16,8 @@ from . import config
 from .models import MailLog, User
 
 log = logging.getLogger("gangsa.mail")
-ESSENTIAL = {"verify_email", "teacher_code", "reset_pw", "admin_invite"}
+# teacher_code_issued: 관리자가 승인한 교사인증코드(2026-12-06). teacher_code 는 예전 교육청 메일 코드(지금은 안 보냄)
+ESSENTIAL = {"verify_email", "teacher_code", "teacher_code_issued", "reset_pw", "admin_invite"}
 NO_LINK = {"teacher_code"}  # 본문·바닥글에 링크를 하나도 넣지 않는 메일
 
 
