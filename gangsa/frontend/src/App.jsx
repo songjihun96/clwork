@@ -102,6 +102,7 @@ export default function App() {
       <Route path="/login/instructor" element={<P.LoginPage role="instructor" />} />
       <Route path="/admin/login" element={<P.AdminLogin />} />
       <Route path="/admin/invite" element={<P.AdminInvite />} />
+      <Route path="/teacher-code" element={<P.TeacherCodeRequest />} />
       <Route path="/signup/teacher" element={<P.SignupTeacher />} />
       <Route path="/signup/instructor" element={<P.SignupInstructor />} />
       <Route path="/verify-email" element={<P.VerifyEmail />} />

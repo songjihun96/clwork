@@ -58,7 +58,7 @@ class Teacher(Base):
     phone: Mapped[str] = mapped_column(String(40), default="")
     job_years: Mapped[int] = mapped_column(Integer, default=0)
     verify: Mapped[str] = mapped_column(String(10), default="pending")  # pending / approved / rejected
-    verify_method: Mapped[str] = mapped_column(String(10), default="doc")  # email / doc
+    verify_method: Mapped[str] = mapped_column(String(10), default="doc")  # email / doc / code(2026-12-06~)
     doc_file_id: Mapped[int | None] = mapped_column(ForeignKey("files.id", ondelete="SET NULL"), nullable=True)
     doc_name: Mapped[str] = mapped_column(String(200), default="")
     reject_reason: Mapped[str] = mapped_column(String(300), default="")
@@ -419,6 +419,37 @@ class VerifyCode(Base):
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     used: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+
+class TeacherCodeRequest(Base):
+    """교사인증코드 발급 신청(2026-12-06). 신청 → 관리자 승인(코드 메일)/반려 → 코드로 가입(used).
+
+    코드 원문은 저장하지 않고 code_hash(email, code)만 둔다. 기간 지남은 상태가 아니라 code_expires_at 으로,
+    5번 틀림(잠김)은 attempts >= 5 로 판단한다. 기존 teachers·verify_codes 표는 바꾸지 않으려고 새 표로 둔다.
+    """
+    __tablename__ = "teacher_code_requests"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(200), index=True)  # email_norm(소문자)
+    name: Mapped[str] = mapped_column(String(50))
+    school: Mapped[str] = mapped_column(String(100))
+    school_type: Mapped[str] = mapped_column(String(30))  # LEVELS[track] 값
+    track: Mapped[str] = mapped_column(String(3))  # mid / voc
+    region: Mapped[str] = mapped_column(String(10))
+    phone: Mapped[str] = mapped_column(String(40), default="")
+    memo: Mapped[str] = mapped_column(String(300), default="")
+    status: Mapped[str] = mapped_column(String(10), default="pending", index=True)  # pending / approved / rejected / used
+    reject_reason: Mapped[str] = mapped_column(String(300), default="")
+    code_hash: Mapped[str] = mapped_column(String(100), default="")
+    code_expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    mailed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    decided_by: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 관리자 users.id(FK 없음, audit_logs 와 같음)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    agreed_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now, index=True)
+    __table_args__ = (Index("ix_tcr_email_status", "email", "status"),)
 
 
 class RateEvent(Base):
