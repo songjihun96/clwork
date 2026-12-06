@@ -30,7 +30,7 @@ sys.path.insert(0, str(ROOT))
 from fastapi import HTTPException  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app import board, common, gangsa, privacy, udj  # noqa: E402
+from app import board, common, crypto, gangsa, privacy, udj  # noqa: E402
 from app.database import SessionLocal  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import CompanyHistory, Member, Post, School  # noqa: E402
@@ -432,33 +432,58 @@ def test_14_withdraw_deletes_history():
 
 
 # ── 시작 연·월 비움(QA 재작업 2026-12-06) ─────────────────────
-def test_15_blank_start_when_table_allows(monkeypatch):
-    """대표 답 '현장실습 시작일이 없으면 시작 연·월을 비워 둠'. 표가 NULL 을 받을 때만 허용하고,
-    지금 표(NOT NULL)에서는 예전처럼 시작 연·월을 반드시 받는다."""
+def test_15_blank_start_only_for_migrated_rows():
+    """start_ym 은 필수(API 약속). 빈 시작은 DB 에 시작이 이미 빈 기존 줄(옮기기로 생긴 줄, id 있음)을
+    그대로 다시 보낼 때만 받는다. 모델 nullable 여부와는 상관없다."""
     from datetime import date
     from app import routes_auth as ra
     today = date(2026, 12, 4)
-    if not ra.start_optional():
+    # 새 줄(id 없음)은 빈 시작이 안 됨
+    for st in (None, ""):
         with pytest.raises(HTTPException) as e:
-            ra.validate_companies([{"name": "가람"}], today)
+            ra.validate_companies([{"name": "가람", "start_ym": st}], today)
         assert e.value.detail == "근무 기간을 다시 확인해 주세요."
-        assert ra._legacy_company({"company": "가람"}, None, today)[0]["start_ym"] == "2026-12"
-    monkeypatch.setattr(ra, "start_optional", lambda: True)
-    # 시작이 빈 '현재' 한 줄
-    out = ra.validate_companies([{"name": "가람", "start_ym": None}], today)
-    assert out[0]["start"] is None and out[0]["end"] is None
-    # 예전 화면 company 만 + 시작일 없음 → 시작 비움
-    assert ra._legacy_company({"company": "가람"}, None, today)[0]["start_ym"] is None
-    assert ra._legacy_company({"company": "가람"}, date(2026, 9, 1), today)[0]["start_ym"] == "2026-09"
-    # 시작이 빈 지난 회사 + 시작 있는 지금 회사는 됨(빈 시작은 가장 이른 것으로 봄)
-    out = ra.validate_companies([{"name": "가람", "start_ym": "", "end_ym": "2026-08"},
-                                 {"name": "나래", "start_ym": "2026-09", "end_ym": None}], today)
-    assert [r["start"] for r in out] == [None, (2026, 9)]
-    # 시작이 빈 '현재' 줄이 시작 있는 줄보다 앞서면 막힘
-    with pytest.raises(HTTPException) as e:
-        ra.validate_companies([{"name": "가람", "start_ym": None, "end_ym": None},
-                               {"name": "나래", "start_ym": "2026-09", "end_ym": "2026-10"}], today)
-    assert e.value.detail == "이전 회사의 끝난 달을 먼저 정해 주세요."
-    # 형식이 틀린 시작은 여전히 거부
+    # 시작이 빈 기존 줄이 아닌 id 도 안 됨
     with pytest.raises(HTTPException):
-        ra.validate_companies([{"name": "가람", "start_ym": "2026-9"}], today)
+        ra.validate_companies([{"id": 7, "name": "가람", "start_ym": None}], today, {8})
+    # 예전 화면 company 만: 시작일 없으면 이번 달, 있으면 그 연·월
+    assert ra._legacy_company({"company": "가람"}, None, today)[0]["start_ym"] == "2026-12"
+    assert ra._legacy_company({"company": "가람"}, date(2026, 9, 1), today)[0]["start_ym"] == "2026-09"
+    # 시작이 빈 기존 줄은 그대로 받음
+    out = ra.validate_companies([{"id": 8, "name": "가람", "start_ym": None}], today, {8})
+    assert out[0]["start"] is None and out[0]["end"] is None and out[0]["id"] == 8
+    # 빈 시작 기존 줄(끝 정함) + 시작 있는 새 '현재' 줄은 됨(빈 시작은 가장 이른 것으로 봄)
+    out = ra.validate_companies([{"id": "8", "name": "가람", "start_ym": "", "end_ym": "2026-08"},
+                                 {"name": "나래", "start_ym": "2026-09", "end_ym": None}], today, {8})
+    assert [r["start"] for r in out] == [None, (2026, 9)]
+    # 빈 시작 '현재' 줄이 시작 있는 줄보다 앞서면 막힘
+    with pytest.raises(HTTPException) as e:
+        ra.validate_companies([{"id": 8, "name": "가람", "start_ym": None, "end_ym": None},
+                               {"name": "나래", "start_ym": "2026-09", "end_ym": "2026-10"}], today, {8})
+    assert e.value.detail == "이전 회사의 끝난 달을 먼저 정해 주세요."
+    # 형식이 틀린 시작은 기존 줄이어도 거부
+    with pytest.raises(HTTPException):
+        ra.validate_companies([{"id": 8, "name": "가람", "start_ym": "2026-9"}], today, {8})
+
+
+def test_16_blank_start_row_via_api():
+    """옮기기로 생긴 시작 빈 줄을 API 로 다시 보내면 되고, 새 줄을 빈 시작으로 보내면 400."""
+    h, _ = login("ch-s3@s.kr")
+    with SessionLocal() as db:
+        mm = db.query(Member).filter(Member.udj_user_id == 805).first()
+        for r in db.query(CompanyHistory).filter(CompanyHistory.member_id == mm.id).all():
+            db.delete(r)
+        row = CompanyHistory(member_id=mm.id, sort_order=0, company_enc=crypto.encrypt("옮긴회사"),
+                             start_year=None, start_month=None, end_year=None, end_month=None)
+        db.add(row)
+        db.commit()
+        rid = row.id
+    m = me(h)
+    assert [(x["id"], x["start_ym"]) for x in m["companies"]] == [(rid, None)]
+    r = c.patch("/api/me", headers=h, json={"companies": [{"id": rid, "name": "옮긴회사", "start_ym": None,
+                                                           "end_ym": "2026-10"},
+                                                          {"name": "새회사", "start_ym": "2026-11", "end_ym": None}]})
+    assert r.status_code == 200, r.text
+    assert r.json()["company"] == "새회사"
+    r = c.patch("/api/me", headers=h, json={"companies": [{"name": "빈시작", "start_ym": None, "end_ym": None}]})
+    assert r.status_code == 400 and r.json()["detail"] == "근무 기간을 다시 확인해 주세요."
