@@ -300,13 +300,20 @@ def test_06_hidden_and_blocked():
     assert ac["items"][0]["blocked"] is True
 
 
+def _core(j):
+    """보낸 몸통에서 선택 칸 answer_count 를 뺀 것."""
+    return {k: v for k, v in j.items() if k != "answer_count"}
+
+
 def test_07_adopt_pushes_and_locks(sent):
     pid = S["pid"]
     assert put(pid, OK, gid=502, name="이강사").status_code == 200
     r = c.post(f"/api/s/posts/{pid}/adopt", headers=S["kim"], json={"answer_id": _aid(pid, 501)})
     assert r.status_code == 200, r.text
-    assert sent == [{"url": gangsa.api_base() + "/api/bridge/chulgeun/adopt-count",
-                     "json": {"source": "chulgeun", "gangsa_user_id": 501, "adopt_count": 1}, "secret": "push-secret"}]
+    assert len(sent) == 1 and sent[0]["url"] == gangsa.api_base() + "/api/bridge/chulgeun/adopt-count"
+    assert sent[0]["secret"] == "push-secret"
+    assert _core(sent[0]["json"]) == {"source": "chulgeun", "gangsa_user_id": 501, "adopt_count": 1}
+    assert isinstance(sent[0]["json"]["answer_count"], int) and sent[0]["json"]["answer_count"] >= 1
     d = c.get(f"{BASE}/posts/{pid}", headers=H(501)).json()
     assert d["state"] == "adopted" and d["adopted_by"] == "student"
     assert d["my_answer"]["adopted"] is True and d["my_answer"]["adopted_by"] == "student"
@@ -325,7 +332,7 @@ def test_07_adopt_pushes_and_locks(sent):
     sent.clear()
     r = c.patch(f"/api/admin/answers/{_aid(pid, 501)}", headers=S["boss"], json={"hidden": True})
     assert r.status_code == 200, r.text
-    assert sent and sent[0]["json"] == {"source": "chulgeun", "gangsa_user_id": 501, "adopt_count": 0}
+    assert sent and _core(sent[0]["json"]) == {"source": "chulgeun", "gangsa_user_id": 501, "adopt_count": 0}
 
 
 def test_08_push_failure_does_not_block(monkeypatch):
@@ -371,7 +378,7 @@ def test_09_adopt_count_cap_and_teacher(sent):
         db.close()
     r = c.post(f"/api/t/posts/{pid}/recommend", headers=S["t"], json={"answer_id": _aid(pid, 504)})
     assert r.status_code == 200, r.text
-    assert sent[-1]["json"] == {"source": "chulgeun", "gangsa_user_id": 504, "adopt_count": 4}
+    assert sent[-1]["json"] == {"source": "chulgeun", "gangsa_user_id": 504, "adopt_count": 4, "answer_count": 5}
     d = c.get(f"{BASE}/posts/{pid}", headers=H(504)).json()
     assert d["adopted_by"] == "teacher" and d["my_answer"]["adopted_by"] == "teacher"
     assert c.delete(f"{BASE}/posts/{pid}/answer", headers=H(504)).status_code == 409    # 추천 채택도 못 지움

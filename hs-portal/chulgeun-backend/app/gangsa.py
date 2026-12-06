@@ -104,14 +104,15 @@ def send_adopt(payload: dict) -> bool:
 
 
 def adopt_payload(db, counselor_id: int) -> Optional[dict]:
-    """API 약속 {source:'chulgeun', gangsa_user_id, adopt_count}. 강사 줄이 없으면 None."""
-    from .board import adopt_counts
+    """API 약속 {source:'chulgeun', gangsa_user_id, adopt_count, answer_count(선택 칸)}. 강사 줄이 없으면 None."""
+    from .board import adopt_counts, answer_counts
     from .models import Counselor
     c = db.get(Counselor, counselor_id)
     if not c:
         return None
     return {"source": "chulgeun", "gangsa_user_id": int(c.gangsa_user_id),
-            "adopt_count": int(adopt_counts(db, [c.id]).get(c.id, 0))}
+            "adopt_count": int(adopt_counts(db, [c.id]).get(c.id, 0)),
+            "answer_count": int(answer_counts(db, [c.id]).get(c.id, 0))}
 
 
 def push_adopt_count(db, counselor_id: Optional[int]) -> Optional[dict]:
