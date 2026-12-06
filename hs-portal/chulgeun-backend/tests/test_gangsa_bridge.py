@@ -212,6 +212,25 @@ def test_03_list_and_detail_masked():
     assert "(번호 가림)" in d["body"] and "(메일 가림)" in d["body"]
 
 
+def test_03b_ai_answer_masked_for_counselor():
+    """AI 첫 답변은 가렸던 이름을 되돌려 학생에게 보여 준다 → 강사(창구·/c)에게는 다시 가려서(2026-12-06 보안 검토 지적)."""
+    from app import counsel
+    from app.models import Post
+    db = SessionLocal()
+    try:
+        p = db.get(Post, S["pid"])
+        p.ai_answer, p.ai_state = f"{STUDENT} 학생, {COMPANY}에 먼저 말해 보고 {SCHOOL} 선생님께도 알려요. 010-1234-5678", "done"
+        db.commit()
+        local = json.dumps(counsel.post_view(db, p, None, True), ensure_ascii=False)
+    finally:
+        db.close()
+    d = c.get(f"{BASE}/posts/{S['pid']}", headers=H(999)).json()
+    assert d["ai_answer"] and "OO" in d["ai_answer"] and "(번호 가림)" in d["ai_answer"]
+    for dump in (json.dumps(d, ensure_ascii=False), local):
+        for w in (STUDENT, COMPANY, SCHOOL, "010-1234"):
+            assert w not in dump, w
+
+
 def test_04_answer_rules():
     pid = S["pid"]
     n_mail = len(mails())

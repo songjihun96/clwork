@@ -1,5 +1,5 @@
 // 담당 선생님 화면(시안 tHome·tAlerts·tBoard·tStudents 그대로 + 학교 설정)
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, download } from "../api.js";
 import { ASTATE, Badge, Dots, Head, Legend, Loading, shortDate, useLoad, useToast, whenText } from "../ui.jsx";
@@ -273,9 +273,59 @@ export function TBoard() {
   );
 }
 
+/** 학생 학적 고치기(학과·반·현장실습 시작일·졸업 연도). 졸업 후 잠긴 학생도 선생님·운영자는 고칠 수 있다(2026-12-06). 선생님·운영자 화면이 같이 쓴다. */
+export function StudentEditRow({ s, colSpan, path, depts, onSaved, onCancel }) {
+  const toast = useToast();
+  const [f, setF] = useState({ department: s.department || "", class_name: s.class_name || "", start_date: s.start_date || "",
+    grad_year: s.grad_year ? String(s.grad_year) : "" });
+  const [busy, setBusy] = useState(false);
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const save = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const row = await api.patch(path, { department: f.department, class_name: f.class_name, start_date: f.start_date || null,
+        grad_year: f.grad_year ? Number(f.grad_year) : null });
+      onSaved(row);
+      toast("저장했어요");
+    } catch (x) { toast(x.message); } finally { setBusy(false); }
+  };
+  const box = { flex: "1 1 140px", minWidth: 0 };
+  const listId = `dept-${s.id}`;
+  return (
+    <tr><td colSpan={colSpan}>
+      <form className="col" style={{ gap: 10, background: "#F7F9FF", borderRadius: 12, padding: 12 }} onSubmit={save}>
+        <b style={{ fontSize: 14 }}>{s.name} 학생 정보 고치기</b>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          <label className="field" style={box}><span>학과</span>
+            <input value={f.department} maxLength={40} onChange={set("department")} list={depts?.length ? listId : undefined} />
+            {depts?.length ? <datalist id={listId}>{depts.map((x) => <option key={x} value={x} />)}</datalist> : null}
+          </label>
+          <label className="field" style={box}><span>반</span><input value={f.class_name} maxLength={20} onChange={set("class_name")} /></label>
+          <label className="field" style={box}><span>현장실습 시작일</span><input type="date" value={f.start_date} onChange={set("start_date")} style={{ minWidth: 0 }} /></label>
+          <label className="field" style={box}><span>졸업 연도</span>
+            <input type="number" inputMode="numeric" min={2015} max={new Date().getFullYear() + 4} value={f.grad_year} onChange={set("grad_year")} placeholder="예) 2027" />
+          </label>
+        </div>
+        <p className="small">졸업 연도 1월 1일부터 학생은 학과·반·현장실습 시작일을 고칠 수 없어요. 유급·휴학처럼 졸업 연도가 바뀌면 여기서 고쳐 주세요.</p>
+        <div style={{ display: "flex", gap: 8 }}>
+          <button className="btn" style={{ height: 40 }} disabled={busy}>{busy ? "저장하는 중…" : "저장"}</button>
+          <button type="button" className="btn ghost" style={{ height: 40 }} onClick={onCancel}>취소</button>
+        </div>
+      </form>
+    </td></tr>
+  );
+}
+
+const studentSub = (s) => [s.department, s.class_name].filter(Boolean).join(" · ");
+
 export function TStudents() {
-  const [d, err] = useLoad(() => api.get("/t/students"));
+  const [d, err, , setD] = useLoad(() => api.get("/t/students"));
+  const [edit, setEdit] = useState(null);
+  const [depts, setDepts] = useState([]);
+  useEffect(() => { api.get("/departments").then((x) => setDepts(x?.items || [])).catch(() => setDepts([])); }, []);
   if (!d) return <Loading error={err} />;
+  const saved = (row) => { setD({ ...d, items: d.items.map((x) => (x.id === row.id ? { ...x, ...row } : x)) }); setEdit(null); };
   return (
     <>
       <Head title="학생 현황" sub="맑음·흐림 한 주 체크 흐름과 기록 습관을 한눈에 봐요. 기록 내용은 보이지 않고, 쓴 날 수만 보여요." />
@@ -285,16 +335,25 @@ export function TStudents() {
             <thead><tr><th>학생</th><th>회사</th><th>업종 · 직무</th><th>휴대폰</th><th>이번 달 체크 ({d.month_label})</th><th>이번 주 고른 일</th><th>이번 주 업무일지</th><th></th></tr></thead>
             <tbody>
               {d.items.length ? d.items.map((s) => (
-                <tr key={s.id}>
-                  <td><b>{s.name}</b> {s.class_name && <span className="small">({s.class_name})</span>}</td>
-                  <td>{s.company}</td>
-                  <td className="small">{jobText(s.industry, s.job_role ?? s.job) || "—"}</td>
-                  <td>{s.phone ? <a href={`tel:${s.phone}`}>{s.phone}</a> : <span className="small">-</span>}</td>
-                  <td><Dots hist={s.hist} weeks={d.month_weeks} /></td>
-                  <td className="small" style={{ minWidth: 140 }}>{s.picked}</td>
-                  <td>{s.work_days} / 5일</td>
-                  <td>{s.miss2 && <span className="stat s-warm">2주 연속 미응답</span>}</td>
-                </tr>
+                <Fragment key={s.id}>
+                  <tr>
+                    <td>
+                      <b>{s.name}</b> {studentSub(s) && <span className="small">({studentSub(s)})</span>}
+                      <div className="small" style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", marginTop: 2 }}>
+                        {s.grad_year ? <span>{s.grad_year}년 졸업{s.locked ? " · 잠김" : ""}</span> : null}
+                        <button className="chip" style={{ minHeight: 24 }} onClick={() => setEdit(edit === s.id ? null : s.id)} aria-expanded={edit === s.id}>고치기</button>
+                      </div>
+                    </td>
+                    <td>{s.company}</td>
+                    <td className="small">{jobText(s.industry, s.job_role ?? s.job) || "—"}</td>
+                    <td>{s.phone ? <a href={`tel:${s.phone}`}>{s.phone}</a> : <span className="small">-</span>}</td>
+                    <td><Dots hist={s.hist} weeks={d.month_weeks} /></td>
+                    <td className="small" style={{ minWidth: 140 }}>{s.picked}</td>
+                    <td>{s.work_days} / 5일</td>
+                    <td>{s.miss2 && <span className="stat s-warm">2주 연속 미응답</span>}</td>
+                  </tr>
+                  {edit === s.id && <StudentEditRow s={s} colSpan={8} path={`/t/students/${s.id}`} depts={depts} onSaved={saved} onCancel={() => setEdit(null)} />}
+                </Fragment>
               )) : <tr><td colSpan={8} className="small">아직 학교 코드로 들어온 학생이 없어요. 학교 설정에서 코드를 확인해 학생에게 알려 주세요.</td></tr>}
             </tbody>
           </table>
@@ -348,6 +407,199 @@ export function TSchool({ me }) {
         </section>
       </div>
       <p className="small">{me.name} 선생님의 휴대폰 번호와 문자 알림은 <Link to="/me">내 정보</Link>에서 바꿔요. 위험 신호가 들어오면 메일(켜 두면 문자도)로 바로 알려 드려요.</p>
+    </>
+  );
+}
+
+// ── 학생 이력관리(2026-12-06): 학생이 '선생님께 보이기'를 켠 이력서·자기소개서만 읽기 전용으로 보고 코멘트를 남긴다. ──
+// API: GET /t/resumes(목록), GET /t/resumes/{sid}, POST /t/resumes/{sid}/comments {target, target_id?, question_key?, body},
+//      PUT·DELETE /t/resumes/{sid}/comments/{cid} — 코멘트 요청은 학생 상세 전체를 돌려준다.
+// 코멘트는 선생님 1명당 이력서 1개·자기소개서 전체 1개·문항마다 1개. 문자·메일 알림 없음.
+const ymText = (ym) => (ym ? `${Number(ym.slice(0, 4))}.${ym.slice(5, 7)}` : "");
+const ymRange = (s, e, now = "지금까지") => [ymText(s), e ? ymText(e) : s ? now : ""].filter(Boolean).join(" ~ ");
+
+/** 코멘트 한 자리(이력서 전체·자소서 전체·자소서 문항 하나). 고치기·지우기는 내가 쓴 것만. */
+function TRComments({ list, title, placeholder, send }) {
+  const [text, setText] = useState("");
+  const [edit, setEdit] = useState(null);
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const mineExists = list.some((c) => c.mine);
+  const go = async (method, cid, body, msg) => { setBusy(true); const ok = await send(method, cid, body, msg); setBusy(false); return ok; };
+  return (
+    <div className="tcm col">
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <b style={{ fontSize: 14 }}>{title}{list.length ? ` ${list.length}개` : ""}</b>
+        {!open && !mineExists && <button className="chip" onClick={() => setOpen(true)}>코멘트 남기기</button>}
+      </div>
+      {list.map((c) => (
+        <div key={c.id} className="tcm-item">
+          <div className="tcm-meta"><span className="tcm-tag">담당 선생님</span><b>{c.teacher_name}</b>
+            <span className="small">{shortDate(c.created_at)}{c.updated_at && c.updated_at !== c.created_at ? " · 고침" : ""}</span></div>
+          {edit?.id === c.id ? (
+            <>
+              <textarea rows={3} maxLength={1000} value={edit.body} onChange={(e) => setEdit({ ...edit, body: e.target.value })} aria-label="코멘트 고치기" />
+              <div style={{ display: "flex", gap: 8 }}>
+                <button className="btn" style={{ height: 40 }} disabled={busy || !edit.body.trim()}
+                  onClick={async () => { if (await go("put", c.id, edit.body.trim(), "코멘트를 고쳤어요")) setEdit(null); }}>저장</button>
+                <button className="btn ghost" style={{ height: 40 }} onClick={() => setEdit(null)}>취소</button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p style={{ fontSize: 15, lineHeight: 1.7, color: "#343C52", whiteSpace: "pre-wrap" }}>{c.body}</p>
+              {c.mine && (
+                <div style={{ display: "flex", gap: 6 }}>
+                  <button className="chip" onClick={() => setEdit({ id: c.id, body: c.body })}>고치기</button>
+                  <button className="chip" disabled={busy} onClick={() => { if (window.confirm("이 코멘트를 지울까요?")) go("del", c.id, null, "지웠어요"); }}>지우기</button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      ))}
+      {open && (
+        <>
+          <textarea rows={3} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder} aria-label={title + " 남기기"} />
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <button className="btn" style={{ height: 40 }} disabled={busy || !text.trim()}
+              onClick={async () => { if (await go("post", null, text.trim(), "코멘트를 남겼어요")) { setText(""); setOpen(false); } }}>{busy ? "남기는 중…" : "코멘트 남기기"}</button>
+            <button className="btn ghost" style={{ height: 40 }} onClick={() => { setOpen(false); setText(""); }}>닫기</button>
+            <span className="small">학생 이력관리 화면에만 보여요(문자·메일 알림 없음).</span>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function TResumeView({ r }) {
+  const L = (k) => r[k] || [];
+  return (
+    <section className="card col" style={{ gap: 14 }}>
+      <h2>이력서</h2>
+      <div className="col" style={{ gap: 2 }}>
+        <b style={{ fontSize: 16 }}>{r.name}</b>
+        <span className="small">{[r.phone, r.email].filter(Boolean).join(" · ")}</span>
+        {r.headline && <span style={{ fontSize: 15 }}>{r.headline}</span>}
+      </div>
+      {r.intro && <p className="rs-view">{r.intro}</p>}
+      {[["학력", L("educations").map((x) => [`${x.school}${x.major ? " · " + x.major : ""}`, [ymRange(x.start, x.end, "재학 중"), x.status].filter(Boolean).join(" · "), ""])],
+        ["현장실습·근무 경력", L("careers").map((x) => [`${x.company}${x.role ? " · " + x.role : ""}`, ymRange(x.start, x.end), x.duties])],
+        ["자격증", L("certificates").map((x) => [x.name, [x.issuer, ymText(x.acquired)].filter(Boolean).join(" · "), ""])],
+        ["수상·활동", L("activities").map((x) => [x.title, [x.org, ymRange(x.start, x.end)].filter(Boolean).join(" · "), x.detail])],
+      ].map(([title, rows]) => (
+        <div key={title} className="col" style={{ gap: 4 }}>
+          <span style={{ fontSize: 14, fontWeight: 700 }}>{title}</span>
+          {rows.length ? rows.map((x, i) => (
+            <div key={i} className="rs-item"><b style={{ fontSize: 15 }}>{x[0]}</b>{x[1] && <span className="small">{x[1]}</span>}{x[2] && <span className="rs-view" style={{ fontSize: 14 }}>{x[2]}</span>}</div>
+          )) : <span className="small">적은 내용이 없어요.</span>}
+        </div>
+      ))}
+      <div className="col" style={{ gap: 4 }}>
+        <span style={{ fontSize: 14, fontWeight: 700 }}>보유 기술</span>
+        {L("skills").length ? <p className="rs-view">{L("skills").join(", ")}</p> : <span className="small">적은 내용이 없어요.</span>}
+      </div>
+      {r.updated_at ? <span className="small">{shortDate(r.updated_at)} 저장</span> : <span className="small">아직 저장한 내용이 없어요.</span>}
+    </section>
+  );
+}
+
+export function TResumes() {
+  const toast = useToast();
+  const [list, err] = useLoad(() => api.get("/t/resumes"));
+  const [sel, setSel] = useState(null);
+  const [d, setD] = useState(null);
+  const [dErr, setDErr] = useState("");
+  // 보이기를 켠 학생만(이력서 또는 자기소개서 한 편 이상)
+  const shown = (list?.items || []).filter((s) => s.resume_shared || s.shared_cover_letters > 0);
+  useEffect(() => { if (!sel && shown.length) setSel(shown[0].member_id); }, [list]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!sel) return;
+    setD(null); setDErr("");
+    api.get(`/t/resumes/${sel}`).then(setD).catch((x) => setDErr(x.message));
+  }, [sel]);
+  if (!list) return <Loading error={err} />;
+
+  // 코멘트 남기기·고치기·지우기. 응답(학생 상세 전체)으로 바꾼다.
+  const send = (where) => async (method, cid, body, msg) => {
+    const base = `/t/resumes/${sel}/comments`;
+    try {
+      const r = method === "post" ? await api.post(base, { ...where, body })
+        : method === "put" ? await api.put(`${base}/${cid}`, { body })
+        : await api.del(`${base}/${cid}`);
+      if (r) setD(r);
+      toast(msg); return true;
+    } catch (x) {
+      toast(x.message);
+      // 학생이 그 사이 보이기를 껐으면 지금 보이는 내용으로 다시 읽는다(다 꺼졌으면 안내 문장이 나온다)
+      if (x.code === "not_shared") {
+        api.get(`/t/resumes/${sel}`).then(setD).catch((e) => { setD(null); setDErr(e.message); });
+      }
+      return false;
+    }
+  };
+  const cm = d?.comments || [];
+  const qs = d?.questions || [];
+
+  return (
+    <>
+      <Head title="학생 이력관리" sub="학생이 '선생님께 보이기'를 켠 이력서·자기소개서만 보여요. 고칠 수는 없고 코멘트만 남길 수 있어요(학생 화면에만 보여요)." />
+      <div className="row">
+        <aside className="side" style={{ flex: "1 1 280px" }}>
+          {shown.length ? shown.map((s) => (
+            <button key={s.member_id} className={"qitem" + (sel === s.member_id ? " on" : "")} onClick={() => setSel(s.member_id)}>
+              <span style={{ fontSize: 15, fontWeight: 700 }}>{s.name}</span>
+              <span className="small">{[studentSub(s), s.resume_shared ? "이력서" : "", s.shared_cover_letters ? `자기소개서 ${s.shared_cover_letters}편` : "",
+                s.comment_count ? `코멘트 ${s.comment_count}` : ""].filter(Boolean).join(" · ")}</span>
+            </button>
+          )) : <section className="card"><p className="sub">아직 선생님께 보이기를 켠 학생이 없어요. 학생이 이력관리 화면에서 켜면 여기에 나와요.</p></section>}
+        </aside>
+        {sel && (
+          <div className="wide">
+            {!d ? <Loading error={dErr} /> : (
+              <>
+                <section className="card col" style={{ gap: 4 }}>
+                  <h2>{d.student?.name}</h2>
+                  <span className="small">{studentSub(d.student || {})}</span>
+                </section>
+                {d.resume ? (
+                  <>
+                    <TResumeView r={d.resume} />
+                    <TRComments list={cm.filter((c) => c.target === "resume")} title="이력서 코멘트" send={send({ target: "resume" })}
+                      placeholder="예) 자격증 칸에 딴 달을 꼭 적어 두자. 경력의 한 일은 숫자로 쓰면 더 잘 보여." />
+                  </>
+                ) : <section className="card"><p className="sub">이력서는 보이기를 꺼 두었어요.</p></section>}
+                {(d.cover_letters || []).length ? d.cover_letters.map((L) => {
+                  const lc = cm.filter((c) => c.target === "cover_letter" && c.target_id === L.id);
+                  return (
+                    <section key={L.id} className="card col" style={{ gap: 14 }}>
+                      <h2>자기소개서 · {L.title}</h2>
+                      <span className="small">{[L.target_company && `지원할 회사 ${L.target_company}`, `${shortDate(L.updated_at)} 저장`].filter(Boolean).join(" · ")}</span>
+                      <TRComments list={lc.filter((c) => !c.question_key)} title="자기소개서 전체 코멘트" send={send({ target: "cover_letter", target_id: L.id })}
+                        placeholder="예) 전체적으로 경험이 잘 드러나. 지원동기에 회사 이야기를 한 줄 더 넣어 보자." />
+                      {qs.map((q, i) => {
+                        const a = L.answers?.[q.key] || "";
+                        const qc = lc.filter((c) => c.question_key === q.key);
+                        return (
+                          <div key={q.key} className="col" style={{ gap: 8, borderTop: "1px solid #EEF0F5", paddingTop: 12 }}>
+                            <b style={{ fontSize: 15 }}>{i + 1}. {q.label}</b>
+                            {a ? <p className="rs-view">{a}</p> : <span className="small">아직 쓰지 않았어요.</span>}
+                            {a || qc.length
+                              ? <TRComments list={qc} title="이 문항 코멘트" send={send({ target: "cover_letter", target_id: L.id, question_key: q.key })}
+                                  placeholder="예) 이 경험에서 내가 한 행동을 한 줄 더 적어 보자." />
+                              : null}
+                          </div>
+                        );
+                      })}
+                    </section>
+                  );
+                }) : <section className="card"><p className="sub">자기소개서는 보이기를 켠 것이 없어요.</p></section>}
+              </>
+            )}
+          </div>
+        )}
+      </div>
     </>
   );
 }

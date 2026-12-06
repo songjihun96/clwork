@@ -73,6 +73,34 @@ def fetch_profile(udj_user_id: int) -> Optional[dict]:
         return None
 
 
+_DEPT_CACHE: dict = {}       # udj_school_id → (받은 때, [학과])
+DEPT_CACHE_SECONDS = 600
+DEPT_TIMEOUT = 5
+
+
+def school_departments(udj_school_id: int) -> list:
+    """우동직 학교 학과 목록(읽기만: 준비해가 쓰는 학교 정보 창구의 departments).
+    연결이 안 되거나 5초가 넘으면 [] — 화면은 직접 입력으로 받는다. 학교마다 10분 캐시."""
+    import time
+    now = time.monotonic()
+    hit = _DEPT_CACHE.get(udj_school_id)
+    if hit and now - hit[0] < DEPT_CACHE_SECONDS:
+        return list(hit[1])
+    if not partner_secret():
+        return []
+    try:
+        res = requests.get(f"{api_base()}/api/partner/readyhae/schools/{int(udj_school_id)}", timeout=DEPT_TIMEOUT,
+                           headers={"X-Partner-Secret": partner_secret()})
+        data = res.json() if res.status_code == 200 else None
+    except (requests.RequestException, ValueError):
+        data = None
+    if not isinstance(data, dict):
+        return []
+    items = [str(d).strip() for d in (data.get("departments") or []) if isinstance(d, str) and d.strip()]
+    _DEPT_CACHE[udj_school_id] = (now, items)
+    return list(items)
+
+
 def search_schools(q: str) -> list:
     """학교 찾기(준비해가 쓰는 UDJ 창구를 그대로 쓴다)."""
     return _call("GET", "/readyhae/schools", params={"q": q})

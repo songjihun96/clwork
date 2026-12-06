@@ -68,7 +68,7 @@ def post_view(db: Session, p: Post, me: Optional[Counselor], full: bool) -> dict
         counts = board.adopt_counts(db, [c.id for _, c in rows])
         out.update({
             "body": board.mask_for_counselor(p.body, stu, sch),
-            "ai_answer": p.ai_answer if p.ai_state == "done" else "",
+            "ai_answer": board.mask_for_counselor(p.ai_answer, stu, sch) if p.ai_state == "done" else "",  # AI 답변엔 되돌린 이름이 있을 수 있음
             "answers": [dict(board.answer_out(a, c, counts, p.adopted_answer_id), mine=(c.id == my_id),
                              adopted_by=_adopted_by(p, a)) for a, c in rows],
             "reasks": _reasks(db, p, stu, sch, iso_kst),
@@ -104,7 +104,7 @@ def bridge_view(db: Session, p: Post, me: Optional[Counselor], full: bool) -> di
     counts = board.adopt_counts(db, [c.id for _, c in rows])
     out.update({
         "body": board.mask_for_counselor(p.body, stu, sch),
-        "ai_answer": p.ai_answer if p.ai_state == "done" else "",
+        "ai_answer": board.mask_for_counselor(p.ai_answer, stu, sch) if p.ai_state == "done" else "",  # AI 답변엔 되돌린 이름이 있을 수 있음
         "answers": [{"id": a.id, "body": a.body, "counselor": (c.name or "") or "강사", "certified": bool(c.certified),
                      "mark": board.mark(counts.get(c.id, 0)), "adopted": a.id == p.adopted_answer_id,
                      "adopted_by": _adopted_by(p, a), "mine": c.id == my_id, "created_at": utc_iso(a.created_at)}
