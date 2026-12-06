@@ -15,6 +15,7 @@ const NAVS = {
     ['/t/ask', '관리자에게 건의하기', '📮', 't-ask'], ['/t/me', '내 정보 · 교사 인증', '👤', 't-me']],
   instructor: [['/i/profile', '내 프로필', '👤', 'i-profile'], ['/i/stats', '내 프로필 통계', '📊', 'i-stats'], ['/i/cert', '인증강사 되기 (프로)', '🏅', 'i-cert'],
     ['/i/cal', '일정 캘린더 공유', '📅', 'i-cal'], ['/i/jobs', '강사 모집 공고', '📢', 'i-jobs'], ['/i/apps', '내 지원 현황', '📨', 'i-apps'],
+    ['/i/concerns', '학생 고민 답변', '💬', 'i-concern'],
     ['/i/article', '특성화고신문 기사 신청', '📰', 'i-article'], ['/i/plan', '멤버십', '💎', 'i-plan'], ['/i/ask', '관리자에게 건의하기', '📮', 'i-ask']],
   admin: [['/a/home', '대시보드 · 오늘 할 일', '🏠', 'a-home'], ['/a/search', '통합 검색', '🔎', 'a-search'], ['/a/cert', '인증강사 심사', '🏅', 'a-cert'],
     ['/a/certlist', '인증강사 모음', '🗂️', 'a-certlist'], ['/a/top9', '분야별 9점 이상 강사', '🌟', 'a-top9'], ['/a/teachers', '교사 인증 심사', '🏫', 'a-teachers'],
@@ -131,6 +132,7 @@ export default function App() {
       <Route path="/i/cal" element={<Need role="instructor"><I.ICal /></Need>} />
       <Route path="/i/jobs" element={<Need role="instructor"><I.IJobs /></Need>} />
       <Route path="/i/apps" element={<Need role="instructor"><I.IApps /></Need>} />
+      <Route path="/i/concerns" element={<Need role="instructor"><I.IConcerns /></Need>} />
       <Route path="/i/article" element={<Need role="instructor"><I.IArticle /></Need>} />
       <Route path="/i/plan" element={<Need role="instructor"><I.IPlan /></Need>} />
       <Route path="/i/ask" element={<Need role="instructor"><AskView /></Need>} />

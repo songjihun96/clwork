@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { api, openFile } from '../api.js'
+import { api, openFile, qs } from '../api.js'
 import {
-  Avatar, CertBadge, Chk, Field, Loading, TRACKS, TRACK_IC, TrBadge, closeModal, copyText, dlabel, errToast, fsize, openModal,
+  Avatar, CertBadge, Chk, Field, Loading, MARKS, MarkBadge, TRACKS, TRACK_IC, TrBadge, closeModal, copyText, dlabel, errToast, fsize, openModal,
   pad2, pbar, todayL, toast, useApp, useBusy, useLoad, won, perMonth, ytOk,
 } from '../ui.jsx'
 import { PricingCards, ProRequest, certPerks } from './Public.jsx'
@@ -328,6 +328,188 @@ export function IApps() {
     {d.items.length ? <><div className="card tbl-wrap"><table className="t"><tbody><tr><th>공고</th><th>학교</th><th>제출일</th><th>첨부</th><th>상태</th></tr>{d.items.map((a) => <React.Fragment key={a.id}><tr><td><b>{a.postingTitle}</b><div className="tiny muted">내 계획서: {a.title} · 강의일 {a.lectureDate}</div></td><td>{a.school}</td><td>{a.date}</td><td>{a.file || '-'}</td><td>{a.status === 'selected' ? <span className="badge ok">섭외 확정</span> : a.status === 'rejected' ? <span className="badge">미선정</span> : <span className="badge wait">검토 중</span>}</td></tr>
       {a.contact && <tr><td colSpan={5} className="small" style={{ background: 'var(--priL)' }}>📞 담당 선생님 {a.contact.name} · {a.contact.school} · 전화 {a.contact.phone || '-'} · 이메일 {a.contact.email}</td></tr>}</React.Fragment>)}</tbody></table></div>
       <p className="tiny muted">섭외 확정된 강의의 후기는 선생님만 볼 수 있어요. 선생님 연락처는 일정 조율에만 써주세요.</p></> : <div className="empty">아직 지원한 공고가 없어요</div>}</>
+}
+
+/* ---------- 학생 고민 답변(2026-12-06) ----------
+   글·답변은 출근해(기록해는 준비 중)에 있고 강사잇다 서버가 중계한다(/api/instructor/concerns*).
+   학생 이름·학교·반·회사는 서버 응답에 없고, 화면은 profile{grade,status,industry,job}만 보여 준다.
+   채택 버튼은 없다(학생·담당 선생님만 채택). 오류 구분은 HTTP 상태로 한다(400 입력·403 정지/숨김·404 없음·409 채택됨/닫힘·503 연결 실패). */
+const W_SRC = { chulgeun: ['🏭', '출근해'], diary: ['📒', '기록해'] }
+const W_MIN = 30, W_MAX = 3000, W_LIMIT = 50
+const W_TABS = [['open', '답변 기다리는 고민'], ['mine', '내가 답한 글'], ['adopted', '채택된 내 답변']]
+const W_EMPTY = {
+  open: '지금 답변을 기다리는 고민이 없어요. 새 고민이 올라오면 메뉴에 숫자로 알려 드려요.',
+  mine: "아직 답한 글이 없어요. '답변 기다리는 고민'에서 내가 잘 아는 글부터 골라 보세요.",
+  adopted: '아직 채택된 답변이 없어요. 학생이 답변을 읽고 도움이 됐다고 고르면 여기에 모여요.',
+}
+// 화면에서 먼저 막는 연락처 형식(서버도 다시 확인한다)
+const W_CONTACT = /(01[016789]|0\d{1,2})[-.\s]?\d{3,4}[-.\s]?\d{4}|[\w.+-]+@[\w-]+\.[\w.-]+/
+const wDate = (iso) => { const d = new Date(iso || ''); return isNaN(d) ? '' : `${d.getMonth() + 1}/${d.getDate()}` }
+const wTime = (iso) => { const d = new Date(iso || ''); return isNaN(d) ? '' : `${d.getMonth() + 1}/${d.getDate()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}` }
+const wAgo = (n) => (n > 0 ? `${n}일 전` : '오늘')
+const wAdopted = (by, mine) => (by === 'teacher' ? `담당 선생님이 추천한 ${mine ? '내 ' : ''}답변` : `학생이 채택한 ${mine ? '내 ' : ''}답변`)
+const wLocked = (st) => st === 'adopted' || st === 'closed'
+// '직업계고 3학년 · 현장실습 3주차 · 제조업 / 생산관리' — 업종·직무가 비면 '업종 미입력'
+const wProfile = (pf) => {
+  if (!pf) return ''
+  const job = [pf.industry, pf.job].filter(Boolean).join(' / ')
+  return [pf.grade, pf.status, job || '업종 미입력'].filter(Boolean).join(' · ')
+}
+function wState(x) {
+  if (x.state === 'adopted') return ['채택 끝남', 'ok']
+  if (x.state === 'closed') return ['닫힘', '']
+  if (x.answerCount > 0 || x.state === 'answered') return [`답변 ${x.answerCount}개`, 'blue']
+  return ['답변 기다림', 'wait']
+}
+
+function WSuspended() {
+  return <div className="banner wait"><b>답변이 정지되었습니다</b> — 운영자가 이 계정의 학생 고민 답변을 멈췄어요. 새 답변을 쓰거나 고칠 수 없어요. 이미 받은 채택 수는 그대로 남아요. 궁금한 점은 <Link to="/i/ask">관리자에게 건의하기</Link>로 알려 주세요.</div>
+}
+
+export function IConcerns() {
+  const { me, refreshMe } = useApp()
+  const [sum, reloadSum] = useLoad('/api/instructor/concerns/summary')
+  const [tab, setTab] = useState('open')
+  const [src, setSrc] = useState('all')
+  const [offset, setOffset] = useState(0)
+  const [items, setItems] = useState([])
+  const [sel, setSel] = useState(null) // { source, id }
+  const [blockedHit, setBlockedHit] = useState(false)
+  const [guide, setGuide] = useState(null)
+  const [d, reloadList, listErr] = useLoad('/api/instructor/concerns' + qs({ tab, source: src, limit: W_LIMIT, offset }))
+  useEffect(() => { if (d) setItems((old) => (offset === 0 ? d.items || [] : [...old, ...(d.items || [])])) }, [d]) // eslint-disable-line
+  useEffect(() => { if (listErr?.status === 403) setBlockedHit(true) }, [listErr])
+  const go = (t, s) => { if (t === tab && s === src && offset === 0) return; setOffset(0); setItems([]); setTab(t); setSrc(s) }
+  const refresh = () => { if (offset === 0) reloadList(); else setOffset(0); reloadSum(); refreshMe() }
+
+  const ch = d?.sources?.chulgeun
+  const dy = d?.sources?.diary
+  const diaryReady = dy?.ok === true
+  const chDown = !!ch && ch.ok === false
+  // 정지된 강사: 출근해만 고르면 403, 전체에서는 sources.chulgeun.ok=false 로 '정지' 문구가 온다
+  const blocked = blockedHit || (chDown && /정지/.test(ch.message || ''))
+  const cnt = sum?.counts || {}
+  const total = cnt.total ?? ((cnt.chulgeun || 0) + (cnt.diary || 0))
+  const next = sum?.next
+  const marks = (sum?.thresholds || []).length ? sum.thresholds : MARKS.map((m) => ({ level: m[0], name: m[1], need: m[2] }))
+  const openN = me?.badges?.['i-concern']
+  const showGuide = guide ?? (sum ? total === 0 : false)
+
+  const stats = <div className="grid g4" style={{ marginBottom: 8 }}>
+    <div className="stat"><span className="small muted">내 마크</span><b style={{ fontSize: 20, margin: '4px 0' }}>{sum?.mark ? <MarkBadge mark={sum.mark} /> : '아직 없어요'}</b><span className="tiny muted">채택 {marks[0]?.need || 30}회부터 받아요</span></div>
+    <div className="stat"><span className="small muted">채택 수</span><b>{sum ? `${total}회` : '-'}</b><span className="tiny muted">출근해 {cnt.chulgeun || 0} · 기록해 {cnt.diary || 0}{sum ? ` · 내 답변 ${sum.answers || 0}개` : ''}</span></div>
+    <div className="stat"><span className="small muted">다음 마크까지</span>{next ? <><b>{next.name}까지 {next.left}회</b><div className="row" style={{ marginTop: 6, gap: 8, flexWrap: 'nowrap' }}><div className="pbar" style={{ flex: 1 }}><i style={{ width: Math.min(100, total / Math.max(1, next.need) * 100) + '%' }} /></div><span className="tiny muted nw">{total}/{next.need}회</span></div></>
+      : sum ? <><b style={{ fontSize: 20 }}>가장 높은 마크예요</b><span className="tiny muted">학생들에게 등대가 되어 주셔서 고마워요</span></> : <b>-</b>}</div>
+    <div className="stat"><span className="small muted">답변 기다리는 고민</span><b>{openN != null ? `${openN}건` : '-'}</b><span className="tiny muted">아직 내가 답하지 않은 글</span></div></div>
+
+  const MARK_TXT = ['어두운 길에 처음 불을 켜 준 강사님. 학생 고민에 꾸준히 답해 온 첫 표시예요.', '늘 같은 자리에서 길을 밝혀 주는 강사님. 많은 학생이 도움을 받았다는 표시예요.', '멀리서도 방향을 알려 주는 강사님. 가장 높은 마크예요.']
+  const guideBox = <div className="trust">
+    <div className="row between"><div className="trust-h">💬 학생 고민에 답하고 <b>학생상담인증마크</b>를 받으세요</div><button className="btn sm" onClick={() => setGuide(!showGuide)}>{showGuide ? '접기 ▴' : '마크 기준·연결 방법 보기 ▾'}</button></div>
+    {showGuide && <>
+      <p className="trust-p">학생이 "이 답변이 도움이 됐어요"라고 고른 답변을 '채택'이라고 해요. 채택 수가 쌓이면 마크가 붙고, 학교 선생님이 강사를 찾을 때 이름 옆에 함께 보여요.</p>
+      <div className="trust-g">{marks.map((t, i) => { const m = MARKS.find((x) => x[0] === Number(t.level)) || MARKS[i] || MARKS[0]; return <div key={t.level || i}><span>{m[3]}</span><b>{t.name} · 채택 {t.need}회</b><p>{MARK_TXT[m[0] - 1]}</p></div> })}</div>
+      <div className="grid g2" style={{ marginTop: 12 }}>
+        <div className="card"><div className="row between"><b>🏭 출근해</b>{!d ? <span className="badge">확인 중</span> : chDown ? <span className="badge wait">연결 안 됨</span> : <span className="badge ok">연결됨</span>}</div>
+          <p className="small" style={{ margin: '6px 0' }}>직업계고 3학년부터 졸업 후 1년까지, 현장실습·첫 직장 학생들이 회사 생활 고민을 올리는 곳이에요. 학생 이름·학교·회사는 가려서 보여 드려요.</p>
+          {chDown && ch.message && <span className="tiny muted">{ch.message}</span>}</div>
+        <div className="card" style={diaryReady ? undefined : { opacity: 0.7 }}><div className="row between"><b>📒 기록해</b>{diaryReady ? <span className="badge ok">연결됨</span> : <span className="badge">준비 중</span>}</div>
+          <p className="small" style={{ margin: '6px 0 0' }}>직업계고 학생들이 학교생활을 기록하는 서비스예요. 고민 답변은 준비하고 있어요. 열리면 여기서 함께 답할 수 있고, 채택 수도 합쳐서 세요.</p></div></div>
+      <div className="grid g3 small" style={{ marginTop: 12 }}>
+        <div className="card"><b>① 고민 고르기</b><p className="muted" style={{ margin: '4px 0 0' }}>답변 기다리는 고민에서 내가 잘 아는 업종·직무 글을 골라요</p></div>
+        <div className="card"><b>② 답변 쓰기</b><p className="muted" style={{ margin: '4px 0 0' }}>30자 이상, 학생이 오늘 바로 해 볼 수 있는 방법으로 써요. 채택 전에는 고치거나 지울 수 있어요</p></div>
+        <div className="card"><b>③ 채택·마크</b><p className="muted" style={{ margin: '4px 0 0' }}>학생이 채택하면 채택 수가 올라가고, {marks.map((t) => t.need).join('·')}회에 마크가 붙어 선생님 화면에도 보여요</p></div></div>
+      <p className="tiny muted" style={{ margin: '10px 0 0' }}>출근해 계정을 따로 만들 필요 없어요. 처음 답변을 올리면 강사잇다 이름으로 자동 연결돼요. 같은 학생에게 받은 채택은 3회까지만 세요. 학생이 채택하지 않아 담당 선생님이 추천한 답변도 채택 1회로 세요. 마크는 10분 시강으로 받는 '인증강사'와는 따로예요.</p></>}
+  </div>
+
+  if (sel) return <><div className="page-title"><h1>학생 고민 답변</h1></div>
+    {blocked && <WSuspended />}
+    <ConcernDetail key={sel.source + ':' + sel.id} sel={sel} blocked={blocked} onBack={() => { setSel(null); refresh() }} onChanged={() => { reloadSum(); refreshMe() }} onBlocked={() => setBlockedHit(true)} /></>
+
+  const listMsg = listErr && (listErr.status === 403 ? '답변이 정지되어 이 목록을 볼 수 없어요.' : listErr.message || '글을 지금 불러오지 못했어요. 잠시 뒤 다시 해 주세요.')
+  return <><div className="page-title"><div><h1>학생 고민 답변</h1><div className="small muted">직업계고 학생들이 현장실습·취업 고민을 올리면 강사님이 답해요. 학생이 채택한 답변 수로 학생상담인증마크를 받아요.</div></div></div>
+    {stats}
+    <p className="tiny muted" style={{ margin: '0 0 12px' }}>{sum?.syncedAt ? `채택 수는 ${wTime(sum.syncedAt)} 기준이에요. 출근해에 잠시 연결되지 않으면 마지막으로 받은 값을 보여 드려요.` : sum ? '아직 채택 수를 받은 적이 없어요.' : ''}</p>
+    {blocked && <WSuspended />}
+    {!blocked && chDown && src !== 'diary' && <div className="banner wait small">출근해 연결 안 됨 — {ch.message || '출근해에 잠시 연결하지 못했어요.'} 채택 수는 마지막으로 받은 값이에요.</div>}
+    {guideBox}
+    <div className="tr-seg">{W_TABS.map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => go(k, src)}>{l}{k === 'open' && openN ? <> <b>{openN}</b></> : null}</button>)}</div>
+    <div><div className="tr-seg" style={{ marginBottom: 12 }}>
+      <button className={src === 'all' ? 'on' : ''} onClick={() => go(tab, 'all')}>전체</button>
+      <button className={src === 'chulgeun' ? 'on' : ''} onClick={() => go(tab, 'chulgeun')}>🏭 출근해</button>
+      <button className={src === 'diary' ? 'on' : ''} onClick={() => go(tab, 'diary')}>📒 기록해{diaryReady ? '' : ' (준비 중)'}</button></div></div>
+    {listErr ? <div className="empty">{listMsg}<div style={{ marginTop: 10 }}><button className="btn sm" onClick={reloadList}>다시 불러오기</button></div></div>
+      : !d && offset === 0 ? <Loading />
+        : src === 'diary' && !diaryReady ? <div className="empty">기록해 고민 답변은 준비 중이에요. 열리면 여기서 함께 답할 수 있어요.</div>
+          : items.length ? <>{items.map((x) => { const st = wState(x); const [ic, sn] = W_SRC[x.source] || ['', x.source]; return <div key={x.source + ':' + x.id} className="card click" style={{ marginBottom: 10 }} onClick={() => setSel({ source: x.source, id: x.id })}>
+            <div className="row between" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}><div style={{ minWidth: 0 }}><span className="chip">{ic} {sn}</span> <b>{x.title}</b></div><span className={'badge ' + st[1]}>{st[0]}</span></div>
+            <div className="row" style={{ gap: 6, marginTop: 6 }}>{x.answeredByMe && <span className="badge blue">내가 답함</span>}{x.myAnswerAdopted && <span className="badge ok">✔ {wAdopted(x.adoptedBy, true)}</span>}{x.danger && <span className="badge no">선생님이 함께 봐요</span>}{!x.danger && x.labor && <span className="badge wait">1350 안내</span>}{x.commentCount > 0 && <span className="badge">담당 선생님 코멘트 {x.commentCount}</span>}
+              <span className="tiny muted">{[wProfile(x.profile), wAgo(x.days), `답변 ${x.answerCount}개`].filter(Boolean).join(' · ')}</span></div></div> })}
+            {d?.hasMore && <div style={{ textAlign: 'center', marginTop: 14 }}><button className="btn" onClick={() => setOffset(items.length)}>더 보기</button></div>}</>
+            : <div className="empty">{W_EMPTY[tab]}</div>}
+  </>
+}
+
+function ConcernDetail({ sel, blocked, onBack, onChanged, onBlocked }) {
+  const [p, reload, err, setP] = useLoad(`/api/instructor/concerns/${sel.source}/${sel.id}`)
+  const [text, setText] = useState('')
+  const [busy, run] = useBusy()
+  useEffect(() => { if (p) setText(p.myAnswer?.body || '') }, [p?.myAnswer?.id, p?.id]) // eslint-disable-line
+  useEffect(() => { if (err?.status === 403) onBlocked() }, [err]) // eslint-disable-line
+  const back = <button className="btn sm" style={{ marginBottom: 12 }} onClick={onBack}>← 목록으로</button>
+  if (!p) return <>{back}<Loading err={err && err.status === 403 ? { message: '답변이 정지되어 이 글을 볼 수 없어요.' } : err} /></>
+  const [ic, sn] = W_SRC[p.source] || ['', p.source]
+  const n = text.trim().length
+  const mine = p.myAnswer
+  const locked = wLocked(p.state)
+  const hidden = !!mine?.hidden
+  const canWrite = !blocked && !locked && !hidden && (mine ? mine.editable !== false : true)
+  const canDelete = !!mine && canWrite && !mine.adopted
+  // 403(정지·숨김)·404·409(채택됨·닫힘) 뒤에는 글을 다시 불러 지금 상태를 보여 준다. 다시 불러도 403 이면 정지로 본다.
+  const fail = (e) => { if ([403, 404, 409].includes(e?.status)) reload(); throw e }
+  const save = () => run(async () => {
+    if (n < W_MIN) { toast(`답변은 ${W_MIN}자 이상 써 주세요.`); return }
+    if (W_CONTACT.test(text)) { toast('전화번호·이메일은 답변에 쓸 수 없어요. 학생과 따로 연락하지 않아요.'); return }
+    const r = await api.put(`/api/instructor/concerns/${p.source}/${p.id}/answer`, { body: text.trim() }).catch(fail)
+    setP(r); onChanged()
+    toast(mine ? '답변을 고쳤어요' : '답변을 올렸어요. 학생이 채택하면 채택 수가 올라가요')
+  })
+  const del = () => run(async () => {
+    if (!window.confirm('이 답변을 지울까요? 학생에게 이미 간 알림은 그대로 남아요. 지운 뒤에는 이 글에 다시 쓸 수 있어요.')) return
+    await api.del(`/api/instructor/concerns/${p.source}/${p.id}/answer`).catch(fail)
+    toast('답변을 지웠어요'); setText(''); reload(); onChanged()
+  })
+  const others = (p.answers || []).filter((a) => !a.mine)
+  return <>{back}
+    <div className="card"><div className="small muted">{[`${ic} ${sn}`, wDate(p.createdAt), wProfile(p.profile)].filter(Boolean).join(' · ')}</div>
+      <h2 style={{ margin: '6px 0 8px' }}>{p.title}</h2>
+      <p style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{p.body}</p></div>
+    {p.danger && <div className="banner wait" style={{ marginTop: 12 }}><b>선생님이 함께 보고 있어요.</b> 걱정되는 내용이 있어 학생의 담당 선생님께 이미 알렸어요. 답변에는 1350(고용노동부)·112·119처럼 바로 도움받을 곳도 함께 적어 주세요.</div>}
+    {!p.danger && p.labor && <div className="banner info small" style={{ marginTop: 12 }}>📞 노동·근로조건 문제는 고용노동부 고객상담센터(☎1350)에서 도움을 받을 수 있어요. 답변에 1350 안내를 함께 적어 주세요.</div>}
+    {p.aiAnswer && <div className="card" style={{ marginTop: 12, background: 'var(--blueL)' }}><b className="small">AI 첫 답변(학생이 먼저 본 내용)</b><p className="small" style={{ whiteSpace: 'pre-wrap', margin: '6px 0 0' }}>{p.aiAnswer}</p></div>}
+    {(p.teacherComments || []).length > 0 && <div className="card" style={{ marginTop: 12 }}><div className="tiny muted" style={{ marginBottom: 8 }}>학생의 학교 담당 선생님이 남긴 코멘트예요. 강사님 답변과 따로이며 채택 대상이 아니에요. 답변할 때 참고해 주세요.</div>
+      {p.teacherComments.map((c, i) => <div key={i} style={{ marginBottom: 8 }}><span className="badge ok">{c.label || '담당 선생님'}</span> <span className="tiny muted">{wDate(c.createdAt)}{c.edited ? ' · 고침' : ''}</span><p className="small" style={{ whiteSpace: 'pre-wrap', margin: '4px 0 0' }}>{c.body}</p></div>)}</div>}
+    {(p.reasks || []).map((r, i) => <div key={i} className="card" style={{ marginTop: 12 }}><span className="badge wait">학생이 답변을 다시 부탁했어요 · {wDate(r.createdAt)}</span>
+      {r.reasons?.length > 0 && <div className="small" style={{ marginTop: 6 }}>{r.reasons.join(' · ')}</div>}{r.note && <p className="small muted" style={{ whiteSpace: 'pre-wrap', margin: '4px 0 0' }}>{r.note}</p>}</div>)}
+    {others.length > 0 && <h3 style={{ marginTop: 20 }}>다른 강사님 답변 {others.length}개</h3>}
+    {others.map((a) => <div key={a.id} className="card" style={{ marginBottom: 10 }}>
+      {a.adopted && <div style={{ marginBottom: 6 }}><span className="badge ok">✔ {wAdopted(a.adoptedBy)}</span></div>}
+      <div className="row" style={{ gap: 6 }}><b>{a.counselor}</b><MarkBadge mark={a.mark} />{a.certified && <span className="cert-mark">✔ 인증</span>}<span className="tiny muted">{wDate(a.createdAt)}</span></div>
+      <p className="small" style={{ whiteSpace: 'pre-wrap', margin: '6px 0 0' }}>{a.body}</p></div>)}
+    <h3 style={{ marginTop: 20 }}>{mine && !canWrite ? '내 답변' : mine ? '내 답변 고치기' : '답변 쓰기'}</h3>
+    {mine?.adopted && <div style={{ marginBottom: 8 }}><span className="badge ok">✔ {wAdopted(mine.adoptedBy, true)}</span></div>}
+    {canWrite ? <div className="card">
+      <div className="banner info small">✍️ 답변 규칙 · 한 글에 한 번만 답할 수 있어요(채택 전까지 고치기·지우기 가능) · 30자 이상 3000자 이하 · 전화번호·이메일은 쓸 수 없어요(학생과 따로 연락하지 않아요) · 학생 이름·학교·회사를 묻지 마세요</div>
+      <textarea className="in" style={{ minHeight: 170 }} maxLength={W_MAX} value={text} onChange={(e) => setText(e.target.value)}
+        placeholder="학생이 오늘 바로 해 볼 수 있는 방법을 구체적으로 적어 주세요. 참으라고만 하지 말고, 법·안전 문제는 선생님이나 1350에 알리도록 안내해 주세요." />
+      <div className="tiny muted" style={{ margin: '4px 0 10px' }}>{n} / {W_MAX}자 · {n < W_MIN ? `${W_MIN}자까지 ${W_MIN - n}자 남았어요` : `${W_MIN}자 이상`}{mine ? ' · 채택 전에 고쳐도 학생에게 다시 알림이 가지 않아요.' : ''}</div>
+      <div className="row" style={{ gap: 8 }}><button className="btn pri" disabled={busy || n < W_MIN || n > W_MAX} onClick={save}>{mine ? '고친 답변 올리기' : '답변 올리기'}</button>
+        {canDelete && <button className="btn sm red" disabled={busy} onClick={del}>답변 지우기</button>}</div></div>
+      : <>{mine && <div className="card"><p className="small" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{mine.body}</p></div>}
+        {hidden ? <div className="lock" style={{ marginTop: 10 }}>운영자가 이 답변을 숨겼어요. 학생에게 보이지 않고 고치거나 지울 수 없어요.</div>
+          : blocked ? <div className="empty small" style={{ marginTop: 10 }}>답변이 정지되었습니다. 새 답변을 쓰거나 고칠 수 없어요.</div>
+            : mine?.adopted ? <div className="empty small" style={{ marginTop: 10 }}>채택된 답변은 고치거나 지울 수 없어요.</div>
+              : locked ? <div className="empty small" style={{ marginTop: 10 }}>{p.state === 'adopted' ? '채택이 끝난 글이라 새 답변을 받지 않아요.' : '닫힌 글이라 새 답변을 받지 않아요.'}</div> : null}</>}
+  </>
 }
 
 /* ---------- 기사 신청 ---------- */
