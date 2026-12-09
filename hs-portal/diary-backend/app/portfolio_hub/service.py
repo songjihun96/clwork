@@ -17,7 +17,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ..models import Setting, User
-from .models import (PfActivity, PfDraft, PfHistory, PfMedia, PfProfile, PfReference,
+from .models import (PfActivity, PfAiHistory, PfDraft, PfHistory, PfMedia, PfProfile, PfReference,
                      PfShareLink, PfTag)
 
 # ── 서비스별 규칙(기록해) ─────────────────────────────────────
@@ -446,9 +446,13 @@ def activity_visible(a: PfActivity, ctx: str, link: Optional[PfShareLink] = None
 
 def delete_activity_rows(db: Session, a: PfActivity, store) -> None:
     """활동과 딸린 것(사진·파일·태그·참조·공유·초안·이력)을 지운다. 원본 일지는 그대로."""
+    # 외래키 순서를 지키려고 딸린 행을 먼저 바로 지운다(ORM 단위 작업은 순서를 보장하지 않는다).
     for m in db.query(PfMedia).filter(PfMedia.activity_id == a.id).all():
         store.delete_files(m.storage_key, m.web_key, m.thumb_key)
-        db.delete(m)
+    db.query(PfMedia).filter(PfMedia.activity_id == a.id).delete(synchronize_session=False)
+    # AI 사용 기록은 하루 한도 계산에 쓰이므로 남기고 활동 연결만 끊는다.
+    db.query(PfAiHistory).filter(PfAiHistory.activity_id == a.id).update(
+        {PfAiHistory.activity_id: None}, synchronize_session=False)
     for model in (PfTag, PfReference, PfHistory):
         db.query(model).filter(model.activity_id == a.id).delete(synchronize_session=False)
     db.query(PfShareLink).filter(PfShareLink.activity_id == a.id).delete(synchronize_session=False)

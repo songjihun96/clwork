@@ -14,14 +14,28 @@ Disallow: /teacher
 Disallow: /admin
 Disallow: /api/
 
+Disallow: /pf$
+Disallow: /pf/
+
 # 학생이 만든 공유 링크. 개인 기록이므로 절대 색인되면 안 된다.
 Disallow: /journal-share/
+Disallow: /portfolio-share/
+Disallow: /pf-share/
+
+# 학생이 '전체 공개 + 검색 허용'을 직접 고른 포트폴리오만 열린다.
+# (허용하지 않은 페이지는 화면에서 noindex 를 내보내고, 아래 사이트맵에도 없다.)
+Allow: /p/
 
 # 네이버 검색로봇(Yeti)도 명시적으로 허용
 User-agent: Yeti
 Allow: /$
 Allow: /refund
 Disallow: /journal-share/
+Disallow: /portfolio-share/
+Disallow: /pf-share/
+Disallow: /pf/
+Allow: /p/
 Disallow: /api/
 
 Sitemap: https://diary.ggm.kr/sitemap.xml
+Sitemap: https://diary.ggm.kr/pf-sitemap.xml

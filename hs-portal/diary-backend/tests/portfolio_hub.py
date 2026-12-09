@@ -13,7 +13,9 @@ import sys
 import time
 import zipfile
 
-os.environ["DATABASE_URL"] = "sqlite:////tmp/pfh.db"
+# PostgreSQL 로도 돌릴 수 있다(외래키 순서 같은 운영 DB 차이를 잡는다):
+#   PFH_TEST_DATABASE_URL=postgresql://user:pw@localhost/빈DB python tests/portfolio_hub.py
+os.environ["DATABASE_URL"] = os.environ.get("PFH_TEST_DATABASE_URL", "sqlite:////tmp/pfh.db")
 os.environ["SECRET_KEY"] = "x"
 os.environ["MEDIA_ROOT"] = "/tmp/pfh_media"
 os.environ["ANTHROPIC_API_KEY"] = "test-key"
