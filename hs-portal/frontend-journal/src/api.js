@@ -69,6 +69,31 @@ async function downloadPdf(path, fallbackName) {
   URL.revokeObjectURL(url);
 }
 
+// 휴대폰 사진은 10MB 가 넘기도 한다. 서버·nginx 한도(12MB)에 걸리지 않고
+// 느린 데이터망에서도 빨리 올라가도록, 큰 사진은 올리기 전에 줄인다.
+// 줄이지 못하는 환경(오래된 브라우저 등)이면 원본을 그대로 보낸다.
+const SHRINK_OVER = 3 * 1024 * 1024;
+const SHRINK_MAX_SIDE = 2400;
+async function shrinkPhoto(file) {
+  if (file.size <= SHRINK_OVER || !/^image\/(jpeg|png|webp)$/.test(file.type)) return file;
+  try {
+    const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const scale = Math.min(1, SHRINK_MAX_SIDE / Math.max(bmp.width, bmp.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bmp.width * scale);
+    canvas.height = Math.round(bmp.height * scale);
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff";            // 투명 PNG 가 검게 나오지 않게
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((ok) => canvas.toBlob(ok, "image/jpeg", 0.88));
+    if (!blob) return file;
+    return new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" });
+  } catch {
+    return file;
+  }
+}
+
 function detailOf(data) {
   if (!data) return "";
   const d = data.detail;
@@ -106,6 +131,24 @@ export const api = {
   updateJournal: (id, body) => request(`/api/journals/${id}`, { method: "PUT", body }),
   deleteJournal: (id) => request(`/api/journals/${id}`, { method: "DELETE" }),
   submitJournal: (id) => request(`/api/journals/${id}/submit`, { method: "POST" }),
+  // 일지 활동 사진. 올린 뒤 일지를 저장할 때 image_ids 로 넘겨야 그 일지에 붙는다.
+  uploadJournalImage: async (file) => {
+    const fd = new FormData();
+    fd.append("file", await shrinkPhoto(file));
+    const res = await fetch("/api/journal-images", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${getToken()}` },
+      body: fd,
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      if (res.status === 413) throw new Error("사진이 너무 큽니다. 더 작은 사진으로 올려주세요.");
+      throw new Error(data?.detail || "사진을 올리지 못했습니다.");
+    }
+    return data;
+  },
+  // 아직 저장 안 한 사진만 서버에서 바로 지운다. 저장된 사진은 저장할 때 빠진다.
+  deleteJournalImage: (id) => request(`/api/journal-images/${id}`, { method: "DELETE" }),
   journalSubjects: () => request("/api/journal-subjects"),
 
   // 내 정보 화면은 /api/auth/me 를 쓴다(소속이 최신으로 갱신된다)
@@ -435,6 +478,7 @@ export const api = {
   // <img src> 태그는 Authorization 헤더를 못 붙인다. 그래서 화면에 보여줄
   // 때는 직접 fetch로 받아 blob 주소를 만들어 쓴다(공유 화면은 로그인이
   // 아예 없어도 서버가 허용하므로 이 함수를 쓸 필요가 없다).
+  loadImageUrl: (url) => api.loadPortfolioImageUrl(url),
   loadPortfolioImageUrl: async (url) => {
     const res = await fetch(url, { headers: { Authorization: `Bearer ${getToken()}` } });
     if (!res.ok) throw new Error("사진을 불러오지 못했습니다.");

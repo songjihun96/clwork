@@ -159,6 +159,30 @@ class JournalEntry(Base):
     user = relationship("User", foreign_keys=[user_id])
 
 
+class JournalImage(Base):
+    """일지에 붙인 활동 사진 한 장.
+
+    올리는 순간에는 아직 저장 안 된 새 일지일 수 있어 journal_id 가 비어 있을 수
+    있다. 일지를 저장할 때 image_ids 로 넘어온 사진이 그 일지에 묶인다. 끝내
+    묶이지 않은 사진은 하루가 지나면 지운다(main.py _sweep_orphan_journal_images).
+    파일은 포트폴리오 사진과 같은 방식(image_store)으로 원본·웹용·썸네일을 둔다.
+    """
+
+    __tablename__ = "journal_images"
+
+    id = Column(Integer, primary_key=True)
+    student_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    journal_id = Column(Integer, ForeignKey("journal_entries.id"), nullable=True, index=True)
+    storage_key = Column(String(200), nullable=False)
+    web_key = Column(String(200), default="")
+    thumbnail_key = Column(String(200), default="")
+    caption = Column(String(200), default="")
+    sort_order = Column(Integer, default=0)
+    width = Column(Integer, nullable=True)
+    height = Column(Integer, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
 class JournalResumeTag(Base):
     """일지 하나에 학생이 달아 둔 "자기소개서 항목 카테고리".
 

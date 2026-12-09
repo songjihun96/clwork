@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api";
+import { JournalPhotoEditor } from "../components/JournalPhotos";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const DAYS = ["일", "월", "화", "수", "목", "금", "토"];
@@ -87,6 +88,7 @@ export default function JournalEdit() {
   const [manualSubject, setManualSubject] = useState(false);  // 목록에 없는 과목 직접 입력
   // 나중에 자기소개서의 어느 항목에 쓰면 좋을지. 여러 개 고를 수 있다.
   const [resumeTags, setResumeTags] = useState([]);
+  const [images, setImages] = useState([]);          // 활동 사진(저장하면 이 순서로 붙는다)
   // 두 번 빠르게 누르면 busy 상태가 바뀌기 전에 두 번째가 들어와 일지가 두 개 생긴다.
   // 그림이 다시 그려지기를 기다리지 않는 ref 로 막는다.
   const saving = useRef(false);
@@ -113,6 +115,7 @@ export default function JournalEdit() {
         });
         setSentAt(d.sent_at || null);
         setResumeTags(d.resume_tags || []);
+        setImages(d.images || []);
         setShareToken(d.share_token || "");
         setFeedback(
           d.feedback
@@ -210,7 +213,7 @@ export default function JournalEdit() {
     setBusy(true);
     setMsg(null);
     try {
-      const body = { ...form, resume_tags: resumeTags };
+      const body = { ...form, resume_tags: resumeTags, image_ids: images.map((i) => i.id) };
       // 저장하면 바로 홈(최근 기록)으로 간다. 완료 창은 홈에서 띄운다(2026-09-28 요청).
       // 새 일지는 이 화면 기록을 남기지 않는다 — 뒤로 가기가 빈 새 일지로 돌아오지 않게.
       const r = isNew ? await api.createJournal(body) : await api.updateJournal(id, body);
@@ -381,6 +384,9 @@ export default function JournalEdit() {
             ))}
           </section>
         )}
+
+        <JournalPhotoEditor images={images} onChange={setImages}
+          onError={(text) => setMsg({ type: "error", text })} />
       </article>
 
       <ResumeCategoryPicker
@@ -415,7 +421,7 @@ export default function JournalEdit() {
           <div className="label">공유 링크</div>
           <p className="meta" style={{ margin: "4px 0 8px" }}>
             이 주소를 아는 사람은 누구나 <b>로그인 없이</b> 이 일지를 읽을 수 있습니다.
-            학교·학년·연락처는 보이지 않고, 내용과 이름만 보입니다.
+            학교·학년·연락처는 보이지 않고, 내용·사진과 이름만 보입니다.
           </p>
           <div className="row" style={{ gap: 8 }}>
             <input className="input" readOnly value={shareUrl} onFocus={(e) => e.target.select()}

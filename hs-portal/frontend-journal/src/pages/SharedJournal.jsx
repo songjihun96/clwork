@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { api } from "../api";
+import { JournalPhotoGallery } from "../components/JournalPhotos";
 
 /** 링크를 받은 사람이 로그인 없이 여는 화면.
  *  부모님이나 친척이 열어볼 자리라, 서비스 홍보보다 읽기 편한 것이 먼저다. */
@@ -75,6 +76,8 @@ export default function SharedJournal() {
             </div>
           ))
         )}
+        {/* 주소에 공유 토큰이 붙어 있어 로그인 없이 바로 열린다 */}
+        <JournalPhotoGallery images={data.images} auth={false} />
       </article>
 
       {data.feedback && (

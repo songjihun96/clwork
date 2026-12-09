@@ -37,7 +37,7 @@ from .auth import (
 from .database import Base, SessionLocal, engine, get_db
 from .models import (
     ORDER_STATUS_LABEL, AuditLog, CoverLetter, JournalEntry, OrderStatus, Role,
-    AiConsent, AiJob, JournalAnalysis, JournalResumeTag,
+    AiConsent, AiJob, JournalAnalysis, JournalImage, JournalResumeTag,
     SchoolSeat, SchoolSubject, SeatCode, SeatHolder, SeatOrder, Setting, Subscription,
     SubscriptionOrder, UnmatchedDeposit, User,
     TeacherSubjectAssignment, StudentEnrollment, StudentRecordAiDraft,
@@ -372,6 +372,10 @@ class JournalIn(BaseModel):
     # 자기소개서 항목 카테고리(ai.RESUME_CATEGORY_KEYS). None 이면 건드리지 않는다 —
     # 예전 화면·다른 곳에서 부르는 저장이 학생이 달아 둔 카테고리를 지우면 안 된다.
     resume_tags: Optional[List[str]] = None
+    # 붙인 활동 사진 id 를 보여줄 순서대로. None 이면 건드리지 않는다 — 사진
+    # 기능이 없는 앱(예전 버전)이 일지를 저장해도 웹에서 붙인 사진이 지워지면 안 된다.
+    # 빈 목록([])은 "사진을 모두 뗀다"는 뜻이다.
+    image_ids: Optional[List[int]] = None
 
 
 class CoverLetterIn(BaseModel):
@@ -792,6 +796,10 @@ def delete_me(payload: DeleteIn, request: Request,
     # FK로 참조하므로 일지보다 분석 결과를 먼저 지워야 한다.
     journal_ids = [row[0] for row in db.query(JournalEntry.id)
                    .filter(JournalEntry.user_id == user.id).all()]
+    # 일지 활동 사진은 파일까지 지운다(아직 일지에 안 묶인 것 포함).
+    for img in db.query(JournalImage).filter(JournalImage.student_id == user.id).all():
+        _drop_journal_image(db, img)
+    db.flush()
     if journal_ids:
         db.query(JournalAnalysis).filter(
             JournalAnalysis.journal_id.in_(journal_ids)
@@ -1030,6 +1038,7 @@ def get_journal(journal_id: int, db: Session = Depends(get_db),
         "feedback": e.feedback or "",
         "feedback_by_name": e.feedback_by_name or "",
         "feedback_at": e.feedback_at,
+        "images": journal_images_out(db, e.id),
     }
 
 
@@ -1074,6 +1083,8 @@ def create_journal(payload: JournalIn, db: Session = Depends(get_db),
     db.add(e)
     db.flush()
     tags = set_journal_tags(db, e, payload.resume_tags or [])
+    if payload.image_ids is not None:
+        set_journal_images(db, user, e, payload.image_ids)
     db.commit()
     db.refresh(e)
     return {"id": e.id, "resume_tags": tags}
@@ -1098,6 +1109,8 @@ def update_journal(journal_id: int, payload: JournalIn, db: Session = Depends(ge
     e.content = json.dumps(payload.content or {}, ensure_ascii=False)
     if payload.resume_tags is not None:
         set_journal_tags(db, e, payload.resume_tags)
+    if payload.image_ids is not None:
+        set_journal_images(db, user, e, payload.image_ids)
     db.commit()
     return {"ok": True, "resume_tags": journal_tags(db, [e.id]).get(e.id, [])}
 
@@ -1110,6 +1123,8 @@ def delete_journal(journal_id: int, db: Session = Depends(get_db),
         raise HTTPException(status_code=404, detail="기록을 찾을 수 없습니다.")
     db.query(JournalResumeTag).filter(JournalResumeTag.journal_id == e.id).delete(
         synchronize_session=False)
+    for img in db.query(JournalImage).filter(JournalImage.journal_id == e.id).all():
+        _drop_journal_image(db, img)
     db.delete(e)
     db.commit()
     return {"ok": True}
@@ -1162,6 +1177,162 @@ def revoke_share_link(journal_id: int, db: Session = Depends(get_db),
     return {"ok": True}
 
 
+# ── 일지 활동 사진 ───────────────────────────────────────────
+
+JOURNAL_IMAGE_LIMIT = 10          # 일지 한 건에 붙일 수 있는 사진 수
+JOURNAL_IMAGE_PENDING_LIMIT = 30  # 아직 일지에 묶이지 않은 사진(학생 한 명당)
+
+
+def journal_image_out(img: JournalImage, share_token: str = "") -> dict:
+    base = f"/api/journal-images/{img.id}"
+    q = f"&share={share_token}" if share_token else ""
+    return {"id": img.id, "journal_id": img.journal_id, "caption": img.caption or "",
+            "width": img.width, "height": img.height,
+            "url": f"{base}?variant=web{q}",
+            "thumbnail_url": f"{base}?variant=thumbnail{q}",
+            "original_url": f"{base}?variant=original{q}"}
+
+
+def journal_images_out(db: Session, journal_id: int, share_token: str = "") -> list:
+    rows = (db.query(JournalImage).filter(JournalImage.journal_id == journal_id)
+            .order_by(JournalImage.sort_order, JournalImage.id).all())
+    return [journal_image_out(i, share_token) for i in rows]
+
+
+def _drop_journal_image(db: Session, img: JournalImage) -> None:
+    image_store.delete_image(img.storage_key, img.web_key, img.thumbnail_key)
+    db.delete(img)
+
+
+def set_journal_images(db: Session, user: User, e: JournalEntry, ids: List[int]) -> None:
+    """이 일지에 붙은 사진을 ids 그대로 맞춘다(순서 포함).
+
+    내 사진 중 아직 어느 일지에도 안 묶였거나 이 일지에 묶인 것만 받는다.
+    다른 일지의 사진이나 남의 사진 id 는 조용히 무시한다. 목록에서 빠진 사진은
+    파일까지 지운다.
+    """
+    wanted: List[int] = []
+    for i in ids:
+        if isinstance(i, int) and i not in wanted:
+            wanted.append(i)
+    wanted = wanted[:JOURNAL_IMAGE_LIMIT]
+    current = db.query(JournalImage).filter(JournalImage.journal_id == e.id).all()
+    for img in current:
+        if img.id not in wanted:
+            _drop_journal_image(db, img)
+    if wanted:
+        rows = {img.id: img for img in db.query(JournalImage).filter(
+            JournalImage.id.in_(wanted), JournalImage.student_id == user.id,
+            or_(JournalImage.journal_id.is_(None), JournalImage.journal_id == e.id)).all()}
+        for order, i in enumerate(wanted):
+            img = rows.get(i)
+            if img:
+                img.journal_id = e.id
+                img.sort_order = order
+
+
+def _sweep_orphan_journal_images(db: Session, user: User) -> None:
+    """올리고 저장하지 않은(창을 닫은) 사진을 하루 지나면 지운다."""
+    cutoff = datetime.utcnow() - timedelta(days=1)
+    for img in db.query(JournalImage).filter(
+            JournalImage.student_id == user.id, JournalImage.journal_id.is_(None),
+            JournalImage.created_at < cutoff).all():
+        _drop_journal_image(db, img)
+
+
+@app.post("/api/journal-images")
+async def upload_journal_image(
+    journal_id: Optional[int] = Form(None),
+    caption: str = Form(""),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db), user: User = Depends(require_student),
+):
+    """일지에 붙일 사진을 올린다. 새 일지라 아직 id 가 없으면 journal_id 없이
+    올리고, 일지를 저장할 때 image_ids 로 넘기면 그 일지에 묶인다."""
+    if journal_id is not None:
+        e = db.get(JournalEntry, journal_id)
+        if not e or e.user_id != user.id:
+            raise HTTPException(status_code=404, detail="기록을 찾을 수 없습니다.")
+        n = db.query(JournalImage).filter(JournalImage.journal_id == journal_id).count()
+        if n >= JOURNAL_IMAGE_LIMIT:
+            raise HTTPException(status_code=400,
+                                detail=f"사진은 일지 한 건에 {JOURNAL_IMAGE_LIMIT}장까지 붙일 수 있습니다.")
+    _sweep_orphan_journal_images(db, user)
+    pending = db.query(JournalImage).filter(
+        JournalImage.student_id == user.id, JournalImage.journal_id.is_(None)).count()
+    if pending >= JOURNAL_IMAGE_PENDING_LIMIT:
+        raise HTTPException(status_code=400, detail="저장하지 않은 사진이 너무 많습니다. 일지를 먼저 저장해 주세요.")
+    if file.content_type not in image_store.ALLOWED_CONTENT_TYPES:
+        raise HTTPException(status_code=400, detail="사진 파일만 올릴 수 있습니다(jpg/png/webp/gif).")
+    data = await file.read()
+    try:
+        storage_key, web_key, thumb_key, w, h = image_store.save_image(user.id, data, "journal")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    # journal_id 를 받았더라도 여기서는 묶지 않는다. 학생이 사진을 올렸다가
+    # 저장하지 않고 나가면 그 사진은 일지에 남지 않아야 하므로, 묶는 일은
+    # 저장(image_ids)이 한다.
+    img = JournalImage(student_id=user.id, journal_id=None, caption=caption[:200],
+                       storage_key=storage_key, web_key=web_key, thumbnail_key=thumb_key,
+                       width=w, height=h)
+    db.add(img)
+    db.commit()
+    return journal_image_out(img)
+
+
+@app.get("/api/journal-images/{image_id}")
+def get_journal_image(image_id: int,
+                      variant: str = Query("web", pattern="^(original|web|thumbnail)$"),
+                      share: str = Query(""),
+                      user: Optional[User] = Depends(get_current_user_optional),
+                      db: Session = Depends(get_db)):
+    """볼 수 있는 사람: 쓴 학생 본인, 제출된 일지를 볼 수 있는 선생님·학교·관리자,
+    공유 링크 토큰(share)을 가진 사람. 그 밖에는 있는지조차 알리지 않는다(404)."""
+    img = db.get(JournalImage, image_id)
+    if not img:
+        raise HTTPException(status_code=404, detail="사진을 찾을 수 없습니다.")
+    allowed = bool(user and img.student_id == user.id)
+    e = db.get(JournalEntry, img.journal_id) if img.journal_id else None
+    if not allowed and e and share and len(share) >= 16 and e.share_token \
+            and secrets.compare_digest(e.share_token, share):
+        allowed = True
+    if not allowed and e and e.sent_at and user and user.role in (Role.teacher, Role.school, Role.admin):
+        owner = db.get(User, img.student_id)
+        try:
+            school = owner.school_id if (user.role == Role.admin and owner) else None
+            allowed = e.user_id in viewable_students(db, user, school, "all")
+        except HTTPException:
+            allowed = False
+    if not allowed:
+        raise HTTPException(status_code=404, detail="사진을 찾을 수 없습니다.")
+    key = {"original": img.storage_key, "web": img.web_key or img.storage_key,
+           "thumbnail": img.thumbnail_key or img.storage_key}[variant]
+    try:
+        data = image_store.read_variant(key)
+    except Exception as exc:
+        print(f"[일지 사진] 읽기 실패(id={image_id}): {exc!r}", flush=True)
+        data = None
+    if data is None:
+        raise HTTPException(status_code=404, detail="파일을 찾을 수 없습니다.")
+    return Response(content=data, media_type="image/jpeg",
+                    headers={"Cache-Control": "private, max-age=3600"})
+
+
+@app.delete("/api/journal-images/{image_id}")
+def delete_journal_image(image_id: int, db: Session = Depends(get_db),
+                         user: User = Depends(require_student)):
+    """아직 일지에 묶이지 않은 사진만 바로 지운다. 이미 저장된 일지의 사진은
+    저장(image_ids)에서 빼는 것으로 지운다 — 편집 중에 X 를 눌렀다가 저장하지
+    않고 나가면 사진이 그대로 남아 있어야 하기 때문이다."""
+    img = db.get(JournalImage, image_id)
+    if not img or img.student_id != user.id:
+        raise HTTPException(status_code=404, detail="사진을 찾을 수 없습니다.")
+    if img.journal_id is None:
+        _drop_journal_image(db, img)
+        db.commit()
+    return {"ok": True}
+
+
 @app.get("/api/share/{token}")
 def read_shared_journal(token: str, db: Session = Depends(get_db)):
     """링크를 받은 사람이 로그인 없이 읽는 화면.
@@ -1191,6 +1362,8 @@ def read_shared_journal(token: str, db: Session = Depends(get_db)):
         "content": journal_content(e),
         "feedback": e.feedback or "",
         "feedback_by_name": e.feedback_by_name or "",
+        # 로그인 없이 여는 화면이라 <img src> 로 바로 쓸 수 있게 토큰을 주소에 붙인다.
+        "images": journal_images_out(db, e.id, share_token=token),
     }
 
 
@@ -1379,6 +1552,7 @@ def teacher_journal_detail(
         "feedback_by_name": e.feedback_by_name or "",
         "feedback_at": e.feedback_at,
         "feedback_read_at": e.feedback_read_at,
+        "images": journal_images_out(db, e.id),
     }
 
 

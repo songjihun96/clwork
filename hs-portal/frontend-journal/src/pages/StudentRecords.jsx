@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import Help from "../components/Help";
+import { JournalPhotoGallery } from "../components/JournalPhotos";
 
 /** 학생을 카드로 골라 수업일지·학교생활일지·내 관찰 기록을 다루는 화면.
  *  /students 는 목록, /students/:id 는 그 학생의 상세다 — 주소로 바로
@@ -373,6 +374,7 @@ function JournalEntryCard({ item, badge, studentId, isTeacher }) {
                   </div>
                 </div>
               ))}
+              <JournalPhotoGallery images={detail.images} />
               {detail.record_draft && (
                 <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px dashed var(--line)" }}>
                   <div className="label">생활기록부 초안 (참고용)</div>

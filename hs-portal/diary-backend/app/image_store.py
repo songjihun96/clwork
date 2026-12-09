@@ -26,8 +26,14 @@ MAX_UPLOAD_BYTES = 12 * 1024 * 1024   # 12MB
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif"}
 
 
-def _student_dir(student_id: int) -> Path:
-    d = MEDIA_ROOT / "portfolio" / str(student_id)
+# 사진을 둘 수 있는 갈래. 경로에 그대로 들어가므로 정해진 이름만 받는다.
+FOLDERS = ("portfolio", "journal")
+
+
+def _student_dir(student_id: int, folder: str = "portfolio") -> Path:
+    if folder not in FOLDERS:
+        raise ValueError("알 수 없는 사진 보관 위치입니다.")
+    d = MEDIA_ROOT / folder / str(student_id)
     d.mkdir(parents=True, exist_ok=True)
     return d
 
@@ -56,7 +62,7 @@ def _resize_copy(im: Image.Image, max_side: int) -> Image.Image:
     return _flatten_to_rgb(im)
 
 
-def save_image(student_id: int, data: bytes) -> Tuple[str, str, str, int, int]:
+def save_image(student_id: int, data: bytes, folder: str = "portfolio") -> Tuple[str, str, str, int, int]:
     """원본·웹용·썸네일 세 장을 저장하고 (storage_key, web_key, thumbnail_key, width, height)를 돌려준다.
 
     실패하면 ValueError를 던진다 — 손상된 파일이거나 이미지가 아닌 경우다.
@@ -72,7 +78,7 @@ def save_image(student_id: int, data: bytes) -> Tuple[str, str, str, int, int]:
         raise ValueError("이미지 파일이 아니거나 손상되었습니다.")
 
     width, height = im.size
-    d = _student_dir(student_id)
+    d = _student_dir(student_id, folder)
     stem = uuid.uuid4().hex
 
     orig_name = f"{stem}_orig.jpg"
@@ -89,12 +95,12 @@ def save_image(student_id: int, data: bytes) -> Tuple[str, str, str, int, int]:
         _resize_copy(im, WEB_MAX_SIDE).save(d / web_name, "JPEG", quality=85)
         _resize_copy(im, THUMB_MAX_SIDE).save(d / thumb_name, "JPEG", quality=80)
     except Exception as exc:
-        print(f"[포트폴리오 사진] 변환 실패: {exc!r}", flush=True)
+        print(f"[{folder} 사진] 변환 실패: {exc!r}", flush=True)
         for name in (orig_name, web_name, thumb_name):
             (d / name).unlink(missing_ok=True)
         raise ValueError("이 사진은 저장할 수 없는 형식입니다. 다른 사진으로 다시 올려보세요.")
 
-    rel = f"portfolio/{student_id}"
+    rel = f"{folder}/{student_id}"
     return f"{rel}/{orig_name}", f"{rel}/{web_name}", f"{rel}/{thumb_name}", width, height
 
 
