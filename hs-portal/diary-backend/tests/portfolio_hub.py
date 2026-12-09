@@ -205,6 +205,16 @@ with zipfile.ZipFile(zb, "w") as z:
     z.writestr("word/document.xml", "<x/>")
 r = upload(S1H, A1, "ok.docx", zb.getvalue(), "application/octet-stream")
 chk("정상 DOCX", r.status_code == 200, r.text)
+zb = io.BytesIO()
+with zipfile.ZipFile(zb, "w") as z:
+    z.writestr("../../evil.txt", "x")
+r = upload(S1H, A1, "trav.zip", zb.getvalue(), "application/zip")
+chk("ZIP 경로 조작(../) 거부", r.status_code == 400, r.text)
+zb = io.BytesIO()
+with zipfile.ZipFile(zb, "w", zipfile.ZIP_DEFLATED) as z:
+    z.writestr("big.txt", b"0" * (20 * 1024 * 1024))   # 20MB 가 수십 KB 로 압축됨
+r = upload(S1H, A1, "bomb.zip", zb.getvalue(), "application/zip")
+chk("압축 폭탄 ZIP 거부", r.status_code == 400, f"{len(zb.getvalue())}B {r.text}")
 r = upload(S2H, A1, "x.jpg", img_bytes())
 chk("남의 포트폴리오에 업로드 404", r.status_code == 404)
 
@@ -464,6 +474,15 @@ chk("검토 결과는 반영 불가(참고용)", c.post(f"/api/pf/ai/history/{h[
 
 print("=== 13. 권한 분리 ===")
 chk("교사는 학생 포트폴리오 API 불가", c.get("/api/pf/activities", headers=TH).status_code == 403)
+_db = SessionLocal()
+_sch = User(udj_user_id=951, email="sch@t.kr", name="학교", role=Role.school, school_id=11)
+_db.add(_sch)
+_db.commit()
+_db.refresh(_sch)
+SCH = H(_sch)
+_db.close()
+chk("학교 계정도 학생 포트폴리오 API 불가", c.get("/api/pf/activities", headers=SCH).status_code == 403)
+chk("학교 계정은 관리자 API 불가", c.get("/api/pf/admin/stats", headers=SCH).status_code == 403)
 chk("학생은 관리자 API 불가", c.get("/api/pf/admin/stats", headers=S1H).status_code == 403)
 chk("익명 목록 401", c.get("/api/pf/activities").status_code == 401)
 chk("다른 학교 학생 상세 404", c.get(f"/api/pf/activities/{A1}", headers=S2H).status_code == 404)
