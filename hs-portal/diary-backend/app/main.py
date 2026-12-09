@@ -44,6 +44,8 @@ from .models import (
     TeacherObservation, TeacherObservationTemplate, Portfolio, PortfolioPage, PortfolioBlock, PortfolioImage,
     PortfolioSource, Experience, ExperienceSource, PortfolioThemeRecommendation,
 )
+# 활동형 포트폴리오(포트폴리오 허브). 새 pf_* 표만 쓴다 — create_all 전에 등록한다.
+from . import portfolio_hub  # noqa: E402
 
 Base.metadata.create_all(bind=engine)
 
@@ -809,6 +811,8 @@ def delete_me(payload: DeleteIn, request: Request,
     db.query(AiConsent).filter(AiConsent.user_id == user.id).delete(synchronize_session=False)
     db.query(AiJob).filter(AiJob.user_id == user.id).delete(synchronize_session=False)
     db.query(SeatHolder).filter(SeatHolder.user_id == user.id).delete(synchronize_session=False)
+    # 포트폴리오 허브(활동·사진·파일·공유 링크) — 디스크 파일까지 지운다.
+    portfolio_hub.purge_user(db, user.id)
 
     # 이 사용자가 다른 사람의 일지에 남긴 피드백/감사 로그/주문은 보존하고
     # 사용자 FK만 끊는다.
@@ -6660,3 +6664,7 @@ def admin_refund_personal(order_id: int, payload: dict, request: Request,
 # 기록해 공지사항 · 학교 계정 공지 알림 메일 (UDJ 공지와 별개)
 from . import notices as _notices  # noqa: E402
 app.include_router(_notices.router)
+
+# 활동형 포트폴리오 허브: 활동·사진·타임라인·공개 페이지·PDF·AI·관리자 (/api/pf/*)
+for _pf_router in portfolio_hub.routers():
+    app.include_router(_pf_router)
