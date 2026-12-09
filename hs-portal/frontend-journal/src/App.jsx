@@ -28,6 +28,15 @@ const PortfolioEditor = lazy(() => import("./pages/PortfolioEditor"));
 const SharedPortfolio = lazy(() => import("./pages/SharedPortfolio"));
 const Landing = lazy(() => import("./pages/Landing"));
 const Notices = lazy(() => import("./pages/Notices"));
+// 활동형 포트폴리오(사진·타임라인·공개 페이지·PDF·AI). 기존 /portfolio(블록형)는 그대로 둔다.
+const PfDashboard = lazy(() => import("./pf/PfDashboard"));
+const PfList = lazy(() => import("./pf/PfList"));
+const PfActivityEdit = lazy(() => import("./pf/PfActivityEdit"));
+const PfActivityView = lazy(() => import("./pf/PfActivityView"));
+const PfTimeline = lazy(() => import("./pf/PfTimeline"));
+const PfProfileSettings = lazy(() => import("./pf/PfProfileSettings"));
+const PfExport = lazy(() => import("./pf/PfExport"));
+const PfPublicPage = lazy(() => import("./pf/PfPublicPage"));
 
 // 첫 화면: 로그인 전에는 서비스 소개(랜딩), 학생은 내 홈, 그 밖의 역할은 그 역할의 첫 화면.
 function HomeGate() {
@@ -99,6 +108,9 @@ export default function App() {
                     돈을 내고 사는 상품이라, 메뉴에 없으면 산 학교조차 어디서
                     쓰는지 못 찾는다. 포트폴리오·기록 화면 안내 링크만으론
                     부족해 다시 메뉴에 올린다. */}
+                <NavLink to="/pf" className={({ isActive }) => (isActive ? "on" : "")}>
+                  포트폴리오
+                </NavLink>
                 <NavLink to="/cover-letters" className={({ isActive }) => (isActive ? "on" : "")}>
                   자기소개서
                 </NavLink>
@@ -176,6 +188,8 @@ export default function App() {
             {/* 공유 링크. 로그인 없이 열려야 하므로 Guard 를 두지 않는다. */}
             <Route path="/journal-share/:token" element={<SharedJournal />} />
             <Route path="/portfolio-share/:token" element={<SharedPortfolio />} />
+            <Route path="/p/:publicId" element={<PfPublicPage />} />
+            <Route path="/pf-share/:token" element={<PfPublicPage shared />} />
             {/* 결제 전에 읽을 수 있어야 하므로 로그인을 요구하지 않는다. */}
             <Route path="/refund" element={<Refund />} />
             <Route path="/login" element={<Login />} />
@@ -195,6 +209,14 @@ export default function App() {
             <Route path="/cover-letters/:id" element={<Guard role="student"><CoverLetterEdit /></Guard>} />
             <Route path="/portfolio" element={<Guard role="student"><Portfolio /></Guard>} />
             <Route path="/portfolio/:id" element={<Guard role="student"><PortfolioEditor /></Guard>} />
+            <Route path="/pf" element={<Guard role="student"><PfDashboard /></Guard>} />
+            <Route path="/pf/list" element={<Guard role="student"><PfList /></Guard>} />
+            <Route path="/pf/timeline" element={<Guard role="student"><PfTimeline /></Guard>} />
+            <Route path="/pf/profile" element={<Guard role="student"><PfProfileSettings /></Guard>} />
+            <Route path="/pf/export" element={<Guard role="student"><PfExport /></Guard>} />
+            <Route path="/pf/new" element={<Guard role="student"><PfActivityEdit /></Guard>} />
+            <Route path="/pf/:id/edit" element={<Guard role="student"><PfActivityEdit /></Guard>} />
+            <Route path="/pf/:id" element={<Guard role="student"><PfActivityView /></Guard>} />
             {/* 개인 결제는 없어졌다. 예전 주소는 자기소개서 화면으로 보낸다.
                 거기서 학교에서 받은 등록 코드를 넣는다. */}
             <Route path="/subscribe" element={<Guard role="student"><Subscribe /></Guard>} />

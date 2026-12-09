@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import DiaryNoticeAdmin from "../components/DiaryNoticeAdmin";
+import PortfolioAdmin from "../components/PortfolioAdmin";
 
 const TABS = [
   ["stats", "현황"],
@@ -8,6 +9,7 @@ const TABS = [
   ["personal", "개인 구매"],
   ["trial", "첫 달 무료"],
   ["notices", "공지사항"],
+  ["portfolio", "포트폴리오"],
   ["unmatched", "미매칭 입금"],
   ["settings", "설정"],
   ["logs", "활동 기록"],
@@ -48,6 +50,7 @@ export default function Admin() {
       {tab === "personal" && <PersonalOrdersTab />}
       {tab === "trial" && <TrialTab />}
       {tab === "notices" && <DiaryNoticeAdmin />}
+      {tab === "portfolio" && <PortfolioAdmin />}
       {tab === "unmatched" && <UnmatchedTab />}
       {tab === "settings" && <SettingsTab />}
       {tab === "logs" && <LogsTab />}
