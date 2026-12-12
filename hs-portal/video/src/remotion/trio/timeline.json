@@ -1,0 +1,288 @@
+{
+ "version": "trio",
+ "fps": 60,
+ "frames": 7985,
+ "seconds": 133.08,
+ "scenes": [
+  {
+   "id": "opening",
+   "lines": [
+    {
+     "text": "특성화고신문이 운영하는 직업계고 진학 서비스를 소개합니다.",
+     "src": "audio/trio/opening_0.wav",
+     "dur": 3.877,
+     "at": 27,
+     "frames": 233
+    }
+   ],
+   "from": 0,
+   "frames": 293
+  },
+  {
+   "id": "intro",
+   "lines": [
+    {
+     "text": "직업계고에 가고 싶은데, 어디서부터 시작해야 할지 막막하다면?",
+     "src": "audio/trio/intro_0.wav",
+     "dur": 3.976,
+     "at": 27,
+     "frames": 239
+    },
+    {
+     "text": "학교 찾기부터 입학 준비, 자기소개서까지. 세 가지 서비스가 차례로 함께합니다.",
+     "src": "audio/trio/intro_1.wav",
+     "dur": 6.079,
+     "at": 287,
+     "frames": 365
+    }
+   ],
+   "from": 293,
+   "frames": 684
+  },
+  {
+   "id": "udj_search",
+   "lines": [
+    {
+     "text": "먼저 우리동네 직업계고에서 전국 특성화고와 마이스터고를 찾아봅니다.",
+     "src": "audio/trio/udj_search_0.wav",
+     "dur": 4.714,
+     "at": 27,
+     "frames": 283
+    },
+    {
+     "text": "지역과 학과 계열을 고르면, 조건에 맞는 학교가 한눈에 보여요.",
+     "src": "audio/trio/udj_search_1.wav",
+     "dur": 3.879,
+     "at": 331,
+     "frames": 233
+    }
+   ],
+   "from": 977,
+   "frames": 600
+  },
+  {
+   "id": "udj_school",
+   "lines": [
+    {
+     "text": "학교 페이지에서는 개설 학과와 위치, 연락처를 확인하고, 궁금한 점은 학교에 바로 문의할 수 있어요.",
+     "src": "audio/trio/udj_school_0.wav",
+     "dur": 6.79,
+     "at": 27,
+     "frames": 407
+    }
+   ],
+   "from": 1577,
+   "frames": 467
+  },
+  {
+   "id": "udj_quiz",
+   "lines": [
+    {
+     "text": "어떤 학과가 맞을지 고민된다면, 진로 테스트로 나와 어울리는 분야와 학교를 추천받아 보세요.",
+     "src": "audio/trio/udj_quiz_0.wav",
+     "dur": 5.882,
+     "at": 27,
+     "frames": 353
+    }
+   ],
+   "from": 2044,
+   "frames": 450
+  },
+  {
+   "id": "pass",
+   "lines": [
+    {
+     "text": "그리고 드디어, 합격!",
+     "src": "audio/trio/pass_0.wav",
+     "dur": 1.601,
+     "at": 27,
+     "frames": 96
+    },
+    {
+     "text": "이제 준비해로 입학을 준비할 차례입니다.",
+     "src": "audio/trio/pass_1.wav",
+     "dur": 2.54,
+     "at": 144,
+     "frames": 152
+    }
+   ],
+   "from": 2494,
+   "frames": 330
+  },
+  {
+   "id": "rdy_home",
+   "lines": [
+    {
+     "text": "준비해는 합격한 학교와 학과에 맞춰, 입학 전에 할 일을 한곳에 모았어요.",
+     "src": "audio/trio/rdy_home_0.wav",
+     "dur": 4.779,
+     "at": 27,
+     "frames": 287
+    }
+   ],
+   "from": 2824,
+   "frames": 420
+  },
+  {
+   "id": "rdy_learn",
+   "lines": [
+    {
+     "text": "차시별 영상으로 직업계고 생활과 진로를 미리 알아보고,",
+     "src": "audio/trio/rdy_learn_0.wav",
+     "dur": 3.571,
+     "at": 27,
+     "frames": 214
+    },
+    {
+     "text": "내 학과의 전공 영어단어와 기초수학, 전공용어, 자격증 순서까지 미리 공부합니다.",
+     "src": "audio/trio/rdy_learn_1.wav",
+     "dur": 5.799,
+     "at": 262,
+     "frames": 348
+    }
+   ],
+   "from": 3244,
+   "frames": 660
+  },
+  {
+   "id": "rdy_plan",
+   "lines": [
+    {
+     "text": "3년 목표와 학년별 계획을 세우고,",
+     "src": "audio/trio/rdy_plan_0.wav",
+     "dur": 2.402,
+     "at": 27,
+     "frames": 144
+    },
+    {
+     "text": "궁금한 점은 학교 선생님께 바로 질문할 수 있어요.",
+     "src": "audio/trio/rdy_plan_1.wav",
+     "dur": 3.527,
+     "at": 192,
+     "frames": 212
+    }
+   ],
+   "from": 3904,
+   "frames": 600
+  },
+  {
+   "id": "bridge",
+   "lines": [
+    {
+     "text": "입학한 뒤에는, 기록해와 함께합니다.",
+     "src": "audio/trio/bridge_0.wav",
+     "dur": 2.51,
+     "at": 27,
+     "frames": 151
+    }
+   ],
+   "from": 4504,
+   "frames": 270
+  },
+  {
+   "id": "rh_journals",
+   "lines": [
+    {
+     "text": "수업일지와 학교생활일지에 배운 것과 겪은 일을 꾸준히 남기면,",
+     "src": "audio/trio/rh_journals_0.wav",
+     "dur": 4.223,
+     "at": 27,
+     "frames": 253
+    },
+    {
+     "text": "선생님이 한마디를 남겨 주고, 기록마다 드러난 직업기초능력도 정리돼요.",
+     "src": "audio/trio/rh_journals_1.wav",
+     "dur": 4.716,
+     "at": 301,
+     "frames": 283
+    }
+   ],
+   "from": 4774,
+   "frames": 660
+  },
+  {
+   "id": "rh_cover",
+   "lines": [
+    {
+     "text": "자기소개서를 쓸 때는 쌓아 둔 기록이 재료가 됩니다.",
+     "src": "audio/trio/rh_cover_0.wav",
+     "dur": 3.148,
+     "at": 27,
+     "frames": 189
+    },
+    {
+     "text": "AI가 내 기록에서 경험을 정리하고, 고른 기록만 근거로 초안을 써 줘요.",
+     "src": "audio/trio/rh_cover_1.wav",
+     "dur": 5.002,
+     "at": 237,
+     "frames": 300
+    }
+   ],
+   "from": 5434,
+   "frames": 690
+  },
+  {
+   "id": "rh_interview",
+   "lines": [
+    {
+     "text": "완성한 자기소개서로 예상 면접 질문 30개까지 만들어, 면접도 미리 준비할 수 있습니다.",
+     "src": "audio/trio/rh_interview_0.wav",
+     "dur": 5.742,
+     "at": 27,
+     "frames": 345
+    }
+   ],
+   "from": 6124,
+   "frames": 480
+  },
+  {
+   "id": "recap",
+   "lines": [
+    {
+     "text": "우리동네 직업계고로 찾고, 준비해로 준비하고, 기록해로 기록하세요.",
+     "src": "audio/trio/recap_0.wav",
+     "dur": 4.68,
+     "at": 27,
+     "frames": 281
+    },
+    {
+     "text": "우리동네 직업계고 계정 하나로 세 서비스를 모두 이용할 수 있어요.",
+     "src": "audio/trio/recap_1.wav",
+     "dur": 3.983,
+     "at": 329,
+     "frames": 239
+    }
+   ],
+   "from": 6604,
+   "frames": 601
+  },
+  {
+   "id": "outro",
+   "lines": [
+    {
+     "text": "직업계고 진학의 처음부터 끝까지, 지금 시작해 보세요.",
+     "src": "audio/trio/outro_0.wav",
+     "dur": 3.787,
+     "at": 27,
+     "frames": 227
+    }
+   ],
+   "from": 7205,
+   "frames": 420
+  },
+  {
+   "id": "endcard",
+   "lines": [
+    {
+     "text": "특성화고신문이 함께합니다.",
+     "src": "audio/trio/endcard_0.wav",
+     "dur": 1.767,
+     "at": 27,
+     "frames": 106
+    }
+   ],
+   "from": 7625,
+   "frames": 360
+  }
+ ]
+}

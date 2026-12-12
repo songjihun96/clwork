@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api } from "../api";
 import { toast } from "../toast";
+import Icon from "../Icon";
 
 /** 다 보고 나서 남기는 후기.
  *
@@ -62,10 +63,10 @@ export default function ReviewForm({
                 aria-label={`${n}점`}
                 style={{
                   border: "none", background: "none", cursor: "pointer",
-                  fontSize: 26, lineHeight: 1, padding: 2,
-                  filter: n <= score ? "none" : "grayscale(1)",
-                  opacity: n <= score ? 1 : .35,
-                }}>★</button>
+                  lineHeight: 1, padding: 2,
+                  color: n <= score ? "var(--color-attention)" : "var(--color-text-muted)",
+                  opacity: n <= score ? 1 : .55,
+                }}><Icon name="star" size={28} filled={n <= score} /></button>
             ))}
           </div>
         </div>

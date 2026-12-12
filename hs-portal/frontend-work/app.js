@@ -89,22 +89,31 @@ function logout() {
 const MENU = {
   admin: [
     ['home', '한눈에'], ['tasks', '업무'], ['requests', '요청사항'],
-    ['attendance', '출근'], ['payroll', '급여'], ['visits', '방문 통계'], ['sales', '매출 통계'], ['settlement', '정산'], ['users', '계정'],
+    ['attendance', '출근'], ['payroll', '급여'], ['visits', '방문 통계'], ['sales', '매출 통계'], ['settlement', '정산'], ['schoolissue', '학교 계정 발급'], ['billing', '견적서·영수증'], ['users', '계정'],
   ],
   staff: [['home', '한눈에'], ['tasks', '내 할 일'], ['myatt', '내 출근'], ['payroll', '급여명세서']],
-  partner: [['home', '한눈에'], ['visits', '방문 통계'], ['sales', '매출 통계'], ['settlement', '정산'], ['requests', '요청사항']],
+  partner: [['home', '한눈에'], ['visits', '방문 통계'], ['sales', '매출 통계'], ['settlement', '정산'], ['schoolissue', '학교 계정 발급'], ['billing', '견적서·영수증'], ['requests', '요청사항']],
 };
 
 function drawNav() {
   // 협력사 중 정산을 받는 곳이 아니면 정산 메뉴를 숨긴다(서버도 막는다).
   const items = (MENU[state.me.role] || []).filter(([k]) =>
     !(k === 'settlement' && state.me.role === 'partner' && !state.canSettle)
-    && !(k === 'sales' && state.me.role === 'partner' && !state.canSales));
+    && !(k === 'sales' && state.me.role === 'partner' && !state.canSales)
+    // 학교 계정 발급은 관리자와 지정된 협업기업(특성화고신문)만(서버도 막는다).
+    && !(k === 'schoolissue' && !state.canIssue)
+    // 견적서·영수증도 같은 사람들만(2026-12-03).
+    && !(k === 'billing' && !state.canBill));
   $('nav').innerHTML = items.map(([k, label]) =>
     `<button data-page="${k}" class="${state.page === k ? 'on' : ''}">${label}</button>`).join('');
   $('nav').querySelectorAll('button').forEach((b) => {
     b.onclick = () => go(b.dataset.page);
   });
+  // 휴대폰에서는 메뉴를 옆으로 밀어 보므로, 지금 메뉴가 화면 밖에 있으면 보이게 당긴다.
+  const on = $('nav').querySelector('button.on');
+  if (on && $('nav').scrollWidth > $('nav').clientWidth) {
+    $('nav').scrollLeft = Math.max(0, on.offsetLeft - $('nav').offsetLeft - 40);
+  }
   const roleName = { admin: '관리자', staff: '직원', partner: state.me.org_name || '협업기업' };
   $('who').textContent = `${state.me.name} · ${roleName[state.me.role]}`;
 }
@@ -118,6 +127,7 @@ async function go(page) {
       home: pageHome, tasks: pageTasks, requests: pageRequests,
       attendance: pageAttendance, users: pageUsers, myatt: pageMyAttendance,
       visits: pageVisits, settlement: pageSettlement, payroll: pagePayroll, sales: pageSales,
+      schoolissue: pageSchoolIssue, billing: pageBilling,
     }[page];
     await render();
   } catch (e) {
@@ -769,6 +779,12 @@ async function enter() {
   state.me = await api('/me');
   state.canSettle = false;
   state.canSales = false;
+  state.canIssue = false;
+  state.canBill = false;
+  if (state.me.role !== 'staff') {
+    try { state.canIssue = !!(await api('/school-issue/access')).ok; } catch (_) { /* 발급 권한 없음 */ }
+    try { state.canBill = !!(await api('/billing/access')).ok; } catch (_) { /* 발행 권한 없음 */ }
+  }
   if (state.me.role === 'partner') {
     try { await api('/settlement/months?count=1'); state.canSettle = true; } catch (_) { /* 정산 대상 아님 */ }
     // 매출 통계는 지정된 홈페이지가 있는 협력사면 볼 수 있다(그 사이트 매출만).
@@ -791,9 +807,12 @@ async function enter() {
  *  내용은 '한눈에' 그대로다 — 권한에 따라 이미 달라지므로 화면을 따로 만들지 않는다. */
 function setupWidget() {
   const params = new URLSearchParams(location.search);
+  // 손가락으로 쓰는 화면(휴대폰·태블릿)은 좁아도 위젯이 아니다 — 위젯은 메뉴를 숨기므로
+  // 휴대폰에서 학교 계정 발급 같은 메뉴로 갈 길이 없어진다(2026-11-26). 메뉴는 가로로 밀어 본다.
+  const touch = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
   const on = params.has('widget')
     ? params.get('widget') !== '0'
-    : innerWidth < 560;
+    : innerWidth < 560 && !touch;
   document.body.classList.toggle('widget', on);
   if (!on) return;
 

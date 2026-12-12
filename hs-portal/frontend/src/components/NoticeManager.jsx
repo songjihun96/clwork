@@ -223,7 +223,7 @@ export default function NoticeManager({ kind = "board" }) {
               </div>
             ) : (
               <label className="btn btn-ghost btn-sm" style={{ cursor: "pointer", marginTop: 4 }}>
-                {uploading ? "올리는 중…" : "🖼 이미지 선택"}
+                {uploading ? "올리는 중…" : <><span className="msi" aria-hidden="true" style={{ fontSize: 17, verticalAlign: "-4px", marginRight: 4 }}>image</span>이미지 선택</>}
                 <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" style={{ display: "none" }}
                   onChange={(e) => { pickImage(e.target.files?.[0]); e.target.value = ""; }} />
               </label>

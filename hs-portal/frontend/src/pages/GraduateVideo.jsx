@@ -251,11 +251,11 @@ export default function GraduateVideo() {
 function MetaLine({ summary, owned }) {
   const rows = [];
   if (summary?.chapters) {
-    rows.push(["🎬", `챕터 ${summary.chapters}개`
+    rows.push(["movie", `챕터 ${summary.chapters}개`
       + (summary.lessons ? ` · 강의 ${summary.lessons}개` : "")]);
   }
-  if (summary?.duration_sec) rows.push(["🕘", fmtLong(summary.duration_sec)]);
-  if (!owned) rows.push(["🔒", "결제가 확인된 계정에서만 재생됩니다"]);
+  if (summary?.duration_sec) rows.push(["schedule", fmtLong(summary.duration_sec)]);
+  if (!owned) rows.push(["lock", "결제가 확인된 계정에서만 재생됩니다"]);
   if (!rows.length) return null;
 
   return (
@@ -263,7 +263,7 @@ function MetaLine({ summary, owned }) {
       {rows.map(([icon, text], i) => (
         <div key={i} style={{ display: "flex", gap: 10, alignItems: "center",
           fontSize: 14, color: "var(--ink)" }}>
-          <span style={{ opacity: .75 }}>{icon}</span>{text}
+          <span className="msi" aria-hidden="true" style={{ fontSize: 18, color: "var(--steel)" }}>{icon}</span>{text}
         </div>
       ))}
     </div>

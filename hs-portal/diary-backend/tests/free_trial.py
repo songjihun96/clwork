@@ -125,8 +125,8 @@ chk("이용권 종류 none", c.get("/api/subscription/me", headers=NH).json()["a
 chk("일지는 계속 됨", c.get("/api/journals", headers=NH).status_code == 200)
 
 print("=== 5. 유료 전환 ===")
-body = {"months": 1, "method": "bank", "minor_consent": True, "guardian_contact": "010-1111-2222",
-        "depositor_name": "엄마"}
+body = {"months": 12, "method": "bank", "minor_consent": True, "guardian_contact": "010-1111-2222",
+        "depositor_name": "엄마", "applicant_name": "가상", "applicant_phone": "010-1234-5678"}
 o = c.post("/api/personal/orders", json=body, headers=NH).json()
 chk("주문만으로는 아직 trial_ended", c.get("/api/subscription/trial-status", headers=NH).json()["status"] == "trial_ended")
 r = c.post(f"/api/admin/personal-orders/{o['id']}/approve", headers=AH)
@@ -140,10 +140,11 @@ print("=== 6. 토스 테스트 결제는 전환으로 안 친다 ===")
 tu = M.upsert_user(SessionLocal(), prof(20))
 TU = tu.id
 TH = {"Authorization": f"Bearer {create_access_token(tu)}"}
-card = {"months": 1, "method": "card", "minor_consent": True, "guardian_contact": "010-1111-2222"}
+card = {"months": 12, "method": "card", "minor_consent": True, "guardian_contact": "010-1111-2222",
+        "applicant_name": "가상", "applicant_phone": "010-1234-5678"}
 oid = c.post("/api/personal/orders", json=card, headers=TH).json()["toss"]["order_id"]
 toss.confirm = lambda pk, o_, amt: (True, {"receipt": {"url": "https://r/1"}}, "")
-r = c.post("/api/personal/orders/confirm", json={"payment_key": "pk", "order_id": oid, "amount": 5900},
+r = c.post("/api/personal/orders/confirm", json={"payment_key": "pk", "order_id": oid, "amount": 39000},
            headers=TH)
 chk("테스트 키로 승인", r.status_code == 200, r.text)
 s = SessionLocal()

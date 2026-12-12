@@ -1,0 +1,79 @@
+==========================================================================
+ 우리동네소프트 메일 서버 - DNS 관리자에게 요청할 레코드 (2026-11-12 작성)
+ DNS 관리: lrl.kr (ns1.lrl.kr / ns2.lrl.kr), 상위 도메인 ggm.kr
+==========================================================================
+
+※ MX 레코드는 추가하지 않습니다(관리 화면이 지원하지 않음).
+  MX 가 없으면 메일 서버들은 표준(RFC 5321 Implicit MX)에 따라 A 레코드 주소로
+  메일을 보냅니다. 세 도메인의 A 레코드가 이미 49.50.133.46 이므로 받기는 이미 됩니다.
+※ 기존 레코드(A 레코드, google-site-verification TXT, udjschool 의 DKIM TXT)는
+  절대 지우거나 바꾸지 마세요. 아래는 모두 "새로 추가"입니다.
+※ 2026-11-12 현재 세 도메인 모두 SPF·DMARC 가 없음을 확인했습니다(중복 아님).
+  이 서버 말고 이 도메인 주소(@udjschool.ggm.kr 등)로 메일을 보내는 다른 서비스는
+  확인되지 않았습니다. (웹 서비스 알림 메일은 네이버 주소로 네이버 SMTP 를 통해 나감)
+  나중에 다른 발송 서비스를 쓰게 되면 SPF 를 "새로 하나 더" 만들지 말고 아래 값에
+  include: 를 합쳐야 합니다(SPF 는 도메인마다 1개만 허용).
+
+--------------------------------------------------------------------------
+[1] SPF  - 이 서버(49.50.133.46)가 보내는 메일이 진짜라고 알림
+--------------------------------------------------------------------------
+ 이름(호스트)              종류   값
+ udjschool.ggm.kr          TXT    v=spf1 ip4:49.50.133.46 ~all
+ diary.ggm.kr              TXT    v=spf1 ip4:49.50.133.46 ~all
+ readyhae.ggm.kr           TXT    v=spf1 ip4:49.50.133.46 ~all
+
+ (udjschool.ggm.kr 에는 google-site-verification TXT 가 이미 있습니다.
+  그것은 그대로 두고 TXT 를 하나 더 추가하면 됩니다.)
+
+--------------------------------------------------------------------------
+[2] DKIM - 메일에 붙는 전자 서명을 확인하는 공개키
+--------------------------------------------------------------------------
+ udjschool.ggm.kr : 이미 등록되어 있음(mail._domainkey.udjschool.ggm.kr) - 그대로 둠
+                    서버의 키와 DNS 값이 일치함을 확인했습니다.
+
+ 이름(호스트)                       종류   값(한 줄 전체를 그대로 붙여 넣기)
+ mail._domainkey.diary.ggm.kr       TXT    v=DKIM1; h=sha256; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAoR0YwSlZwSAxLtyFakB6G3yjf0c8fQSeS85JINd8OdpN1hZA5PEgTRWDxKTuoJ7WZz/ELg6FiUTqVw732DQ2BlTXvMRibJNAk7eNckEamPJdU1XaNytfn1TbD07nHRHoAvAGKKkmeQK4vQn6BwBW4sROemWr1aBmnv0gIXASBt8tQlz/mlzgDxnnNfuyN1hq9jAvo+mEYOXq5QV4vJAJ32iKcWyILlHx7M1CJsdN3k4dUSJrB/KPT1d9rq2oBl4QKAo/VzQqFdeph+bN1eeOMrdamHpgNzPyKglu2mtbRcJbm5aXzuGzSfmI7RyaEzPM571Z2JByyL53Ge7bY08R4QIDAQAB
+
+ mail._domainkey.readyhae.ggm.kr    TXT    v=DKIM1; h=sha256; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA2clRxSY0q5kEc7tWEKAnw51IoKm55C6EoJ3NTMsZG8VFt3rxrC5jU5zupTQqXARpfs3icGL+JxUwFywjNAL/xvuMc/V1Pw13QA8suPraQ9tScBp4C4KL0KffOMlRS1MK/nu2oFGCLPFPxJ/l3sTD51BJxyWWAgRehqEbAHu2Z67vJvHwH6sSczzxrVfHbNHbMpWF0sHnqc24bMwtyw3fKhWfUB7mPRZfQ7kT3rPBZt7w9UG4fywJDxJuVRO5WTlH3nb346wIryNO+0L1J4tQ3J02VhcOUBLH4p7rg+JWp/UIkybmv5vfnKMu27XP5piq0RiawYTdckEVFDw6AK08DQIDAQAB
+
+ (값이 255자를 넘습니다. 관리 화면이 긴 값을 자동으로 나눠 주지 않으면 255자 이하
+  여러 조각("..." "...")으로 나눠 넣어야 합니다. udjschool 의 기존 DKIM 값은 이미
+  이렇게 등록되어 있어 같은 방식으로 넣으면 됩니다.)
+
+--------------------------------------------------------------------------
+[3] DMARC - 처음에는 "감시만"(p=none). 메일을 막지 않습니다.
+--------------------------------------------------------------------------
+ 이름(호스트)                종류   값
+ _dmarc.udjschool.ggm.kr     TXT    v=DMARC1; p=none
+ _dmarc.diary.ggm.kr         TXT    v=DMARC1; p=none
+ _dmarc.readyhae.ggm.kr      TXT    v=DMARC1; p=none
+
+ (보고서 받을 주소(rua)는 임의로 넣지 않았습니다. 보고서를 받고 싶으면
+  실제로 확인할 주소를 정한 뒤 예: v=DMARC1; p=none; rua=mailto:postmaster@udjschool.ggm.kr
+  로 바꾸세요. 몇 주 동안 SPF·DKIM 이 문제없으면 p=quarantine 으로 올리는 것을 검토.)
+
+--------------------------------------------------------------------------
+[4] 웹메일 주소 - A 레코드 1개 추가 (권장)
+--------------------------------------------------------------------------
+ 이름(호스트)                 종류   값
+ webmail.udjschool.ggm.kr     A      49.50.133.46
+
+ 추가 후 서버에서 https 인증서를 따로 발급합니다(기존 인증서는 건드리지 않음):
+   certbot --nginx -d webmail.udjschool.ggm.kr
+ → README.md "웹메일 https 켜기" 참고
+
+--------------------------------------------------------------------------
+[5] 바꾸지 않는 것
+--------------------------------------------------------------------------
+ - MX 레코드: 추가하지 않음 (A 레코드로 수신)
+ - 세 도메인의 A 레코드: 그대로 49.50.133.46
+ - PTR(역방향, 49.50.133.46 → udjschool.ggm.kr): 이미 올바름. 네이버 클라우드 쪽 설정이며 변경 불필요
+
+--------------------------------------------------------------------------
+[6] 추가 후 확인 방법 (서버에서)
+--------------------------------------------------------------------------
+ dig +short TXT diary.ggm.kr @ns1.lrl.kr
+ dig +short TXT mail._domainkey.diary.ggm.kr @ns1.lrl.kr
+ dig +short TXT _dmarc.diary.ggm.kr @ns1.lrl.kr
+ opendkim-testkey -d diary.ggm.kr -s mail -vvv     ← "key OK" 또는 "key not secure"(DNSSEC 없음, 정상)
+ dig +short A webmail.udjschool.ggm.kr @ns1.lrl.kr

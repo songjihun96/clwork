@@ -30,19 +30,22 @@ class Role(str, enum.Enum):
 
 
 class Plan(str, enum.Enum):
+    """2026-11-29 플랜을 세 가지로 줄였다. 예전 플래티넘(혜택·가격)이 이름만
+    '프리미엄'이 되고 예전 프리미엄은 없어졌다. DB 에 남은 'platinum' 은 서버가
+    뜰 때 'premium' 으로 옮긴다(main._merge_platinum_into_premium).
+    PostgreSQL enum 타입에는 'platinum' 값이 남아 있지만 쓰지 않는다."""
     free = "free"
     basic = "basic"
     premium = "premium"
-    platinum = "platinum"
 
 
 # 플랜 등급이 높을수록 검색 결과 상단에 노출된다.
-PLAN_RANK = {Plan.platinum: 3, Plan.premium: 2, Plan.basic: 1, Plan.free: 0}
+PLAN_RANK = {Plan.premium: 2, Plan.basic: 1, Plan.free: 0}
 
 # 월 단위 가격(원)
 # 관리자 화면에서 가격을 저장하지 않았을 때 쓰는 월 가격. 운영 설정(2026-10)과 같게 둔다.
 # 연 가격은 따로 정하지 않으면 월 × 12 다(main.get_plan_price_year).
-PLAN_PRICE = {Plan.free: 0, Plan.basic: 149000, Plan.premium: 249000, Plan.platinum: 299000}
+PLAN_PRICE = {Plan.free: 0, Plan.basic: 149000, Plan.premium: 299000}
 
 
 class OrderStatus(str, enum.Enum):
@@ -110,6 +113,13 @@ class User(Base):
     guardian_email = Column(String(120), default="")    # 만 14세 미만일 때 법정대리인 주소
     guardian_consent_at = Column(DateTime, nullable=True)  # 법정대리인 동의 시각
 
+    # 운영자가 정한 기간 정지(2026-11-24). 이 시각(UTC)까지 UDJ·기록해·준비해 모두 막힌다.
+    # 지나면 저절로 풀린다. 무기한 정지는 예전처럼 is_active=False.
+    suspended_until = Column(DateTime, nullable=True)
+    suspend_reason = Column(String(200), default="")
+    # 학교 미리보기 선생님 담당(2026-11-30). "admission"=입학 담당. 비면 예전처럼 학과 담당(department).
+    staff_role = Column(String(20), default="")
+
     created_at = Column(DateTime, default=datetime.utcnow)
 
     school = relationship("School", back_populates="accounts")
@@ -155,7 +165,7 @@ class School(Base):
     dept_fields = Column(String(200), default="", index=True)
     facilities = Column(Text, default="")
     admission_info = Column(Text, default="")   # 화면 표기: '학교 상세 안내'
-    # 학교 소개 영상(유튜브) 주소. 줄바꿈으로 구분해 최대 4개까지 담는다.
+    # 학교 소개 영상(유튜브) 주소. 줄바꿈으로 구분해 최대 10개까지 담는다(schemas.MAX_SCHOOL_VIDEOS).
     # departments 와 같은 방식이라 새 테이블 없이 한 칸으로 끝난다.
     youtube_urls = Column(Text, default="")
     # 주요 취업처(기업 이름). 줄바꿈으로 구분. 취업/진학 정보 화면에 보인다.
@@ -180,6 +190,14 @@ class School(Base):
     student_count = Column(Integer, nullable=True)
     established_year = Column(Integer, nullable=True)
     hero_image = Column(String(300), default="")
+    # 학교 미리보기(2026-11-30). 단독 구입·우동직 패키지 둘 다 판매 — 운영자가 켠다.
+    preview_enabled = Column(Boolean, default=False)
+    preview_sale = Column(String(10), default="")      # single / package
+    short_name = Column(String(40), default="")        # 약칭(예: 새빛공고) — 기사 매칭·화면 문구
+    # 프리미엄 학교 전용 주소(명세서 1-3장, 2026-12-01): /s/{preview_slug}. 운영자가 정한다(영문 소문자·숫자·하이픈).
+    preview_slug = Column(String(40), default="", index=True)
+    # 「이번 달 우리 학교」 메일 받기(총괄 선생님이 끌 수 있음)
+    preview_report_mail = Column(Boolean, default=True)
 
     # --- 문의 답변을 보낼 학교 자체 메일 계정(SMTP) ---
     # 비밀번호는 평문으로 두지 않고 Fernet으로 암호화해 저장한다(mail_password_enc).
@@ -239,6 +257,37 @@ class Favorite(Base):
     school = relationship("School", back_populates="favorites")
 
 
+class SchoolMaterialSubscription(Base):
+    """중학생·학부모가 '이 학교 안내 자료를 이메일로 받기'에 동의한 기록(2026-11-19, school_materials.py).
+
+    학교에는 받는 사람 수만 보이고 이메일·이름은 보이지 않는다 — 발송은 포털이 대신한다.
+    동의를 철회(그만 받기)하면 줄을 지운다. 회원 탈퇴 때도 지운다."""
+    __tablename__ = "school_material_subscriptions"
+    __table_args__ = (UniqueConstraint("user_id", "school_id", name="uq_material_user_school"),)
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    school_id = Column(Integer, ForeignKey("schools.id"), nullable=False, index=True)
+    consent_at = Column(DateTime, default=datetime.utcnow)   # 동의한 시각(동의 이력)
+
+
+class SchoolMaterialSend(Base):
+    """학교가 관심 학생에게 보낸 안내 자료 한 번(제목·내용·링크와 발송 결과)."""
+    __tablename__ = "school_material_sends"
+
+    id = Column(Integer, primary_key=True)
+    school_id = Column(Integer, ForeignKey("schools.id"), nullable=False, index=True)
+    sent_by = Column(Integer, nullable=True)                 # 보낸 학교 계정 user id
+    title = Column(String(120), nullable=False)
+    body = Column(Text, default="")
+    link = Column(String(300), default="")
+    recipients = Column(Integer, default=0)
+    sent = Column(Integer, default=0)
+    failed = Column(Integer, default=0)
+    status = Column(String(10), default="sending")           # sending | done
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
 # 학교 일정 종류. "briefing"=학교 설명회, "admission"=참가 행사.
 # ("admission" 은 원래 '입시 일정' 이었다. 학교가 여는 중학생 참가 행사로
 #  뜻을 바꾸면서 표시 문구만 갈아끼웠다 — 이미 쌓인 일정 행을 그대로 쓰려고
@@ -262,6 +311,18 @@ class AdmissionEvent(Base):
     location = Column(String(200), default="")
     registration_url = Column(String(500), default="")
     description = Column(Text, default="")
+    # 학교 미리보기 설명회 칸(2026-11-30). kind="briefing" 만 쓴다. 비어 있으면 예전 일정 그대로.
+    close_date = Column(Date, nullable=True)          # 신청 마감일
+    mode = Column(String(10), default="")             # offline / online
+    target = Column(String(60), default="")           # 대상(예: 중3·학부모)
+    capacity = Column(Integer, nullable=True)         # 정원(인원 합). 비면 신청 받지 않음
+    is_closed = Column(Boolean, default=False)        # 선생님이 마감
+    button_label = Column(String(30), default="")
+    image_url = Column(String(300), default="")
+    image_consent = Column(Boolean, default=False)
+    program = Column(Text, default="")                # 줄바꿈 목록
+    exp_depts = Column(Text, default="")              # 체험 학과(줄바꿈)
+    reminded_at = Column(DateTime, nullable=True)     # 하루 전 안내를 보낸 시각
 
     school = relationship("School", back_populates="events")
 
@@ -321,7 +382,7 @@ class SchoolAccountRequest(Base):
 
 
 # ══════════════════════════════════════════════════════════════
-#  진학정보 (플래티넘 혜택 "admission_stats")
+#  진학정보 (프리미엄 혜택 "admission_stats")
 #
 #  이름이 비슷하지만 위의 AdmissionEvent(참가 행사)·School.admission_info
 #  (학교 상세 안내)와는 관계가 없다. 졸업생이 어디로 진학·취업했는지를
@@ -354,6 +415,8 @@ class AdmissionStat(Base):
     other_higher_count = Column(Integer, nullable=False, default=0)   # 기타 교육기관
     employment_count = Column(Integer, nullable=False, default=0)
     other_count = Column(Integer, nullable=False, default=0)          # 군입대·미진학 등
+    # 군대·부사관(2026-11-30 학교 미리보기). other_count 안에 들어 있는 인원 — 따로 떼어 보일 때만 쓴다.
+    military_count = Column(Integer, nullable=False, default=0)
     # 직업계고: 진학자 가운데 고교 전공과 같은 계열로 간 인원 / 다른 계열
     same_field_count = Column(Integer, nullable=True)
     diff_field_count = Column(Integer, nullable=True)
@@ -378,6 +441,9 @@ class AdmissionRecord(Base):
     admission_type = Column(String(12), default="")            # 수시/정시/특별 (선택)
     student_count = Column(Integer, nullable=False, default=1)
     is_published = Column(Boolean, nullable=False, default=True)
+    # 대학 마스터(universities)와의 연결. 예전 행·목록에 없는 대학은 비어 있다 —
+    # 그때도 university_name 으로 집계는 그대로 된다. 대학 카드·순위는 연결된 행만.
+    university_id = Column(Integer, ForeignKey("universities.id"), nullable=True, index=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
@@ -420,6 +486,97 @@ class AdmissionSetting(Base):
     school_type = Column(String(20), default="")
     # 이 인원 미만인 대학·학과는 숫자 대신 "소수 인원"으로 보인다. 0 이면 끔.
     small_count_threshold = Column(Integer, nullable=False, default=0)
+    # 관리자 검토. 학교가 공개로 둬도 관리자가 보류하면(오류 데이터 등) 밖에 나가지 않는다.
+    # 학교 계정·관리자는 그대로 볼 수 있어, 고친 뒤 관리자가 보류를 푼다.
+    admin_hold = Column(Boolean, nullable=False, default=False)
+    admin_hold_reason = Column(String(300), default="")
+    admin_reviewed_at = Column(DateTime, nullable=True)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+# ══════════════════════════════════════════════════════════════
+#  학과별 진학·취업 정보 (2026-11-30)
+#  학교 전체 통계(위 네 표)와 섞지 않으려고 표를 따로 둔다. 학교 전체 숫자는
+#  학교가 넣은 그대로 두고, 학과별 숫자는 학과마다 따로 넣는다 — 둘을 더하거나
+#  빼서 만들지 않는다. 대학 정보 화면(universities.py)은 학교 전체 행만 읽는다.
+#  department 는 School.departments 의 학과 이름 그대로다(예: "전기과").
+# ══════════════════════════════════════════════════════════════
+class AdmissionDeptStat(Base):
+    __tablename__ = "admission_dept_stats"
+    __table_args__ = (
+        UniqueConstraint("school_id", "department", "year", name="uq_admission_dept_stat"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    school_id = Column(Integer, ForeignKey("schools.id"), nullable=False, index=True)
+    department = Column(String(60), nullable=False)
+    year = Column(Integer, nullable=False)
+    total_graduates = Column(Integer, nullable=False, default=0)
+    four_year_count = Column(Integer, nullable=False, default=0)
+    junior_college_count = Column(Integer, nullable=False, default=0)
+    other_higher_count = Column(Integer, nullable=False, default=0)
+    employment_count = Column(Integer, nullable=False, default=0)
+    other_count = Column(Integer, nullable=False, default=0)
+    military_count = Column(Integer, nullable=False, default=0)   # other_count 안의 군대·부사관
+    same_field_count = Column(Integer, nullable=True)
+    diff_field_count = Column(Integer, nullable=True)
+    is_published = Column(Boolean, nullable=False, default=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class AdmissionDeptRecord(Base):
+    """학과 졸업생의 대학·학과별 진학 인원 한 줄."""
+
+    __tablename__ = "admission_dept_records"
+
+    id = Column(Integer, primary_key=True)
+    school_id = Column(Integer, ForeignKey("schools.id"), nullable=False, index=True)
+    department = Column(String(60), nullable=False)
+    year = Column(Integer, nullable=False)
+    university_name = Column(String(80), nullable=False)
+    university_type = Column(String(16), nullable=False)
+    region = Column(String(16), nullable=False)
+    department_name = Column(String(80), nullable=False)        # 진학한 대학의 학과
+    department_category = Column(String(20), nullable=False)
+    admission_type = Column(String(12), default="")
+    student_count = Column(Integer, nullable=False, default=1)
+    is_published = Column(Boolean, nullable=False, default=True)
+    university_id = Column(Integer, ForeignKey("universities.id"), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+Index("ix_admission_dept_records_scope", AdmissionDeptRecord.school_id,
+      AdmissionDeptRecord.department, AdmissionDeptRecord.year)
+
+
+class AdmissionDeptEmployment(Base):
+    __tablename__ = "admission_dept_employment"
+    __table_args__ = (
+        UniqueConstraint("school_id", "department", "year", "field",
+                         name="uq_admission_dept_employment"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    school_id = Column(Integer, ForeignKey("schools.id"), nullable=False, index=True)
+    department = Column(String(60), nullable=False)
+    year = Column(Integer, nullable=False)
+    field = Column(String(20), nullable=False)
+    count = Column(Integer, nullable=False, default=0)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class AdmissionDeptSetting(Base):
+    """학과별 공개 범위(학교 전체 공개 범위와 따로 정한다)와 학과 주요 취업처.
+    행이 없으면 비공개 — 학교 계정이 직접 공개로 바꿔야 밖에 나간다."""
+
+    __tablename__ = "admission_dept_settings"
+
+    school_id = Column(Integer, ForeignKey("schools.id"), primary_key=True)
+    department = Column(String(60), primary_key=True)
+    visibility = Column(String(10), nullable=False, default="PRIVATE")
+    major_employers = Column(Text, default="")   # 줄바꿈 목록
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
 
@@ -572,6 +729,14 @@ class Inquiry(Base):
         Enum(DeliveryStatus), nullable=False, default=DeliveryStatus.pending
     )
     delivery_error = Column(String(300), default="")
+    # 학교 미리보기 문의(2026-11-30). 로그인한 본인 것만 보이고, 학교/학과로 나뉜다.
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    department = Column(String(60), default="")       # 비면 학교 문의(입학 담당)
+    qtype = Column(String(20), default="")
+    sensitive = Column(Boolean, default=False)
+    is_faq = Column(Boolean, default=False)
+    faq_pinned = Column(Boolean, default=False)
+    reminded_at = Column(DateTime, nullable=True)     # 3일 미답 재알림을 보낸 시각
 
     created_at = Column(DateTime, default=datetime.utcnow)
 
@@ -589,6 +754,25 @@ class PasswordReset(Base):
     expires_at = Column(DateTime, nullable=False)
     used = Column(Boolean, default=False)
     attempts = Column(Integer, default=0)  # 코드 입력 시도 횟수(무차별 대입 방지)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class EmailChange(Base):
+    """가입 이메일(로그인 아이디) 변경 요청. 새 주소로 보낸 6자리 코드를 넣어야 바뀐다.
+
+    코드는 해시로만 둔다. 새 주소를 실제로 받을 수 있는지 확인하는 단계라,
+    또 오타를 내면 바뀌지 않는다(잘못 적은 주소를 또 잘못 적어 계정이 묶이지 않게).
+    """
+
+    __tablename__ = "email_changes"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    new_email = Column(String(120), nullable=False)
+    code_hash = Column(String(64), nullable=False)
+    expires_at = Column(DateTime, nullable=False)
+    used = Column(Boolean, default=False)
+    attempts = Column(Integer, default=0)
     created_at = Column(DateTime, default=datetime.utcnow)
 
 
@@ -1549,3 +1733,684 @@ class SiteVisitSeen(Base):
     day = Column(Date, nullable=False, index=True)
     visitor_key = Column(String(64), nullable=False)
     ip_key = Column(String(64), nullable=False, default="", index=True)
+
+
+# ══════════════════════════════════════════════════════════════
+#  대학 정보 · 공시 지표 · 순위 (2026-10, universities.py)
+#
+#  세 가지를 섞지 않는다.
+#   · 대학 기본정보(universities)        — 공공데이터·관리자 입력
+#   · 대학 공시 지표(university_metrics) — 출처·기준 연도·단위를 늘 함께
+#   · 대학 순위(university_rankings)     — 이용 권한이 확인된 출처(ranking_sources)만 공개
+#  학교가 입력한 진학 실적(admission_records)은 이 셋과 별개인 '학교 자체 집계'다.
+# ══════════════════════════════════════════════════════════════
+
+
+class University(Base):
+    """대학 마스터. 외부 ID(대학알리미 학교코드 등)와 정리한 이름으로 중복을 막는다."""
+
+    __tablename__ = "universities"
+
+    id = Column(Integer, primary_key=True)
+    external_id = Column(String(40), unique=True, nullable=True)      # 외부 출처 고유 ID
+    name = Column(String(80), nullable=False, index=True)
+    name_key = Column(String(80), unique=True, nullable=False)        # 공백·괄호 표기를 정리한 이름
+    university_type = Column(String(16), nullable=False, default="4_YEAR")  # admission.UNIVERSITY_TYPES
+    # 세부 학교 유형(일반대학·전문대학·교육대학·산업대학·사이버대학 …). 원본 학교 종류를 따르고
+    # 관리자가 넓힐 수 있다. UDJ 비교 평가는 이 유형끼리만 순위를 낸다(서로 다른 유형을 섞지 않는다).
+    institution_type = Column(String(30), default="", index=True)
+    aliases = Column(String(300), default="")                         # 별칭·옛 이름(쉼표) — 검색용
+    founding_type = Column(String(20), default="")                    # 국립·공립·사립 등(출처 표기 그대로)
+    region = Column(String(16), nullable=False, default="OTHER")      # admission.REGIONS(진학 행과 같은 코드)
+    # 실제 캠퍼스 소재 시·도(서울·경기·…). 권역 비교는 이 칸과 관리자 권역 설정(region_sidos)으로 정한다.
+    sido = Column(String(10), default="", index=True)
+    # 본교·분교·캠퍼스. 분교·캠퍼스는 parent_id 로 본교를 가리킨다 — 권역 비교에서 한 대학으로 한 번만 센다.
+    campus_type = Column(String(10), nullable=False, default="main")   # main/branch/campus
+    parent_id = Column(Integer, ForeignKey("universities.id"), nullable=True, index=True)
+    address = Column(String(200), default="")
+    homepage = Column(String(300), default="")
+    status = Column(String(30), default="")                           # 출처가 주는 상태(기존·폐교 등)
+    # 로고 — 이용 권한이 확인(verified)된 것만 화면에 나간다. 그 밖에는 이름 글자 대체 이미지.
+    logo_url = Column(String(300), default="")
+    logo_source_url = Column(String(300), default="")
+    logo_license = Column(String(12), nullable=False, default="unverified")  # unverified/verified/rejected
+    logo_note = Column(String(300), default="")
+    logo_updated_at = Column(DateTime, nullable=True)
+    is_active = Column(Boolean, nullable=False, default=True)
+    source = Column(String(20), nullable=False, default="manual")     # manual/csv/academyinfo
+    synced_at = Column(DateTime, nullable=True)
+    checked_at = Column(DateTime, nullable=True)                      # 관리자가 데이터를 마지막으로 확인한 날
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class UniversityExternalId(Base):
+    """외부 ID ↔ 내부 대학 매핑. 명칭·코드가 바뀌거나 통폐합돼도 옛 ID 로 같은 대학을 찾는다."""
+
+    __tablename__ = "university_external_ids"
+    __table_args__ = (UniqueConstraint("provider", "external_id", name="uq_university_external_id"),)
+
+    id = Column(Integer, primary_key=True)
+    university_id = Column(Integer, ForeignKey("universities.id"), nullable=False, index=True)
+    provider = Column(String(30), nullable=False, default="academyinfo")
+    external_id = Column(String(40), nullable=False)
+    note = Column(String(200), default="")                 # 예: 2025 통폐합 전 코드
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class UniversityMetric(Base):
+    """대학 공시 지표 한 칸(예: 2025년 취업률 65.2 %). 출처·기준 연도·단위·수집일을 늘 함께 둔다."""
+
+    __tablename__ = "university_metrics"
+    __table_args__ = (
+        UniqueConstraint("university_id", "code", "base_year", "source",
+                         name="uq_university_metric"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    university_id = Column(Integer, ForeignKey("universities.id"), nullable=False, index=True)
+    code = Column(String(40), nullable=False)
+    name = Column(String(80), nullable=False)
+    value = Column(Float, nullable=False)
+    unit = Column(String(20), default="")
+    base_year = Column(Integer, nullable=False)
+    disclosure_year = Column(Integer, nullable=True)       # 공시 연도(기준 연도와 다를 수 있다)
+    source = Column(String(120), nullable=False)
+    source_url = Column(String(300), default="")
+    collected_at = Column(DateTime, default=datetime.utcnow)
+    verify_status = Column(String(12), nullable=False, default="unverified")   # unverified/verified/rejected
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class RankingSource(Base):
+    """순위 출처(제공 기관 + 순위 체계). 이용 권한이 확인되지 않은 출처의 순위는 공개하지 않는다."""
+
+    __tablename__ = "ranking_sources"
+
+    id = Column(Integer, primary_key=True)
+    provider = Column(String(80), nullable=False)          # 순위 제공 기관
+    system_name = Column(String(120), nullable=False)      # 순위 체계명
+    # domestic(공식 전국) / world(공식 세계) / intl_region(공식 국제 권역 — 예: 아시아)
+    scope = Column(String(12), nullable=False, default="domestic")
+    scope_region = Column(String(40), default="")          # intl_region 일 때 그 권역 이름
+    target_desc = Column(String(300), default="")          # 평가 대상(어떤 대학들을 평가했나)
+    method_desc = Column(String(500), default="")          # 순위 산정 방법(출처가 밝힌 대로)
+    homepage = Column(String(300), default="")
+    delivery = Column(String(12), nullable=False, default="csv")     # api/contract/csv/manual
+    license_status = Column(String(12), nullable=False, default="unverified")  # unverified/verified/rejected
+    commercial_use = Column(String(10), nullable=False, default="unknown")     # unknown/allowed/denied
+    redistribution = Column(String(10), nullable=False, default="unknown")     # unknown/allowed/denied
+    attribution = Column(String(300), default="")          # 출처 표기 지침(화면에 그대로 쓴다)
+    license_evidence = Column(String(300), default="")     # 계약서 번호·확인 메일 등 근거
+    valid_until = Column(String(40), default="")           # 이용 기간·기준 연도 메모
+    memo = Column(Text, default="")
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class UniversityRanking(Base):
+    """대학 순위 한 줄. 출처가 준 표현(rank_text)을 그대로 두고, 숫자 칸은 비교·계산용이다.
+
+    정확한 순위면 rank_min == rank_max, 구간(1001-1200)이면 둘이 다르다.
+    평가 대상 수(total_ranked)를 모르면 백분위를 계산하지 않는다(None).
+    """
+
+    __tablename__ = "university_rankings"
+    __table_args__ = (
+        UniqueConstraint("university_id", "source_id", "field_name", "base_year",
+                         name="uq_university_ranking"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    university_id = Column(Integer, ForeignKey("universities.id"), nullable=False, index=True)
+    source_id = Column(Integer, ForeignKey("ranking_sources.id"), nullable=False, index=True)
+    scope = Column(String(12), nullable=False, default="domestic")    # 출처의 scope 를 복사
+    field = Column(String(10), nullable=False, default="overall")     # overall/subject
+    field_name = Column(String(80), nullable=False, default="종합")
+    base_year = Column(Integer, nullable=False)
+    rank_text = Column(String(40), nullable=False)        # 출처 표기 그대로(예: =15, 1001-1200)
+    rank_min = Column(Integer, nullable=False)
+    rank_max = Column(Integer, nullable=False)
+    is_tied = Column(Boolean, nullable=False, default=False)
+    total_ranked = Column(Integer, nullable=True)         # 그 순위 체계의 평가 대상 대학 수
+    percentile_min = Column(Float, nullable=True)         # 상위 %(앞)
+    percentile_max = Column(Float, nullable=True)         # 상위 %(뒤) — 정확한 순위면 앞과 같다
+    source_url = Column(String(300), default="")
+    verify_status = Column(String(12), nullable=False, default="unverified")
+    is_public = Column(Boolean, nullable=False, default=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    source = relationship("RankingSource")
+
+
+class UniversitySyncLog(Base):
+    """외부 대학 데이터 동기화 한 번의 기록. 키·주소가 없어 못 돌린 것도 '건너뜀'으로 남긴다."""
+
+    __tablename__ = "university_sync_logs"
+
+    id = Column(Integer, primary_key=True)
+    provider = Column(String(30), nullable=False, default="academyinfo")
+    status = Column(String(12), nullable=False, default="running")   # running/success/failed/skipped
+    started_at = Column(DateTime, default=datetime.utcnow, index=True)
+    finished_at = Column(DateTime, nullable=True)
+    fetched = Column(Integer, nullable=False, default=0)
+    created = Column(Integer, nullable=False, default=0)
+    updated = Column(Integer, nullable=False, default=0)
+    failed = Column(Integer, nullable=False, default=0)
+    message = Column(Text, default="")
+    actor_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+
+
+class UniversityRequest(Base):
+    """학교가 목록에서 대학을 못 찾았을 때 남기는 등록 요청. 관리자가 확인해 대학을 만들거나 연결한다."""
+
+    __tablename__ = "university_requests"
+
+    id = Column(Integer, primary_key=True)
+    school_id = Column(Integer, ForeignKey("schools.id"), nullable=False, index=True)
+    requested_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    name = Column(String(80), nullable=False)
+    university_type = Column(String(16), default="")
+    region = Column(String(16), default="")
+    homepage = Column(String(300), default="")
+    note = Column(String(300), default="")
+    status = Column(String(10), nullable=False, default="pending")   # pending/approved/rejected
+    university_id = Column(Integer, ForeignKey("universities.id"), nullable=True)
+    handled_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    handled_note = Column(String(300), default="")
+    created_at = Column(DateTime, default=datetime.utcnow)
+    handled_at = Column(DateTime, nullable=True)
+
+
+class DataChangeLog(Base):
+    """집계 데이터(진학 실적·대학·순위)의 변경 이력 — 바꾸기 전·후 값과 사유.
+
+    개인정보는 담지 않는다(대상이 학교 집계값·대학 정보뿐이다). 관리자 행위 기록
+    (admin_audit_logs)과 달리 학교 계정의 변경도 남긴다."""
+
+    __tablename__ = "data_change_logs"
+
+    id = Column(Integer, primary_key=True)
+    actor_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    actor_role = Column(String(20), default="")
+    school_id = Column(Integer, ForeignKey("schools.id"), nullable=True, index=True)
+    entity = Column(String(40), nullable=False)        # admission_stat/admission_record/university/ranking ...
+    entity_id = Column(String(40), default="")
+    action = Column(String(20), nullable=False)        # create/update/delete/import/hold/release
+    before = Column(Text, default="")
+    after = Column(Text, default="")
+    reason = Column(String(300), default="")
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+
+
+class RegionGroup(Base):
+    """국내 권역(수도권·충청권 …). 관리자 설정 — 코드에 고정하지 않는다. 비어 있으면 기본값을 채운다."""
+
+    __tablename__ = "region_groups"
+
+    code = Column(String(20), primary_key=True)
+    name = Column(String(30), nullable=False)
+    sort_order = Column(Integer, nullable=False, default=0)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class RegionSido(Base):
+    """시·도 → 권역. 한 시·도는 한 권역에만 속한다."""
+
+    __tablename__ = "region_sidos"
+
+    sido = Column(String(10), primary_key=True)
+    region_code = Column(String(20), ForeignKey("region_groups.code"), nullable=False, index=True)
+
+
+class MetricRankSetting(Base):
+    """공시 지표별 권역 순위를 낼 지표와 방향(높을수록 좋은가). 켠 지표만 순위를 계산한다."""
+
+    __tablename__ = "metric_rank_settings"
+
+    code = Column(String(40), primary_key=True)          # university_metrics.code
+    label = Column(String(60), nullable=False)
+    higher_is_better = Column(Boolean, nullable=False, default=True)
+    enabled = Column(Boolean, nullable=False, default=False)
+    method_note = Column(String(300), default="")         # 화면에 그대로 보이는 산정 기준 설명
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+# ══════════════════════════════════════════════════════════════
+#  UDJ 자체 대학 비교 평가 (university_eval.py)
+#  공식 순위가 아니다. 모델(버전) · 영역 · 지표 · 가중치를 관리자가 정하고, 산출 결과는
+#  산출 회차(run)마다 따로 보관한다 — 모델을 바꿔도 예전에 발표한 결과를 덮어쓰지 않는다.
+#  원본 지표는 university_metrics 에 그대로 남고, 정규화 점수는 결과에만 있다.
+# ══════════════════════════════════════════════════════════════
+
+
+class EvalModel(Base):
+    __tablename__ = "eval_models"
+    __table_args__ = (UniqueConstraint("name", "version", name="uq_eval_model_version"),)
+
+    id = Column(Integer, primary_key=True)
+    name = Column(String(80), nullable=False)
+    version = Column(Integer, nullable=False, default=1)
+    description = Column(Text, default="")
+    status = Column(String(12), nullable=False, default="draft")      # draft/published/archived
+    eval_year = Column(Integer, nullable=False)                       # 평가 연도
+    institution_types = Column(String(300), default="")               # 평가할 세부 유형(쉼표) — 유형마다 따로 순위
+    min_coverage = Column(Float, nullable=False, default=80.0)        # 지표 데이터 확보율 기준(%) — 미만이면 공개 전 검토
+    min_weight_coverage = Column(Float, nullable=False, default=80.0) # 대학별 적용 가중치 하한(%) — 미만이면 '데이터 부족'
+    min_group_size = Column(Integer, nullable=False, default=10)      # 비교 대상이 이보다 적으면 순위·백분위 제한
+    based_on_id = Column(Integer, ForeignKey("eval_models.id"), nullable=True)
+    created_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    published_at = Column(DateTime, nullable=True)
+
+
+class EvalArea(Base):
+    __tablename__ = "eval_areas"
+    __table_args__ = (UniqueConstraint("model_id", "code", name="uq_eval_area"),)
+
+    id = Column(Integer, primary_key=True)
+    model_id = Column(Integer, ForeignKey("eval_models.id"), nullable=False, index=True)
+    code = Column(String(30), nullable=False)
+    name = Column(String(40), nullable=False)
+    sort_order = Column(Integer, nullable=False, default=0)
+    description = Column(String(300), default="")
+
+
+class EvalIndicator(Base):
+    __tablename__ = "eval_indicators"
+    __table_args__ = (UniqueConstraint("model_id", "code", name="uq_eval_indicator"),)
+
+    id = Column(Integer, primary_key=True)
+    model_id = Column(Integer, ForeignKey("eval_models.id"), nullable=False, index=True)
+    area_code = Column(String(30), nullable=False)
+    code = Column(String(40), nullable=False)               # 지표 코드(모델 안에서 유일)
+    name = Column(String(80), nullable=False)
+    description = Column(String(500), default="")
+    metric_code = Column(String(40), default="")             # university_metrics.code — 원본 지표
+    metric_source = Column(String(120), default="")          # university_metrics.source — 같은 출처만
+    source_field = Column(String(120), default="")          # 원본 API·파일의 필드 이름(기록용)
+    unit = Column(String(20), default="")                   # 기대 단위 — 다르면 쓰지 않는다
+    base_year = Column(Integer, nullable=True)
+    disclosure_year = Column(Integer, nullable=True)
+    direction = Column(String(6), nullable=False, default="higher")   # higher/lower
+    weight = Column(Float, nullable=False, default=0.0)
+    required = Column(Boolean, nullable=False, default=False)
+    min_coverage = Column(Float, nullable=True)              # 이 지표만의 확보율 기준(없으면 모델 값)
+    enabled = Column(Boolean, nullable=False, default=False)
+    sort_order = Column(Integer, nullable=False, default=0)
+
+
+class EvalRun(Base):
+    """한 번의 산출. 미리보기로 만들고, 확인 후 공개한다. 공개한 회차는 고치지 않는다."""
+
+    __tablename__ = "eval_runs"
+
+    id = Column(Integer, primary_key=True)
+    model_id = Column(Integer, ForeignKey("eval_models.id"), nullable=False, index=True)
+    status = Column(String(12), nullable=False, default="preview")    # preview/published/hidden
+    summary = Column(Text, default="{}")                              # 집단별 대상 수·지표 확보율·경고
+    computed_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    computed_at = Column(DateTime, default=datetime.utcnow)
+    published_at = Column(DateTime, nullable=True)
+    published_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    publish_note = Column(String(300), default="")
+
+
+class EvalResult(Base):
+    __tablename__ = "eval_results"
+    __table_args__ = (UniqueConstraint("run_id", "university_id", name="uq_eval_result"),)
+
+    id = Column(Integer, primary_key=True)
+    run_id = Column(Integer, ForeignKey("eval_runs.id"), nullable=False, index=True)
+    university_id = Column(Integer, ForeignKey("universities.id"), nullable=False, index=True)
+    institution_type = Column(String(30), default="")
+    status = Column(String(14), nullable=False)          # ranked/insufficient/excluded
+    reason = Column(String(300), default="")             # 제외·부족 사유(학생에게도 보인다)
+    total_score = Column(Float, nullable=True)
+    area_scores = Column(Text, default="{}")             # {영역 코드: 점수|null}
+    indicator_scores = Column(Text, default="{}")        # {지표 코드: {value, unit, rank, n, score, base_year, source}}
+    weight_coverage = Column(Float, nullable=True)       # 적용된 가중치 합계(%)
+    national_rank = Column(Integer, nullable=True)
+    national_n = Column(Integer, nullable=True)
+    national_percentile = Column(Float, nullable=True)
+    region_code = Column(String(20), default="")
+    region_rank = Column(Integer, nullable=True)
+    region_n = Column(Integer, nullable=True)
+    region_percentile = Column(Float, nullable=True)
+    rank_restricted = Column(Boolean, nullable=False, default=False)   # 전국 비교 대상 부족
+    region_restricted = Column(Boolean, nullable=False, default=False) # 권역 비교 대상 부족
+
+
+Index("ix_eval_results_rank", EvalResult.run_id, EvalResult.institution_type, EvalResult.national_rank)
+
+
+class MetricSource(Base):
+    """공공데이터 API 지표 연결 설정(university_metric_sync.py). 응답 항목 이름은 관리자가
+    '응답 미리보기'로 실제 응답을 보고 고른다 — 코드에 추측해 넣지 않는다."""
+
+    __tablename__ = "metric_sources"
+    __table_args__ = (UniqueConstraint("code", "svy_year", name="uq_metric_source"),)
+
+    id = Column(Integer, primary_key=True)
+    code = Column(String(40), nullable=False)               # university_metrics.code 로 들어갈 지표 코드
+    name = Column(String(80), nullable=False)               # 지표 이름(화면 표시)
+    service_url = Column(String(200), nullable=False)       # https://apis.data.go.kr/B340014/... (기본 주소)
+    operation = Column(String(100), nullable=False)         # getComparison...
+    svy_year = Column(Integer, nullable=False)              # 공시년도(svyYr)
+    base_year = Column(Integer, nullable=True)              # 기준 연도(응답·명세로 확인한 값). 비우면 공시년도
+    id_field = Column(String(40), nullable=False, default="schlId")
+    value_field = Column(String(60), default="")            # 지표 값이 든 응답 태그
+    unit = Column(String(20), default="")
+    row_filter = Column(String(200), default="")            # 한 학교에 여러 줄이면 고를 조건(태그=값,태그=값)
+    extra_params = Column(String(200), default="")          # 추가 요청 변수(태그=값)
+    source_label = Column(String(120), default="")          # 지표 출처 표기(예: 대학알리미 학생 현황)
+    enabled = Column(Boolean, nullable=False, default=True)
+    # 대학비교통계 오퍼레이션은 학교 ID(schlId)를 하나씩 넣어야 값이 온다(2026-10-17 확인).
+    per_school = Column(Boolean, nullable=False, default=True)
+    started_at = Column(DateTime, nullable=True)            # 동기화 시작(진행 중 표시·중복 실행 막기)
+    progress_done = Column(Integer, nullable=False, default=0)
+    progress_total = Column(Integer, nullable=False, default=0)
+    last_synced_at = Column(DateTime, nullable=True)
+    last_status = Column(String(12), default="")            # running/success/partial/failed
+    last_message = Column(Text, default="")
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class RateEvent(Base):
+    """횟수 제한(무차별 대입·문자 폭탄 방지)에 쓰는 짧은 기록(2026-11-18).
+
+    gunicorn 워커가 여럿이라 메모리에 세면 워커마다 따로 세져 제한이 몇 배로 느슨해진다.
+    그래서 DB 에 남긴다. 이메일·IP 는 그대로 두지 않고 해시(key_hash)만 두며, 하루 지나면 지운다.
+    """
+
+    __tablename__ = "rate_events"
+
+    id = Column(Integer, primary_key=True)
+    bucket = Column(String(24), nullable=False)          # login_fail, forgot_ip ...
+    key_hash = Column(String(64), nullable=False, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+
+
+class DevInquiry(Base):
+    """학교 계정 → 개발자 '개발자에게 보내기'(건의·문의·오류 신고, 2026-11-21).
+    학생→학교 문의(Inquiry)와는 다른 것이다. 관리자 화면에서 보고 답한다."""
+
+    __tablename__ = "dev_inquiries"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    role = Column(String(10), nullable=False, default="school")
+    name = Column(String(60), default="")
+    school_name = Column(String(120), default="")
+    reply_email = Column(String(120), default="")
+    phone = Column(String(20), default="")
+    category = Column(String(12), nullable=False, default="question")  # suggest / question / bug / etc
+    title = Column(String(150), nullable=False)
+    body = Column(Text, default="")
+    status = Column(String(10), nullable=False, default="new", index=True)  # new / answered / closed
+    reply = Column(Text, default="")
+    replied_at = Column(DateTime, nullable=True)
+    replied_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    notify_status = Column(String(10), default="")
+    reply_mail_status = Column(String(10), default="")
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+# ══════════════════════════════════════════════════════════════
+#  학교 미리보기 (2026-11-30, 특성화고신문 작업지시서 W1~W12)
+#  우동직 학교 상세 = 학교 미리보기. 우동직과 겹치는 것(학교 정보·학과 목록·졸업 후 진로·
+#  설명회)은 우동직 표 그대로 쓰고, 여기에는 미리보기에만 있는 것만 둔다.
+#  - 학과 목록·순서의 원본은 School.departments. PreviewDept 는 학과마다 덧붙이는 설명.
+#  - 설명회 = AdmissionEvent(kind="briefing") 한 줄(우동직 학교 일정과 같은 데이터).
+#  - 문의 = Inquiry 에 칸을 더해서 쓴다(우동직 문의 관리 확장).
+# ══════════════════════════════════════════════════════════════
+class PreviewDept(Base):
+    """학과 설명·자격증·하는 일. 이름은 School.departments 의 학과 이름 그대로."""
+
+    __tablename__ = "preview_depts"
+    __table_args__ = (UniqueConstraint("school_id", "name", name="uq_preview_dept"),)
+
+    id = Column(Integer, primary_key=True)
+    school_id = Column(Integer, ForeignKey("schools.id"), nullable=False, index=True)
+    name = Column(String(60), nullable=False)
+    code = Column(String(12), default="")          # 영문 약칭(예: MECH)
+    one_line = Column(String(200), default="")
+    certs = Column(Text, default="")               # 줄바꿈 목록
+    jobs = Column(Text, default="")                # 줄바꿈 목록
+    fields = Column(String(120), default="")       # 학과 찾기 테스트 계열(쉼표). 비면 이름으로 자동 분류
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class PreviewSeniorAccount(Base):
+    """학교가 재학생·졸업생에게 나눠 주는 공용 아이디(학교마다 1개).
+    users 표와 따로 둔다 — 이 아이디로는 우리 학교 선배 이야기 쓰기만 된다."""
+
+    __tablename__ = "preview_senior_accounts"
+
+    school_id = Column(Integer, ForeignKey("schools.id"), primary_key=True)
+    login_id = Column(String(40), unique=True, nullable=False)
+    password_hash = Column(String(255), nullable=False)
+    is_open = Column(Boolean, nullable=False, default=False)
+    start_date = Column(Date, nullable=True)
+    end_date = Column(Date, nullable=True)
+    pw_version = Column(Integer, nullable=False, default=1)   # 비밀번호를 새로 만들면 옛 로그인 무효
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class PreviewStory(Base):
+    """선배 이야기. 작성자 이름은 받지만 중학생 화면에는 절대 내보내지 않는다."""
+
+    __tablename__ = "preview_stories"
+
+    id = Column(Integer, primary_key=True)
+    school_id = Column(Integer, ForeignKey("schools.id"), nullable=False, index=True)
+    author_name = Column(String(40), nullable=False)
+    year = Column(Integer, nullable=False)
+    grade = Column(String(8), nullable=False)          # "1" "2" "3" "grad"
+    department = Column(String(60), nullable=False)
+    gender = Column(String(4), default="")             # "남" "여" ""
+    before_text = Column(String(200), nullable=False)  # 중학교 때 나는
+    after_text = Column(String(200), nullable=False)   # 지금 나는
+    title = Column(String(200), nullable=False)        # 한마디
+    body = Column(Text, nullable=False)
+    pw_hash = Column(String(255), nullable=False)
+    # pending(확인 중) / pub(공개) / revise(수정 요청) / hidden(숨김)
+    status = Column(String(10), nullable=False, default="pending", index=True)
+    teacher_note = Column(Text, default="")
+    fact_checked = Column(Boolean, nullable=False, default=False)
+    news_ok = Column(Boolean, nullable=False, default=False)   # 신문·홍보 인용 동의(선택)
+    consent_at = Column(DateTime, nullable=True)
+    report_count = Column(Integer, nullable=False, default=0)
+    published_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class PreviewSessionApp(Base):
+    """설명회 신청. 계정 신청(user_id) 또는 비회원 신청(이름·보호자 휴대폰·이메일).
+    이름·연락처는 설명회 날로부터 30일 뒤 자동으로 지운다(preview.purge_personal)."""
+
+    __tablename__ = "preview_session_apps"
+
+    id = Column(Integer, primary_key=True)
+    event_id = Column(Integer, ForeignKey("admission_events.id"), nullable=False, index=True)
+    school_id = Column(Integer, ForeignKey("schools.id"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    guest_name = Column(String(40), default="")
+    guardian_phone = Column(String(30), default="")
+    email = Column(String(120), default="")
+    who = Column(String(20), default="")            # 중학생 본인 / 학부모 / 중학생과 학부모
+    grade = Column(String(10), default="")          # 중1 중2 중3 …
+    people = Column(Integer, nullable=False, default=1)
+    interest_dept = Column(String(60), default="")
+    question = Column(Text, default="")
+    consent_at = Column(DateTime, nullable=True)
+    # 비회원 14세 미만 신청: 보호자 휴대폰 문자 인증을 마친 시각(번호는 guardian_phone). 30일 뒤 함께 지운다.
+    guardian_verified_at = Column(DateTime, nullable=True)
+    cancel_token = Column(String(64), unique=True, nullable=True)
+    cancelled_at = Column(DateTime, nullable=True)
+    purged_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class PreviewLibrary(Base):
+    """자료실. 누구나 내려받는 공개 자료."""
+
+    __tablename__ = "preview_library"
+
+    id = Column(Integer, primary_key=True)
+    school_id = Column(Integer, ForeignKey("schools.id"), nullable=False, index=True)
+    title = Column(String(120), nullable=False)
+    category = Column(String(20), nullable=False, default="입학 안내")
+    description = Column(String(300), default="")
+    file_path = Column(String(300), nullable=False)     # UPLOAD_DIR 기준 상대 경로
+    file_name = Column(String(200), nullable=False)
+    size = Column(Integer, nullable=False, default=0)
+    download_count = Column(Integer, nullable=False, default=0)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class PreviewNotice(Base):
+    """학교 공지사항(2026-12-03 사용자 지시 "자료실 오른쪽에 학교공지사항 탭, 학교가 공지를 올릴 수 있게").
+    학교 미리보기 공개 화면에 누구나 본다. 글만(파일은 자료실)."""
+
+    __tablename__ = "preview_notices"
+
+    id = Column(Integer, primary_key=True)
+    school_id = Column(Integer, ForeignKey("schools.id"), nullable=False, index=True)
+    title = Column(String(120), nullable=False)
+    body = Column(Text, nullable=False, default="")
+    is_pinned = Column(Boolean, nullable=False, default=False)   # 맨 위 고정
+    author_id = Column(Integer, nullable=True)   # 쓴 선생님(계정 삭제를 막지 않게 FK 없음)
+    view_count = Column(Integer, nullable=False, default=0)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class PreviewInquiryFile(Base):
+    """자료 요청 문의에 선생님이 보낸 자료. 파일은 공개 폴더 밖에 두고 요청한 본인만 받는다."""
+
+    __tablename__ = "preview_inquiry_files"
+
+    id = Column(Integer, primary_key=True)
+    inquiry_id = Column(Integer, ForeignKey("inquiries.id"), nullable=False, index=True)
+    kind = Column(String(8), nullable=False)        # lib / file / link
+    library_id = Column(Integer, ForeignKey("preview_library.id"), nullable=True)
+    file_path = Column(String(300), default="")     # PRIVATE_DIR 기준
+    file_name = Column(String(200), default="")
+    size = Column(Integer, nullable=False, default=0)
+    url = Column(String(500), default="")
+    title = Column(String(200), default="")
+    expires_at = Column(DateTime, nullable=True)    # 파일만: 30일 뒤 삭제
+    deleted_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class PreviewInquiryView(Base):
+    """민감 문의를 연 기록(누가·언제). 총괄(학교 계정)만 본다."""
+
+    __tablename__ = "preview_inquiry_views"
+
+    id = Column(Integer, primary_key=True)
+    inquiry_id = Column(Integer, ForeignKey("inquiries.id"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    user_name = Column(String(60), default="")
+    viewed_at = Column(DateTime, default=datetime.utcnow)
+
+
+class PreviewVideo(Base):
+    """우리학교 영상 칸. department='' 이면 학교 영상. 칸마다 1~3번."""
+
+    __tablename__ = "preview_videos"
+    __table_args__ = (UniqueConstraint("school_id", "department", "slot", name="uq_preview_video"),)
+
+    id = Column(Integer, primary_key=True)
+    school_id = Column(Integer, ForeignKey("schools.id"), nullable=False, index=True)
+    department = Column(String(60), nullable=False, default="")
+    slot = Column(Integer, nullable=False)
+    title = Column(String(120), nullable=False)
+    url = Column(String(300), nullable=False)
+    consent = Column(Boolean, nullable=False, default=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class PreviewInvite(Base):
+    """선생님 초대·비밀번호 재설정 링크. 토큰 원문은 메일에만 있고 여기엔 해시만 둔다."""
+
+    __tablename__ = "preview_invites"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    token_hash = Column(String(64), unique=True, nullable=False)
+    kind = Column(String(10), nullable=False, default="invite")   # invite / reset
+    expires_at = Column(DateTime, nullable=False)
+    used_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class PreviewView(Base):
+    """학과·콘텐츠를 연 사람 수(명세서 1-2장 ⑤ 학과별 관심도·많이 본 콘텐츠, 2026-12-01).
+    PreviewEvent 와 같은 방식 — visitor 는 학교·날짜와 함께 되돌릴 수 없게 바꾼 값, 같은 사람 하루 1번.
+    ref: dept:학과이름 / story:12 / video:34 / lib:5. 13개월 뒤 지운다(처리방침 4장 방문 통계)."""
+
+    __tablename__ = "preview_views"
+    __table_args__ = (
+        UniqueConstraint("school_id", "day", "ref", "visitor", name="uq_preview_view"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    school_id = Column(Integer, ForeignKey("schools.id"), nullable=False, index=True)
+    day = Column(Date, nullable=False)
+    ref = Column(String(90), nullable=False)
+    visitor = Column(String(64), nullable=False)
+
+
+class PreviewReport(Base):
+    """학교 성과 리포트 스냅숏(명세서 1-2장 ⑥). kind=year: 매년 12월 1일 그해 리포트(프리미엄),
+    kind=month: 「이번 달 우리 학교」 메일을 보낸 기록(period=YYYY-MM, 일꾼 여럿이어도 한 번만 — 먼저 넣은 쪽만 보냄)."""
+
+    __tablename__ = "preview_reports"
+    __table_args__ = (
+        UniqueConstraint("school_id", "kind", "period", name="uq_preview_report"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    school_id = Column(Integer, ForeignKey("schools.id"), nullable=False, index=True)
+    kind = Column(String(10), nullable=False)
+    period = Column(String(10), nullable=False)
+    data = Column(Text, default="")
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class PreviewEvent(Base):
+    """유입·지표. 방문은 같은 사람(visitor) 하루 한 번만 센다(유니크 제약)."""
+
+    __tablename__ = "preview_events"
+    __table_args__ = (
+        UniqueConstraint("school_id", "day", "kind", "visitor", name="uq_preview_event"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    school_id = Column(Integer, ForeignKey("schools.id"), nullable=False, index=True)
+    day = Column(Date, nullable=False)
+    kind = Column(String(12), nullable=False)       # visit / test_start / test_done
+    source = Column(String(10), nullable=False, default="direct")   # udj banner qr share direct
+    visitor = Column(String(64), nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class PreviewJobLog(Base):
+    """자동 작업(30일 삭제·3일 미답 재알림·설명회 하루 전 안내) 기록."""
+
+    __tablename__ = "preview_job_logs"
+
+    id = Column(Integer, primary_key=True)
+    job = Column(String(30), nullable=False)
+    detail = Column(String(300), default="")
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)

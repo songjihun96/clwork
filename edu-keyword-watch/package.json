@@ -1,0 +1,55 @@
+{
+  "name": "edu-keyword-watch",
+  "productName": "직업계고 소식 모음",
+  "version": "1.2.4",
+  "description": "교육부·교육청 게시판에서 특성화고·마이스터고·직업계고 글을 모아 여러 화면으로 미리보기",
+  "main": "src/main.js",
+  "author": "songjihun96",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "crawl-test": "electron . --crawl-test",
+    "dist": "electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "kr.udj.edu-keyword-watch",
+    "productName": "직업계고 소식 모음",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico",
+      "artifactName": "EduKeywordWatch-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "직업계고 소식 모음"
+    }
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.4.0",
+    "@google/genai": "^2.32.0",
+    "cfb": "^1.2.2",
+    "cheerio": "^1.0.0",
+    "docx": "^9.5.1",
+    "fflate": "^0.8.2",
+    "iconv-lite": "^0.6.3",
+    "pdfjs-dist": "^3.11.174"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "allowScripts": {
+    "electron@33.2.1": true
+  }
+}

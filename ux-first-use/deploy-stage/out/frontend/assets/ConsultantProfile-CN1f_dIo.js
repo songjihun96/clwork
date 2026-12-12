@@ -1,0 +1,1 @@
+import{r as s,a as o,j as l}from"./index-D0ngfugO.js";import{L as n}from"./LecturerProfile-ClhkEHD8.js";function c({role:a="컨설턴트"}){const[r,t]=s.useState(null);return s.useEffect(()=>{let e=!0;return o.lecturer().then(i=>{e&&t(i)}).catch(()=>{e&&t(null)}),()=>{e=!1}},[]),r?l.jsx("div",{style:{marginTop:24},children:l.jsx(n,{profile:r,role:a,showCta:!1})}):null}export{c as C};

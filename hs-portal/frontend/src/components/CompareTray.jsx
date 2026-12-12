@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 
 const ROWS = [
@@ -18,6 +18,24 @@ const ROWS = [
 export default function CompareTray({ items, onClear, onRemove }) {
   const [open, setOpen] = useState(false);
   const [detail, setDetail] = useState([]);
+  // 비교함이 떠 있는 동안 몸통에 표시를 달아, 오른쪽 아래 떠 있는 버튼(.fab)을 비교함 위로 올리고
+  // 목록 끝이 비교함에 가리지 않게 한다(첫 이용자 UX 2026-12, guide.css).
+  const bar = useRef(null);
+  useEffect(() => {
+    const el = bar.current;
+    if (!el) return undefined;
+    const body = document.body;
+    const set = () => body.style.setProperty("--compare-tray-h", `${el.offsetHeight}px`);
+    set();
+    body.classList.add("has-compare-tray");
+    const ro = new ResizeObserver(set);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      body.classList.remove("has-compare-tray");
+      body.style.removeProperty("--compare-tray-h");
+    };
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -27,6 +45,7 @@ export default function CompareTray({ items, onClear, onRemove }) {
   return (
     <>
       <div
+        ref={bar}
         style={{
           position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 50,
           background: "var(--surface)", color: "var(--ink)",
@@ -45,7 +64,7 @@ export default function CompareTray({ items, onClear, onRemove }) {
                 style={{ background: "var(--signal-soft)", color: "var(--signal-deep)", borderColor: "transparent", cursor: "pointer", fontWeight: 600 }}
                 title="빼기"
               >
-                {s.name} ✕
+                {s.name} <span className="msi" aria-hidden="true" style={{ fontSize: 16, verticalAlign: "-3px" }}>close</span>
               </button>
             ))}
           </div>

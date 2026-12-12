@@ -7,34 +7,39 @@
 */
 
 :root {
-  --color-background: #f8f9fa;
+  /* 2026-12 개선안(개발 서버): 브랜드 주황빨강은 그대로, 분홍·갈색 무채색을 중립 회색으로.
+     흐린 글자는 배경 대비 4.5:1 이상(#6b7280 = 4.55:1). 남색은 수치·정보 강조에만. */
+  --color-background: #f7f8fa;
   --color-surface: #ffffff;
-  --color-text: #191c1d;
-  --color-text-secondary: #5b413a;
-  --color-text-muted: #8f7069;
-  --color-border: #e3beb6;
+  --color-text: #111827;
+  --color-text-secondary: #4b5563;
+  --color-text-muted: #6b7280;
+  --color-border: #e5e7eb;
+  --color-border-strong: #d1d5db;
   --color-primary: #b52701;
   --color-primary-text: #ffffff;
   --color-primary-hover: #8a1c00;
 
   --color-accent: #b52701;
-  --color-accent-soft: #ffdad2;
-  --color-secondary-accent: #9d4300;
-  --color-secondary-accent-soft: #ffdbca;
-  --color-attention: #9d4300;
-  --color-attention-soft: #ffdbca;
+  --color-accent-soft: #fff1ec;
+  --color-secondary-accent: #b45309;
+  --color-secondary-accent-soft: #fffbeb;
+  --color-attention: #b45309;
+  --color-attention-soft: #fffbeb;
+  --color-info: #1e3a8a;
+  --color-info-soft: #eef2ff;
 
-  --color-success: #2f7d5c;
-  --color-success-bg: #e4f7f0;
-  --color-danger: #ba1a1a;
-  --color-danger-bg: #ffdad6;
+  --color-success: #15803d;
+  --color-success-bg: #f0fdf4;
+  --color-danger: #b91c1c;
+  --color-danger-bg: #fef2f2;
   --color-warning: var(--color-attention);
   --color-warning-bg: var(--color-attention-soft);
-  --raised: #f3f4f5;
+  --raised: #f2f4f7;
 
   /* 예전 이름을 쓰는 곳이 프로젝트 전체에 많아 값만 새로 잇는다 */
   --ink: var(--color-text);
-  --ink-soft: #3a2420;
+  --ink-soft: #1f2937;
   --steel: var(--color-text-secondary);
   --steel-light: var(--color-text-muted);
   --paper: var(--color-background);
@@ -51,14 +56,15 @@
 
   --plan-free: #6b6b6b;
   --plan-basic: #636467;
-  --plan-premium: var(--color-secondary-accent);
-  --plan-platinum: var(--color-text);
+  /* 2026-11-29 예전 플래티넘이 프리미엄이 되어 그 색을 쓴다. */
+  --plan-premium: var(--color-text);
 
   /* Plus Jakarta Sans 에는 한글 글자가 없어서, 숫자·영문만 이 서체로
      그려지고 한글은 자동으로 다음 순번인 Pretendard로 넘어간다(폴백 폰트
      스택은 브라우저가 글자 단위로 처리한다) — 그래서 폰트를 새로 추가해도
      한글 렌더링에는 영향이 없다. */
-  --font-display: "Plus Jakarta Sans", "Pretendard Variable", -apple-system, BlinkMacSystemFont, sans-serif;
+  /* 개선안: 한 글꼴(Pretendard)로 통일 — 한글 제목 속 숫자만 다른 글꼴로 튀지 않게 */
+  --font-display: "Pretendard Variable", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-body: "Pretendard Variable", -apple-system, sans-serif;
   --font-mono: "Pretendard Variable", -apple-system, sans-serif;
 
@@ -93,20 +99,32 @@
   display: inline-block;
 }
 
+/* 선 아이콘(SVG, Icon.jsx) — 글자 기호(☰ ✕ 🔔 ★ ✓) 대신 쓴다. 크기는 width/height 로 정한다. */
+.icon { display: inline-block; flex-shrink: 0; vertical-align: middle; }
+.icon-before { margin-right: 4px; }
+.notice-bell .icon { color: var(--ink); }
+/* 사진 없는 학교 카드의 계열 아이콘(이모지 대신 선 아이콘) */
+.card-photo .msi { font-size: 44px; color: #b9aca6; }
+.members-lock-icon .msi { font-size: 34px; }
+
 body {
   margin: 0;
   font-family: var(--font-body);
   background: var(--paper);
   color: var(--ink);
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
+  word-break: keep-all;
 }
 
 h1, h2, h3 {
   font-family: var(--font-display);
   font-weight: 800;
   letter-spacing: -0.02em;
+  line-height: 1.35;
   margin: 0;
 }
+h2, h3 { font-weight: 700; }
 
 button {
   font-family: var(--font-body);
@@ -127,13 +145,15 @@ a {
 }
 
 /* ---------- eyebrow 라벨 ---------- */
+/* 개선안: 11px 대문자 자간 → 13px. 한글 라벨·출처·입력칸 이름으로 읽히게. */
 .label {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
   color: var(--steel-light);
-  text-transform: uppercase;
 }
+/* 입력칸 이름은 한 단계 크고 진하게 */
+.field > .label, label.label, .field .ug-label-row .label { font-size: 14px; color: var(--steel); }
 
 /* ---------- 레이아웃 ---------- */
 .shell {
@@ -223,7 +243,8 @@ a {
   text-decoration: none;
   font-size: 14px;
   font-weight: 500;
-  padding: 8px 12px;
+  /* 좌우 12→10px(2026-11-30): 학교 계정 메뉴가 넓은 화면에서도 3px 넘쳐 두 줄로 꺾였다 */
+  padding: 8px 10px;
   border: none;
   background: none;
   border-radius: var(--radius-sm);
@@ -248,6 +269,33 @@ a {
   border-right: 1px solid var(--line);
   margin-right: 8px;
 }
+
+/* 메뉴 글자는 두 줄로 꺾지 않는다. 한 줄에 안 들어가면 App.jsx 가 .header.compact 를 붙여
+   ☰ 메뉴로 접는다(2026-11-30 — 학교 계정처럼 메뉴가 많을 때 '학교 검\색'처럼 꺾였다). */
+.nav a, .nav button, .brand { white-space: nowrap; }
+.header.compact .nav-toggle { display: block; order: 2; }
+.header.compact .header-right { gap: 6px; }
+.header.compact .nav {
+  display: none;
+  position: absolute;
+  top: 100%; left: 0; right: 0;
+  z-index: 60;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: 8px max(8px, calc((100% - 1200px) / 2));
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  max-height: calc(100vh - 62px);
+  overflow-y: auto;
+}
+.header.compact .nav.open { display: flex; }
+.header.compact .nav a, .header.compact .nav button {
+  display: block; width: 100%; text-align: left; padding: 12px 14px; font-size: 15px;
+}
+.header.compact .nav .who { display: block; color: var(--steel); border-right: none; margin-right: 0; border-top: 1px solid var(--line); margin-top: 4px; }
+.header.compact .nav-backdrop { display: block; position: fixed; inset: 62px 0 0 0; background: rgba(24, 24, 24, 0.25); z-index: 50; }
 
 /* ---------- 버튼 ---------- */
 .btn {
@@ -294,6 +342,14 @@ a.btn {
   border-color: var(--line);
 }
 .btn-ghost:hover { background: var(--raised); border-color: var(--steel-light); color: var(--ink); }
+
+/* 되돌릴 수 없는 동작(탈퇴·정지 확정)은 빨강 채움, 지우기를 시작하는 버튼은 빨간 테두리.
+   예전엔 저장과 같은 주황 채움이라 구별되지 않았다(2026-12-05). 게시판·미리보기 확인창은
+   자기 범위 안에서 따로 덮어쓴다(board.css, preview-admin.css). */
+.btn-danger { background: var(--color-danger); border-color: var(--color-danger); color: #fff; }
+.btn-danger:hover:not(:disabled) { background: #93000a; border-color: #93000a; }
+.btn-danger-outline { background: var(--surface); border-color: var(--color-danger); color: var(--color-danger); }
+.btn-danger-outline:hover:not(:disabled) { background: var(--color-danger-bg); border-color: var(--color-danger); color: var(--color-danger); }
 
 .btn-sm { padding: 7px 13px; font-size: 13px; }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -380,10 +436,14 @@ a.btn {
 }
 
 .school-card:hover { border-color: var(--steel-light); transform: translateY(-3px); box-shadow: var(--shadow-lift); }
-.school-card.plan-platinum { border-color: var(--color-accent); }
+.school-card.plan-premium { border-color: var(--color-accent); }
 
+/* 사진 영역 — 폭을 명시한다. 사진만 있고 글자가 없는 카드에서 일부 크롬이 버튼(flex 세로) 안의
+   aspect-ratio 상자 폭을 0 으로 접어, 배지가 세로로 늘어서고 학교 이름을 가리던 문제(2026-10-24). */
 .card-photo {
   position: relative;
+  width: 100%;
+  min-width: 0;
   aspect-ratio: 16 / 9;
   background: var(--raised);
   background-size: cover;
@@ -393,8 +453,11 @@ a.btn {
   font-size: 40px;
   flex-shrink: 0;
 }
+@supports not (aspect-ratio: 16 / 9) {
+  .card-photo { min-height: 130px; }
+}
 .card-photo-badge {
-  position: absolute; top: 10px; left: 10px;
+  position: absolute; top: 10px; left: 10px; white-space: nowrap;
   background: rgba(255,255,255,.92); padding: 3px 10px; border-radius: 6px;
   font-size: 11.5px; font-weight: 700; color: var(--ink);
 }
@@ -518,6 +581,8 @@ a.btn {
 }
 
 .badge-dorm { background: var(--color-success-bg); color: var(--color-success); }
+/* 사람이 확인·처리할 상태(확인 필요·접수 등). 실패·정지는 .badge-important(빨강). */
+.badge-warn { background: var(--color-attention-soft); color: var(--color-attention); font-weight: 700; }
 .badge-unknown { background: var(--raised); color: var(--steel-light); border-style: dashed; border-color: var(--line); }
 
 .badge-quick { background: var(--color-success-bg); color: var(--color-success); font-weight: 700; }
@@ -565,7 +630,8 @@ a.btn {
   position: fixed;
   inset: 0;
   background: rgba(24, 24, 24, 0.4);
-  z-index: 60;
+  /* 떠 있는 설명회 신청 버튼(.fab 90)보다 위 — 60이면 학교 비교 창 위로 그 버튼이 올라왔다(2026-12-05). Modal.jsx 와 같은 100. */
+  z-index: 100;
   display: grid;
   place-items: center;
   padding: 20px;
@@ -576,6 +642,7 @@ a.btn {
   border-radius: var(--radius-lg);
   width: min(880px, 100%);
   max-height: 90vh;
+  max-height: 90dvh;   /* 아이폰 주소창 높이를 뺀 높이(2026-11-29) */
   overflow-y: auto;
 }
 
@@ -628,6 +695,13 @@ a.btn {
   background: rgba(255,255,255,0.2); color: #fff; backdrop-filter: blur(6px);
 }
 .hero-chip.on-accent { background: var(--color-accent); }
+/* 히어로(어두운 배경·사진) 위 버튼 줄 */
+.hero-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+.btn.hero-action {
+  display: inline-flex; align-items: center; gap: 4px;
+  background: rgba(255,255,255,0.12); border-color: rgba(255,255,255,0.4); color: #fff;
+}
+.btn.hero-action:hover { background: rgba(255,255,255,0.24); border-color: rgba(255,255,255,0.6); color: #fff; }
 .hero-fav-btn {
   flex-shrink: 0;
   width: 44px; height: 44px; border-radius: 50%;
@@ -790,7 +864,8 @@ a.btn {
 .table tbody tr:hover { background: var(--raised); }
 
 /* ---------- 탭 ---------- */
-.tabs { display: flex; gap: 2px; margin-bottom: 22px; border-bottom: 1px solid var(--line); }
+/* 탭이 많으면 글자를 쪼개지 말고 탭째로 다음 줄로 넘긴다(관리자 대시보드 탭 13개, 2026-10). */
+.tabs { display: flex; flex-wrap: wrap; gap: 2px; margin-bottom: 22px; border-bottom: 1px solid var(--line); }
 
 .tab {
   border: none;
@@ -801,6 +876,8 @@ a.btn {
   color: var(--steel);
   border-radius: 0;
   font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
   transition: color .15s ease, border-color .15s ease;
 }
 
@@ -831,7 +908,8 @@ a.btn {
 }
 
 .notice-error { background: var(--color-danger-bg); border-color: #e6cfcc; color: var(--color-danger); }
-.notice-ok { background: var(--color-success-bg); border-color: #cfe6df; color: var(--color-success); }
+/* notice-success 는 학교 계정 신청·문의 완료 화면이 쓰던 이름 — 정의가 없어 회색 상자로 보였다. */
+.notice-ok, .notice-success { background: var(--color-success-bg); border-color: #cfe6df; color: var(--color-success); }
 .notice-info { background: var(--color-accent-soft); border-color: #d3ddf7; color: var(--color-accent); }
 
 .map-box {
@@ -940,7 +1018,7 @@ a.btn {
   .card-list { grid-template-columns: 1fr; }
 
   .modal-backdrop { padding: 0; align-items: flex-end; }
-  .modal { width: 100%; max-height: 94vh; border-radius: 12px 12px 0 0; }
+  .modal { width: 100%; max-height: 94vh; max-height: 94dvh; border-radius: 12px 12px 0 0; }
   .detail-hero { padding: 20px; }
   .detail-hero h2 { font-size: 20px; }
   .detail-body { padding: 16px 18px 22px; gap: 14px; }
@@ -1071,6 +1149,7 @@ a.btn {
   max-width: 520px;
   width: 100%;
   max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);   /* 아이폰 주소창 높이를 뺀 높이(2026-11-29) */
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1112,9 +1191,11 @@ a.btn {
   .notice-modal-foot { padding: 12px 18px; }
 }
 
+/* 개선안: hidden 은 위에 붙는 헤더(position: sticky)를 깨뜨린다 → clip(스크롤 영역을 만들지 않음) */
 html, body {
   max-width: 100%;
   overflow-x: hidden;
+  overflow-x: clip;
 }
 
 img, video, canvas, svg { max-width: 100%; height: auto; }
@@ -1123,7 +1204,9 @@ p, li, td, th, dd, .card-slogan, .notice-item-body { overflow-wrap: anywhere; }
 
 @media (max-width: 720px) {
   .wrap { width: min(1200px, 100% - 24px); }
-  [style*="grid-template-columns"] { grid-template-columns: 1fr !important; }
+  /* 인라인으로 칸을 나눈 곳은 휴대폰에서 한 줄로 접는다. 다만 1~5점 응답·막대 그래프 줄·번호 목록처럼
+     옆으로 나란히 있어야 뜻이 통하는 곳은 .keep-grid 로 빼 둔다(2026-12-05: 진로 테스트 응답 5개가 세로로 쌓였다). */
+  [style*="grid-template-columns"]:not(.keep-grid) { grid-template-columns: 1fr !important; }
   .table-scroll, .panel { overflow-x: auto; }
   .table { min-width: 520px; }
   .panel button, .event-row, .card-wrap { max-width: 100%; }
@@ -1414,13 +1497,17 @@ p, li, td, th, dd, .card-slogan, .notice-item-body { overflow-wrap: anywhere; }
 .career-msg.is-error { border-color: #e6cfcc; color: var(--color-danger); }
 .career-msg.is-typing { color: var(--steel); font-style: italic; }
 
-/* ── 진학정보 (플래티넘) ─────────────────────────────────────── */
+/* ── 진학정보 (프리미엄) ─────────────────────────────────────── */
 .adm-jump { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 6px; }
 .adm-jump a {
   font-size: 13px; padding: 5px 12px; border-radius: 999px; text-decoration: none;
   border: 1px solid var(--line); color: var(--ink); background: var(--surface);
 }
 .adm-jump a:hover { border-color: var(--signal); color: var(--signal-deep); }
+/* 학과별 진학·취업(2026-11-30) */
+.adm-dept-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0 4px; }
+.adm-dept-name { color: var(--signal-deep); }
+.adm-scope { border-left: 3px solid var(--signal); }
 .adm-section-title {
   font-size: 19px; margin: 26px 0 10px; padding-left: 10px;
   border-left: 4px solid var(--signal); scroll-margin-top: 80px;
@@ -1849,3 +1936,257 @@ p, li, td, th, dd, .card-slogan, .notice-item-body { overflow-wrap: anywhere; }
   font-variant-numeric: tabular-nums;
 }
 .start-chip-empty { border-color: var(--line); color: var(--steel); background: var(--raised); font-weight: 500; cursor: default; }
+
+/* ── 대학 카드 · 로고 · 순위 배지 (UniversityCard.jsx, UniversityPage.jsx) ── */
+.badge-muted { background: var(--raised); color: var(--steel-light); border-style: dashed; border-color: var(--line); }
+.univ-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); margin-top: 12px; }
+.univ-card {
+  display: flex; flex-direction: column; gap: 12px;
+  border: 1px solid var(--line); border-radius: var(--radius-lg, 14px); padding: 16px; background: var(--surface);
+}
+.univ-card-link { color: inherit; text-decoration: none; border-radius: 8px; }
+.univ-card-link:hover .univ-card-name { text-decoration: underline; }
+.univ-card-link:focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; }
+.univ-card-head { display: flex; gap: 12px; align-items: center; min-width: 0; }
+.univ-card-name { font-size: 16px; margin: 0; line-height: 1.35; word-break: keep-all; }
+.univ-card-meta { font-size: 12.5px; color: var(--steel); margin-top: 2px; }
+.univ-card-block { border-top: 1px solid var(--line); padding-top: 10px; }
+.univ-card-label { font-size: 12px; font-weight: 700; color: var(--steel); margin-bottom: 6px; }
+/* 우리 학교 진학은 학교가 입력한 집계 — 순위와 다른 색으로 구분한다 */
+.univ-card-school { background: var(--color-success-bg); border-top: 0; border-radius: 10px; padding: 10px 12px; }
+.univ-card-school .univ-card-label { color: var(--color-success); }
+.univ-card-count { font-size: 20px; font-weight: 800; }
+.univ-card-depts { list-style: none; margin: 4px 0 0; padding: 0; font-size: 13px; }
+.univ-card-depts li { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
+.univ-card-more { color: var(--steel); }
+.univ-card-foot { display: flex; gap: 6px; flex-wrap: wrap; margin-top: auto; }
+.univ-logo { border-radius: 12px; object-fit: contain; background: #fff; border: 1px solid var(--line); }
+.univ-logo-fallback {
+  display: inline-grid; place-items: center; font-weight: 800; color: var(--color-accent);
+  background: var(--color-accent-soft); border-color: transparent;
+}
+.univ-ranks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.univ-rank { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+.univ-rank-world { border-left: 3px solid #4b5bb5; }
+.univ-rank-domestic { border-left: 3px solid var(--signal); }
+.univ-rank-main { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.univ-rank-main b { font-size: 16px; }
+.univ-rank-scope { font-size: 12px; color: var(--steel); }
+.univ-rank-tag { font-size: 11px; padding: 1px 6px; border-radius: 999px; background: var(--raised); }
+.univ-rank-pct { font-size: 12.5px; font-weight: 700; color: var(--color-accent); }
+.univ-rank-src { font-size: 11.5px; color: var(--steel); margin-top: 2px; }
+.univ-rank-none { font-size: 13px; color: var(--steel); margin: 0; }
+.univ-hero { display: flex; gap: 16px; align-items: center; margin: 16px 0 12px; }
+.univ-hero h1 { margin: 2px 0 6px; font-size: 26px; }
+.univ-page .panel { margin-bottom: 14px; }
+.univ-year-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.univ-year-table th, .univ-year-table td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.univ-year-table th { color: var(--steel); font-weight: 600; font-size: 12.5px; }
+/* 학교 계정 대학 고르기 */
+.univ-picker { position: relative; min-width: 180px; }
+.univ-picker-ok { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); color: var(--color-success); font-weight: 800; }
+.univ-picker-list {
+  position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 4px); max-height: 260px; overflow: auto;
+  list-style: none; margin: 0; padding: 4px; background: var(--surface); border: 1px solid var(--line);
+  border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.12); min-width: 280px;
+}
+.univ-picker-list li { padding: 7px 9px; border-radius: 7px; cursor: pointer; display: grid; gap: 1px; }
+.univ-picker-list li:hover, .univ-picker-list li[aria-selected="true"] { background: var(--raised); }
+.univ-picker-list li span { font-size: 12px; color: var(--steel); }
+.univ-picker-empty { color: var(--steel); font-size: 12.5px; cursor: default !important; }
+@media (max-width: 600px) {
+  .univ-grid { grid-template-columns: 1fr; }
+  .univ-hero h1 { font-size: 21px; }
+}
+/* 전국·권역 비교 — 공식(실선) / UDJ 계산(점선·다른 색) */
+.univ-cmp-block { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-top: 10px; }
+.univ-cmp-block.udj { border-style: dashed; background: var(--raised); }
+.univ-cmp-head { font-weight: 700; font-size: 14px; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+.univ-cmp-tag { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; }
+.univ-cmp-tag.official { background: var(--color-accent-soft); color: var(--color-accent); }
+.univ-cmp-tag.udj { background: #e8e6f7; color: #4b3f9e; }
+.univ-rank-udj { border-left: 3px dashed #6c5fc7; background: var(--surface); }
+.univ-cmp-how { margin-top: 8px; font-size: 12.5px; color: var(--steel); }
+.univ-cmp-how summary { cursor: pointer; font-weight: 600; }
+.univ-cmp-how p { margin: 6px 0; line-height: 1.6; }
+/* UDJ 자체 비교 평가 */
+.univ-eval { border-style: dashed; }
+.univ-eval-head { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin-top: 8px; }
+.univ-area-bars { display: grid; gap: 8px; }
+.univ-area-row { display: grid; grid-template-columns: 150px minmax(0, 1fr) 80px; gap: 10px; align-items: center; font-size: 13.5px; }
+.univ-area-track { height: 12px; background: var(--raised); border-radius: 6px; overflow: hidden; }
+.univ-area-bar { height: 12px; background: #6c5fc7; border-radius: 6px; }
+.univ-eval-mini { font-size: 13px; }
+.univ-eval-line { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.univ-eval-line b { font-size: 16px; color: #4b3f9e; }
+.univ-eval-line span { color: var(--steel); font-size: 12.5px; }
+@media (max-width: 600px) { .univ-area-row { grid-template-columns: 96px minmax(0, 1fr) 64px; } }
+
+/* 개발자에게 보내기(2026-11-21, 기록해와 같은 화면) — 이 화면에서만 쓰는 작은 도구 */
+/* .row·.meta 는 홈·대학 정보·관리 화면 여러 곳이 쓰는데 예전엔 이 화면(.dv)과 게시판
+   안에서만 정의돼 있어, 밖에서는 줄 배치가 안 걸려 세부 검색 칸이 세로로 쌓였다
+   (2026-12-05 UI 일관성 점검). 사이트 전체 공용으로 둔다. */
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.meta { font-size: 13px; color: var(--steel); }
+.dv .spacer { flex: 1; }
+.dv .panel { margin-bottom: 16px; }
+.dv .badge-new { background: #fff4e0; color: #9a5b00; }
+.dv .field { margin-bottom: 12px; }
+.inquiry-item { border: 1px solid var(--line); border-radius: 10px; background: var(--surface, #fff); }
+.inquiry-head {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 12px; flex-wrap: wrap;
+  background: none; border: 0; text-align: left; cursor: pointer; font: inherit; color: inherit;
+}
+.inquiry-title { flex: 1 1 200px; min-width: 0; }
+.inquiry-body { padding: 0 12px 12px; line-height: 1.75; }
+.inquiry-reply { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--raised); border-left: 3px solid var(--signal-deep, #c2410c); }
+
+/* ── 화면 위에 띄우는 창 공통(2026-11-29) ─────────────────────────
+   가운데 정렬(place-items:center)은 창이 화면보다 길면 위쪽이 잘려 스크롤로도
+   못 올라간다(휴대폰에서 닫기 버튼을 못 누름). 바깥은 스크롤되는 상자, 창은
+   margin:auto — 짧으면 가운데, 길면 위에서부터 보인다. */
+.ui-modal-backdrop {
+  position: fixed; inset: 0; z-index: 100; background: rgba(0, 0, 0, .55);
+  display: flex; padding: 16px; padding-top: max(16px, env(safe-area-inset-top, 0px));
+  padding-bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+}
+.ui-modal-backdrop > * { margin: auto; flex: 0 1 auto; width: 100%; min-width: 0; }
+.panel.ui-modal { overflow: visible; box-shadow: 0 12px 40px rgba(0, 0, 0, .35); }
+/* 제목줄(닫기 버튼)은 길게 스크롤해도 위에 붙어 있다. */
+.ui-modal-head {
+  position: sticky; top: calc(-1 * max(16px, env(safe-area-inset-top, 0px))); z-index: 3;  /* 바깥 상자 안쪽 여백만큼 올려 맨 위에 딱 붙인다 */
+  display: flex; align-items: center; gap: 8px;
+  margin: -22px -22px 0; padding: 14px 22px 10px;
+  background: var(--surface); border-radius: var(--radius) var(--radius) 0 0;
+}
+@media (max-width: 720px) {
+  .ui-modal-head { margin: -15px -15px 0; padding: 12px 15px 8px; }
+}
+
+/* 학교 상세 '페이지': 정보 상자를 위 사진 상자 폭에 맞춘다(2026-11-29). */
+.detail-body.detail-body-page { padding: 0 0 28px; }
+
+/* 학교 사진이 없을 때 계열별 기본 그림(대표 점검 3-7, 2026-12-02) — heroArt.js */
+.detail-hero-art {
+  position: relative;
+  min-height: 260px;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+}
+.detail-hero-art .art {
+  position: absolute; inset: 0; pointer-events: none;
+}
+.detail-hero-art .art .msi {
+  position: absolute; color: rgba(255, 255, 255, 0.13); line-height: 1;
+  font-variation-settings: "wght" 300;
+}
+.detail-hero-art .art .a1 { right: 4%; top: 8%; font-size: 190px; color: rgba(255, 255, 255, 0.16); }
+.detail-hero-art .art .a2 { right: 30%; top: -14px; font-size: 92px; }
+.detail-hero-art .art .a3 { right: 22%; bottom: 10px; font-size: 70px; }
+.detail-hero-art::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(to top, rgba(0,0,0,.45) 0%, rgba(0,0,0,.08) 60%, transparent 100%);
+}
+.detail-hero-art h2 { color: #fff; font-size: 28px; margin: 8px 0 4px; }
+.detail-hero-art p { color: rgba(255,255,255,0.85); margin: 0; font-size: 14.5px; }
+@media (max-width: 640px) {
+  .detail-hero-art { min-height: 220px; }
+  .detail-hero-art .art .a1 { font-size: 130px; right: -10px; }
+  .detail-hero-art .art .a2 { right: 38%; font-size: 64px; }
+  .detail-hero-art .art .a3 { display: none; }
+}
+
+/* ========================================================
+   개선안(2026-12, 개발 서버 udjschool-dev) — 공통
+   ======================================================== */
+
+/* 헤더 메뉴: 주 메뉴는 그대로, 이용 안내·문의·로그인은 작은 보조 메뉴, 회원가입은 버튼 */
+.nav a.active { color: var(--color-accent); background: var(--color-accent-soft); font-weight: 700; }
+.nav .nav-util { font-size: 13px; color: var(--steel-light); }
+.nav .nav-util-first { margin-left: 8px; padding-left: 14px; position: relative; }
+.nav .nav-util-first::before {
+  content: ""; position: absolute; left: 2px; top: 50%; width: 1px; height: 14px;
+  background: var(--line); transform: translateY(-50%);
+}
+.nav a.nav-cta {
+  margin-left: 6px;
+  background: var(--color-accent); color: #fff; font-weight: 700;
+}
+.nav a.nav-cta:hover, .nav a.nav-cta.active { background: var(--color-primary-hover); color: #fff; }
+/* PC 가로 메뉴에서는 '홈'을 뺀다(왼쪽 로고가 홈). 접힌 메뉴에서는 보인다. */
+.header:not(.compact) .nav .nav-home { display: none; }
+@media (max-width: 720px) {
+  .header .nav .nav-home { display: block; }
+  .nav .nav-util, .nav .nav-util-first { font-size: 15px; color: var(--steel); margin-left: 0; padding-left: 14px; }
+  .nav .nav-util-first { border-top: 1px solid var(--line); margin-top: 4px; }
+  .nav .nav-util-first::before { display: none; }
+  .nav a.nav-cta { margin: 6px 0 0; text-align: center; }
+}
+.header.compact .nav .nav-util, .header.compact .nav .nav-util-first { font-size: 15px; color: var(--steel); margin-left: 0; padding-left: 14px; }
+.header.compact .nav .nav-util-first { border-top: 1px solid var(--line); margin-top: 4px; }
+.header.compact .nav .nav-util-first::before { display: none; }
+.header.compact .nav a.nav-cta { margin: 6px 0 0; text-align: center; }
+
+/* 비로그인 알림: 숫자 대신 점 */
+.notice-badge-dot {
+  position: absolute; top: 5px; right: 6px;
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--color-accent); box-shadow: 0 0 0 2px var(--surface);
+}
+
+/* 버튼·입력칸: 누르기 쉬운 높이, 휴대폰에서 입력칸 16px(아이폰 자동 확대 방지) */
+.btn { min-height: 44px; font-size: 15px; }
+.btn-sm { min-height: 36px; font-size: 14px; }
+.input, .select, .textarea { border-color: var(--color-border-strong); }
+.input:focus, .select:focus, .textarea:focus { border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-accent-soft); outline: none; }
+@media (max-width: 720px) {
+  .input, .select, .textarea { font-size: 16px; min-height: 44px; }
+}
+
+/* 오른쪽 아래 버튼: 깜빡임 없애고, 모바일은 작게 + 본문 끝이 가리지 않게 여백 */
+.fab::before { animation: none; }
+@media (max-width: 720px) {
+  .fab { right: 12px; bottom: 12px; padding: 5px 5px 5px 14px; gap: 8px; }
+  .fab-label { font-size: 13px; max-width: 52vw; }
+  .fab-circle { width: 34px; height: 34px; font-size: 15px; }
+  #main { padding-bottom: 64px; }
+}
+
+/* 학교 상세 머리: 모바일에서 화면을 덜 차지하게 */
+@media (max-width: 720px) {
+  .detail-hero-photo, .detail-hero-art { min-height: 220px; }
+}
+
+/* 푸터: 작은 글자도 13px, 대비 AA */
+footer [style*="font-size: 12px"] { font-size: 13px !important; }
+
+/* 개발 서버 표시 띠 */
+.dev-ribbon {
+  background: #1e3a8a; color: #fff; text-align: center;
+  font-size: 13px; font-weight: 600; padding: 6px 12px; line-height: 1.4;
+}
+
+/* 학교 검색: 결과 수·고른 조건 칩·휴대폰 조건 접기 */
+.search-count { font-size: 14px; color: var(--steel); }
+.search-count b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.filter-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 10px; }
+.filter-chip {
+  display: inline-flex; align-items: center; gap: 2px;
+  min-height: 34px; padding: 0 8px 0 12px;
+  background: var(--color-accent-soft); color: var(--color-accent);
+  border: 1px solid transparent; border-radius: 999px;
+  font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.filter-chip:hover { border-color: var(--color-accent); }
+.filter-chip .msi { font-size: 16px; }
+.filter-more { display: none; }
+@media (max-width: 640px) {
+  .filter-more { display: inline-flex; align-items: center; justify-content: center; }
+  .searchbar.is-collapsed .filter-grid > .field:not(:first-child) { display: none; }
+  .searchbar.is-collapsed .filter-grid { grid-template-columns: 1fr; }
+  .filter-actions { flex-wrap: wrap; }
+  .filter-actions .filter-more { flex: 1 1 100%; order: -1; }
+}

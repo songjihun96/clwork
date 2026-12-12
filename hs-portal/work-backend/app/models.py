@@ -294,3 +294,62 @@ class WorkPayslip(Base):
     finalized_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class WorkSchoolIssue(Base):
+    """학교 계정 발급 기록(2026-11-26).
+
+    협력사(특성화고신문) 담당자가 우리업무에서 학교 계정을 만들거나 비밀번호를 다시 정할 때마다
+    한 줄씩 남는다. **비밀번호는 남기지 않는다** — 발급한 화면에서 한 번만 보여 준다.
+    """
+
+    __tablename__ = "work_school_issues"
+
+    id = Column(Integer, primary_key=True)
+    udj_school_id = Column(Integer, nullable=False, index=True)
+    school_name = Column(String(120), default="")
+    account_email = Column(String(120), default="")
+    # create(새로 만듦) / reset(비밀번호 다시 정함) / keep(계정은 그대로, 준비해만 연결)
+    action = Column(String(10), nullable=False, default="create")
+    readyhae_registered = Column(Boolean, nullable=False, default=False)  # 이번에 준비해에 학교를 새로 등록했는지
+    readyhae_code = Column(String(20), default="")
+    note = Column(String(300), default="")         # 준비해 실패 등 남길 말
+    issued_by = Column(Integer, ForeignKey("work_users.id"), nullable=True, index=True)
+    issued_by_name = Column(String(60), default="")
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+
+
+class WorkBillingDoc(Base):
+    """견적서·영수증 발행 기록(2026-12-03 사용자 요청 "UDJ처럼 기록해·준비해도 견적서·영수증을 운영실·우리업무에서 발행").
+
+    우리업무 화면과 운영실 앱 둘 다 여기(billing_docs.py)서 발행한다. 세 서비스(우리동네 직업계고·기록해·준비해)
+    어느 것이든, 한 장에 여러 서비스를 같이 적을 수도 있다. 공급자는 세 서비스 모두 특성화고신문이다.
+    PDF 는 저장하지 않고 이 기록으로 그때그때 다시 만든다(같은 번호·같은 내용). 지우지 않고 '발행 취소'만 한다.
+    """
+
+    __tablename__ = "work_billing_docs"
+
+    id = Column(Integer, primary_key=True)
+    doc_no = Column(String(20), nullable=False, unique=True)     # 견적 Q261203-001 · 영수 R261203-001
+    kind = Column(String(10), nullable=False, index=True)        # quote | receipt
+    services = Column(String(60), default="")                    # "udj,diary" — 목록 거르기용
+    school_name = Column(String(120), nullable=False)
+    udj_school_id = Column(Integer, nullable=True, index=True)
+    school_address = Column(String(200), default="")
+    recipient_name = Column(String(60), default="")              # 담당자(부서·직책 포함 가능)
+    recipient_email = Column(String(120), default="")
+    items = Column(Text, nullable=False, default="[]")           # [{service,name,spec,qty,unit_price,amount}]
+    total = Column(Integer, nullable=False, default=0)           # 부가세 포함 합계
+    issue_date = Column(String(10), nullable=False)              # 문서에 적는 날짜(한국 날짜 YYYY-MM-DD)
+    valid_until = Column(String(10), default="")                 # 견적 유효기간 끝
+    paid_on = Column(String(10), default="")                     # 영수: 받은 날
+    pay_method = Column(String(20), default="")                  # 영수: 계좌 입금 · 카드 · 현금
+    note = Column(String(500), default="")
+    source = Column(String(120), default="")                     # 채운 곳(매출표 12행 · UDJ 플랜 신청 #3 …)
+    issued_via = Column(String(10), nullable=False, default="work")   # work(우리업무) | ops(운영실)
+    issued_by = Column(Integer, ForeignKey("work_users.id"), nullable=True)
+    issued_by_name = Column(String(60), default="")
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+    canceled_at = Column(DateTime, nullable=True)
+    cancel_reason = Column(String(200), default="")
+    canceled_by_name = Column(String(60), default="")

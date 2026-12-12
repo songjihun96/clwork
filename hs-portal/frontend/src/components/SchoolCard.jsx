@@ -1,22 +1,19 @@
 import { PLAN_LABEL } from "../api";
-
-const CATEGORY_ICONS = {
-  특성화고: "🏫", 마이스터고: "⚙️", 과학고: "🔬", 외국어고: "🌐",
-  국제고: "🌏", 예술고: "🎨", 체육고: "🏅", 자율고: "📘", 일반고: "🎓",
-};
+import { categoryIcon } from "../categoryIcon";
+import Icon from "../Icon";
 
 export function PlanBadge({ plan, visible = true }) {
   // 플랜 마크는 내부용(관리자·학교계정)에게만 노출한다.
   // 학생·비로그인에게 보이면 광고처럼 인식될 수 있어 숨긴다.
   if (!visible) return null;
-  if (plan === "platinum") {
+  if (plan === "premium") {
     return (
-      <span className="badge badge-top" title="플래티넘 플랜">
+      <span className="badge badge-top" title="프리미엄 플랜">
         <span>추천</span>
       </span>
     );
   }
-  if (plan === "premium" || plan === "basic") {
+  if (plan === "basic") {
     return <span className="badge">{PLAN_LABEL[plan]}</span>;
   }
   return null;
@@ -27,7 +24,7 @@ export function QuickInquiryBadge({ available }) {
   if (available) {
     return (
       <span className="badge badge-quick" title="학교가 답변을 등록하면 이메일로 받아보실 수 있습니다">
-        ⚡ 빠른 문의 가능
+        <span className="msi" aria-hidden="true" style={{ fontSize: 14, verticalAlign: "-2px", marginRight: 2 }}>bolt</span>빠른 문의 가능
       </span>
     );
   }
@@ -38,10 +35,15 @@ export function QuickInquiryBadge({ available }) {
   );
 }
 
+// 기숙사: 있음 / 없음(확인된 곳만) / 미확인(학교알리미에서 못 찾았거나 아직 안 채움). 2026-12-05 사용자 "없으면 없음으로"
+export function dormText(value) {
+  return value === true ? "있음" : value === false ? "없음" : "미확인";
+}
+
 export function DormBadge({ value }) {
-  // 기숙사가 있는 경우에만 표시한다.
-  if (value === true) return <span className="badge badge-dorm">기숙사</span>;
-  return null;
+  if (value === true) return <span className="badge badge-dorm">있음</span>;
+  if (value === false) return <span className="badge badge-muted">없음</span>;
+  return <span className="badge badge-unknown" title="학교알리미 공시에서 확인하지 못했어요">미확인</span>;
 }
 
 export default function SchoolCard({ school, onOpen, onToggleFavorite, showFavorite, showPlanMark }) {
@@ -51,7 +53,7 @@ export default function SchoolCard({ school, onOpen, onToggleFavorite, showFavor
   return (
     <div className={`school-card ${planClass}`} onClick={() => onOpen(school.id)}>
       <div className="card-photo" style={school.hero_image ? { backgroundImage: `url(${school.hero_image})` } : undefined}>
-        {!school.hero_image && (CATEGORY_ICONS[school.category] || "🏫")}
+        {!school.hero_image && <span className="msi" aria-hidden="true">{categoryIcon(school.category)}</span>}
         <span className="card-photo-badge">{school.category}</span>
         {showFavorite && (
           <button
@@ -62,7 +64,7 @@ export default function SchoolCard({ school, onOpen, onToggleFavorite, showFavor
               onToggleFavorite(school);
             }}
           >
-            {school.is_favorite ? "★" : "☆"}
+            <Icon name="star" size={20} filled={!!school.is_favorite} />
           </button>
         )}
       </div>
@@ -85,12 +87,10 @@ export default function SchoolCard({ school, onOpen, onToggleFavorite, showFavor
             <b>공학</b>
             {school.coed}
           </span>
-          {school.dormitory === true && (
-            <span className="spec">
-              <b>기숙사</b>
-              있음
-            </span>
-          )}
+          <span className="spec">
+            <b>기숙사</b>
+            {dormText(school.dormitory)}
+          </span>
           {school.phone && (
             <span className="spec">
               <b>전화</b>

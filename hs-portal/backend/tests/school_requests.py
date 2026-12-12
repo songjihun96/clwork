@@ -16,6 +16,7 @@ import sys
 import tempfile
 
 DB = os.path.join(tempfile.gettempdir(), "udj_school_req_test.db")
+os.environ["UDJ_FREE_ALL_UNTIL"] = "off"   # 플랜별 동작 시험(2027-12-31까지 모두 무료는 preview.py (18)에서 따로)
 os.environ["DATABASE_URL"] = "sqlite:///" + DB.replace("\\", "/")
 os.environ["SECRET_KEY"] = "x"
 os.environ.setdefault("PARTNER_SECRET", "test-partner-secret")

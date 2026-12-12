@@ -1,0 +1,17 @@
+# 서버 파이썬 3.10 에서 돌도록 LMS 와 같은 버전을 쓴다.
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+gunicorn==23.0.0
+sqlalchemy==2.0.36
+pydantic[email]==2.10.4
+PyJWT==2.10.1
+bcrypt==4.2.1
+python-multipart==0.0.20
+python-dotenv==1.0.1
+psycopg2-binary==2.9.10
+pyotp==2.9.0
+pillow==11.0.0
+tzdata==2026.6
+# 개발·시험
+pytest==8.3.4
+httpx==0.28.1

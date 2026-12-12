@@ -94,24 +94,41 @@ print("=== 2. 이용권 없으면 자소서 막힘 ===")
 chk("402", c.get("/api/cover-letters", headers=SH).status_code == 402)
 me = c.get("/api/subscription/me", headers=SH).json()
 chk("이용권 종류 none", me["access_type"] == "none", str(me.get("access_type")))
-chk("개인 구매 요금제", [p["months"] for p in me["personal"]["plans"]] == [1, 6, 12], str(me["personal"]))
+chk("개인 가입 학생: 학교 코드 아님(유료 신청 보임)", me["school_code"] is False)
+chk("개인 구매 요금제(1·2·3년 이용권)", [(p["months"], p["amount"], p["label"]) for p in me["personal"]["plans"]]
+    == [(12, 39000, "1년 이용권"), (24, 69000, "2년 이용권"), (36, 89000, "3년 이용권")], str(me["personal"]))
+pub = c.get("/api/personal/plans")
+chk("가격표는 로그인 없이", pub.status_code == 200 and [p["target"] for p in pub.json()["plans"]] == ["3학년", "2학년", "1학년"], pub.text)
 chk("결제 방식", me["personal"]["pay_methods"] == {"card": True, "bank": True}, str(me["personal"]))
 
 print("=== 3. 보호자 동의 없이 주문 불가 ===")
-r = c.post("/api/personal/orders", json={"months": 1, "method": "bank"}, headers=SH)
+r = c.post("/api/personal/orders", json={"months": 12, "method": "bank"}, headers=SH)
 chk("400", r.status_code == 400 and "보호자" in r.json()["detail"], r.text)
 r = c.post("/api/personal/orders", json={"months": 5, "method": "bank", "minor_consent": True,
                                           "guardian_contact": "010-1111-2222"}, headers=SH)
 chk("없는 기간 400", r.status_code == 400)
+r = c.post("/api/personal/orders", json={"months": 6, "method": "bank", "minor_consent": True,
+                                          "guardian_contact": "010-1111-2222"}, headers=SH)
+chk("예전 6개월 상품은 이제 없음", r.status_code == 400)
 
 print("=== 4. 무통장: 입금 확인 전에는 이용권 없음 ===")
-body = {"months": 1, "method": "bank", "minor_consent": True, "guardian_contact": "010-1111-2222",
-        "depositor_name": "혼자엄마"}
+body = {"months": 12, "method": "bank", "minor_consent": True, "guardian_contact": "010-1111-2222",
+        "depositor_name": "혼자엄마", "applicant_name": "가상학생", "applicant_phone": "01033334444"}
+chk("이름 없으면 400", c.post("/api/personal/orders", json={**body, "applicant_name": " "},
+                             headers=SH).status_code == 400)
+chk("보호자 연락처에 이메일은 400", c.post("/api/personal/orders", json={**body, "guardian_contact": "mom@example.com"},
+                                    headers=SH).status_code == 400)
+chk("전화번호 이상하면 400", c.post("/api/personal/orders", json={**body, "applicant_phone": "123"},
+                                headers=SH).status_code == 400)
 r = c.post("/api/personal/orders", json=body, headers=SH)
 chk("주문 생김", r.status_code == 200 and r.json()["status"] == "pending", r.text)
 BANK = r.json()
-chk("금액은 서버가 정함(5900×1)", BANK["amount"] == 5900, str(BANK["amount"]))
+chk("금액은 서버가 정함(1년 이용권 39,000원)", BANK["amount"] == 39000, str(BANK["amount"]))
 chk("입금 안내", BANK["bank"]["bank_account"] == "123-45" and BANK["deposit_code"].startswith("SUB-"))
+chk("신청자·회사 번호", BANK["applicant_name"] == "가상학생" and BANK["applicant_phone"] == "010-3333-4444"
+    and BANK["contact_phone"] and BANK["label"] == "1년 이용권", str(BANK))
+adm_list = c.get("/api/admin/personal-orders", headers=AH).json()
+chk("관리자 목록에 신청자 전화번호", any(x["applicant_phone"] == "010-3333-4444" for x in adm_list))
 chk("다시 주문하면 대기 주문을 다시 보여 줌",
     c.post("/api/personal/orders", json=body, headers=SH).json().get("reused") is True)
 chk("아직 이용권 없음", c.get("/api/cover-letters", headers=SH).status_code == 402)
@@ -122,10 +139,11 @@ chk("관리자 입금 확인·승인", r.status_code == 200, r.text)
 chk("이제 자소서 됨(학교 없이)", c.get("/api/cover-letters", headers=SH).status_code == 200)
 me = c.get("/api/subscription/me", headers=SH).json()
 chk("이용권 종류 individual", me["access_type"] == "individual", str(me["access_type"]))
+chk("1학년은 3년 이용권 추천", me["personal"]["recommended_months"] == 36, str(me["personal"].get("recommended_months")))
 chk("학교 관리 아님", me["school_managed"] is False)
 s = SessionLocal()
 exp1 = s.query(Subscription).filter_by(user_id=SOLO).first().expires_at
-chk("약 30일", 29 <= (exp1 - datetime.utcnow()).days <= 30, str(exp1))
+chk("1년 이용권 365일", 364 <= (exp1 - datetime.utcnow()).days <= 365, str(exp1))
 u = s.get(User, SOLO)
 chk("학년 자동 계산 시작(1학년 기준)", u.grade_base == 1 and u.grade_base_year == current_school_year(),
     f"{u.grade_base} {u.grade_base_year}")
@@ -134,9 +152,11 @@ chk("두 번 승인 못 함",
     c.post(f"/api/admin/personal-orders/{BANK['id']}/approve", headers=AH).status_code == 400)
 
 print("=== 5. 카드: 토스 승인 성공해야 붙는다 ===")
-card = {"months": 6, "method": "card", "minor_consent": True, "guardian_contact": "010-1111-2222"}
+card = {"months": 24, "method": "card", "minor_consent": True, "guardian_contact": "010-1111-2222",
+        "applicant_name": "가상학생", "applicant_phone": "010-3333-4444"}
 r = c.post("/api/personal/orders", json=card, headers=SH).json()
-chk("토스 정보", r["toss"]["amount"] == 5900 * 6 and r["toss"]["order_id"].startswith("DIARY-"), str(r))
+chk("토스 정보", r["toss"]["amount"] == 69000 and r["toss"]["order_id"].startswith("DIARY-")
+    and r["toss"]["order_name"] == "기록해 2년 이용권", str(r))
 OID = r["toss"]["order_id"]
 calls = []
 toss.confirm = lambda pk, oid, amt: (calls.append((pk, oid, amt)) or True,
@@ -148,7 +168,7 @@ r = c.post("/api/personal/orders", json=card, headers=SH).json()
 OID = r["toss"]["order_id"]
 toss.confirm = lambda pk, oid, amt: (False, {}, "카드 한도 초과")
 r = c.post("/api/personal/orders/confirm", json={"payment_key": "pk1", "order_id": OID,
-                                                  "amount": 5900 * 6}, headers=SH)
+                                                  "amount": 69000}, headers=SH)
 chk("승인 실패면 거절", r.status_code == 400 and "한도" in r.json()["detail"], r.text)
 s = SessionLocal()
 chk("기간 그대로", s.query(Subscription).filter_by(user_id=SOLO).first().expires_at == exp1)
@@ -158,30 +178,30 @@ OID = r["toss"]["order_id"]
 toss.confirm = lambda pk, oid, amt: (calls.append((pk, oid, amt)) or True,
                                      {"receipt": {"url": "https://r/1"}}, "")
 r = c.post("/api/personal/orders/confirm", json={"payment_key": "pk2", "order_id": OID,
-                                                  "amount": 5900 * 6}, headers=SH)
+                                                  "amount": 69000}, headers=SH)
 chk("승인 성공", r.status_code == 200 and r.json()["order"]["status"] == "approved", r.text)
-chk("토스에 서버 금액으로 승인 요청", calls[-1] == ("pk2", OID, 5900 * 6), str(calls))
+chk("토스에 서버 금액으로 승인 요청", calls[-1] == ("pk2", OID, 69000), str(calls))
 r2 = c.post("/api/personal/orders/confirm", json={"payment_key": "pk2", "order_id": OID,
-                                                   "amount": 5900 * 6}, headers=SH)
+                                                   "amount": 69000}, headers=SH)
 chk("두 번 확정해도 한 번만", r2.json().get("already") is True)
 s = SessionLocal()
 exp2 = s.query(Subscription).filter_by(user_id=SOLO).first().expires_at
-chk("남은 기간 뒤에 180일 이어 붙음", 179 <= (exp2 - exp1).days <= 180, f"{exp1} → {exp2}")
+chk("남은 기간 뒤에 730일(2년 이용권) 이어 붙음", 729 <= (exp2 - exp1).days <= 730, f"{exp1} → {exp2}")
 s.close()
 chk("남의 주문 확정 못 함", c.post("/api/personal/orders/confirm", json={
-    "payment_key": "pk2", "order_id": OID, "amount": 5900 * 6}, headers=H["o@t.kr"]).status_code == 404)
+    "payment_key": "pk2", "order_id": OID, "amount": 69000}, headers=H["o@t.kr"]).status_code == 404)
 lst = c.get("/api/personal/orders", headers=SH).json()
 chk("내 주문 목록", len(lst) >= 4 and {"approved", "rejected"} <= {x["status"] for x in lst},
     str([x["status"] for x in lst]))
 
 print("=== 6. 환불 ===")
-approved = next(x for x in lst if x["status"] == "approved" and x["months"] == 6)
+approved = next(x for x in lst if x["status"] == "approved" and x["months"] == 24)
 toss.cancel = lambda pk, reason, amt=None: (True, {}, "")
 r = c.post(f"/api/admin/personal-orders/{approved['id']}/refund", json={"reason": "단순 변심"}, headers=AH)
 chk("환불 처리", r.status_code == 200, r.text)
 s = SessionLocal()
 exp3 = s.query(Subscription).filter_by(user_id=SOLO).first().expires_at
-chk("180일 줄어듦", abs((exp2 - exp3).days - 180) <= 1, f"{exp2} → {exp3}")
+chk("730일 줄어듦", abs((exp2 - exp3).days - 730) <= 1, f"{exp2} → {exp3}")
 s.close()
 lst = c.get("/api/personal/orders", headers=SH).json()
 chk("환불 표시", any(x["status"] == "refunded" for x in lst))
@@ -240,7 +260,17 @@ chk("자동 계산 멈춤(학교가 관리)", u.grade_base_year is None and u.gr
 s.close()
 me = c.get("/api/subscription/me", headers=SH).json()
 chk("학교+개인 둘 다", me["access_type"] == "both", me["access_type"])
+chk("학교 코드를 받으면 school_code(유료 신청 숨김)", me["school_code"] is True)
 chk("이제 직접 못 바꿈", c.put("/api/me/grade", json={"grade": 1}, headers=SH).status_code == 403)
+
+print("=== 10. 관리자가 1·2·3년 이용권 가격을 바꾼다 ===")
+chk("숫자가 아니면 400", c.put("/api/admin/settings", json={"personal_price_12": "abc"}, headers=AH).status_code == 400)
+chk("너무 싸면 400", c.put("/api/admin/settings", json={"personal_price_24": "10"}, headers=AH).status_code == 400)
+chk("학생은 못 바꿈", c.put("/api/admin/settings", json={"personal_price_12": "45000"}, headers=SH).status_code == 403)
+chk("저장", c.put("/api/admin/settings", json={"personal_price_12": "45000"}, headers=AH).status_code == 200)
+chk("설정에 보임", c.get("/api/admin/settings", headers=AH).json().get("personal_price_12") == 45000)
+plans = {p["months"]: p["amount"] for p in c.get("/api/personal/plans").json()["plans"]}
+chk("가격표에 반영(나머지는 기본값)", plans == {12: 45000, 24: 69000, 36: 89000}, str(plans))
 
 print(f"\n===== {sum(OK)}/{len(OK)} 통과 =====")
 sys.exit(0 if all(OK) else 1)

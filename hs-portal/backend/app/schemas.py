@@ -39,6 +39,10 @@ def youtube_video_id(url: str) -> str:
     return cand if _YT_ID_RE.match(cand) else ""
 
 
+# 학교 소개 영상(유튜브) 최대 개수. 학교 관리 화면·저장 검사·상세 화면이 모두 이 값을 따른다.
+MAX_SCHOOL_VIDEOS = 10
+
+
 def youtube_videos(raw: str) -> List[dict]:
     """저장된 줄바꿈 목록을 화면에서 바로 쓸 수 있는 꼴로 바꾼다."""
     out = []
@@ -53,7 +57,7 @@ def youtube_videos(raw: str) -> List[dict]:
             "embed_url": f"https://www.youtube-nocookie.com/embed/{vid}",
             "thumbnail": f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
         })
-        if len(out) == 4:
+        if len(out) == MAX_SCHOOL_VIDEOS:
             break
     return out
 
@@ -105,7 +109,7 @@ class LoginIn(BaseModel):
 # ---------- 아이디/비밀번호 찾기·변경 ----------
 class PhoneCodeIn(BaseModel):
     phone: str = Field(min_length=10, max_length=30)
-    purpose: Literal["signup", "find_id", "reset_pw", "change_pw", "change_phone"]
+    purpose: Literal["signup", "find_id", "reset_pw", "change_pw", "change_phone", "guardian"]
     # 인증 채널이 이메일일 때 인증번호를 받을 주소(가입·재설정 단계에서 필요).
     email: Optional[EmailStr] = None
 
@@ -167,6 +171,8 @@ class UserOut(BaseModel):
     plan_expires_at: Optional[datetime] = None
     plan_days_left: Optional[int] = None
     plan_paused: bool = False
+    # 2027-12-31까지 모든 학교 무료(프리미엄 혜택 전부) — 그 기간이면 마지막 날, 아니면 비어 있다.
+    free_until: Optional[str] = None
     # 학교 계정의 학교급: high / middle
     school_level: Optional[str] = None
     # 임시 비밀번호로 발급된 계정(학교 계정 신청 승인 등)은 첫 로그인에서
@@ -228,7 +234,7 @@ class SchoolProfileUpdate(BaseModel):
     departments: Optional[str] = None
     facilities: Optional[str] = None
     admission_info: Optional[str] = None      # 화면 표기: '학교 상세 안내'
-    youtube_urls: Optional[str] = None        # 줄바꿈으로 구분, 최대 4개
+    youtube_urls: Optional[str] = None        # 줄바꿈으로 구분, 최대 10개
     inquiry_notify_email: Optional[str] = None   # 문의 알림 받을 주소(비우면 끔)
     employment_rate: Optional[float] = None
     student_count: Optional[int] = None
@@ -253,7 +259,7 @@ class SchoolProfileUpdate(BaseModel):
     @field_validator("youtube_urls")
     @classmethod
     def check_youtube(cls, v: Optional[str]) -> Optional[str]:
-        """유튜브 주소만, 최대 3개까지 받는다.
+        """유튜브 주소만, 최대 MAX_SCHOOL_VIDEOS(10)개까지 받는다.
 
         상세 페이지에서 iframe 으로 그대로 트는 값이라, 여기서 막지 않으면
         아무 사이트나 학교 페이지 안에 끼워 넣을 수 있게 된다.
@@ -261,8 +267,8 @@ class SchoolProfileUpdate(BaseModel):
         if v is None:
             return v
         lines = [x.strip() for x in v.replace(",", "\n").splitlines() if x.strip()]
-        if len(lines) > 4:
-            raise ValueError("영상은 최대 4개까지 등록할 수 있습니다.")
+        if len(lines) > MAX_SCHOOL_VIDEOS:
+            raise ValueError(f"영상은 최대 {MAX_SCHOOL_VIDEOS}개까지 등록할 수 있습니다.")
         clean = []
         for line in lines:
             if not youtube_video_id(line):
@@ -312,6 +318,8 @@ class SchoolListItem(BaseModel):
     is_favorite: bool = False
     # 학교 계정 + SMTP 등록이 되어 '빠른 문의'(이메일 답변)가 가능한 상태인지.
     can_quick_inquiry: bool = False
+    # 누적 조회 수(학교 상세를 연 횟수). 홈 '조건에 맞는 학교'를 클릭 많은 순으로 보여 줄 때 쓴다(2026-12-05).
+    view_count: int = 0
 
     class Config:
         from_attributes = True
@@ -336,6 +344,10 @@ class EventOut(BaseModel):
     registration_url: str = ""
     description: str
     d_day: int  # 오늘 기준 남은 일수(음수면 지남)
+    # 학교 미리보기 설명회 신청(2026-11-30). apply_enabled=정원이 있어 미리보기에서 신청을 받는 설명회.
+    # apply_status: open(신청 중) / full(정원 마감) / closed(신청 마감) / past(지난 설명회)
+    apply_enabled: bool = False
+    apply_status: str = ""
 
     class Config:
         from_attributes = True
@@ -358,10 +370,13 @@ class SchoolDetailOut(SchoolListItem):
     # 통째로 걸러 버려서, 서버가 담아도 화면에 도착하지 않는다.
     plan_expires_at: Optional[datetime] = None
     plan_days_left: Optional[int] = None
-    # 이 사람이 열 수 있는 진학정보(플래티넘) 페이지가 있는지.
+    # 이 사람이 열 수 있는 진학정보(프리미엄) 페이지가 있는지.
     has_admission_info: bool = False
     # 학교급: high / middle (관리자 학교 관리 화면이 쓴다)
     school_level: Optional[str] = None
+    # 학교 미리보기(2026-11-30): 운영자가 켠 학교만 문의·선배 이야기·설명회 신청 등이 열린다.
+    preview_enabled: bool = False
+    short_name: str = ""
 
 
 # ---------- 즐겨찾기 ----------
@@ -770,6 +785,17 @@ class ChangePhoneIn(BaseModel):
     current_password: str
     new_phone: str = Field(min_length=10, max_length=30)
     phone_verification_token: str = Field(min_length=1)
+
+
+class EmailChangeSendIn(BaseModel):
+    """가입 이메일 변경 1단계: 현재 비밀번호 확인 + 새 주소로 인증코드 발송."""
+    current_password: str
+    new_email: EmailStr
+
+
+class EmailChangeConfirmIn(BaseModel):
+    """가입 이메일 변경 2단계: 새 주소로 받은 6자리 코드."""
+    code: str = Field(min_length=6, max_length=6)
 
 
 class FloatingButtonIn(BaseModel):

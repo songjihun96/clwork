@@ -1,0 +1,7 @@
+[Unit]
+Description=강사잇다 매일 작업(DB 백업·공고 마감·프로 만료·알림 메일)
+After=network.target postgresql.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /srv/gangsa/deploy/daily.sh

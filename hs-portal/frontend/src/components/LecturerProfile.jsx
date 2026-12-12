@@ -49,7 +49,7 @@ export default function LecturerProfile({
               width: photoSize, height: photoSize, borderRadius: "50%", flexShrink: 0,
               display: "grid", placeItems: "center",
               background: "var(--raised)", color: "var(--steel)", fontSize: 24,
-            }}>👤</div>
+            }}><span className="msi" aria-hidden="true" style={{ fontSize: 28 }}>person</span></div>
           )}
 
           <div style={narrow ? {} : { flex: 1, minWidth: 0 }}>
@@ -86,7 +86,7 @@ export default function LecturerProfile({
                   display: "flex", gap: 8, alignItems: "center",
                   fontSize: 13.5, padding: "4px 0", color: "var(--color-accent)",
                 }}>
-                <span style={{ opacity: .7 }}>🔗</span>{l.label}
+                <span className="msi" aria-hidden="true" style={{ fontSize: 16 }}>link</span>{l.label}
               </a>
             ))}
           </div>
@@ -102,7 +102,7 @@ export default function LecturerProfile({
         }}>
           <div style={{ display: "grid", gap: 6 }}>
             {careers.map((c, i) => (
-              <div key={i} style={{
+              <div key={i} className="keep-grid" style={{
                 display: "grid", gridTemplateColumns: "1.6em 1fr",
                 gap: 6, alignItems: "start",
                 fontSize: narrow ? 12.5 : 13.5, lineHeight: 1.6,

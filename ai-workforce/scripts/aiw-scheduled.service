@@ -1,0 +1,10 @@
+# Linux(systemd) 예: ~/.config/systemd/user/ 에 복사 후
+#   systemctl --user enable --now aiw-scheduled.timer
+[Unit]
+Description=AI Workforce daily run
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/ai-workforce/backend
+ExecStart=%h/ai-workforce/backend/.venv/bin/python -X utf8 -m app.cli scheduled
+Environment=AIW_TZ=Asia/Seoul

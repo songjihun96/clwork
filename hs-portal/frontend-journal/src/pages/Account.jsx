@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { GradePanel } from "./Subscribe";
+import SeatCodeBox from "../components/SeatCodeBox";
 import { api } from "../api";
 import { useAuth } from "../auth";
 
@@ -15,6 +16,7 @@ export default function Account() {
   const [msg, setMsg] = useState(null);
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState("info");
+  const [codeOpen, setCodeOpen] = useState(false);   // 학교에서 받은 코드 입력 칸
 
   const load = () =>
     api.me().then((d) => { setMe(d); setUser(d); }).catch((e) => setMsg({ type: "error", text: e.message }));
@@ -88,15 +90,26 @@ export default function Account() {
           <div className="panel" style={{ marginTop: 12 }}>
             <h3>계정</h3>
             <Row label="이메일" value={me.email} />
+            {/* 가입할 때 메일을 잘못 적은 학생이 여기서 바로 고친다(2026-11-12).
+                관리자·학교 계정은 다른 설정에도 쓰여 고객센터에서 바꾼다. */}
+            {(isStudent || me.role === "teacher") && (
+              <EmailChanger email={me.email}
+                onChanged={(u) => { setMe(u); setUser(u); setMsg({ type: "ok", text: "이메일이 바뀌었습니다. 다음 로그인부터 새 이메일을 쓰세요." }); }} />
+            )}
+            {/* 학교는 여기서 고치지 않는다. 학생은 학교에서 받은 코드를 넣거나
+                재학생 인증을 받으면 정해지고, 선생님·학교는 학교 계정이 정한다. */}
+            <Row label="학교" value={me.school_name || (isStudent
+              ? <span style={{ color: "var(--steel-light)" }}>아직 연결되지 않았습니다 — 학교에서 받은 코드를 넣으면 정해집니다</span>
+              : "—")} />
             <div className="field" style={{ marginTop: 12, marginBottom: 0 }}>
               <span className="label">이름</span>
               <NameEditor value={me.name} disabled={saving}
                 onSave={(name) => change({ name })} />
             </div>
             <p style={{ fontSize: 12.5, color: "var(--steel-light)", margin: "12px 0 0", lineHeight: 1.7 }}>
-              이메일과 휴대폰번호는 본인확인 수단이라{" "}
+              휴대폰번호는 본인확인 수단이라{" "}
               <a href={`${MAIN}/account`}>우리동네 직업계고</a>에서 바꿉니다.
-              두 사이트가 같은 계정을 씁니다.
+              우리동네 직업계고·기록해·준비해가 같은 계정을 써서, 이메일을 바꾸면 세 곳 모두 새 이메일로 로그인합니다.
             </p>
           </div>
 
@@ -106,10 +119,9 @@ export default function Account() {
               이어진다. 할 수 없는 일을 하라고 시키는 칸이었다. */}
           {me.school_name && (
           <div className="panel">
-            <h3>학교</h3>
-            <Row label="학교" value={me.school_name} />
+            <h3>학교 소속</h3>
             <Row label="재학생 인증"
-              value={me.verified ? "인증 완료" : "미인증 — 선생님께 제출할 수 없습니다"} />
+              value={me.verified ? "인증 완료" : "미인증 — 선생님께 제출할 수 없습니다. 담임 선생님께 재학생 인증을 요청하세요"} />
 
             {isStudent ? (
               /* 학생은 직접 고르지 않는다. 이용권 코드를 넣으면
@@ -127,7 +139,8 @@ export default function Account() {
                 <p style={{ fontSize: 12.5, color: "var(--steel-light)",
                             margin: "12px 0 0", lineHeight: 1.7 }}>
                   학년·반·학과는 <b>이용권 코드를 넣으면 저절로 정해집니다.</b>
-                  {" "}선생님께 받은 코드를 자기소개서 화면에서 넣어주세요.
+                  {/* 코드 넣는 곳은 아래 '자기소개서 이용권' 상자(첫 이용자 UX 2026-12) */}
+                  {" "}선생님께 받은 코드는 아래 &lsquo;자기소개서 이용권&rsquo;의 [학교에서 받은 코드 입력]에 넣어주세요.
                   바뀌어야 하는데 그대로라면 담당 선생님께 말씀해 주세요.
                 </p>
               </>
@@ -197,15 +210,43 @@ export default function Account() {
                 <p style={{ fontSize: 14, color: "var(--steel)", marginTop: 0, lineHeight: 1.8 }}>
                   아직 이용권이 없습니다. 담당 선생님께 받은 <b>학교 코드</b>를 넣거나
                   <b> 개인 이용권</b>을 구매하면 바로 쓸 수 있습니다.
-                  일지 작성과 선생님께 제출은 이용권 없이도 계속 무료입니다.
+                  일지와 자기소개서 모두 이용권이 있어야 쓸 수 있습니다(무료 체험 중에는 그대로 쓸 수 있어요).
                 </p>
               )}
-              <div className="row" style={{ gap: 8, marginTop: 10, flexWrap: "wrap" }}>
-                <Link className="btn btn-sm" to="/cover-letters">
-                  {sub.active ? "자기소개서 쓰러 가기" : "학교 코드 넣기"}
-                </Link>
-                <Link className="btn btn-sm btn-ghost" to="/subscribe">개인 이용권 · 구매 내역</Link>
+              {/* 가입 때는 코드 넣는 곳이 없어, 여기서 두 길을 나란히 보여 준다(2026-11-21 대표님 요청).
+                  학교에서 코드를 받은 학생 / 개인 구매자. 예전 '자기소개서 쓰러 가기'는 뺐다. */}
+              {/* 두 상자로 나눠 누가 어느 쪽을 누르는지 밑줄 글로 적는다(대표님 시안, 2026-11-21). */}
+              <div className="buy-ways">
+                <button type="button" className="buy-way" aria-expanded={codeOpen}
+                  onClick={() => setCodeOpen((v) => !v)}>
+                  <b>학교에서 받은 코드 입력</b>
+                  <span>(학교 단체 구매자 전용)</span>
+                </button>
+                {/* 개인 가입 학생에게만, 잘 보이게 빨간 바탕·흰 글씨. 학교 코드 학생은 숨긴다. */}
+                {!sub.school_code && (
+                  <Link className="buy-way buy-way-paid" to="/subscribe">
+                    <b>개인 구매자 유료 서비스 신청</b>
+                    <span>(개별 구매자 전용)</span>
+                  </Link>
+                )}
               </div>
+              {codeOpen && (
+                <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--color-border)" }}>
+                  <SeatCodeBox featureLabel="자기소개서" onDone={() => window.location.reload()} />
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 내 기록 내려받기(2026-11-22 대표님 요청 — 결제하지 않아도 기록은 남고 받을 수 있다) */}
+          {isStudent && (
+            <div className="panel">
+              <h3 style={{ marginTop: 0 }}>내 기록 내려받기</h3>
+              <p style={{ fontSize: 14, color: "var(--steel)", margin: "0 0 10px", lineHeight: 1.8 }}>
+                일지·하루 일기·자기소개서·면접 질문을 PDF·Word로 받아 둘 수 있어요.
+                무료 체험이 끝나도 기록은 지워지지 않아요.
+              </p>
+              <Link className="btn btn-ghost" to="/my-records">내 기록 내려받기</Link>
             </div>
           )}
 
@@ -225,6 +266,90 @@ export default function Account() {
       {tab === "danger" && (
         <DeletePanel onDone={() => { logout(); navigate("/login", { replace: true }); }}
           onError={(text) => setMsg({ type: "error", text })} />
+      )}
+    </div>
+  );
+}
+
+/** 가입 이메일 바꾸기. 현재 비밀번호 + 새 주소로 받은 6자리 코드가 있어야 바뀐다.
+ *  새 주소로 코드를 받아야 하므로, 또 잘못 적어도 엉뚱한 주소로 바뀌지 않는다. */
+function EmailChanger({ email, onChanged }) {
+  const [open, setOpen] = useState(false);
+  const [pw, setPw] = useState("");
+  const [next, setNext] = useState("");
+  const [sentTo, setSentTo] = useState("");
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [info, setInfo] = useState("");
+
+  const reset = () => { setOpen(false); setPw(""); setNext(""); setSentTo(""); setCode(""); setErr(""); setInfo(""); };
+
+  const send = async () => {
+    setBusy(true); setErr(""); setInfo("");
+    try {
+      const r = await api.sendEmailChangeCode(pw, next.trim());
+      setSentTo(r.sent_to); setCode("");
+      setInfo(`${r.sent_to} 로 인증코드를 보냈습니다. ${r.ttl_min}분 안에 넣어주세요. 안 보이면 스팸함도 확인해주세요.`);
+    } catch (e) { setErr(e.message); } finally { setBusy(false); }
+  };
+  const confirm = async () => {
+    setBusy(true); setErr("");
+    try {
+      const r = await api.confirmEmailChange(code.trim());
+      reset();
+      onChanged(r.user);
+    } catch (e) { setErr(e.message); } finally { setBusy(false); }
+  };
+
+  if (!open) {
+    return (
+      <div style={{ margin: "2px 0 6px 100px" }}>
+        <button type="button" className="btn btn-sm btn-ghost" onClick={() => setOpen(true)}>이메일 변경</button>
+      </div>
+    );
+  }
+  return (
+    <div style={{ margin: "8px 0", padding: "12px 14px", border: "1px solid var(--line)", borderRadius: 10,
+                  display: "grid", gap: 10 }}>
+      <b style={{ fontSize: 14 }}>이메일 변경</b>
+      <p style={{ fontSize: 12.5, color: "var(--steel)", margin: 0, lineHeight: 1.7 }}>
+        지금 이메일: {email}. 비밀번호를 확인한 뒤 <b>새 이메일로 인증코드</b>를 보내 드려요.
+        코드를 넣어야 바뀌니, 주소를 잘못 적어도 걱정하지 않으셔도 돼요.
+      </p>
+      {err && <div className="notice notice-error" style={{ margin: 0 }}>{err}</div>}
+      {info && !err && <div className="notice notice-ok" style={{ margin: 0 }}>{info}</div>}
+      <label className="field" style={{ margin: 0 }}>
+        <span className="label">현재 비밀번호</span>
+        <input className="input" type="password" autoComplete="current-password" value={pw} disabled={busy}
+          onChange={(e) => setPw(e.target.value)} />
+      </label>
+      <label className="field" style={{ margin: 0 }}>
+        <span className="label">새 이메일</span>
+        <input className="input" type="email" autoComplete="email" value={next} disabled={busy}
+          placeholder="예: student@gmail.com" onChange={(e) => { setNext(e.target.value); setSentTo(""); }} />
+        <span style={{ fontSize: 12, color: "var(--steel-light)", marginTop: 4, display: "block" }}>
+          gmail.com · naver.com 처럼 끝부분까지 정확히 적었는지 한 번 더 확인해주세요.
+        </span>
+      </label>
+      <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+        <button type="button" className="btn btn-sm" disabled={busy || !pw || !next.trim()} onClick={send}>
+          {busy && !sentTo ? "보내는 중…" : sentTo ? "인증코드 다시 받기" : "인증코드 받기"}
+        </button>
+        <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={reset}>닫기</button>
+      </div>
+      {sentTo && (
+        <div className="row" style={{ gap: 8, flexWrap: "wrap", alignItems: "flex-end" }}>
+          <label className="field" style={{ margin: 0 }}>
+            <span className="label">{sentTo} 로 받은 인증코드</span>
+            <input className="input" inputMode="numeric" maxLength={6} autoComplete="one-time-code"
+              placeholder="6자리 숫자" value={code} disabled={busy}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} style={{ maxWidth: 160 }} />
+          </label>
+          <button type="button" className="btn btn-sm btn-primary" disabled={busy || code.length !== 6} onClick={confirm}>
+            {busy ? "처리 중…" : "이메일 변경"}
+          </button>
+        </div>
       )}
     </div>
   );
@@ -271,6 +396,18 @@ function AiConsentPanel({ onDone }) {
   useEffect(() => { api.aiStatus().then(setSt).catch(() => setSt(null)); }, []);
   if (!st) return null;
 
+  // 2026-12-28 부터는 기록이 없으면 동의 아님 — 여기서도 바로 동의할 수 있게(2026-11-26)
+  const agree = async () => {
+    setBusy(true);
+    try {
+      await api.setAiConsent(true);
+      setSt(await api.aiStatus());
+      onDone({ type: "ok", text: "AI 사용에 동의했습니다." });
+    } catch (e) {
+      onDone({ type: "error", text: e.message });
+    } finally { setBusy(false); }
+  };
+
   const revoke = async () => {
     if (!window.confirm(
       "AI 사용 동의를 거둘까요?\n\n"
@@ -301,11 +438,17 @@ function AiConsentPanel({ onDone }) {
           </button>
         </>
       ) : (
-        <p style={{ fontSize: 14, color: "var(--steel)", lineHeight: 1.8, margin: 0 }}>
-          아직 동의하지 않으셨습니다. 동의하지 않아도 자기소개서를 쓰는 데
-          불이익은 없습니다. 동의는 자기소개서 화면에서 AI 도움을 처음 쓸 때
-          받습니다.
-        </p>
+        <>
+          <p style={{ fontSize: 14, color: "var(--steel)", lineHeight: 1.8, marginTop: 0 }}>
+            {st.consent_outdated ? "개인정보처리방침이 바뀌어 다시 동의가 필요합니다. " : "아직 동의하지 않으셨습니다. "}
+            동의하면 자기소개서·면접 질문·하루 일기 돌아보기·AI 도우미에서 AI 도움을 받을 수 있습니다.
+            요청한 글은 국외(미국)의 AI 서비스(Anthropic)로 전송되며, 이름·학교·연락처는 전송 전에 가려서 보냅니다.
+            동의하지 않아도 AI 기능만 쓸 수 없을 뿐 다른 기능은 그대로 쓸 수 있고, 언제든 여기서 거둘 수 있습니다.
+          </p>
+          <button className="btn btn-sm btn-primary" onClick={agree} disabled={busy}>
+            {busy ? "처리 중…" : "AI 사용에 동의하기"}
+          </button>
+        </>
       )}
     </div>
   );
@@ -392,7 +535,7 @@ function DeletePanel({ onDone, onError }) {
         <b>탈퇴하면 이렇게 됩니다</b>
         <ul style={{ margin: "8px 0 0", paddingLeft: 18 }}>
           <li>작성한 학교생활일지·수업일지와 자기소개서가 모두 삭제됩니다.</li>
-          <li>남은 이용권 기간이 있어도 환불되지 않습니다.</li>
+          <li>남은 이용권 기간이 있다면 <b>탈퇴하기 전에</b> 환불을 요청해 주세요(문의 070-7867-7970, 환불 규정에 따라 남은 기간만큼 돌려드립니다). 탈퇴하면 남은 기간도 함께 없어집니다.</li>
           <li><b>우리동네 직업계고 계정도 함께 삭제</b>됩니다. 같은 계정이기 때문입니다.</li>
           <li>같은 이메일로 다시 가입할 수 있지만, 이전 기록은 복구되지 않습니다.</li>
         </ul>

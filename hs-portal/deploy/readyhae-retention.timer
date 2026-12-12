@@ -1,0 +1,14 @@
+# /etc/systemd/system/readyhae-retention.timer
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now readyhae-retention.timer
+#   systemctl list-timers readyhae-retention --no-pager
+#   journalctl -u readyhae-retention --no-pager -n 20      # 지운 기록
+[Unit]
+Description=하루 한 번 준비해 개인정보 파기
+
+[Timer]
+OnCalendar=*-*-* 04:20:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

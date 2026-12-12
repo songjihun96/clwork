@@ -1,0 +1,23 @@
+{
+  "service": {"key": "readyhae", "name": "준비해", "data_sensitivity": "medium", "is_pilot": true,
+              "description": "시범 서비스(PHASE 1 선정). 예비 신입생 입학 준비"},
+  "environments": [{"name": "production", "base_url": "https://readyhae.ggm.kr", "health_url": "",
+                    "server_label": "서버 A", "notes": "운영 연결은 승인 뒤"},
+                   {"name": "development", "base_url": "http://127.0.0.1:8401", "health_url": "http://127.0.0.1:8401/api/health",
+                    "server_label": "로컬 시험 사본", "notes": "PHASE 3~9 시험 사본"}],
+  "repo": {"default_branch": "main", "allowed_fix_paths": ["readyhae-backend/app/*"],
+           "protected_paths": ["*routes_auth*", "*routes_license*", "*crypto*", "*retention*", "*dormant*", "*udj.py"],
+           "exclude_paths": []},
+  "test_profile": {"python": "{venv}", "backend_dir": "readyhae-backend", "app_module": "app.main:app",
+                   "env": {"ENV": "development", "SECRET_KEY": "sandbox", "PARTNER_SECRET": "sandbox",
+                           "UDJ_API_BASE": "http://127.0.0.1:9", "DATABASE_URL": "", "READYHAE_DB_FILE": "{tmp}/smoke.db"},
+                   "tests": [{"name": "board", "cmd": ["{python}", "tests/board_test.py"], "cwd": "readyhae-backend"},
+                             {"name": "school_account", "cmd": ["{python}", "tests/school_account_test.py"], "cwd": "readyhae-backend"}],
+                   "smoke": [{"name": "health", "path": "/api/health", "expect": 200},
+                             {"name": "로그인 필요 확인", "path": "/api/auth/me", "expect": 401}],
+                   "features": {"로그인": ["school_account"], "게시판": ["board"], "결제": null}},
+  "deploy": {"deploy_paths": ["readyhae-backend/app/*"], "auto_rollback_allowed": false, "enabled": false},
+  "ai_policy": {"auto_analyze": true, "fix_enabled": true, "notes": "P1·P2 시험 사본에서 검증. 운영 배포(P3)는 대표 승인 뒤"},
+  "sdk": {"backend": "pilot/readyhae/readyhae-guardian.patch", "frontend": "같은 패치"},
+  "notes": "PHASE 9 시범에서 쓴 전체 시험 설정은 pilot/e2e_pipeline.py configure"
+}

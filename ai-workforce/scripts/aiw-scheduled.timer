@@ -1,0 +1,10 @@
+[Unit]
+Description=AI Workforce daily 09:00 KST
+
+[Timer]
+OnCalendar=*-*-* 09:00:00 Asia/Seoul
+# 꺼져 있던 동안 놓친 실행은 켜진 뒤 한 번 실행
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -28,7 +28,14 @@ def chk(n, cond, e=""):
 print("=== 상단 메뉴 공개 여부 ===")
 r = c.get("/api/nav-visibility")
 chk("로그인 없이 200", r.status_code == 200, r.text)
-chk("설정 전에는 전부 켜짐", all(r.json().values()), r.text)
+chk("설정 전에는 기존 메뉴 전부 켜짐",
+    all(v for k, v in r.json().items() if k != "universities"), r.text)
+chk("대학 정보는 처음엔 꺼짐", r.json().get("universities") is False, r.text)
+r = c.put("/api/admin/nav-visibility", headers=AH, json={"universities": True})
+chk("관리자가 대학 정보를 켤 수 있다", r.status_code == 200
+    and c.get("/api/nav-visibility").json()["universities"] is True, r.text[:120])
+c.put("/api/admin/nav-visibility", headers=AH, json={"universities": False})
+chk("다시 끄면 꺼진다", c.get("/api/nav-visibility").json()["universities"] is False)
 chk("관리 조회는 관리자만", c.get("/api/admin/nav-visibility").status_code in (401, 403))
 chk("학생도 못 본다", c.get("/api/admin/nav-visibility", headers=SH).status_code == 403)
 r = c.put("/api/admin/nav-visibility", headers=AH, json={"special": False})

@@ -1,0 +1,7 @@
+{
+  "name": "curriculum-pdf-tools",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node build_pdf.mjs" },
+  "dependencies": { "playwright-core": "1.56.1" }
+}

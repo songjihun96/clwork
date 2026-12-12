@@ -1,0 +1,54 @@
+{
+  "name": "udj-mail-desktop",
+  "productName": "우리동네 메일",
+  "version": "1.0.0",
+  "description": "우리동네소프트 메일(udjschool·diary·readyhae.ggm.kr) PC 프로그램 - 여러 계정 통합 받은편지함, 새 메일 알림, 답장·전달",
+  "main": "src/main.js",
+  "author": "songjihun96",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "selftest": "electron . --selftest",
+    "dist": "electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "kr.udj.mail-desktop",
+    "productName": "우리동네 메일",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "!src/selftest.js",
+      "build/icon.png",
+      "build/tray.png",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico",
+      "artifactName": "UDJMail-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "우리동네 메일"
+    }
+  },
+  "dependencies": {
+    "imapflow": "^2.11.0",
+    "mailparser": "^3.14.3",
+    "nodemailer": "^10.5.0",
+    "sanitize-html": "^2.18.2"
+  },
+  "devDependencies": {
+    "electron": "^45.3.1",
+    "electron-builder": "^26.18.0"
+  },
+  "allowScripts": {
+    "electron@45.3.1": true
+  }
+}

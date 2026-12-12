@@ -1,0 +1,22 @@
+# /etc/systemd/system/chulgeun-backend.service
+# 출근해(chulgeunhae.ggm.kr) 백엔드. 별도 프로세스·별도 DB(chulgeun). 계정은 UDJ(8000) partner API, 강사는 강사잇다.
+# 자동 작업(금요일 알림·채택 알림·보관 기간 파기)은 서버 안 타이머가 하고, job_marks 로 워커 여럿이어도 한 번만 한다.
+[Unit]
+Description=출근해 backend (FastAPI)
+After=network.target postgresql.service
+
+[Service]
+User=root
+WorkingDirectory=/root/hs-portal/chulgeun-backend
+EnvironmentFile=/root/hs-portal/chulgeun-backend/.env
+ExecStart=/root/hs-portal/chulgeun-backend/.venv/bin/gunicorn app.main:app \
+    --workers 2 \
+    --worker-class uvicorn.workers.UvicornWorker \
+    --bind 127.0.0.1:8620 \
+    --timeout 120
+LimitNOFILE=65535
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

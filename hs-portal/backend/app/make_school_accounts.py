@@ -60,7 +60,7 @@ ALIASES = {
     "동의고등학교": "동의공업고등학교,동의공업고,동의공고",
 }
 
-PLAN_LABEL = {"platinum": "플래티넘", "premium": "프리미엄", "basic": "베이직", "free": "무료"}
+PLAN_LABEL = {"premium": "프리미엄", "basic": "베이직", "free": "무료"}
 
 EMAIL_DOMAIN = "udjschool.kr"
 STUDENTS_PER_SCHOOL = 2
@@ -184,9 +184,9 @@ def main() -> int:
     ap.add_argument("--dry-run", action="store_true", help="학교만 찾아보고 아무것도 만들지 않는다")
     ap.add_argument("--reset-password", action="store_true",
                     help="이미 있는 계정의 비밀번호를 다시 발급한다")
-    ap.add_argument("--plan", default="platinum",
+    ap.add_argument("--plan", default="premium",
                     choices=[p.value for p in Plan],
-                    help="학교에 무상으로 줄 플랜(기본 platinum). free 면 안 준다.")
+                    help="학교에 무상으로 줄 플랜(기본 premium). free 면 안 준다.")
     ap.add_argument("--plan-months", type=int, default=6,
                     help="플랜 제공 개월 수(기본 6개월)")
     ap.add_argument("--only", nargs="+", default=None,

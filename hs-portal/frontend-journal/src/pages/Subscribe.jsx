@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
+import { useAuth } from "../auth";
+import { planLabel } from "../plans";
 
 /** 자기소개서 이용권 — 학교 코드와 개인 구매.
  *
@@ -35,11 +37,16 @@ function loadToss() {
   });
 }
 
-export default function Subscribe() {
+/** link: 메일 결제 링크의 토큰(2026-11-22). 있으면 로그인 없이 그 계정의 결제만 한다. */
+export default function Subscribe({ link }) {
+  const pay = link ? api.payLink(link) : api;
   const [sub, setSub] = useState(null);
   const [orders, setOrders] = useState([]);
-  const [months, setMonths] = useState(12);
+  const [months, setMonths] = useState(0);   // 0 = 학년에 맞는 이용권(서버 추천)
   const [method, setMethod] = useState("");
+  const { user } = useAuth();
+  const [applicant, setApplicant] = useState(link ? "" : user?.name || "");
+  const [phone, setPhone] = useState("");
   const [depositor, setDepositor] = useState("");
   const [guardian, setGuardian] = useState("");
   const [consent, setConsent] = useState(false);
@@ -47,39 +54,62 @@ export default function Subscribe() {
   const [msg, setMsg] = useState(null);
   const [bankOrder, setBankOrder] = useState(null);
 
+  const [dead, setDead] = useState("");   // 결제 링크가 만료·잘못됨
   const load = () => {
-    api.subscription().then((s) => {
+    pay.subscription().then((s) => {
       setSub(s);
       const pm = s.personal?.pay_methods || {};
-      setMethod((m) => m || (pm.card ? "card" : pm.bank ? "bank" : ""));
-    }).catch((e) => setMsg({ type: "error", text: e.message }));
-    api.myPersonalOrders().then((r) => {
+      setMethod((m) => m || (pm.bank ? "bank" : pm.card ? "card" : ""));
+    }).catch((e) => (link && e.status === 410 ? setDead(e.message) : setMsg({ type: "error", text: e.message })));
+    pay.myPersonalOrders().then((r) => {
       setOrders(r || []);
       setBankOrder((r || []).find((o) => o.method === "bank" && o.status === "pending") || null);
     }).catch(() => {});
   };
   useEffect(load, []);
 
-  if (!sub) return <div className="wrap page"><p>불러오는 중…</p></div>;
+  if (dead) {
+    return (
+      <div className="wrap page" style={{ maxWidth: 520 }}>
+        <div className="panel">
+          <h2 style={{ marginTop: 0 }}>결제 링크를 쓸 수 없어요</h2>
+          <p className="meta" style={{ lineHeight: 1.7 }}>{dead}</p>
+          <Link className="btn btn-primary" to="/subscribe">로그인하고 결제하기</Link>
+        </div>
+      </div>
+    );
+  }
+  if (!sub) return <div className="wrap page"><p>{msg ? msg.text : "불러오는 중…"}</p></div>;
 
   const plans = sub.personal?.plans || [];
   const pm = sub.personal?.pay_methods || {};
-  const plan = plans.find((p) => p.months === months) || plans[plans.length - 1];
+  const picked = months || sub.personal?.recommended_months;
+  const plan = plans.find((p) => p.months === picked) || plans[0];
   const canBuy = pm.card || pm.bank;
 
   const buy = async (e) => {
     e.preventDefault();
     if (busy) return;
     setMsg(null);
+    if (!applicant.trim() || phone.replace(/\D/g, "").length < 9) {
+      setMsg({ type: "error", text: "신청자 이름과 전화번호를 적어주세요." });
+      return;
+    }
     if (!consent || !guardian.trim()) {
       setMsg({ type: "error", text: "보호자 동의에 체크하고 보호자 연락처를 적어주세요." });
       return;
     }
+    // 보호자 연락처는 전화번호만 받는다(이메일 X, 2026-11-21 대표님 요청)
+    if (guardian.replace(/\D/g, "").length < 9) {
+      setMsg({ type: "error", text: "보호자 연락처는 전화번호로 적어주세요. (예: 010-0000-0000)" });
+      return;
+    }
     setBusy(true);
     try {
-      const o = await api.createPersonalOrder({
+      const o = await pay.createPersonalOrder({
         months: plan.months, method, depositor_name: depositor.trim(),
         minor_consent: consent, guardian_contact: guardian.trim(),
+        applicant_name: applicant.trim(), applicant_phone: phone.trim(),
       });
       if (method === "bank") {
         setBankOrder(o);
@@ -94,8 +124,8 @@ export default function Subscribe() {
         orderName: o.toss.order_name,
         customerName: o.toss.customer_name,
         customerEmail: o.toss.customer_email || undefined,
-        successUrl: `${origin}/payment/result`,
-        failUrl: `${origin}/payment/result?fail=1`,
+        successUrl: link ? `${origin}/pay/${link}/result` : `${origin}/payment/result`,
+        failUrl: link ? `${origin}/pay/${link}/result?fail=1` : `${origin}/payment/result?fail=1`,
       });
     } catch (err) {
       // 결제창을 닫으면 여기로 온다. 주문은 결제 대기로 남았다가 결과 화면에서 닫힌다.
@@ -108,7 +138,7 @@ export default function Subscribe() {
   const cancel = async (id) => {
     if (!confirm("이 주문을 취소할까요?")) return;
     try {
-      await api.cancelPersonalOrder(id);
+      await pay.cancelPersonalOrder(id);
       setBankOrder(null);
       load();
     } catch (err) {
@@ -119,9 +149,15 @@ export default function Subscribe() {
   return (
     <div className="wrap page" style={{ maxWidth: 720 }}>
       <span className="label">이용권</span>
-      <h1 style={{ marginTop: 4 }}>자기소개서 이용권</h1>
+      <h1 style={{ marginTop: 4 }}>유료 신청</h1>
+      {link && sub.who && (
+        <div className="notice" style={{ margin: "8px 0 12px", lineHeight: 1.7 }}>
+          <b>{sub.who.name || "학생"}</b>{sub.who.email && ` (${sub.who.email})`} 계정의 이용권 결제 화면입니다.
+          메일로 받은 링크라 로그인하지 않아도 결제할 수 있어요. 이 화면에서는 결제만 할 수 있습니다.
+        </div>
+      )}
       <p style={{ color: "var(--steel)", lineHeight: 1.8, marginTop: 0 }}>
-        일지 작성과 선생님께 제출은 계속 무료입니다. 자기소개서만 이용권이 필요합니다.
+        일지와 자기소개서 모두 이용권이 있어야 쓸 수 있습니다. 쓴 기록은 이용권이 없어도 지워지지 않아요.
       </p>
 
       {msg && <div className={`notice notice-${msg.type}`} style={{ margin: "12px 0" }}>{msg.text}</div>}
@@ -152,25 +188,26 @@ export default function Subscribe() {
           </div>
         )}
         {sub.active && (
-          <Link className="btn btn-sm btn-primary" to="/cover-letters" style={{ marginTop: 12 }}>
-            자기소개서 쓰러 가기
+          <Link className="btn btn-sm btn-primary" to={link ? "/login" : "/cover-letters"} style={{ marginTop: 12 }}>
+            {link ? "기록해 로그인하기" : "자기소개서 쓰러 가기"}
           </Link>
         )}
       </div>
 
-      <div className="sub-ways">
-        <div className="panel">
-          <h3 style={{ marginTop: 0 }}>학교에서 받은 코드가 있어요</h3>
-          <p className="meta" style={{ lineHeight: 1.7 }}>
-            학교가 이용권을 샀다면 선생님께 받은 코드를 넣으세요. 학년·반은 학교가 관리합니다.
-          </p>
-          <Link className="btn btn-sm" to="/cover-letters">코드 넣으러 가기</Link>
-        </div>
-
+      {/* 학교에서 받은 코드 입력은 내 정보의 '학교에서 받은 코드 입력' 상자로 옮겼다(2026-11-21 대표님 요청).
+          이 화면은 개인 구매자 전용 신청 화면이다. */}
+      <p className="meta" style={{ margin: "12px 0 0" }}>
+        학교에서 받은 코드가 있나요? {link ? "기록해에 로그인한 뒤 " : ""}<Link to="/account">내 정보</Link>의 '학교에서 받은 코드 입력'에서 넣어 주세요.
+      </p>
+      <div style={{ marginTop: 12 }}>
+        {/* 학교가 보낸 코드로 이용권을 받은 학생에게는 개인 유료 신청을 보이지 않는다(2026-11-21). */}
+        {!sub.school_code && (
         <form className="panel" onSubmit={buy}>
-          <h3 style={{ marginTop: 0 }}>개인으로 구매할게요</h3>
+          <h3 id="apply" style={{ marginTop: 0 }}>유료 신청</h3>
           <p className="meta" style={{ lineHeight: 1.7, marginTop: 0 }}>
             학교·선생님 없이 바로 쓸 수 있습니다. 결제가 끝나면 계정에 이용권이 붙습니다.
+            학년에 맞춰 졸업까지 쓰는 이용권이에요(1학년 3년 이용권 · 2학년 2년 이용권 · 3학년 1년 이용권).
+            <Link to="/pricing"> 서비스 금액 보기</Link>
           </p>
 
           {!canBuy ? (
@@ -185,6 +222,9 @@ export default function Subscribe() {
                     <input type="radio" name="plan" checked={plan?.months === p.months}
                       onChange={() => setMonths(p.months)} />
                     <b>{p.label}</b>
+                    <span className="sub-plan-target">
+                      {p.target}{p.months === sub.personal?.recommended_months ? " · 내 학년" : ""}
+                    </span>
                     <span>{won(p.amount)}</span>
                   </label>
                 ))}
@@ -208,19 +248,38 @@ export default function Subscribe() {
                 </div>
               </div>
 
+              <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
+                <label className="field" style={{ flex: "1 1 160px" }}>
+                  <span className="label">신청자 이름</span>
+                  <input className="input" value={applicant} maxLength={40}
+                    onChange={(e) => setApplicant(e.target.value)} />
+                </label>
+                <label className="field" style={{ flex: "1 1 160px" }}>
+                  <span className="label">전화번호</span>
+                  <input className="input" value={phone} maxLength={20} inputMode="tel"
+                    placeholder="010-0000-0000" onChange={(e) => setPhone(e.target.value)} />
+                </label>
+              </div>
+
+              {method === "bank" && (
+                <p className="meta" style={{ lineHeight: 1.7, margin: "4px 0 8px" }}>
+                  신청하면 입금 계좌·예금주·문의 전화번호를 바로 알려 드려요. 입금을 확인하면 이용권이 열립니다.
+                </p>
+              )}
+
               {method === "bank" && (
                 <label className="field">
-                  <span className="label">입금하시는 분 이름</span>
+                  <span className="label">입금자명</span>
                   <input className="input" value={depositor} maxLength={40}
-                    placeholder="통장에 찍힐 이름 (부모님 이름 등)"
+                    placeholder="입금자명"
                     onChange={(e) => setDepositor(e.target.value)} />
                 </label>
               )}
 
               <label className="field">
                 <span className="label">보호자 연락처</span>
-                <input className="input" value={guardian} maxLength={120}
-                  placeholder="010-0000-0000 또는 이메일"
+                <input className="input" value={guardian} maxLength={20}
+                  placeholder="010-0000-0000" inputMode="tel"
                   onChange={(e) => setGuardian(e.target.value)} />
               </label>
               <label className="row sub-consent">
@@ -231,6 +290,11 @@ export default function Subscribe() {
                 </span>
               </label>
 
+              {/* 청약철회 제한은 미리 알려야 인정된다(전자상거래법 제17조 ⑥, 2026-11-26 약관 점검) — 환불 규정 제13조와 같은 기준 */}
+              <p className="meta" style={{ margin: "10px 0 0", lineHeight: 1.7 }}>
+                결제 후 7일 안이고 자기소개서를 한 번도 쓰지 않았다면 전액 환불됩니다.
+                결제 뒤 자기소개서를 한 번이라도 쓰면, 7일 안이라도 남은 기간만큼만 환불됩니다.
+              </p>
               <button className="btn btn-primary" disabled={busy || !method || !plan}
                 style={{ marginTop: 12, width: "100%" }}>
                 {busy ? "진행 중…" : `${won(plan?.amount)} ${method === "bank" ? "입금 신청하기" : "결제하기"}`}
@@ -238,9 +302,10 @@ export default function Subscribe() {
             </>
           )}
         </form>
+        )}
       </div>
 
-      {!sub.school_managed && <GradePanel />}
+      {!sub.school_managed && !link && <GradePanel />}
 
       {orders.length > 0 && (
         <div className="panel">
@@ -248,7 +313,7 @@ export default function Subscribe() {
           {orders.map((o) => (
             <div key={o.id} className="sub-order">
               <div>
-                <b>{o.months}개월 · {won(o.amount)}</b>
+                <b>{planLabel(o.months)} · {won(o.amount)}</b>
                 <span className="meta"> · {o.method === "card" ? "카드" : "계좌 입금"} · {String(o.created_at).slice(0, 10)}</span>
               </div>
               <span className={`badge ${o.status === "approved" ? "badge-done" : o.status === "pending" ? "badge-new" : ""}`}>
@@ -272,11 +337,14 @@ function BankGuide({ order, onCancel }) {
     <div className="sub-bank">
       <p style={{ marginTop: 0 }}><b>아래 계좌로 입금해 주세요.</b> 입금을 확인하면 이용권이 열립니다.</p>
       <dl>
-        <dt>금액</dt><dd><b>{won(order.amount)}</b> ({order.months}개월)</dd>
-        <dt>계좌</dt><dd>{b.bank_name} {b.bank_account} ({b.bank_holder})</dd>
+        <dt>금액</dt><dd><b>{won(order.amount)}</b> ({planLabel(order.months)})</dd>
+        <dt>입금 계좌</dt><dd>{b.bank_name} {b.bank_account}</dd>
+        <dt>예금주</dt><dd>{b.bank_holder}</dd>
         <dt>입금자명</dt><dd>{order.depositor_name || "-"}</dd>
         <dt>신청 번호</dt><dd>{order.deposit_code}</dd>
         {order.due_at && <><dt>입금 기한</dt><dd>{String(order.due_at).slice(0, 10)}</dd></>}
+        {order.applicant_name && <><dt>신청자</dt><dd>{order.applicant_name} · {order.applicant_phone}</dd></>}
+        {order.contact_phone && <><dt>문의 전화</dt><dd><a href={`tel:${order.contact_phone}`}>{order.contact_phone}</a></dd></>}
       </dl>
       {order.payment_note && <p className="meta">{order.payment_note}</p>}
       <button type="button" className="btn btn-sm btn-ghost" onClick={onCancel}>이 신청 취소</button>

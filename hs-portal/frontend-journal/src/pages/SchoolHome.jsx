@@ -3,6 +3,8 @@ import SchoolNoticeSettings from "../components/SchoolNoticeSettings";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
+import { StartChecklist } from "../guide/Guide";
+import { SVC } from "../guide/content";
 
 /** 학교 계정이 로그인하면 처음 보는 화면.
  *  숫자를 늘어놓기보다 지금 손이 필요한 것이 먼저 보이게 짰다. */
@@ -56,7 +58,7 @@ export default function SchoolHome() {
   if (d.unverified > 0) {
     todos.push({
       text: `재학생 인증을 받지 않은 학생이 ${d.unverified}명 있습니다.`,
-      hint: "인증이 되어야 일지를 선생님께 제출할 수 있습니다. 우리동네 직업계고에서 승인합니다.",
+      hint: "인증이 되어야 일지를 선생님께 제출할 수 있습니다. 담당 선생님이 기록해 '재학생 인증' 메뉴에서 인증합니다.",
     });
   }
   if (d.awaiting_feedback > 0) {
@@ -73,6 +75,11 @@ export default function SchoolHome() {
       <p style={{ color: "var(--steel)", lineHeight: 1.8, marginTop: 0 }}>
         학생들이 일지를 얼마나 쌓고 있는지, 이용권이 잘 쓰이고 있는지 볼 수 있습니다.
       </p>
+
+      {/* 학교 계정 준비 단계 ①~④ — 이 화면이 이미 받은 숫자로만 판정한다. 다 마치면 저절로 접힌다(첫 이용자 UX 2026-12) */}
+      <div style={{ marginTop: 16 }}>
+        <StartChecklist svc={SVC} uid={user?.id} title="학교 계정 준비 단계" items={setupSteps(d)} />
+      </div>
 
       {todos.length > 0 && (
         <div className="panel" style={{ marginTop: 16 }}>
@@ -109,8 +116,8 @@ export default function SchoolHome() {
         <Card label="선생님 계정" value={d.teachers} unit="개" />
       </Group>
       <p className="meta" style={{ marginTop: 6, lineHeight: 1.7 }}>
-        학생 명단 확인이나 선생님별 담당 과목 배정은{" "}
-        <Link to="/school/classes">학급·과목 관리</Link>에서 합니다.
+        선생님 권한 주기·담당 과목은 <Link to="/school/teachers">선생님 권한</Link>,
+        학생 명단은 <Link to="/school/classes">학생 명단</Link>에서 합니다.
       </p>
 
       <Group title="기록">
@@ -125,11 +132,29 @@ export default function SchoolHome() {
       {d.never_wrote > 0 && (
         <p className="meta" style={{ marginTop: 6, lineHeight: 1.7 }}>
           아직 일지를 한 번도 쓰지 않은 학생이 <b>{d.never_wrote}명</b> 있습니다.
-          일지는 이용권과 상관없이 무료라, 미리 쌓아둘수록 3학년 때 쓸 재료가 많아집니다.
+          미리 쌓아둘수록 3학년 때 쓸 재료가 많아집니다(일지도 이용권이 있어야 쓸 수 있어요).
         </p>
       )}
     </div>
   );
+}
+
+/** 준비 단계(첫 이용자 UX 2026-12). 실제 순서: 이용권 신청·입금 → 등록 코드 → 선생님 권한 → 재학생 인증.
+ *  ② 코드는 만든 코드가 있거나 이미 좌석이 나갔으면, ③은 선생님 계정이 하나라도 있으면,
+ *  ④는 학생이 있고 모두 인증됐으면 마친 것으로 본다. ④는 학교 계정이 아니라 담당 선생님이 [재학생 인증] 메뉴에서 한다. */
+function setupSteps(d) {
+  return [
+    { key: "seat", label: "이용권 신청·입금", done: !!d.seat_active, to: "/school/seats", cta: "이용권으로",
+      hint: d.pending_order ? `신청이 ${d.pending_order.status_label} 상태예요. 입금이 확인되면 좌석이 생겨요.`
+        : "인원수를 정해 신청하고, 입금이 확인되면 쓸 수 있어요." },
+    { key: "code", label: "등록 코드 만들어 학생에게 알리기", done: (d.active_codes || 0) > 0 || (d.seats_used || 0) > 0,
+      to: "/school/seats", cta: "코드 만들기",
+      hint: "학생은 내 정보 → [학교에서 받은 코드 입력]에 코드를 넣어요." },
+    { key: "teacher", label: "선생님 권한 주기", done: (d.teachers || 0) > 0, to: "/school/teachers", cta: "선생님 권한으로",
+      hint: "선생님 권한을 받은 선생님이 학생 일지를 읽고 재학생 인증을 해요." },
+    { key: "verify", label: "재학생 인증", done: (d.students || 0) > 0 && (d.unverified || 0) === 0,
+      hint: `담당 선생님이 기록해 [재학생 인증] 메뉴에서 해요. 인증 ${d.verified || 0}명 / 학생 ${d.students || 0}명. 인증된 학생만 일지를 선생님께 제출할 수 있어요.` },
+  ];
 }
 
 function Group({ title, children }) {

@@ -1,0 +1,155 @@
+/* 노출 플랜 비교표 + 기능 설명 그림 (PlanCompare.jsx) */
+.pc-panel h3 { margin-bottom: 4px; }
+.pc-lead { font-size: 13.5px; color: var(--steel); margin: 0 0 12px; line-height: 1.6; }
+
+.pc-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.pc-table { width: 100%; min-width: 600px; border-collapse: separate; border-spacing: 0; font-size: 13.5px; }
+.pc-table th, .pc-table td { padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: center; vertical-align: middle; }
+.pc-table thead th { vertical-align: top; padding-top: 14px; padding-bottom: 14px; }
+.pc-feat-h, .pc-feat { text-align: left !important; font-weight: 500; position: sticky; left: 0; background: var(--surface); z-index: 1; }
+.pc-feat-h { font-size: 12.5px; color: var(--steel); font-weight: 600; }
+.pc-feat { min-width: 210px; }
+.pc-feat > span:first-child { margin-right: 6px; }
+
+.pc-col { width: 22%; transition: background .15s; }
+.pc-col.is-picked { background: color-mix(in srgb, var(--signal-soft) 45%, var(--surface)); }
+thead .pc-col.is-picked { border-top: 3px solid var(--signal); }
+
+.pc-plan-name { display: flex; justify-content: center; align-items: center; gap: 6px; font-size: 15px; font-weight: 700; }
+.pc-price { font-family: var(--font-display); font-size: 18px; margin: 6px 0 10px; }
+.pc-price small { font-size: 12px; color: var(--steel); font-family: var(--font-body); }
+
+.pc-group td { text-align: left !important; font-size: 12px; font-weight: 700; color: var(--steel); background: var(--raised); letter-spacing: .02em; position: sticky; left: 0; }
+
+.pc-yes .msi { color: var(--color-success); font-size: 22px; font-variation-settings: "FILL" 1; vertical-align: middle; }
+.pc-no { color: var(--steel-light); font-size: 16px; }
+
+.pc-explain {
+  display: inline-flex; align-items: center; gap: 2px; padding: 2px 8px 2px 6px;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--surface);
+  font-size: 12px; color: var(--signal-deep); font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.pc-explain .msi { font-size: 15px; }
+.pc-explain:hover, .pc-explain:focus-visible { background: var(--signal-soft); border-color: var(--signal); }
+
+/* ── 설명 창 ── */
+.pc-explain-body { margin-top: 10px; min-width: 0; }
+.pc-where { display: inline-flex; align-items: center; gap: 4px; margin: 0; font-size: 12.5px; font-weight: 600; color: var(--signal-deep); background: var(--signal-soft); padding: 3px 10px 3px 6px; border-radius: 999px; }
+.pc-where .msi { font-size: 16px; }
+.pc-desc { font-size: 14.5px; line-height: 1.65; margin: 10px 0 14px; }
+.pc-same { font-size: 13px; color: var(--color-success); font-weight: 600; margin: -4px 0 12px; }
+.pc-note { font-size: 12px; color: var(--steel-light); margin: 14px 0 0; }
+
+.pc-shots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.pc-shots-one { grid-template-columns: minmax(0, 320px); justify-content: center; }
+.pc-shot-col { min-width: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.pc-shot-col figcaption { display: flex; align-items: center; justify-content: space-between; font-size: 14px; }
+.pc-chip-on, .pc-chip-off { font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+.pc-chip-on { background: var(--color-success-bg); color: var(--color-success); }
+.pc-chip-off { background: var(--raised); color: var(--steel-light); }
+.pc-shot-cap { margin: 0; font-size: 12.5px; color: var(--steel); text-align: center; line-height: 1.5; }
+.pc-shot-col.is-off .pc-screen { opacity: .72; }
+
+@media (max-width: 720px) {
+  .pc-shots { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* 작은 화면 틀 */
+.pc-screen { min-width: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--paper); }
+.pc-screen-bar { display: flex; align-items: center; gap: 4px; padding: 6px 8px; background: var(--raised); border-bottom: 1px solid var(--line); }
+.pc-screen-bar i { width: 7px; height: 7px; border-radius: 50%; background: #d4cfcd; }
+.pc-screen-bar em { margin-left: 6px; font-style: normal; font-size: 10.5px; color: var(--steel-light); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pc-screen-body { padding: 10px; min-height: 178px; font-size: 11.5px; }
+
+.pc-stack { display: flex; flex-direction: column; gap: 6px; }
+.pc-line { height: 6px; border-radius: 3px; background: #e6e1df; }
+.pc-title { font-weight: 800; font-size: 13px; }
+.pc-sub { font-size: 10.5px; font-weight: 700; color: var(--steel); }
+.pc-box { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 8px; display: flex; flex-direction: column; gap: 5px; }
+.pc-kv { display: flex; align-items: center; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; }
+.pc-kv .msi { font-size: 14px; color: var(--steel); }
+.pc-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.pc-chips span { background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 2px 7px; font-size: 10.5px; }
+.pc-search { display: flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 6px; padding: 4px 7px; background: var(--surface); color: var(--steel); font-size: 10.5px; }
+.pc-search .msi { font-size: 14px; }
+
+.pc-card { display: flex; gap: 7px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 7px; padding: 5px; }
+.pc-card.is-ours { border-color: var(--signal); box-shadow: 0 0 0 2px var(--signal-soft); }
+.pc-card.is-hl { border: 2px solid var(--color-accent); }
+.pc-card.is-dim { opacity: .5; }
+.pc-card-photo { width: 34px; height: 30px; border-radius: 5px; background: #efe9e7; display: grid; place-items: center; flex: none; }
+.pc-card-photo .msi { font-size: 16px; color: #b9aca6; }
+.pc-card-photo.has-photo { background: linear-gradient(135deg, #8fb3d9, #c9a6d8); }
+.pc-card-photo.has-photo .msi { color: #fff; }
+.pc-card-main { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pc-card-name { display: flex; align-items: center; gap: 4px; font-weight: 700; font-size: 11.5px; flex-wrap: wrap; }
+.pc-badge-quick { display: inline-flex; align-items: center; font-size: 9.5px; font-weight: 700; color: var(--color-success); background: var(--color-success-bg); border-radius: 999px; padding: 1px 5px 1px 2px; }
+.pc-badge-quick .msi { font-size: 11px; }
+.pc-badge-top { font-size: 9.5px; font-weight: 700; color: #fff; background: var(--color-accent); border-radius: 999px; padding: 1px 6px; }
+
+.pc-rank { display: flex; align-items: center; gap: 7px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 4px 7px; color: var(--steel); }
+.pc-rank.is-ours { border-color: var(--signal); background: var(--signal-soft); color: var(--ink); font-weight: 800; }
+.pc-rank-no { width: 16px; height: 16px; border-radius: 50%; background: var(--raised); display: grid; place-items: center; font-size: 10px; font-weight: 700; flex: none; }
+.pc-rank.is-ours .pc-rank-no { background: var(--signal); color: #fff; }
+.pc-shot-why { display: block; margin-top: 3px; font-size: 11.5px; color: var(--signal-deep); }
+.pc-rank-group { display: flex; flex-direction: column; gap: 3px; }
+.pc-rank-label { font-size: 9.5px; font-weight: 700; color: var(--steel-light); padding-left: 2px; }
+
+/* 노출 혜택 설명 창의 네 단계 순서표 */
+.pc-ladder { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 12px 14px; margin: 0 0 14px; }
+.pc-ladder-title { font-size: 13px; font-weight: 800; margin-bottom: 8px; }
+.pc-ladder ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.pc-ladder ol li { display: flex; gap: 10px; align-items: flex-start; padding: 7px 9px; border-radius: 8px; border: 1px solid transparent; }
+.pc-ladder ol li.is-current { border-color: var(--signal); background: var(--signal-soft); }
+.pc-ladder-no { width: 22px; height: 22px; border-radius: 50%; background: var(--raised); display: grid; place-items: center; font-size: 12px; font-weight: 800; flex: none; }
+.pc-ladder li.is-current .pc-ladder-no { background: var(--signal); color: #fff; }
+.pc-ladder ol b { font-size: 13.5px; }
+.pc-ladder ol p { margin: 2px 0 0; font-size: 12.5px; color: var(--steel); line-height: 1.5; }
+.pc-ladder-tag { margin-left: 6px; font-size: 11px; font-weight: 700; color: var(--signal-deep); background: #fff; border: 1px solid var(--signal); border-radius: 999px; padding: 1px 7px; vertical-align: 1px; }
+.pc-ladder-notes { margin: 10px 0 0; padding: 10px 0 0 18px; border-top: 1px dashed var(--line); font-size: 12.5px; color: var(--steel); line-height: 1.6; display: flex; flex-direction: column; gap: 3px; }
+
+.pc-event { display: flex; align-items: center; gap: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; }
+.pc-event-col { flex-direction: column; align-items: stretch; }
+.pc-date { font-weight: 800; color: var(--signal-deep); margin-right: 4px; }
+.pc-btn { align-self: flex-start; background: var(--signal); color: #fff; border-radius: 5px; padding: 2px 8px; font-size: 10.5px; font-weight: 700; }
+
+.pc-off { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 6px; border: 1.5px dashed var(--line); border-radius: 7px; color: var(--steel-light); text-align: center; }
+.pc-off .msi { font-size: 20px; }
+
+
+.pc-news { display: flex; align-items: center; gap: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 5px; color: var(--steel); }
+.pc-news.is-ours { border-color: var(--signal); background: var(--signal-soft); color: var(--ink); font-weight: 800; }
+.pc-news-thumb { width: 26px; height: 20px; border-radius: 4px; background: #e6e1df; flex: none; }
+
+.pc-hbar { display: grid; grid-template-columns: 40px 1fr 30px; align-items: center; gap: 5px; }
+.pc-hbar i { display: block; height: 10px; border-radius: 3px; background: var(--signal); }
+.pc-hbar b { font-size: 10.5px; text-align: right; }
+
+.pc-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.pc-kpis div { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; display: flex; flex-direction: column; }
+.pc-kpis small { font-size: 9.5px; color: var(--steel); }
+.pc-kpis b { font-size: 14px; }
+.pc-bars { display: flex; align-items: flex-end; gap: 3px; height: 64px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px; }
+.pc-bars i { flex: 1; background: var(--signal); border-radius: 2px 2px 0 0; opacity: .85; }
+
+.pc-mail { display: flex; flex-direction: column; gap: 6px; }
+.pc-mail-head { display: flex; align-items: center; gap: 5px; font-weight: 700; }
+.pc-mail-head .msi { font-size: 16px; color: var(--signal-deep); }
+.pc-q { font-weight: 700; }
+.pc-attach { display: inline-flex; align-items: center; gap: 3px; align-self: flex-start; background: var(--raised); border-radius: 5px; padding: 2px 7px; font-size: 10.5px; }
+.pc-attach .msi { font-size: 13px; }
+
+/* 휴대폰: 세 플랜이 한 화면에 다 들어오게 줄인다(옆으로 밀지 않고 비교). */
+@media (max-width: 560px) {
+  .pc-table { min-width: 0; font-size: 12.5px; }
+  .pc-table th, .pc-table td { padding: 8px 4px; }
+  .pc-feat { min-width: 0; width: 40%; }
+  .pc-feat > span:first-child { display: block; margin: 0 0 3px; }
+  .pc-col { width: 20%; }
+  .pc-plan-name { flex-direction: column; gap: 2px; font-size: 13px; }
+  .pc-plan-name .badge { font-size: 10px; padding: 1px 5px; }
+  .pc-price { font-size: 12.5px; margin: 4px 0 6px; }
+  .pc-price small { display: block; font-size: 10.5px; }
+  .pc-table thead .btn-sm { padding: 5px 6px; font-size: 11.5px; }
+  .pc-yes .msi { font-size: 19px; }
+}

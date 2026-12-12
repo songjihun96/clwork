@@ -65,6 +65,28 @@ def create_access_token(user: User) -> str:
     return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
 
 
+KST = timedelta(hours=9)
+
+
+def suspended_now(user: User, now: Optional[datetime] = None) -> bool:
+    """운영자가 정한 기간 정지 중인지(2026-11-24). 기간이 지나면 저절로 풀린다."""
+    return bool(user.suspended_until and user.suspended_until > (now or datetime.utcnow()))
+
+
+def blocked_message(user: User) -> str:
+    """로그인을 막아야 하면 그 이유(UDJ·기록해·준비해 공통 문구), 아니면 ''."""
+    if suspended_now(user):
+        until = (user.suspended_until + KST).strftime("%Y-%m-%d %H:%M")
+        why = f" 사유: {user.suspend_reason}." if (user.suspend_reason or "").strip() else ""
+        return f"운영자가 이용을 정지한 계정입니다. {until}까지 이용할 수 없습니다.{why} 문의는 관리자에게 해 주세요."
+    if not user.is_active:
+        if user.guardian_email and not user.guardian_consent_at:
+            return ""      # 보호자 동의 대기는 부르는 쪽이 따로 안내한다
+        why = f" 사유: {user.suspend_reason}." if (user.suspend_reason or "").strip() else ""
+        return f"정지된 계정입니다.{why} 관리자에게 문의하세요."
+    return ""
+
+
 def get_current_user_optional(
     creds: Optional[HTTPAuthorizationCredentials] = Depends(bearer),
     db: Session = Depends(get_db),
@@ -78,7 +100,7 @@ def get_current_user_optional(
     except (JWTError, TypeError, ValueError):
         return None
     user = db.get(User, user_id)
-    if user is None or not user.is_active:
+    if user is None or not user.is_active or suspended_now(user):
         return None
     return user
 
@@ -123,4 +145,17 @@ def require_school(user: User = Depends(require_school_any)) -> User:
         raise HTTPException(status_code=403,
                             detail="중학교 학교 계정에서는 이용할 수 없는 기능입니다.")
     return user
+def require_school_staff(user: User = Depends(get_current_user)) -> User:
+    """고등학교 학교 계정 + 그 학교 선생님(2026-11-30 사용자 지시 "선생님은 학교 계정의
+    대부분의 기능을 사용 가능하게"). 통계·학교 정보·문의·자료 발송·학교일정·진학정보
+    입력(담당 학과)·공지 알림 설정이 쓴다. 노출 플랜·결제·견적·입금 계좌, 선생님 계정
+    관리, 진학정보 공개 범위는 require_school 그대로 학교 계정만."""
+    if user.role not in (Role.school, Role.teacher) or not user.school_id:
+        raise HTTPException(status_code=403, detail="접근 권한이 없습니다.")
+    if school_level_of(user) == "middle":
+        raise HTTPException(status_code=403,
+                            detail="중학교 학교 계정에서는 이용할 수 없는 기능입니다.")
+    return user
+
+
 require_student = require_roles(Role.student)

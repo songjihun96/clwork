@@ -1,0 +1,1147 @@
+{
+ "shots": {
+  "prod_landing": {
+   "h": 3705,
+   "url": "/",
+   "scrollY": 0
+  },
+  "prod_landing_top": {
+   "h": 900,
+   "url": "/",
+   "scrollY": 0
+  },
+  "login": {
+   "h": 900,
+   "url": "/login",
+   "scrollY": 0
+  },
+  "home": {
+   "h": 2234,
+   "url": "/",
+   "scrollY": 0
+  },
+  "journals": {
+   "h": 1652,
+   "url": "/journals",
+   "scrollY": 0
+  },
+  "lesson_empty": {
+   "h": 2937,
+   "url": "/journals/new?kind=lesson",
+   "scrollY": 0
+  },
+  "lesson_filled": {
+   "h": 2937,
+   "url": "/journals/new?kind=lesson",
+   "scrollY": 0
+  },
+  "lesson_saved": {
+   "h": 900,
+   "url": "/",
+   "scrollY": 0
+  },
+  "diary_filled": {
+   "h": 2091,
+   "url": "/journals/new",
+   "scrollY": 0
+  },
+  "journal_detail": {
+   "h": 2990,
+   "url": "/journals/7",
+   "scrollY": 0
+  },
+  "journal_submitted": {
+   "h": 3223,
+   "url": "/journals/7",
+   "scrollY": 0
+  },
+  "journal_feedback": {
+   "h": 2277,
+   "url": "/journals/2",
+   "scrollY": 0
+  },
+  "account": {
+   "h": 1286,
+   "url": "/account",
+   "scrollY": 0
+  },
+  "cl_list": {
+   "h": 900,
+   "url": "/cover-letters",
+   "scrollY": 0
+  },
+  "cl_edit": {
+   "h": 3692,
+   "url": "/cover-letters/1",
+   "scrollY": 0
+  },
+  "cl_materials": {
+   "h": 900,
+   "url": "/cover-letters/1",
+   "scrollY": 871
+  },
+  "cl_viewer": {
+   "h": 900,
+   "url": "/cover-letters/1",
+   "scrollY": 871
+  },
+  "cl_inserted": {
+   "h": 900,
+   "url": "/cover-letters/1",
+   "scrollY": 871
+  },
+  "cl_analysis": {
+   "h": 900,
+   "url": "/cover-letters/1",
+   "scrollY": 871
+  },
+  "cl_picked": {
+   "h": 900,
+   "url": "/cover-letters/1",
+   "scrollY": 871
+  },
+  "cl_essay": {
+   "h": 900,
+   "url": "/cover-letters/1",
+   "scrollY": 2561
+  },
+  "cl_essay_inserted": {
+   "h": 900,
+   "url": "/cover-letters/1",
+   "scrollY": 2561
+  },
+  "cl_polish": {
+   "h": 900,
+   "url": "/cover-letters/1",
+   "scrollY": 955
+  },
+  "cl_review": {
+   "h": 4447,
+   "url": "/cover-letters/1",
+   "scrollY": 0
+  },
+  "cl_download": {
+   "h": 900,
+   "url": "/cover-letters/1",
+   "scrollY": 3549
+  },
+  "cl_locked": {
+   "h": 1136,
+   "url": "/cover-letters",
+   "scrollY": 0
+  },
+  "cl_code_filled": {
+   "h": 1136,
+   "url": "/cover-letters",
+   "scrollY": 0
+  },
+  "cl_code_done": {
+   "h": 900,
+   "url": "/cover-letters",
+   "scrollY": 0
+  },
+  "sub_top": {
+   "h": 1423,
+   "url": "/subscribe",
+   "scrollY": 0
+  },
+  "sub_filled": {
+   "h": 1423,
+   "url": "/subscribe",
+   "scrollY": 0
+  },
+  "sub_bank": {
+   "h": 1553,
+   "url": "/subscribe",
+   "scrollY": 0
+  },
+  "t_home": {
+   "h": 1526,
+   "url": "/teacher",
+   "scrollY": 0
+  },
+  "verify": {
+   "h": 1511,
+   "url": "/verify",
+   "scrollY": 0
+  },
+  "verify_search": {
+   "h": 1570,
+   "url": "/verify",
+   "scrollY": 0
+  },
+  "verify_done": {
+   "h": 1692,
+   "url": "/verify",
+   "scrollY": 0
+  },
+  "verify_approved": {
+   "h": 1603,
+   "url": "/verify",
+   "scrollY": 0
+  },
+  "students": {
+   "h": 1112,
+   "url": "/students",
+   "scrollY": 0
+  },
+  "students_all": {
+   "h": 1112,
+   "url": "/students",
+   "scrollY": 0
+  },
+  "student_detail": {
+   "h": 900,
+   "url": "/students/4",
+   "scrollY": 0
+  },
+  "student_fb_typed": {
+   "h": 1284,
+   "url": "/students/4",
+   "scrollY": 0
+  },
+  "student_fb_done": {
+   "h": 1336,
+   "url": "/students/4",
+   "scrollY": 0
+  },
+  "t_seats": {
+   "h": 1178,
+   "url": "/school/seats",
+   "scrollY": 0
+  },
+  "t_code_filled": {
+   "h": 1178,
+   "url": "/school/seats",
+   "scrollY": 0
+  },
+  "t_code_made": {
+   "h": 1296,
+   "url": "/school/seats",
+   "scrollY": 0
+  },
+  "school_home": {
+   "h": 1547,
+   "url": "/school",
+   "scrollY": 0
+  },
+  "seats": {
+   "h": 1330,
+   "url": "/school/seats",
+   "scrollY": 0
+  },
+  "seats_codes": {
+   "h": 1330,
+   "url": "/school/seats",
+   "scrollY": 0
+  },
+  "seats_assign": {
+   "h": 1319,
+   "url": "/school/seats",
+   "scrollY": 0
+  },
+  "seats_orders": {
+   "h": 1222,
+   "url": "/school/seats",
+   "scrollY": 0
+  },
+  "seats_order_filled": {
+   "h": 1368,
+   "url": "/school/seats",
+   "scrollY": 0
+  },
+  "seats_order_done": {
+   "h": 1531,
+   "url": "/school/seats",
+   "scrollY": 0
+  },
+  "classes": {
+   "h": 959,
+   "url": "/school/classes",
+   "scrollY": 0
+  },
+  "classes_roster": {
+   "h": 1102,
+   "url": "/school/classes",
+   "scrollY": 0
+  },
+  "classes_subjects": {
+   "h": 900,
+   "url": "/school/classes",
+   "scrollY": 0
+  },
+  "solo_signup": {
+   "h": 1375,
+   "url": "/signup",
+   "scrollY": 0
+  },
+  "solo_signup_filled": {
+   "h": 1375,
+   "url": "/signup",
+   "scrollY": 0
+  },
+  "solo_home": {
+   "h": 2065,
+   "url": "/",
+   "scrollY": 0
+  },
+  "solo_account": {
+   "h": 1153,
+   "url": "/account",
+   "scrollY": 0
+  },
+  "solo_grade": {
+   "h": 1423,
+   "url": "/subscribe",
+   "scrollY": 0
+  },
+  "solo_journals": {
+   "h": 1118,
+   "url": "/journals",
+   "scrollY": 0
+  },
+  "solo_submit_error": {
+   "h": 3051,
+   "url": "/journals/21",
+   "scrollY": 0
+  },
+  "solo_shared": {
+   "h": 3223,
+   "url": "/journals/21",
+   "scrollY": 0
+  },
+  "solo_sub_top": {
+   "h": 1423,
+   "url": "/subscribe",
+   "scrollY": 0
+  },
+  "solo_sub_filled": {
+   "h": 1423,
+   "url": "/subscribe",
+   "scrollY": 0
+  },
+  "solo_sub_bank": {
+   "h": 1553,
+   "url": "/subscribe",
+   "scrollY": 0
+  },
+  "solo_sub_active": {
+   "h": 1605,
+   "url": "/subscribe",
+   "scrollY": 0
+  },
+  "solo_cl_new": {
+   "h": 3692,
+   "url": "/cover-letters/new",
+   "scrollY": 0
+  },
+  "solo_cl_materials": {
+   "h": 900,
+   "url": "/cover-letters/new",
+   "scrollY": 955
+  },
+  "solo_cl_inserted": {
+   "h": 900,
+   "url": "/cover-letters/new",
+   "scrollY": 955
+  },
+  "solo_cl_analysis": {
+   "h": 900,
+   "url": "/cover-letters/new",
+   "scrollY": 955
+  },
+  "solo_cl_essay": {
+   "h": 900,
+   "url": "/cover-letters/new",
+   "scrollY": 2561
+  }
+ },
+ "rects": {
+  "login.email": {
+   "x": 535,
+   "y": 261,
+   "w": 370,
+   "h": 48
+  },
+  "login.pw": {
+   "x": 535,
+   "y": 350,
+   "w": 370,
+   "h": 48
+  },
+  "home.hero": {
+   "x": 120,
+   "y": 109,
+   "w": 1200,
+   "h": 322
+  },
+  "home.write": {
+   "x": 120,
+   "y": 341,
+   "w": 127,
+   "h": 48
+  },
+  "home.feedback": {
+   "x": 427,
+   "y": 408,
+   "w": 138,
+   "h": 22
+  },
+  "home.materials": {
+   "x": 120,
+   "y": 592,
+   "w": 1200,
+   "h": 42
+  },
+  "journals.kinds": {
+   "x": 120,
+   "y": 319,
+   "w": 71,
+   "h": 35
+  },
+  "journals.feedback": {
+   "x": 319,
+   "y": 1099,
+   "w": 103,
+   "h": 22
+  },
+  "journals.sent": {
+   "x": 223,
+   "y": 526,
+   "w": 90,
+   "h": 22
+  },
+  "lesson.subject": {
+   "x": 768,
+   "y": 176,
+   "w": 119,
+   "h": 34
+  },
+  "lesson.title": {
+   "x": 385,
+   "y": 287,
+   "w": 259,
+   "h": 37
+  },
+  "lesson.f1": {
+   "x": 385,
+   "y": 373,
+   "w": 670,
+   "h": 120
+  },
+  "lesson.f2": {
+   "x": 385,
+   "y": 550,
+   "w": 670,
+   "h": 120
+  },
+  "lesson.solved": {
+   "x": 385,
+   "y": 1412,
+   "w": 670,
+   "h": 120
+  },
+  "lesson.resume": {
+   "x": 385,
+   "y": 2033,
+   "w": 670,
+   "h": 533
+  },
+  "lesson.save": {
+   "x": 503,
+   "y": 2607,
+   "w": 62,
+   "h": 48
+  },
+  "diary.title": {
+   "x": 385,
+   "y": 287,
+   "w": 259,
+   "h": 37
+  },
+  "diary.f1": {
+   "x": 385,
+   "y": 373,
+   "w": 670,
+   "h": 120
+  },
+  "diary.resume": {
+   "x": 385,
+   "y": 1187,
+   "w": 670,
+   "h": 533
+  },
+  "detail.submit": {
+   "x": 572,
+   "y": 2607,
+   "w": 121,
+   "h": 48
+  },
+  "detail.share": {
+   "x": 701,
+   "y": 2607,
+   "w": 107,
+   "h": 48
+  },
+  "detail.spell": {
+   "x": 360,
+   "y": 2607,
+   "w": 135,
+   "h": 48
+  },
+  "detail.sent": {
+   "x": 1032,
+   "y": 98,
+   "w": 48,
+   "h": 22
+  },
+  "account.verified": {
+   "x": 535,
+   "y": 580,
+   "w": 470,
+   "h": 23
+  },
+  "cl.items": {
+   "x": 245,
+   "y": 687,
+   "w": 614,
+   "h": 180
+  },
+  "cl.panel": {
+   "x": 900,
+   "y": 662,
+   "w": 320,
+   "h": 313
+  },
+  "cl.conflict": {
+   "x": 245,
+   "y": 1264,
+   "w": 614,
+   "h": 199
+  },
+  "cl.mat": {
+   "x": 900,
+   "y": 945,
+   "w": 320,
+   "h": 743
+  },
+  "cl.mat_insert": {
+   "x": 1005,
+   "y": 1213,
+   "w": 85,
+   "h": 35
+  },
+  "cl.mat_view": {
+   "x": 925,
+   "y": 1213,
+   "w": 74,
+   "h": 35
+  },
+  "cl.mat_ai": {
+   "x": 925,
+   "y": 1254,
+   "w": 101,
+   "h": 35
+  },
+  "cl.toast": {
+   "x": 505,
+   "y": 1690,
+   "w": 431,
+   "h": 53
+  },
+  "cl.conflict_text": {
+   "x": 245,
+   "y": 1314,
+   "w": 614,
+   "h": 96
+  },
+  "cl.analysis": {
+   "x": 900,
+   "y": 945,
+   "w": 320,
+   "h": 1672
+  },
+  "cl.gen": {
+   "x": 925,
+   "y": 2557,
+   "w": 204,
+   "h": 35
+  },
+  "cl.essay": {
+   "x": 925,
+   "y": 2772,
+   "w": 270,
+   "h": 478
+  },
+  "cl.toast2": {
+   "x": 505,
+   "y": 3380,
+   "w": 431,
+   "h": 53
+  },
+  "cl.polish_item": {
+   "x": 245,
+   "y": 1065,
+   "w": 614,
+   "h": 368
+  },
+  "cl.actions": {
+   "x": 220,
+   "y": 4047,
+   "w": 1000,
+   "h": 48
+  },
+  "cl.review_box": {
+   "x": 245,
+   "y": 749,
+   "w": 614,
+   "h": 388
+  },
+  "cl.download": {
+   "x": 754,
+   "y": 4047,
+   "w": 125,
+   "h": 48
+  },
+  "mask.locked.0": {
+   "x": 861,
+   "y": 752,
+   "w": 84,
+   "h": 19
+  },
+  "lock.code": {
+   "x": 530,
+   "y": 368,
+   "w": 380,
+   "h": 48
+  },
+  "lock.box": {
+   "x": 410,
+   "y": 258,
+   "w": 620,
+   "h": 418
+  },
+  "mask.code_filled.0": {
+   "x": 861,
+   "y": 752,
+   "w": 84,
+   "h": 19
+  },
+  "sub.form": {
+   "x": 667,
+   "y": 333,
+   "w": 413,
+   "h": 608
+  },
+  "sub.plans": {
+   "x": 692,
+   "y": 464,
+   "w": 363,
+   "h": 69
+  },
+  "sub.status": {
+   "x": 360,
+   "y": 213,
+   "w": 720,
+   "h": 108
+  },
+  "sub.method": {
+   "x": 692,
+   "y": 545,
+   "w": 363,
+   "h": 51
+  },
+  "sub.guardian": {
+   "x": 692,
+   "y": 789,
+   "w": 363,
+   "h": 67
+  },
+  "sub.button": {
+   "x": 692,
+   "y": 868,
+   "w": 363,
+   "h": 48
+  },
+  "sub.form_after": {
+   "x": 667,
+   "y": 333,
+   "w": 413,
+   "h": 390
+  },
+  "sub.orders": {
+   "x": 360,
+   "y": 1133,
+   "w": 720,
+   "h": 136
+  },
+  "th.todos": {
+   "x": 270,
+   "y": 215,
+   "w": 900,
+   "h": 294
+  },
+  "th.cards": {
+   "x": 270,
+   "y": 558,
+   "w": 900,
+   "h": 108
+  },
+  "th.recent": {
+   "x": 270,
+   "y": 717,
+   "w": 900,
+   "h": 307
+  },
+  "th.seat": {
+   "x": 270,
+   "y": 1042,
+   "w": 900,
+   "h": 140
+  },
+  "verify.pending": {
+   "x": 120,
+   "y": 409,
+   "w": 1200,
+   "h": 134
+  },
+  "verify.search": {
+   "x": 145,
+   "y": 653,
+   "w": 1094,
+   "h": 48
+  },
+  "verify.result": {
+   "x": 145,
+   "y": 713,
+   "w": 1150,
+   "h": 48
+  },
+  "verify.msg": {
+   "x": 120,
+   "y": 409,
+   "w": 1200,
+   "h": 50
+  },
+  "verify.list": {
+   "x": 120,
+   "y": 864,
+   "w": 1200,
+   "h": 546
+  },
+  "students.subjects": {
+   "x": 120,
+   "y": 215,
+   "w": 1200,
+   "h": 75
+  },
+  "students.scope": {
+   "x": 120,
+   "y": 306,
+   "w": 1200,
+   "h": 35
+  },
+  "students.card": {
+   "x": 362,
+   "y": 468,
+   "w": 230,
+   "h": 169
+  },
+  "students.summary": {
+   "x": 120,
+   "y": 416,
+   "w": 355,
+   "h": 26
+  },
+  "detail.journal": {
+   "x": 120,
+   "y": 313,
+   "w": 1200,
+   "h": 493
+  },
+  "detail.fb": {
+   "x": 139,
+   "y": 661,
+   "w": 1162,
+   "h": 77
+  },
+  "detail.fb_done": {
+   "x": 139,
+   "y": 661,
+   "w": 1162,
+   "h": 20
+  },
+  "code.form": {
+   "x": 290,
+   "y": 428,
+   "w": 860,
+   "h": 259
+  },
+  "code.list": {
+   "x": 290,
+   "y": 763,
+   "w": 860,
+   "h": 250
+  },
+  "mask.school_home.0": {
+   "x": 532,
+   "y": 537,
+   "w": 101,
+   "h": 19
+  },
+  "mask.seats_orders.0": {
+   "x": 358,
+   "y": 889,
+   "w": 75,
+   "h": 26
+  },
+  "mask.seats_order_filled.0": {
+   "x": 1036,
+   "y": 738,
+   "w": 75,
+   "h": 26
+  },
+  "mask.seats_order_filled.1": {
+   "x": 1016,
+   "y": 781,
+   "w": 95,
+   "h": 30
+  },
+  "mask.seats_order_filled.2": {
+   "x": 358,
+   "y": 1035,
+   "w": 75,
+   "h": 26
+  },
+  "order.form": {
+   "x": 290,
+   "y": 345,
+   "w": 860,
+   "h": 650
+  },
+  "mask.seats_order_done.0": {
+   "x": 358,
+   "y": 950,
+   "w": 75,
+   "h": 26
+  },
+  "mask.seats_order_done.1": {
+   "x": 358,
+   "y": 1197,
+   "w": 75,
+   "h": 26
+  },
+  "order.guide": {
+   "x": 290,
+   "y": 345,
+   "w": 860,
+   "h": 566
+  },
+  "solo.form": {
+   "x": 500,
+   "y": 211,
+   "w": 440,
+   "h": 831
+  },
+  "solo.phone": {
+   "x": 525,
+   "y": 530,
+   "w": 390,
+   "h": 73
+  },
+  "solo.grade": {
+   "x": 360,
+   "y": 941,
+   "w": 720,
+   "h": 199
+  },
+  "solo.submit_err": {
+   "x": 360,
+   "y": 137,
+   "w": 720,
+   "h": 50
+  },
+  "solo.buttons": {
+   "x": 360,
+   "y": 2669,
+   "w": 720,
+   "h": 48
+  },
+  "solo.sub_form": {
+   "x": 667,
+   "y": 333,
+   "w": 413,
+   "h": 608
+  },
+  "solo.sub_plans": {
+   "x": 692,
+   "y": 464,
+   "w": 363,
+   "h": 69
+  },
+  "solo.sub_method": {
+   "x": 692,
+   "y": 545,
+   "w": 363,
+   "h": 51
+  },
+  "solo.sub_guardian": {
+   "x": 692,
+   "y": 789,
+   "w": 363,
+   "h": 67
+  },
+  "solo.sub_button": {
+   "x": 692,
+   "y": 868,
+   "w": 363,
+   "h": 48
+  },
+  "solo.sub_orders": {
+   "x": 360,
+   "y": 1133,
+   "w": 720,
+   "h": 136
+  },
+  "solo.code_box": {
+   "x": 360,
+   "y": 333,
+   "w": 295,
+   "h": 589
+  },
+  "solo.sub_status": {
+   "x": 360,
+   "y": 213,
+   "w": 720,
+   "h": 154
+  },
+  "solo.sub_orders2": {
+   "x": 360,
+   "y": 1198,
+   "w": 720,
+   "h": 124
+  },
+  "solo.cl_item": {
+   "x": 245,
+   "y": 1065,
+   "w": 614,
+   "h": 199
+  },
+  "solo.cl_mat": {
+   "x": 900,
+   "y": 1029,
+   "w": 320,
+   "h": 701
+  },
+  "solo.cl_insert": {
+   "x": 1005,
+   "y": 1255,
+   "w": 85,
+   "h": 35
+  },
+  "solo.cl_toast": {
+   "x": 505,
+   "y": 1774,
+   "w": 430,
+   "h": 53
+  },
+  "solo.cl_ai": {
+   "x": 925,
+   "y": 1296,
+   "w": 101,
+   "h": 35
+  },
+  "solo.cl_essay": {
+   "x": 925,
+   "y": 2772,
+   "w": 270,
+   "h": 478
+  },
+  "solo.share_box": {
+   "x": 360,
+   "y": 2732,
+   "w": 720,
+   "h": 155
+  },
+  "mask.solo_grade.0": {
+   "x": 703,
+   "y": 503,
+   "w": 45,
+   "h": 15
+  },
+  "mask.solo_grade.1": {
+   "x": 827,
+   "y": 503,
+   "w": 54,
+   "h": 15
+  },
+  "mask.solo_grade.2": {
+   "x": 950,
+   "y": 503,
+   "w": 52,
+   "h": 15
+  },
+  "mask.solo_grade.3": {
+   "x": 795,
+   "y": 882,
+   "w": 67,
+   "h": 19
+  },
+  "mask.solo_sub_top.0": {
+   "x": 703,
+   "y": 503,
+   "w": 45,
+   "h": 15
+  },
+  "mask.solo_sub_top.1": {
+   "x": 827,
+   "y": 503,
+   "w": 54,
+   "h": 15
+  },
+  "mask.solo_sub_top.2": {
+   "x": 950,
+   "y": 503,
+   "w": 52,
+   "h": 15
+  },
+  "mask.solo_sub_top.3": {
+   "x": 795,
+   "y": 882,
+   "w": 67,
+   "h": 19
+  },
+  "mask.solo_sub_filled.0": {
+   "x": 703,
+   "y": 503,
+   "w": 45,
+   "h": 15
+  },
+  "mask.solo_sub_filled.1": {
+   "x": 827,
+   "y": 503,
+   "w": 54,
+   "h": 15
+  },
+  "mask.solo_sub_filled.2": {
+   "x": 950,
+   "y": 503,
+   "w": 52,
+   "h": 15
+  },
+  "mask.solo_sub_filled.3": {
+   "x": 794,
+   "y": 882,
+   "w": 69,
+   "h": 19
+  },
+  "mask.solo_sub_bank.0": {
+   "x": 782,
+   "y": 533,
+   "w": 59,
+   "h": 16
+  },
+  "mask.solo_sub_bank.1": {
+   "x": 427,
+   "y": 1211,
+   "w": 59,
+   "h": 16
+  },
+  "solo.footer_contact": {
+   "x": 120,
+   "y": 1423,
+   "w": 437,
+   "h": 15
+  },
+  "mask.solo_sub_active.0": {
+   "x": 703,
+   "y": 549,
+   "w": 45,
+   "h": 15
+  },
+  "mask.solo_sub_active.1": {
+   "x": 827,
+   "y": 549,
+   "w": 54,
+   "h": 15
+  },
+  "mask.solo_sub_active.2": {
+   "x": 950,
+   "y": 549,
+   "w": 52,
+   "h": 15
+  },
+  "mask.solo_sub_active.3": {
+   "x": 795,
+   "y": 928,
+   "w": 67,
+   "h": 19
+  },
+  "mask.solo_sub_active.4": {
+   "x": 427,
+   "y": 1269,
+   "w": 59,
+   "h": 16
+  },
+  "mask.sub_top.0": {
+   "x": 703,
+   "y": 503,
+   "w": 45,
+   "h": 15
+  },
+  "mask.sub_top.1": {
+   "x": 827,
+   "y": 503,
+   "w": 54,
+   "h": 15
+  },
+  "mask.sub_top.2": {
+   "x": 950,
+   "y": 503,
+   "w": 52,
+   "h": 15
+  },
+  "mask.sub_top.3": {
+   "x": 795,
+   "y": 882,
+   "w": 67,
+   "h": 19
+  },
+  "mask.sub_filled.0": {
+   "x": 703,
+   "y": 503,
+   "w": 45,
+   "h": 15
+  },
+  "mask.sub_filled.1": {
+   "x": 827,
+   "y": 503,
+   "w": 54,
+   "h": 15
+  },
+  "mask.sub_filled.2": {
+   "x": 950,
+   "y": 503,
+   "w": 52,
+   "h": 15
+  },
+  "mask.sub_filled.3": {
+   "x": 794,
+   "y": 882,
+   "w": 69,
+   "h": 19
+  },
+  "mask.sub_bank.0": {
+   "x": 782,
+   "y": 533,
+   "w": 59,
+   "h": 16
+  },
+  "mask.sub_bank.1": {
+   "x": 427,
+   "y": 1211,
+   "w": 59,
+   "h": 16
+  }
+ }
+}

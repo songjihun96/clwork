@@ -27,9 +27,10 @@ const STATUS_LABEL = {
   pending: "분석 전", processing: "분석 중", completed: "찾음",
   needs_review: "확인 필요", failed: "실패", confirmed: "확정",
 };
+// 배지 색 뜻: 초록=끝남·공개, 주황(badge-warn)=사람이 볼 것, 빨강=실패, 회색=진행 중·꺼짐
 const STATUS_CLASS = {
-  completed: "badge-cat", confirmed: "badge-cat",
-  needs_review: "badge-dorm", failed: "badge-dorm", processing: "badge-dorm",
+  completed: "badge-dorm", confirmed: "badge-dorm",
+  needs_review: "badge-warn", failed: "badge-important", processing: "badge-muted",
 };
 
 export function fmtTime(sec) {
@@ -273,11 +274,11 @@ function SettingsBar({ stt, publicOn, setPublicOn, confirmAt, setConfirmAt, setM
   return (
     <div className="panel" style={{ marginTop: 14, padding: "12px 14px" }}>
       <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-        <span className={`badge ${publicOn ? "badge-cat" : "badge-dorm"}`}>
+        <span className={`badge ${publicOn ? "badge-dorm" : "badge-muted"}`}>
           {publicOn ? "학생에게 공개 중" : "관리자만 보임"}
         </span>
         {stt && (
-          <span className={`badge ${stt.fingerprint ? "badge-cat" : "badge-dorm"}`}>
+          <span className={`badge ${stt.fingerprint ? "badge-dorm" : "badge-muted"}`}>
             소리 지문 {stt.fingerprint ? "켜짐" : "꺼짐"}
           </span>
         )}
@@ -440,7 +441,7 @@ function Dropzone({ kind, onDone, setMsg, stt, longformId = null, compact = fals
           background: over ? "var(--color-accent-soft)" : "var(--raised)",
           transition: "background .15s ease, border-color .15s ease",
         }}>
-        <div style={{ fontSize: compact ? 20 : 30, lineHeight: 1 }}>⬆</div>
+        <div style={{ lineHeight: 1 }}><span className="msi" aria-hidden="true" style={{ fontSize: compact ? 22 : 32 }}>upload</span></div>
         <div style={{ fontWeight: 700, fontSize: compact ? 13.5 : 15, marginTop: compact ? 5 : 8 }}>
           {kind === "longform"
             ? "롱폼 영상을 여기로 끌어다 놓으세요"
@@ -510,9 +511,9 @@ function VideoRow({ video, open, onToggle, onRemove, longforms, shortsCount,
           <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
             <strong style={{ fontSize: 15 }}>{video.title}</strong>
             {video.is_public
-              ? <span className="badge badge-cat">공개</span>
-              : <span className="badge badge-dorm">비공개</span>}
-            {!video.file_url && <span className="badge badge-dorm">영상 없음</span>}
+              ? <span className="badge badge-dorm">공개</span>
+              : <span className="badge badge-muted">비공개</span>}
+            {!video.file_url && <span className="badge badge-warn">영상 없음</span>}
           </div>
 
           {video.description && (
@@ -644,8 +645,8 @@ function ShortsItem({ shorts, longform, longforms, open, onToggle,
         <div style={{ flex: "1 1 160px", minWidth: 0 }}>
           <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
             <strong style={{ fontSize: 14 }}>{shorts.title}</strong>
-            {!shorts.is_public && <span className="badge badge-dorm">비공개</span>}
-            <span className={`badge ${STATUS_CLASS[m?.status] || "badge-dorm"}`}>
+            {!shorts.is_public && <span className="badge badge-muted">비공개</span>}
+            <span className={`badge ${STATUS_CLASS[m?.status] || "badge-muted"}`}>
               {STATUS_LABEL[m?.status] || "분석 전"}
             </span>
           </div>
@@ -965,9 +966,9 @@ function VideoChapterEditor({ video, setMsg, onChanged }) {
                 onChange={(e) => edit(i, { end: e.target.value })} />
               <span className="chapter-actions">
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => move(i, -1)}
-                  disabled={i === 0} aria-label="위로">↑</button>
+                  disabled={i === 0} aria-label="위로"><span className="msi" aria-hidden="true" style={{ fontSize: 18 }}>arrow_upward</span></button>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => move(i, 1)}
-                  disabled={i === rows.length - 1} aria-label="아래로">↓</button>
+                  disabled={i === rows.length - 1} aria-label="아래로"><span className="msi" aria-hidden="true" style={{ fontSize: 18 }}>arrow_downward</span></button>
                 <button type="button" className="btn btn-ghost btn-sm" aria-label="삭제"
                   onClick={() => { setRows((rs) => rs.filter((_, j) => j !== i)); setDirty(true); }}>
                   삭제

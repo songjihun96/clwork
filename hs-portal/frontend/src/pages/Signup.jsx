@@ -1,3 +1,4 @@
+import FamilyAccountBox from "../components/FamilyAccountBox";
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import SchoolAccountNotice from "../components/SchoolAccountNotice";
@@ -226,6 +227,8 @@ export default function Signup() {
       <p style={{ fontSize: 13.5, color: "var(--steel)", marginTop: 18 }}>
         이미 계정이 있다면 <Link to={next ? `/login?next=${encodeURIComponent(next)}` : "/login"} style={{ color: "var(--ink)", fontWeight: 600 }}>로그인</Link>
       </p>
+
+      <FamilyAccountBox />
 
     </div>
   );

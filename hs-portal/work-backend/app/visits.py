@@ -45,7 +45,9 @@ LOG_DIR = os.getenv("VISIT_LOG_DIR", "/var/log/nginx")
 
 def _sites() -> List[Tuple[str, str]]:
     """[(보여 줄 이름, 로그 파일 이름 조각)]. 순서가 곧 화면 순서다."""
-    raw = os.getenv("VISIT_SITES", "") or "우리동네 직업계고=udt,기록해=diary"
+    # 준비해는 2026-11-26 에 넣었다. 그날 nginx 에 readyhae.access.log 를 따로 만들었으므로
+    # (그 전에는 기본 access.log 에 섞여 있어 가를 수 없다) 준비해 기록은 그날부터다.
+    raw = os.getenv("VISIT_SITES", "") or "우리동네 직업계고=udt,기록해=diary,준비해=readyhae"
     out = []
     for part in raw.split(","):
         label, _, needle = part.partition("=")

@@ -1,0 +1,20 @@
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
+SQLAlchemy[asyncio]==2.1.9
+aiosqlite==0.22.1       # 개발·시험 DB
+asyncpg==0.32.0         # 운영 DB(PostgreSQL)
+alembic==1.20.1
+pydantic==2.14.4
+pydantic-settings==2.16.3
+email-validator==2.4.0
+PyJWT==2.15.1
+argon2-cffi==25.1.0
+python-multipart==0.0.34
+anthropic==2.11.0       # Claude 공식 SDK
+openai==3.57.0          # OpenAI 공식 SDK
+websockets==17.4
+boto3==1.44.7          # Cloudflare R2(S3 호환 API)
+# 개발·시험
+pytest==9.2.0
+httpx==0.28.1
+playwright==1.65.2      # 브라우저 종단 시험(tools/e2e_*.py)

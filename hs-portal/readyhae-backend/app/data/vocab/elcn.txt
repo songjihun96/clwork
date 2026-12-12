@@ -1,0 +1,389 @@
+# 전자 계열 영어단어·전공용어(2026-11-13 추가). 운영사 검수 전 초안.
+[words]
+electronics | 전자 공학, 전자 기기
+electronic | 전자의
+component | 부품
+device | 장치, 소자
+circuit board | 회로 기판
+chip | 칩
+integrated circuit | 집적 회로(IC)
+silicon | 실리콘, 규소
+wafer | 웨이퍼
+current | 전류
+voltage | 전압
+resistance | 저항
+power | 전력
+ground | 접지, 그라운드
+supply | 공급, 전원
+battery | 배터리
+charge | 충전, 전하
+switch | 스위치
+button | 버튼
+wire | 전선
+jumper wire | 점퍼선
+connector | 커넥터
+pin | 핀
+header | 헤더(핀 묶음)
+socket | 소켓
+terminal | 단자
+lead | 리드(부품 다리)
+pad | 패드(납땜 자리)
+trace | 기판 배선
+via | 비아(층간 연결 구멍)
+layer | 층
+through-hole | 스루홀(구멍에 꽂는 방식)
+surface mount | 표면 실장
+SMD | 표면 실장 부품
+solder | 땜납
+soldering iron | 인두
+flux | 플럭스
+desoldering pump | 납 흡입기
+solder wick | 납 제거 심지
+heat sink | 방열판
+fan | 팬
+enclosure | 케이스
+resistor value | 저항값
+color code | 색띠 코드
+potentiometer | 가변 저항
+variable | 가변의
+fixed | 고정된
+capacitance | 정전 용량
+electrolytic capacitor | 전해 커패시터
+ceramic capacitor | 세라믹 커패시터
+polarity | 극성
+anode | 애노드(+)
+cathode | 캐소드(-)
+zener diode | 제너 다이오드
+rectifier | 정류기
+bridge rectifier | 브리지 정류기
+regulator | 레귤레이터, 정전압 장치
+transistor | 트랜지스터
+base | 베이스
+collector | 컬렉터
+emitter | 이미터
+gate | 게이트
+drain | 드레인
+MOSFET | 모스펫(전계 효과 트랜지스터)
+op-amp | 연산 증폭기
+gain | 이득, 증폭률
+amplify | 증폭하다
+feedback | 피드백, 되먹임
+filter | 필터
+low-pass filter | 저역 통과 필터
+high-pass filter | 고역 통과 필터
+bandwidth | 대역폭
+noise | 잡음
+distortion | 왜곡
+oscillate | 발진하다
+crystal | 수정 발진자
+clock | 클럭
+timer | 타이머
+pulse | 펄스
+square wave | 구형파
+sine wave | 사인파
+duty cycle | 듀티비
+period | 주기
+amplitude | 진폭
+peak | 최댓값
+average | 평균
+analog | 아날로그
+digital | 디지털
+binary | 2진수
+bit | 비트
+byte | 바이트
+high | 높은 신호(1)
+low | 낮은 신호(0)
+logic | 논리
+AND | 논리곱
+OR | 논리합
+NOT | 부정
+NAND | 부정 논리곱
+NOR | 부정 논리합
+XOR | 배타적 논리합
+truth table | 진리표
+flip-flop | 플립플롭
+register | 레지스터
+counter | 카운터
+encoder | 인코더
+decoder | 디코더
+multiplexer | 멀티플렉서
+memory | 메모리
+RAM | 램(읽고 쓰는 메모리)
+ROM | 롬(읽기 전용 메모리)
+flash memory | 플래시 메모리
+processor | 프로세서
+CPU | 중앙 처리 장치
+MCU | 마이크로컨트롤러
+Arduino | 아두이노
+Raspberry Pi | 라즈베리 파이
+board | 보드
+code | 코드
+upload | 업로드하다
+compile | 컴파일하다
+pin mode | 핀 모드
+GPIO | 범용 입출력 핀
+ADC | 아날로그-디지털 변환기
+DAC | 디지털-아날로그 변환기
+PWM | 펄스 폭 변조
+serial | 직렬 통신
+UART | UART 직렬 통신
+I2C | I2C 통신
+SPI | SPI 통신
+USB | USB
+baud rate | 통신 속도(보 레이트)
+protocol | 통신 규약
+interface | 인터페이스
+module | 모듈
+display | 디스플레이
+LCD | 액정 표시 장치
+OLED | 유기 발광 다이오드
+segment | 세그먼트(숫자 표시기)
+buzzer | 부저
+speaker | 스피커
+microphone | 마이크
+motor driver | 모터 드라이버
+servo | 서보 모터
+stepper | 스테핑 모터
+temperature sensor | 온도 센서
+humidity | 습도
+light sensor | 조도 센서
+ultrasonic sensor | 초음파 센서
+infrared | 적외선
+accelerometer | 가속도 센서
+gyroscope | 자이로 센서
+camera | 카메라
+antenna | 안테나
+wireless | 무선
+Bluetooth | 블루투스
+Wi-Fi | 와이파이
+radio | 라디오, 무선
+transmitter | 송신기
+receiver | 수신기
+modulation | 변조
+frequency band | 주파수 대역
+communication | 통신
+network | 네트워크
+IoT | 사물 인터넷
+smart | 스마트한, 지능형
+data | 데이터
+measure | 측정하다
+multimeter | 멀티미터
+probe | 프로브
+function generator | 함수 발생기
+power supply | 전원 공급기
+DC power supply | 직류 전원 장치
+logic analyzer | 로직 분석기
+schematic | 회로도
+datasheet | 데이터시트(부품 설명서)
+part number | 부품 번호
+footprint | 풋프린트(부품 자리 모양)
+layout | 배치
+artwork | 기판 패턴 설계
+Gerber file | 거버 파일(기판 제작 파일)
+etching | 에칭
+assembly | 조립
+inspection | 검사
+test | 시험
+debug | 디버그
+short | 단락, 쇼트
+open | 개방, 단선
+leakage | 누설
+static electricity | 정전기
+ESD | 정전기 방전
+antistatic | 정전기 방지의
+wrist strap | 손목 접지 띠
+grounding mat | 접지 매트
+clean room | 클린룸
+dust | 먼지
+humidity control | 습도 관리
+reliability | 신뢰성
+lifetime | 수명
+specification | 사양
+tolerance | 허용 오차
+rating | 정격
+maximum | 최대
+minimum | 최소
+typical | 표준(대표값)
+package | 패키지(부품 외형)
+lead-free | 무연(납이 없는)
+reflow | 리플로(땜납을 녹이는 공정)
+SMT | 표면 실장 기술
+pick and place | 부품 자동 실장기
+semiconductor process | 반도체 공정
+lithography | 노광, 리소그래피
+deposition | 증착
+doping | 도핑
+yield | 수율
+defect | 불량
+production line | 생산 라인
+operator | 작업자, 오퍼레이터
+equipment | 장비
+maintenance | 유지 보수
+smartphone | 스마트폰
+television | 텔레비전
+computer | 컴퓨터
+appliance | 가전제품
+robot | 로봇
+drone | 드론
+automobile | 자동차
+medical device | 의료 기기
+security | 보안
+camera module | 카메라 모듈
+display panel | 디스플레이 패널
+battery pack | 배터리 팩
+charger | 충전기
+adapter | 어댑터
+cable | 케이블
+signal processing | 신호 처리
+embedded system | 임베디드 시스템
+automation | 자동화
+control | 제어
+resistor network | 저항 어레이
+inductor coil | 인덕터 코일
+transformer | 변압기
+fuse | 퓨즈
+relay module | 릴레이 모듈
+photo resistor | 광 저항(CdS)
+thermistor | 서미스터(온도에 따라 저항이 변하는 소자)
+photocoupler | 포토커플러
+optocoupler | 광 결합기
+voltage divider | 전압 분배기
+pull-up resistor | 풀업 저항
+pull-down resistor | 풀다운 저항
+signal | 신호
+input | 입력
+output | 출력
+level shifter | 레벨 변환기
+logic level | 논리 레벨
+threshold | 문턱값, 기준값
+hysteresis | 히스테리시스
+interrupt | 인터럽트
+loop | 반복
+delay | 지연
+library | 라이브러리
+sketch | 스케치(아두이노 프로그램)
+serial monitor | 시리얼 모니터
+breadboard layout | 브레드보드 배치
+prototype | 시제품
+kit | 키트
+manual | 설명서
+safety | 안전
+burn | 화상, 타다
+smoke | 연기
+odor | 냄새
+spark | 불꽃
+replace | 교체하다
+repair | 수리하다
+troubleshoot | 고장을 찾아 고치다
+service | 수리, 서비스
+customer | 고객
+warranty | 품질 보증
+[terms]
+전자 회로 | 저항·커패시터·트랜지스터 등 전자 부품을 이어 신호를 다루는 회로입니다.
+수동 소자 | 스스로 신호를 키우지 못하는 부품. 저항·커패시터·인덕터가 있습니다.
+능동 소자 | 신호를 증폭하거나 스위칭하는 부품. 트랜지스터·IC 등이 있습니다.
+저항 색띠 | 저항에 칠한 색 띠로 저항값을 읽는 방법. 검정 0, 갈색 1, 빨강 2 … 순서입니다.
+가변 저항 | 손잡이를 돌려 저항값을 바꿀 수 있는 저항. 볼륨 조절에 씁니다.
+전해 커패시터 | 용량이 큰 커패시터. 극성이 있어 거꾸로 꽂으면 터질 수 있습니다.
+충전과 방전 | 커패시터에 전기가 쌓이는 것이 충전, 빠져나가는 것이 방전입니다.
+시정수 | RC 회로에서 커패시터가 약 63% 충전되는 데 걸리는 시간. 저항 × 정전 용량입니다.
+PN 접합 | P형과 N형 반도체를 붙인 구조. 다이오드의 기본입니다.
+P형 반도체 | 정공(+)이 많도록 불순물을 넣은 반도체입니다.
+N형 반도체 | 전자(-)가 많도록 불순물을 넣은 반도체입니다.
+순방향과 역방향 | 다이오드에 전류가 흐르는 방향이 순방향, 막히는 방향이 역방향입니다.
+정류 회로 | 다이오드로 교류를 한 방향 전류로 바꾸는 회로. 반파·전파 정류가 있습니다.
+평활 회로 | 정류한 울퉁불퉁한 전압을 커패시터로 고르게 펴 주는 회로입니다.
+제너 다이오드 | 역방향으로 일정한 전압을 유지해 정전압을 만드는 다이오드입니다.
+정전압 회로 | 입력 전압이나 부하가 바뀌어도 출력 전압을 일정하게 지키는 회로입니다.
+SMPS | 스위칭으로 전압을 바꾸는 작고 효율 좋은 전원 장치. 컴퓨터 전원에 씁니다.
+발광 다이오드 | 전류가 흐르면 빛을 내는 다이오드(LED). 저항을 함께 달아 전류를 제한합니다.
+포토 다이오드 | 빛을 받으면 전류가 흐르는 다이오드. 빛 센서로 씁니다.
+트랜지스터 증폭 | 작은 베이스 전류로 큰 컬렉터 전류를 조절해 신호를 키우는 작용입니다.
+트랜지스터 스위칭 | 트랜지스터를 완전히 켜고 끄는 방식으로 모터·LED 등을 제어하는 것입니다.
+전계 효과 트랜지스터 | 게이트 전압으로 전류를 조절하는 트랜지스터(FET, MOSFET)입니다.
+증폭도 | 출력이 입력의 몇 배인지 나타내는 값. 데시벨(dB)로도 나타냅니다.
+데시벨 | 신호 크기의 비율을 로그로 나타낸 단위입니다.
+연산 증폭기 | 두 입력의 차이를 크게 키우는 IC. 저항과 함께 증폭기·필터 등을 만듭니다.
+반전 증폭기 | 입력과 반대 부호로 증폭하는 연산 증폭기 회로입니다.
+비교기 | 두 전압을 비교해 어느 쪽이 큰지 High/Low 로 알려 주는 회로입니다.
+발진 회로 | 스스로 일정한 주기의 신호를 계속 만드는 회로입니다.
+555 타이머 | 펄스·발진 회로를 쉽게 만드는 대표적인 타이머 IC 입니다.
+필터 | 원하는 주파수 신호만 통과시키는 회로입니다.
+차단 주파수 | 필터가 신호를 걸러 내기 시작하는 경계 주파수입니다.
+아날로그-디지털 변환 | 연속적인 전압을 숫자 값으로 바꾸는 일(ADC)입니다.
+분해능 | 측정·변환할 수 있는 가장 작은 단위. 10비트 ADC 는 1024 단계로 나눕니다.
+샘플링 | 아날로그 신호를 일정한 간격으로 값을 읽어 오는 일입니다.
+2진수와 16진수 | 컴퓨터는 0·1의 2진수를 쓰고, 이를 짧게 쓰려고 16진수(0~F)를 씁니다.
+논리 회로 | 0과 1의 논리 연산을 하는 디지털 회로입니다.
+진리표 | 논리 회로의 모든 입력 조합과 그 출력을 표로 정리한 것입니다.
+불 대수 | 논리 연산을 식으로 다루는 수학. A·B 는 AND, A+B 는 OR 입니다.
+드모르간 법칙 | NOT(A AND B) = NOT A OR NOT B 처럼 AND·OR 을 바꿔 쓰는 법칙입니다.
+카르노 맵 | 논리식을 그림(표)으로 간단하게 정리하는 방법입니다.
+조합 논리 회로 | 현재 입력만으로 출력이 정해지는 회로. 가산기·디코더 등이 있습니다.
+순서 논리 회로 | 이전 상태를 기억해 출력이 정해지는 회로. 플립플롭·카운터 등이 있습니다.
+플립플롭 | 1비트를 기억하는 기본 회로입니다.
+카운터 회로 | 클럭 펄스 수를 세는 회로입니다.
+반가산기와 전가산기 | 2진수 덧셈을 하는 회로. 전가산기는 아래 자리 올림수까지 더합니다.
+인코더와 디코더 | 신호를 코드로 바꾸는 것이 인코더, 코드를 원래 신호로 푸는 것이 디코더입니다.
+7세그먼트 | 막대 7개를 켜고 꺼서 숫자를 표시하는 표시기입니다.
+클럭 | 디지털 회로가 박자를 맞춰 동작하도록 주는 일정한 펄스 신호입니다.
+듀티비 | 한 주기 중 신호가 High 인 시간의 비율입니다.
+PWM 제어 | 듀티비를 바꿔 LED 밝기나 모터 속도를 조절하는 방법입니다.
+풀업과 풀다운 저항 | 입력 핀이 떠 있지 않도록 High 또는 Low 로 잡아 주는 저항입니다.
+채터링 | 스위치를 누를 때 접점이 떨려 신호가 여러 번 들어오는 현상입니다.
+마이크로컨트롤러 | CPU·메모리·입출력을 칩 하나에 넣은 작은 컴퓨터. 가전·로봇에 들어갑니다.
+임베디드 시스템 | 특정 기능을 하도록 기기 안에 넣은 컴퓨터 시스템입니다.
+펌웨어 업로드 | 컴퓨터에서 만든 프로그램을 보드에 써 넣는 일입니다.
+GPIO | 프로그램으로 입력·출력을 정할 수 있는 마이크로컨트롤러의 핀입니다.
+인터럽트 | 버튼 입력처럼 급한 일이 생기면 하던 일을 멈추고 먼저 처리하는 기능입니다.
+직렬 통신 | 데이터를 한 비트씩 차례로 보내는 통신. UART·I2C·SPI 등이 있습니다.
+I2C | 선 두 개로 여러 부품과 통신하는 방식. 센서 모듈에 많이 씁니다.
+보 레이트 | 직렬 통신에서 1초에 보내는 신호 수. 양쪽 값이 같아야 통신됩니다.
+센서 | 온도·빛·거리 등 물리량을 전기 신호로 바꾸는 부품입니다.
+초음파 센서 | 소리를 쏘고 돌아오는 시간으로 거리를 재는 센서입니다.
+적외선 센서 | 적외선을 이용해 물체나 사람의 움직임을 감지하는 센서입니다.
+액추에이터 | 전기 신호를 받아 움직임을 만드는 장치(모터·솔레노이드 등)입니다.
+모터 드라이버 | 마이크로컨트롤러의 작은 신호로 큰 전류의 모터를 돌리게 해 주는 회로입니다.
+H 브리지 | 스위치 4개로 모터의 회전 방향을 바꾸는 회로입니다.
+무선 통신 | 전파로 정보를 주고받는 통신. 블루투스·와이파이·LTE 등이 있습니다.
+변조 | 정보를 전파에 실으려고 신호의 진폭·주파수 등을 바꾸는 일(AM·FM)입니다.
+안테나 | 전파를 공중으로 보내거나 받는 장치입니다.
+사물 인터넷 | 기기에 센서와 통신을 달아 인터넷으로 연결하는 기술(IoT)입니다.
+회로도 | 부품 기호와 선으로 회로의 연결을 그린 도면입니다.
+데이터시트 | 부품 제조사가 낸 설명서. 핀 배치·정격·특성이 들어 있습니다.
+PCB 설계 | 회로도를 바탕으로 기판 위 부품 배치와 배선 패턴을 그리는 일입니다.
+거버 파일 | PCB 공장에 보내는 기판 제작용 파일입니다.
+표면 실장 | 기판 구멍 없이 표면에 작은 부품(SMD)을 바로 붙이는 방식(SMT)입니다.
+리플로 솔더링 | 크림 땜납을 바른 기판을 오븐에서 데워 SMD 부품을 한꺼번에 납땜하는 공정입니다.
+냉납 | 열이 부족해 땜납이 제대로 붙지 않은 상태. 접촉 불량의 원인입니다.
+납땜 순서 | 인두로 패드와 다리를 함께 데우고 땜납을 녹인 뒤 땜납, 인두 순서로 뗍니다.
+무연 납 | 납이 들어 있지 않은 환경 친화 땜납. 녹는 온도가 조금 높습니다.
+정전기 방전(ESD) | 몸에 쌓인 정전기가 부품으로 튀어 부품을 망가뜨리는 현상입니다.
+정전기 방지 대책 | 손목 접지 띠·접지 매트·정전기 방지 봉투를 써서 부품을 보호합니다.
+오실로스코프 측정 | 신호의 모양을 화면에 그려 전압과 시간을 읽는 측정입니다.
+함수 발생기 | 사인파·구형파 등 시험용 신호를 만들어 주는 장비입니다.
+직류 전원 장치 | 원하는 직류 전압을 만들어 회로에 공급하는 실험 장비입니다.
+쇼트 | 의도하지 않은 곳이 이어져 전류가 한꺼번에 흐르는 고장(단락)입니다.
+단선 | 선이나 패턴이 끊어져 전류가 흐르지 못하는 고장입니다.
+도통 시험 | 멀티미터로 두 점이 이어져 있는지 확인하는 시험입니다.
+노이즈 | 원하는 신호에 섞여 들어오는 원하지 않는 신호입니다.
+디커플링 커패시터 | IC 전원 핀 가까이 달아 전원 노이즈를 줄이는 작은 커패시터입니다.
+EMI | 전자 기기에서 나오는 전자파가 다른 기기를 방해하는 현상입니다.
+방열 | 부품이 내는 열을 방열판·팬으로 빼내는 일입니다.
+반도체 8대 공정 | 웨이퍼 제조·산화·포토·식각·증착·금속 배선·테스트·패키징 공정입니다.
+포토 공정 | 빛으로 웨이퍼 위에 회로 모양을 새기는 공정입니다.
+식각 | 필요 없는 부분을 깎아 내 회로 모양을 남기는 공정입니다.
+증착 | 웨이퍼 위에 아주 얇은 막을 입히는 공정입니다.
+패키징 | 완성된 칩을 외부와 연결하고 보호하도록 포장하는 공정입니다.
+수율 | 만든 칩 가운데 합격품의 비율. 높을수록 이익이 큽니다.
+클린룸 | 먼지를 극도로 줄인 작업 공간. 반도체·디스플레이 공장에 있습니다.
+디스플레이 | 화면 장치. LCD 와 OLED 가 대표적입니다.
+OLED | 스스로 빛을 내는 유기물 디스플레이. 얇고 색이 선명합니다.
+2차 전지 | 충전해서 다시 쓸 수 있는 전지. 리튬이온 전지가 대표적입니다.
+BMS | 배터리의 전압·온도를 감시하고 보호하는 관리 장치입니다.
+전자기기 수리 | 증상을 확인하고 측정해 고장 부품을 찾아 바꾸는 일입니다.
+신호 흐름 추적 | 입력부터 출력까지 차례로 측정해 고장 위치를 찾는 방법입니다.
+신뢰성 시험 | 온도·습도·진동 등을 견디며 오래 쓸 수 있는지 확인하는 시험입니다.
+전자기기기능사 | 전자 회로 조립·납땜·측정 능력을 인정하는 국가 기술 자격입니다.
+전자캐드기능사 | 회로도와 PCB 설계 능력을 인정하는 국가 기술 자격입니다.
+반도체 장비 유지 보수 | 반도체 공장 장비를 점검하고 고치는 일. 특성화고 졸업생이 많이 가는 직무입니다.

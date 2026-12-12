@@ -26,6 +26,7 @@ import tempfile
 from datetime import datetime
 
 DB = os.path.join(tempfile.gettempdir(), "udj_notices_test.db")
+os.environ["UDJ_FREE_ALL_UNTIL"] = "off"   # 플랜별 동작 시험(2027-12-31까지 모두 무료는 preview.py (18)에서 따로)
 os.environ["DATABASE_URL"] = "sqlite:///" + DB.replace("\\", "/")
 os.environ["SECRET_KEY"] = "x"
 os.environ.setdefault("PARTNER_SECRET", "test-partner-secret")
@@ -108,6 +109,7 @@ adm = mk_user("admin@t.kr", Role.admin)
 s1 = mk_user("h1@school.kr", Role.school, H1.id)
 s2 = mk_user("h2@school.kr", Role.school, H2.id)
 stu = mk_user("stu@t.kr", Role.student, H1.id)
+tch = mk_user("tch@h1.kr", Role.teacher, H1.id)
 H2.notice_email_enabled = False
 NOW = datetime.utcnow()
 db.add(SchoolContact(school_id=H1.id, name="김담당", email="kim@h1.kr", phone="010-1111-2222",
@@ -118,7 +120,7 @@ db.add(SchoolContact(school_id=H5.id, name="옛담당", email="old@h5.kr", phone
 db.add(SchoolContact(school_id=H3.id, name="퇴직", email="old@h3.kr", phone="01055556666", is_active=False))
 db.commit()
 H1ID, H2ID, H3ID, H5ID = H1.id, H2.id, H3.id, H5.id
-T = {u.email: {"Authorization": f"Bearer {create_access_token(u)}"} for u in (adm, s1, s2, stu)}
+T = {u.email: {"Authorization": f"Bearer {create_access_token(u)}"} for u in (adm, s1, s2, stu, tch)}
 AH, S1H, STH = T["admin@t.kr"], T["h1@school.kr"], T["stu@t.kr"]
 db.close()
 c = TestClient(app)
@@ -345,6 +347,7 @@ chk("방문자에게 안 보임", c.get(f"/api/notices/{VOC}").status_code == 40
 chk("학생에게 안 보임", c.get(f"/api/notices/{VOC}", headers=STH).status_code == 404)
 chk("중학교 계정에 안 보임", c.get(f"/api/notices/{VOC}", headers=MH).status_code == 404)
 chk("고등학교 계정에 보임", c.get(f"/api/notices/{VOC}", headers=S1H).status_code == 200)
+chk("고등학교 선생님 계정에도 보임(2026-12-03)", c.get(f"/api/notices/{VOC}", headers=T["tch@h1.kr"]).status_code == 200)
 
 print("=== 11. 설정 · 학교 계정 목록 ===")
 r = c.put("/api/school/notification-settings", headers=H4H, json={

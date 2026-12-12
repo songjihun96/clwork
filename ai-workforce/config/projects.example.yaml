@@ -1,0 +1,17 @@
+# config/projects.yaml 로 복사한 뒤 '실제 경로'를 직접 적으세요. 시스템은 경로를 추측하지 않습니다.
+# path 는 git 저장소 안의 폴더여야 합니다(업무마다 git worktree + 전용 브랜치에서 고칩니다).
+# commands 는 QA 단계에서 그대로 실행됩니다(build/test/lint/typecheck 키만 실행).
+projects:
+  - id: example-web
+    name: 예시 서비스
+    aliases: [예시, example]          # 요청 머리말 '[예시 · 화면]' 과 맞춰 봅니다
+    path: C:/path/to/repo/frontend
+    default_branch: main
+    branch_prefix: aiw/
+    stack: React + Vite
+    commands:
+      build: npm run build
+      test: npm test -- --run
+    allowed_paths: ["src/**", "src/*"]   # 프로젝트 폴더 기준 glob. 비우면 폴더 안 전부
+    forbidden_paths: [".env*", "deploy/**", "*.pem"]
+    agents: [frontend-developer, uiux-designer, qa-tester]

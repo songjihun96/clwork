@@ -16,6 +16,7 @@
     python scripts/build_deploy_zip.py                  # hs-portal.zip (UDJ 백엔드)
     python scripts/build_deploy_zip.py --target work    # workwoori.zip (업무 시스템)
     python scripts/build_deploy_zip.py --target diary   # diary.zip (기록해)
+    python scripts/build_deploy_zip.py --target readyhae  # readyhae.zip (준비해)
     python scripts/build_deploy_zip.py --include diary-backend
 """
 
@@ -128,6 +129,22 @@ TARGETS = {
         "files": [],
         "must": ["diary-backend/app/main.py", "diary-backend/app/models.py",
                  "diary-backend/requirements.txt", "frontend-journal/dist/index.html"],
+    },
+    # 준비해 (readyhae.ggm.kr) — 백엔드 app 과 화면(빌드 결과)·배포 설정만.
+    # readyhae-backend/dev(개발용 DB·데모 계정)와 tests 는 담지 않는다.
+    # 준비해는 UDJ partner API 의 새 창구(/api/partner/readyhae/*, set-password)를 쓰므로
+    # 처음 올릴 때는 UDJ 백엔드(portal)도 함께 올려야 한다.
+    "readyhae": {
+        "out": "readyhae.zip",
+        "trees": [("readyhae-backend/app", "readyhae-backend/app"),
+                  ("frontend-readyhae/dist", "frontend-readyhae/dist")],
+        "files": [("readyhae-backend/requirements.txt", "readyhae-backend/requirements.txt"),
+                  ("readyhae-backend/env.example", "readyhae-backend/env.example"),
+                  ("deploy/nginx-readyhae.conf", "deploy/nginx-readyhae.conf"),
+                  ("deploy/readyhae-backend.service", "deploy/readyhae-backend.service")],
+        "must": ["readyhae-backend/app/main.py", "readyhae-backend/app/models.py",
+                 "readyhae-backend/app/data/content_seed.json", "readyhae-backend/requirements.txt",
+                 "readyhae-backend/env.example", "frontend-readyhae/dist/index.html"],
     },
     # 우리업무 (workwoori.ggm.kr) — 별도 프로세스라 이 안에 다 들어 있다.
     "work": {

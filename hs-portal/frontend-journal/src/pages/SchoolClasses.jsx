@@ -1,33 +1,51 @@
 import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import Help from "../components/Help";
 
-/** 선생님 계정 관리, 학생 명단 확인, 선생님 담당 과목 배정.
- *  예전에는 '이용권' 화면의 탭 중 하나였는데, 결제·좌석과는 무관한 기능이라
- *  '이용권'이라는 이름만 보고는 여기 들어갈 생각을 못 한다는 의견이 있어
- *  따로 뺐다. 선생님 계정 탭은 원래 UDJ 자체 화면에 있던 것을 옮겨 왔다 —
- *  계정 원본은 여전히 UDJ 뿐이라 이 화면도 매 요청을 그대로 전달만 한다. */
+/** 학생 명단(학교 계정).
+ *  2026-12-01 사용자 요청: 선생님 권한 주는 곳을 찾기 쉽게 따로 메뉴로 — 선생님 계정·담당 과목은
+ *  위쪽 메뉴 '선생님 권한'(SchoolTeachers, /school/teachers)으로 옮기고, 이 화면(학급·과목)은 학생 명단만 남겼다.
+ *  예전에는 '이용권' 화면의 탭이었다가 따로 뺐었다. 선생님 계정 탭은 원래 UDJ 자체 화면에 있던 것을 옮겨 왔다 —
+ *  계정 원본은 여전히 UDJ 뿐이라 그 화면도 매 요청을 그대로 전달만 한다. */
 export default function SchoolClasses() {
-  const [tab, setTab] = useState("accounts");
-  const tabs = [["accounts", "선생님 계정"], ["roster", "학생 명단"], ["subjects", "담당 과목"]];
+  return (
+    <div className="wrap page" style={{ maxWidth: 860 }}>
+      <span className="label">학교 관리</span>
+      <h1>학생 명단</h1>
+      <p style={{ color: "var(--steel)", lineHeight: 1.8, marginTop: 0 }}>
+        기록해에 들어온 우리 학교 학생을 확인합니다. 선생님 권한 주기·담당 학급·담당 과목은{" "}
+        <Link to="/school/teachers">선생님 권한</Link> 메뉴에서 합니다.
+      </p>
+      <div style={{ marginTop: 16 }}><RosterTab /></div>
+    </div>
+  );
+}
+
+/** 선생님 권한(학교 계정) — 선생님 권한 부여·담당 학급(선생님 계정 탭)과 담당 과목·엑셀 일괄 등록(담당 과목 탭).
+ *  2026-12-01 '학급·과목' 안 탭에서 독립 메뉴로 뺐다(찾기 어렵다는 요청). */
+export function SchoolTeachers() {
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") === "subjects" ? "subjects" : "accounts";
+  const tabs = [["accounts", "선생님 계정 · 권한 부여"], ["subjects", "담당 과목 · 엑셀 등록"]];
 
   return (
     <div className="wrap page" style={{ maxWidth: 860 }}>
       <span className="label">학교 관리</span>
-      <h1>학급·과목 관리</h1>
+      <h1>선생님 권한</h1>
       <p style={{ color: "var(--steel)", lineHeight: 1.8, marginTop: 0 }}>
-        선생님 계정을 관리하고, 학생 명단을 확인하고, 세특을 만들 수 있는 담당 과목을 정합니다.
+        우리 학교 선생님에게 기록해 선생님 권한을 주고, 담당 학급과 담당 과목을 정합니다.
+        여러 선생님의 담당 과목은 엑셀로 한꺼번에 올릴 수 있습니다.
       </p>
 
       <div className="row" style={{ gap: 6, margin: "16px 0" }}>
         {tabs.map(([k, label]) => (
           <button key={k} className={`btn btn-sm ${tab === k ? "" : "btn-ghost"}`}
-            onClick={() => setTab(k)}>{label}</button>
+            onClick={() => setParams(k === "accounts" ? {} : { tab: k }, { replace: true })}>{label}</button>
         ))}
       </div>
 
       {tab === "accounts" && <AccountsTab />}
-      {tab === "roster" && <RosterTab />}
       {tab === "subjects" && <SubjectsTab />}
     </div>
   );
@@ -213,7 +231,7 @@ function RosterTab() {
             <thead>
               <tr style={{ color: "var(--steel-light)", textAlign: "left" }}>
                 <th>이름</th><th>학년·반</th>
-                <th>재학생 인증<Help text="선생님이 우리동네 직업계고에서 승인하는 절차입니다. 인증돼야 학생이 일지를 선생님께 제출할 수 있습니다." /></th>
+                <th>재학생 인증<Help text="담당 선생님이 기록해 '재학생 인증' 메뉴에서 인증하는 절차입니다. 인증돼야 학생이 일지를 선생님께 제출할 수 있습니다." /></th>
                 <th>이용권</th>
               </tr>
             </thead>
@@ -244,7 +262,8 @@ function RosterTab() {
       )}
 
       <p className="meta" style={{ marginTop: 12, lineHeight: 1.7 }}>
-        재학생 인증은 <b>우리동네 직업계고</b>에서 담당 선생님이 승인합니다.
+        재학생 인증은 담당 선생님이 기록해의 <b>재학생 인증</b> 메뉴에서 합니다.
+        인증한 선생님의 학급 학생이 됩니다.
         인증되지 않은 학생도 이용권은 받을 수 있지만, 일지를 선생님께 제출하려면
         인증이 필요합니다.
       </p>
@@ -306,13 +325,15 @@ function SubjectsTab() {
   if (!teachers) return <p className="meta">불러오는 중…</p>;
 
   return (
+    <div style={{ display: "grid", gap: 14 }}>
+    <ExcelImport onDone={() => { loadTeachers(); if (picked) openTeacher(picked); }} />
     <div className="row" style={{ gap: 14, alignItems: "flex-start", flexWrap: "wrap" }}>
       <div className="panel" style={{ flex: "1 1 260px", minWidth: 240 }}>
         <b>선생님 {teachers.length}명</b>
         <p className="meta" style={{ marginTop: 4, lineHeight: 1.6 }}>
           담당 학급은 위 <b>선생님 계정</b> 탭에서 정합니다. 여기서는
-          과목 세특을 만들 수 있는 <b>담당 과목</b>
-          <Help text="담임 학급(1명당 1개)과 별개 개념입니다. 담당 과목으로 정해두면 담임이 아니어도 그 과목 수업일지를 보고 세특 초안을 만들 수 있습니다. 한 선생님이 여러 과목을 맡을 수 있습니다." />
+          수업일지를 볼 수 있는 <b>담당 과목</b>
+          <Help text="담임 학급(1명당 1개)과 별개 개념입니다. 담당 과목으로 정해두면 담임이 아니어도 학생이 그 과목으로 제출한 수업일지를 볼 수 있습니다. 한 선생님이 여러 과목을 맡을 수 있습니다." />
           만 정합니다.
         </p>
         {teachers.length === 0 ? (
@@ -377,6 +398,109 @@ function SubjectsTab() {
         )}
         {msg && <div className={`notice notice-${msg.type}`} style={{ marginTop: 12 }}>{msg.text}</div>}
       </div>
+    </div>
+    </div>
+  );
+}
+
+/** 엑셀로 선생님 권한 + 담당 과목 한꺼번에(2026-12-01).
+ *  양식(선생님 이메일 · 담당 과목)을 받아 채워 올리면 먼저 미리보기 → [등록하기]로 반영.
+ *  아직 우리 학교 선생님이 아닌 가입 계정에는 선생님 권한도 함께 준다. 엑셀에 없는 과목은 지우지 않는다. */
+function ExcelImport({ onDone }) {
+  const [file, setFile] = useState(null);
+  const [result, setResult] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const [inputKey, setInputKey] = useState(0);
+
+  const run = async (dryRun, f = file) => {
+    if (!f) return;
+    setBusy(true); setMsg(null);
+    try {
+      const r = await api.importTeacherSubjects(f, dryRun);
+      setResult(r);
+      if (!dryRun) {
+        const s = r.summary;
+        setMsg({ type: s.error ? "info" : "ok",
+          text: `${s.ok}명 등록했습니다(선생님 권한 ${s.grant}명, 과목 ${s.subjects}개).`
+            + (s.error ? ` ${s.error}명은 아래 사유로 빠졌습니다.` : "") });
+        setFile(null); setInputKey((k) => k + 1);
+        onDone && onDone();
+      }
+    } catch (e) {
+      setResult(null);
+      setMsg({ type: "error", text: e.message });
+    } finally { setBusy(false); }
+  };
+
+  const pick = (e) => {
+    const f = e.target.files?.[0] || null;
+    setFile(f); setResult(null); setMsg(null);
+    if (f) run(true, f);
+  };
+
+  const template = async () => {
+    try { await api.teacherSubjectTemplate(); } catch (e) { setMsg({ type: "error", text: e.message }); }
+  };
+
+  const s = result?.summary;
+  return (
+    <div className="panel">
+      <div className="row" style={{ justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+        <b>엑셀로 한꺼번에 등록</b>
+        <button className="btn btn-sm btn-ghost" onClick={template}>양식 내려받기</button>
+      </div>
+      <p className="meta" style={{ marginTop: 4, lineHeight: 1.6 }}>
+        양식에 <b>선생님 이메일</b>과 <b>담당 과목</b>을 적어 올리면, 먼저 미리보기를 보여 드립니다.
+        아직 우리 학교 선생님이 아닌 이메일에는 선생님 권한도 함께 줍니다(선생님이 먼저 회원가입해 있어야 합니다).
+        엑셀에 없는 과목은 지우지 않습니다.
+      </p>
+      <div className="row" style={{ gap: 8, marginTop: 10, flexWrap: "wrap", alignItems: "center" }}>
+        <input key={inputKey} type="file" accept=".xlsx,.csv" onChange={pick} disabled={busy} />
+        {busy && <span className="meta">확인하는 중…</span>}
+      </div>
+
+      {msg && <div className={`notice notice-${msg.type}`} style={{ marginTop: 12 }}>{msg.text}</div>}
+
+      {result && (
+        <div style={{ marginTop: 12 }}>
+          <div className="meta" style={{ marginBottom: 6 }}>
+            {result.dry_run ? "미리보기" : "등록 결과"} · 선생님 {s.teachers}명 중 <b>{s.ok}명 {result.dry_run ? "등록 가능" : "등록"}</b>
+            {s.grant ? ` (선생님 권한 ${result.dry_run ? "줄" : "준"} 분 ${s.grant}명)` : ""}
+            {` · 과목 ${s.subjects}개`}
+            {s.error ? <> · <span style={{ color: "var(--danger, #b4232c)" }}>{s.error}명 확인 필요</span></> : null}
+          </div>
+          <div style={{ overflowX: "auto" }}>
+            <table className="table" style={{ width: "100%", fontSize: 13 }}>
+              <thead><tr><th>줄</th><th>이메일</th><th>이름</th><th>담당 과목</th><th>결과</th></tr></thead>
+              <tbody>
+                {result.rows.map((r) => (
+                  <tr key={r.rows.join(",") + r.email}>
+                    <td className="meta">{r.rows.join(", ")}</td>
+                    <td>{r.email || <span className="meta">(비어 있음)</span>}</td>
+                    <td>{r.name || <span className="meta">-</span>}</td>
+                    <td>{r.subjects.length ? r.subjects.join(", ") : <span className="meta">-</span>}</td>
+                    <td style={{ color: r.status === "ok" ? "inherit" : "var(--danger, #b4232c)" }}>
+                      {r.status === "ok" && r.action === "grant" ? <span className="badge" style={{ marginRight: 4 }}>권한 부여</span> : null}
+                      {r.message}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {result.dry_run && (
+            <div className="row" style={{ gap: 8, marginTop: 10 }}>
+              <button className="btn btn-sm" onClick={() => run(false)} disabled={busy || !s.ok}>
+                {busy ? "등록하는 중…" : `${s.ok}명 등록하기`}
+              </button>
+              <button className="btn btn-sm btn-ghost" onClick={() => { setResult(null); setFile(null); setInputKey((k) => k + 1); }}>
+                취소
+              </button>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

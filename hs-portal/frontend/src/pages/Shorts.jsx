@@ -228,17 +228,17 @@ export default function Shorts() {
         display: "flex", flexDirection: "row", gap: 6,
       }}>
         {[
-          { key: "up", label: "▲", title: "이전 숏츠",
+          { key: "up", label: "keyboard_arrow_up", title: "이전 숏츠",
             onClick: () => move(-1), disabled: index === 0 },
-          { key: "down", label: "▼", title: "다음 숏츠",
+          { key: "down", label: "keyboard_arrow_down", title: "다음 숏츠",
             onClick: () => move(1), disabled: index >= items.length - 1 },
-          { key: "mute", label: muted ? "🔇" : "🔊", title: muted ? "소리 켜기" : "소리 끄기",
+          { key: "mute", label: muted ? "volume_off" : "volume_up", title: muted ? "소리 켜기" : "소리 끄기",
             onClick: () => {
               // 사용자가 직접 누른 것이므로 브라우저도 소리를 허락한다.
               if (muted) { setBlocked(false); tryPlayWithSound(); } else { setMuted(true); }
             },
             on: !muted },
-          { key: "play", label: playing ? "❚❚" : "▶", title: playing ? "멈춤" : "재생",
+          { key: "play", label: playing ? "pause" : "play_arrow", title: playing ? "멈춤" : "재생",
             onClick: togglePlay },
         ].map((b) => (
           <button key={b.key} onClick={b.onClick} disabled={b.disabled} title={b.title}
@@ -255,7 +255,7 @@ export default function Shorts() {
               opacity: b.disabled ? .35 : 1,
               cursor: b.disabled ? "default" : "pointer",
             }}>
-            {b.label}
+            <span className="msi" aria-hidden="true" style={{ fontSize: 22 }}>{b.label}</span>
           </button>
         ))}
       </div>
@@ -274,7 +274,7 @@ export default function Shorts() {
             fontSize: 13.5, fontWeight: 700, cursor: "pointer",
             boxShadow: "0 2px 10px rgba(0,0,0,.4)",
           }}>
-          🔊 소리 켜기
+          <span className="msi" aria-hidden="true" style={{ fontSize: 18, verticalAlign: "-4px", marginRight: 4 }}>volume_up</span>소리 켜기
         </button>
       )}
 

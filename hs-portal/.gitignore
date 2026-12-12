@@ -29,6 +29,8 @@ Thumbs.db
 
 # 업로드된 공지 이미지
 backend/uploads/
+# 학교 미리보기 자료 요청 파일(요청한 본인만, 30일 뒤 삭제)
+backend/private_uploads/
 backend/media/
 diary-backend/uploads/
 

@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { planLabel } from "../plans";
 import DiaryNoticeAdmin from "../components/DiaryNoticeAdmin";
+import AdminVideos from "../components/AdminVideos";
+import AdminInquiries from "../components/AdminInquiries";
+import AdminCommunity from "../components/AdminCommunity";
+import JournalConsentAdmin from "../components/JournalConsentAdmin";
 
 const TABS = [
   ["stats", "현황"],
@@ -8,8 +13,13 @@ const TABS = [
   ["personal", "개인 구매"],
   ["trial", "첫 달 무료"],
   ["notices", "공지사항"],
+  ["inquiries", "개발자에게 보내기"],
+  ["community", "게시판"],
+  ["videos", "영상"],
   ["unmatched", "미매칭 입금"],
   ["settings", "설정"],
+  ["help", "AI 도우미"],
+  ["consents", "일지 활용 동의"],
   ["logs", "활동 기록"],
 ];
 
@@ -17,12 +27,15 @@ export default function Admin() {
   const [tab, setTab] = useState("stats");
   const [pending, setPending] = useState(0);
   const [openUnmatched, setOpenUnmatched] = useState(0);
+  const [boardPending, setBoardPending] = useState(0);
 
   // 밀린 미매칭 건이 있으면 탭에 숫자를 띄운다. 그냥 두면 잊힌다.
   useEffect(() => {
     api.unmatchedDeposits("open")
       .then((rows) => setOpenUnmatched(rows.length))
       .catch(() => {});
+    // 게시판 확인할 신고 수(2026-11-23)
+    api.adminCommunityBoards().then((r) => setBoardPending(r.pending)).catch(() => {});
   }, [tab]);
 
   return (
@@ -35,6 +48,10 @@ export default function Admin() {
           <button key={k} className={`btn btn-sm ${tab === k ? "" : "btn-ghost"}`}
             onClick={() => setTab(k)}>
             {label}
+            {k === "community" && boardPending > 0 && (
+              <span className="badge" style={{ marginLeft: 6, background: "var(--alert)",
+                color: "#fff" }}>{boardPending}</span>
+            )}
             {k === "unmatched" && openUnmatched > 0 && (
               <span className="badge" style={{ marginLeft: 6, background: "var(--alert)",
                 color: "#fff" }}>{openUnmatched}</span>
@@ -48,8 +65,13 @@ export default function Admin() {
       {tab === "personal" && <PersonalOrdersTab />}
       {tab === "trial" && <TrialTab />}
       {tab === "notices" && <DiaryNoticeAdmin />}
+      {tab === "inquiries" && <AdminInquiries />}
+      {tab === "community" && <AdminCommunity onPending={setBoardPending} />}
+      {tab === "videos" && <AdminVideos />}
       {tab === "unmatched" && <UnmatchedTab />}
       {tab === "settings" && <SettingsTab />}
+      {tab === "help" && <HelpTab />}
+      {tab === "consents" && <JournalConsentAdmin />}
       {tab === "logs" && <LogsTab />}
     </div>
   );
@@ -110,6 +132,65 @@ function StatsTab() {
 }
 
 /* ---------------- 설정 ---------------- */
+/** AI 사용 도우미 — 켜기/끄기·하루 한도와 최근 통계(2026-10-24).
+ *  통계는 건수만 보인다. 학생이 무엇을 물었는지(대화 내용)는 서버에 남기지 않아 여기에도 없다.
+ *  AI 키는 서버 .env 에만 있고 이 화면에서 보거나 바꿀 수 없다. */
+function HelpTab() {
+  const [d, setD] = useState(null);
+  const [form, setForm] = useState(null);
+  const [msg, setMsg] = useState(null);
+  const load = () => api.adminHelp().then((x) => { setD(x); setForm(x.settings); })
+    .catch((e) => setMsg({ type: "error", text: e.message }));
+  useEffect(() => { load(); }, []);
+  if (!d || !form) return msg ? <div className={`notice notice-${msg.type}`}>{msg.text}</div> : <p>불러오는 중…</p>;
+  const save = () => api.adminHelpSave({ enabled: form.enabled, chat_daily: Number(form.chat_daily), assist_daily: Number(form.assist_daily) })
+    .then(() => { setMsg({ type: "ok", text: "저장했습니다." }); load(); })
+    .catch((e) => setMsg({ type: "error", text: e.message }));
+  const t = d.totals;
+  return (
+    <div className="panel">
+      <h3>AI 도우미</h3>
+      {msg && <div className={`notice notice-${msg.type}`} style={{ marginBottom: 12 }}>{msg.text}</div>}
+      <div className={`notice ${d.ready ? "notice-ok" : "notice-error"}`} style={{ marginBottom: 12 }}>
+        {d.ready ? `AI 연결됨 · 모델 ${d.model}` : "서버에 AI 키(ANTHROPIC_API_KEY)가 없어 도우미 질문·작성 도움을 쓸 수 없습니다. 칸별 작성 안내와 자주 묻는 질문은 그대로 보입니다."}
+      </div>
+      <p className="meta" style={{ fontSize: 13, lineHeight: 1.7 }}>
+        켜기 전에 개인정보처리방침 7조(국외 이전)의 목적·항목에 'AI 이용 안내 질문·일지 작성 점검'을 더해 주세요.
+        지금 방침은 자기소개서 작성 지원만 적고 있어 기본값을 꺼 두었습니다. 꺼져 있어도 칸별 작성 안내와 자주 묻는 질문은 학생에게 보입니다.
+      </p>
+      <label style={{ display: "block", marginBottom: 10 }}>
+        <input type="checkbox" checked={form.enabled} onChange={(e) => setForm({ ...form, enabled: e.target.checked })} />
+        {" "}AI 도우미 켜기(학생 질문·일지 칸 AI 점검이 외부 AI 로 전송됨)
+      </label>
+      <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
+        <label className="field">학생 1명 하루 질문 수
+          <input className="input" type="number" min={0} max={500} value={form.chat_daily}
+            onChange={(e) => setForm({ ...form, chat_daily: e.target.value })} style={{ width: 110 }} /></label>
+        <label className="field">학생 1명 하루 작성 도움 수
+          <input className="input" type="number" min={0} max={500} value={form.assist_daily}
+            onChange={(e) => setForm({ ...form, assist_daily: e.target.value })} style={{ width: 110 }} /></label>
+      </div>
+      <button className="btn btn-primary btn-sm" onClick={save}>저장</button>
+
+      <h4 style={{ marginTop: 20 }}>최근 {d.days}일 (건수만)</h4>
+      <table className="table">
+        <tbody>
+          <tr><td>질문</td><td>{t.chat}</td><td>작성 도움</td><td>{t.assist}</td></tr>
+          <tr><td>안내 자료로 답 못 함</td><td>{t.unanswered}</td><td>개인정보로 막음</td><td>{t.blocked}</td></tr>
+          <tr><td>AI 오류</td><td>{t.error}</td><td>쓴 학생 수</td><td>{d.users}</td></tr>
+        </tbody>
+      </table>
+      <h4>자주 참고한 안내</h4>
+      {d.topics.length === 0 ? <p className="meta">아직 없습니다.</p> : (
+        <ol>{d.topics.map((x) => <li key={x.id}>{x.title} — {x.count}번</li>)}</ol>
+      )}
+      <p className="meta" style={{ fontSize: 12.5 }}>
+        '답 못 함'이 늘면 안내 자료(diary-backend/app/help_kb.py)에 그 질문을 더하세요. 학생 대화 내용은 저장하지 않습니다.
+      </p>
+    </div>
+  );
+}
+
 function SettingsTab() {
   const [form, setForm] = useState(null);
   const [msg, setMsg] = useState(null);
@@ -215,12 +296,23 @@ function SettingsTab() {
 
       <ResetBox />
 
-      <label className="field">
-        <span className="label">(예전) 개인 구독 월 요금(원)</span>
-        <input className="input" inputMode="numeric" value={form.subscription_price}
-          onChange={(e) => setForm({ ...form,
-            subscription_price: e.target.value.replace(/\D/g, "") })} />
-      </label>
+      {/* 개인 이용권은 학년에 맞춘 1·2·3년 이용권(2026-11-21). 예전 '월 요금 × 개월'은 쓰지 않는다. */}
+      <div className="field">
+        <span className="label">개인 이용권 가격(원, 부가세 포함)</span>
+        <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
+          {[[12, "1년 이용권 · 3학년"], [24, "2년 이용권 · 2학년"], [36, "3년 이용권 · 1학년"]].map(([m, name]) => (
+            <label key={m} style={{ flex: "1 1 150px" }}>
+              <span className="meta">{name}</span>
+              <input className="input" inputMode="numeric" value={form[`personal_price_${m}`] ?? ""}
+                onChange={(e) => setForm({ ...form,
+                  [`personal_price_${m}`]: e.target.value.replace(/\D/g, "") })} />
+            </label>
+          ))}
+        </div>
+        <span className="meta" style={{ display: "block", marginTop: 4 }}>
+          학생이 직접 살 때 이 금액을 받습니다. 서비스 금액 화면에도 이 값이 나옵니다. 이미 받은 주문에는 영향이 없습니다.
+        </span>
+      </div>
 
       <div style={{ borderTop: "1px solid var(--line)", paddingTop: 14, marginTop: 4 }}>
         <p style={{ fontSize: 13, color: "var(--steel)", margin: "0 0 12px", lineHeight: 1.7 }}>
@@ -274,6 +366,14 @@ function SettingsTab() {
 }
 
 /* ---------------- 활동 기록 ---------------- */
+// 서버 시각은 UTC(시간대 표시 없음)라 한국 시각으로 바꿔 보여 준다(2026-11-22 — 9시간 어긋나 보이던 것).
+const kstTime = (v) => {
+  if (!v) return "";
+  const d = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(String(v)) ? v : `${v}Z`);
+  if (Number.isNaN(d.getTime())) return String(v).replace("T", " ").slice(0, 16);
+  return new Date(d.getTime() + 9 * 3600 * 1000).toISOString().replace("T", " ").slice(0, 16);
+};
+
 function LogsTab() {
   const [logs, setLogs] = useState(null);
   const [error, setError] = useState("");
@@ -299,11 +399,11 @@ function LogsTab() {
         <div key={l.id} style={{ padding: "9px 0", borderTop: "1px solid var(--line)",
           fontSize: 13.5, lineHeight: 1.6 }}>
           <span className="badge">{l.action}</span>{" "}
-          <b>{l.actor_email || "(삭제된 계정)"}</b>
+          <b>{l.actor_email || (l.actor_role === "admin" ? "운영자(직접 반영)" : "(삭제된 계정)")}</b>
           <span style={{ color: "var(--steel-light)" }}> · {l.actor_role}</span>
           {l.detail && <div style={{ color: "var(--ink-soft)", marginTop: 2 }}>{l.detail}</div>}
           <div style={{ fontSize: 12, color: "var(--steel-light)", marginTop: 2 }}>
-            {String(l.created_at).replace("T", " ").slice(0, 16)}
+            {kstTime(l.created_at)}
             {l.ip ? ` · ${l.ip}` : ""}
           </div>
         </div>
@@ -1132,9 +1232,11 @@ function TrialTab() {
             </div>
             <div className="meta" style={{ marginTop: 4, lineHeight: 1.7 }}>
               {u.trial_start_at
-                ? `무료 ${String(u.trial_start_at).slice(0, 10)} ~ ${u.last_day}${u.days_left != null ? ` · ${u.days_left}일 남음` : ""}`
+                ? `무료 체험 ${String(u.trial_start_at).slice(0, 10)} ~ ${u.last_day}${u.days_left != null ? ` · ${u.days_left}일 남음` : ""}`
                 : "무료 대상 아님"}
               {u.converted_at && ` · 유료 전환 ${String(u.converted_at).slice(0, 10)}`}
+              {u.personal_last_day && <> · <b>개인 이용권 {u.personal_last_day}까지</b></>}
+              {u.school_last_day && <> · <b>학교 이용권 {u.school_last_day}까지</b></>}
               {` · 로그인 ${u.login_count}회 · 일지 ${u.journals}개 · 자기소개서 ${u.cover_letters}개`}
             </div>
             <div className="row" style={{ gap: 6, marginTop: 6 }}>
@@ -1185,7 +1287,7 @@ function PersonalOrdersTab() {
   };
 
   const approve = (o) => {
-    if (!confirm(`${o.user_name || o.user_email} · ${o.months}개월 · ${o.amount.toLocaleString()}원\n입금을 확인했고 이용권을 열까요?`)) return;
+    if (!confirm(`${o.user_name || o.user_email} · ${planLabel(o.months)} · ${o.amount.toLocaleString()}원\n입금을 확인했고 이용권을 열까요?`)) return;
     act(o, () => api.approvePersonalOrder(o.id), "승인했습니다.");
   };
   const reject = (o) => {
@@ -1193,8 +1295,16 @@ function PersonalOrdersTab() {
     if (note === null) return;
     act(o, () => api.rejectPersonalOrder(o.id, note), "반려했습니다.");
   };
-  const refund = (o) => {
-    const amount = prompt(`환불 금액(원). 전액은 ${o.amount}`, String(o.amount));
+  const refund = async (o) => {
+    // 환불 규정 제13조로 계산한 금액을 먼저 채워 둔다. 담당자가 확인하고 고칠 수 있다
+    // (보호자 동의 없는 미성년자 결제 취소처럼 전액인 경우는 직접 고친다).
+    let q = null;
+    try { q = await api.refundQuote(o.id); } catch { /* 계산을 못 하면 전액을 채운다 */ }
+    const amount = prompt(q
+      ? `환불 금액(원). 결제 ${o.amount.toLocaleString()}원
+${q.basis}
+(이용 ${q.used_days}일 / 전체 ${q.total_days}일)`
+      : `환불 금액(원). 전액은 ${o.amount}`, String(q ? q.amount : o.amount));
     if (amount === null) return;
     const reason = prompt("환불 사유", "고객 요청");
     if (reason === null) return;
@@ -1231,9 +1341,12 @@ function PersonalOrdersTab() {
               <span className="meta">{String(o.created_at).slice(0, 10)}</span>
             </div>
             <div className="meta" style={{ marginTop: 4, lineHeight: 1.7 }}>
-              {o.months}개월 · {o.amount.toLocaleString()}원 · {o.method === "card" ? "카드" : "계좌 입금"}
+              {planLabel(o.months)} · {o.amount.toLocaleString()}원 · {o.method === "card" ? "카드" : "계좌 입금"}
               {o.deposit_code && ` · 입금코드 ${o.deposit_code}`}
               {o.depositor_name && ` · 입금자 ${o.depositor_name}`}
+              {o.applicant_name && (
+                <span style={{ display: "block" }}>신청자 {o.applicant_name} · {o.applicant_phone || "-"}</span>
+              )}
               <span style={{ display: "block" }}>보호자 연락처 {o.guardian_contact || "-"}</span>
               {o.note && <span style={{ display: "block" }}>메모: {o.note}</span>}
               {o.refunded_at && (

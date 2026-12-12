@@ -7,10 +7,12 @@ export default function FamilySites({ current = "" }) {
   const boxRef = useRef(null);
 
   const sites = [
-    { key: "udj", name: "우리동네 직업계고", desc: "특성화고·마이스터고 찾기",
+    { key: "udj", name: "우리동네 직업계고", desc: "직업계고 찾기",
       url: "https://udjschool.ggm.kr" },
     { key: "diary", name: "기록해", desc: "학교생활일지·수업일지·자기소개서",
       url: "https://diary.ggm.kr" },
+    { key: "readyhae", name: "준비해", desc: "예비 신입생 입학 준비·3년 플랜",
+      url: "https://readyhae.ggm.kr" },
     { key: "sinmoon", name: "특성화고신문", desc: "직업계고 전문 언론",
       url: "https://www.sinmoon.net" },
   ].filter((s) => s.key !== current);

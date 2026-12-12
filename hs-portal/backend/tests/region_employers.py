@@ -5,7 +5,7 @@
   (2) 지역은 포털 학교면 학교의 지역, 직접 입력한 학교면 인터뷰에 적은 지역. 없으면 '기타'
   (3) regions 는 거르기 전 전체 기준이라, 한 지역을 골라도 다른 버튼이 남는다
   (4) 관리자는 직접 입력 학교의 지역을 고를 수 있고, 목록에 없는 지역은 거절된다
-  (5) 학교 계정(플래티넘)이 주요 취업처를 저장하면 공개 화면에 순서대로 나온다
+  (5) 학교 계정(프리미엄)이 주요 취업처를 저장하면 공개 화면에 순서대로 나온다
   (6) 진학 통계가 없어도 주요 취업처가 있으면 학교 상세에 링크가 뜬다
   (7) 주요 취업처는 학교 계정(취업/진학 정보 탭)에서만 고친다. 관리자 학교 수정으로는 안 바뀐다
 실행:  cd backend && python tests/region_employers.py
@@ -15,6 +15,7 @@ import sys
 import tempfile
 
 DB = os.path.join(tempfile.gettempdir(), "udj_region_employers.db")
+os.environ["UDJ_FREE_ALL_UNTIL"] = "off"   # 플랜별 동작 시험(2027-12-31까지 모두 무료는 preview.py (18)에서 따로)
 os.environ["DATABASE_URL"] = "sqlite:///" + DB.replace("\\", "/")
 os.environ["SECRET_KEY"] = "x"
 os.environ.setdefault("PARTNER_SECRET", "test-partner-secret")
@@ -58,7 +59,7 @@ def mk_user(email, role, school_id=None):
     return {"Authorization": f"Bearer {create_access_token(u)}"}
 
 
-S1 = mk_school("서울공고", "서울", Plan.platinum)
+S1 = mk_school("서울공고", "서울", Plan.premium)
 S2 = mk_school("경기공고", "경기")
 S3 = mk_school("수원공고", "경기")
 AH = mk_user("a@t.kr", Role.admin)

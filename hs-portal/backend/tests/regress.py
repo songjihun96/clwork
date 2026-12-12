@@ -1,5 +1,6 @@
 """UDJ 기존 기능 회귀. 배포 전에 돌려 본다."""
 import os,sys,json
+os.environ["UDJ_FREE_ALL_UNTIL"] = "off"   # 플랜별 동작 시험(2027-12-31까지 모두 무료는 preview.py (18)에서 따로)
 os.environ["DATABASE_URL"]="sqlite:////tmp/ur.db"; os.environ["SECRET_KEY"]="x"
 os.environ["PARTNER_SECRET"]="test-partner-secret"
 
@@ -81,6 +82,23 @@ chk("동일 응답 신뢰도 경고", r.json().get("quality",{}).get("reliable")
 chk("다양한 응답은 신뢰도 정상",
     c.post("/api/quiz/result", json={"answers":[str((i%5)+1) for i in range(36)],
       "commute_time":"any"}).json().get("quality",{}).get("reliable") is True)
+
+# 진로 테스트 수요 지역(2026-11-30): 위치 문구가 검색어·'현재 위치'여도 좌표로 가까운 학교 주소의 시·군을 쓴다
+import app.main as _m
+_db=SessionLocal()
+_db.add(School(name="양주공고",category="특성화고",region="경기",address="경기도 양주시 고암길 1",
+               coed=Coed.coed,latitude=37.80,longitude=127.06,is_visible=True,phone=""))
+_db.commit(); _db.close()
+_m._school_points["at"]=0
+for lbl in ("현재 위치","마상로114"):
+    c.post("/api/quiz/result", json={"answers":[str((i%5)+1) for i in range(36)],"lat":37.795,"lng":127.055,
+                                     "location_label":lbl,"commute_time":"any"})
+_db=SessionLocal()
+_regs={r.region for r in _db.query(QuizDemand).all()}
+_db.close()
+chk("수요 지역은 시·군(문구 무시)", _regs=={"경기도 양주시"}, str(_regs))
+chk("바다 위 좌표는 지역 모름", _m.demand_region(SessionLocal(), 33.0, 140.0, "현재 위치")=="")
+chk("세종은 시·도만", _m._area_of_address("세종특별자치시 한누리대로 2130")=="세종특별자치시")
 
 print("=== 즐겨찾기·후기·문의 ===")
 chk("즐겨찾기 추가", c.post("/api/favorites", json={"school_id":SID},
@@ -190,7 +208,7 @@ for path in ("/api/teacher/me", "/api/teacher/class-options", "/api/teacher/stud
 print("=== 플랜 기능 표기 — 실제 동작과 같아야 한다 ===")
 plans = c.get("/api/meta").json()["plans"]
 base = plans[0]["base_features"]
-chk("기본 기능에 통계 포함(모든 플랜에 열려 있음)", "조회수·즐겨찾기 통계" in base, str(base))
+chk("기본 기능에 통계 포함(모든 플랜에 열려 있음)", "방문·즐겨찾기 통계(운영 현황)" in base, str(base))
 chk("기본 기능에 선생님 계정 발급 없음", "선생님 계정 발급" not in base, str(base))
 every_perk = {x for p in plans for x in p["perks"]}
 for gone in ("조회수 통계", "일자별 상세 통계", "즐겨찾기 전환 분석"):

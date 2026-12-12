@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 배포 때 deploy/site_meta.py 가 실제 도메인·날짜로 다시 쓴다 -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>http://localhost:5200/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
+</urlset>

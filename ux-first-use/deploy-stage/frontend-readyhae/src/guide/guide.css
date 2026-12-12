@@ -1,0 +1,180 @@
+/* 첫 이용자 안내 조각(guide/Guide.jsx). 사이트마다 이 파일 맨 위 변수만 다르다. */
+:root {
+  --g-accent: var(--navy);
+  --g-accent-ink: var(--navy-ink);
+  --g-accent-soft: var(--yellow-soft);
+  --g-mark: var(--yellow);
+  --g-mark-ink: var(--yellow-ink);
+  --g-ink: var(--ink);
+  --g-muted: var(--muted);
+  --g-line: var(--line);
+  --g-surface: var(--surface);
+  --g-sunken: var(--sunken);
+  --g-good: var(--good);
+  --g-good-soft: var(--good-soft);
+  --g-warn: var(--warn);
+  --g-warn-soft: var(--warn-soft);
+  --g-radius: 14px;
+  --g-focus: var(--focus);
+}
+
+/* ── 버튼 ── */
+.g-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 16px;
+  border: 1px solid var(--g-line); border-radius: 10px; background: var(--g-surface); color: var(--g-ink);
+  font: inherit; font-weight: 700; font-size: 15px; text-decoration: none; cursor: pointer; white-space: nowrap; }
+.g-btn:hover { border-color: var(--g-accent); }
+.g-btn.g-primary { background: var(--g-accent); border-color: var(--g-accent); color: var(--g-accent-ink); }
+.g-btn.g-primary:hover { filter: brightness(1.08); }
+.g-btn:focus-visible, .g-text-btn:focus-visible, .g-help-btn:focus-visible, .g-go:focus-visible,
+.g-flow a:focus-visible, .g-menu a:focus-visible { outline: 3px solid var(--g-focus); outline-offset: 2px; }
+.g-text-btn { border: 0; background: none; color: var(--g-muted); font: inherit; font-size: 14px; font-weight: 600;
+  padding: 6px 4px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.g-text-btn:hover { color: var(--g-ink); }
+
+/* ── 첫 안내 ── */
+.g-veil { position: fixed; inset: 0; z-index: 1000; background: rgba(15, 20, 35, .48);
+  display: flex; align-items: center; justify-content: center; padding: 20px; }
+.g-sheet { width: min(540px, 100%); max-height: calc(100vh - 40px); overflow: auto; background: var(--g-surface);
+  color: var(--g-ink); border-radius: 18px; padding: 22px 24px 18px; box-shadow: 0 18px 48px rgba(0, 0, 0, .22); }
+.g-sheet-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.g-count { font-size: 13px; font-weight: 700; color: var(--g-muted); }
+.g-kicker { display: inline-block; font-size: 13px; font-weight: 800; color: var(--g-mark-ink); background: var(--g-accent-soft);
+  border-radius: 999px; padding: 3px 10px; margin: 4px 0 8px; }
+.g-sheet h2 { margin: 0 0 8px; font-size: 22px; line-height: 1.35; outline: none; }
+.g-body { margin: 0 0 12px; line-height: 1.65; color: var(--g-ink); }
+.g-points { margin: 0 0 12px; padding-left: 20px; line-height: 1.65; }
+.g-points li + li { margin-top: 4px; }
+.g-note { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: var(--g-sunken); font-size: 14px; line-height: 1.6; color: var(--g-ink); }
+.g-dots { display: flex; gap: 6px; justify-content: center; margin: 14px 0 12px; }
+.g-dots span { width: 8px; height: 8px; border-radius: 50%; background: var(--g-line); }
+.g-dots span.on { width: 22px; border-radius: 4px; background: var(--g-accent); }
+.g-sheet-actions { display: flex; justify-content: space-between; gap: 10px; }
+.g-sheet-actions .g-primary { min-width: 120px; }
+.g-foot { margin: 12px 0 0; font-size: 12.5px; color: var(--g-muted); text-align: center; }
+
+/* ── 흐름 한 줄 ── */
+.g-flow { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: stretch; }
+.g-flow li { display: flex; align-items: center; gap: 6px; }
+.g-flow li > a, .g-flow li > span:first-child { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px;
+  border: 1px solid var(--g-line); border-radius: 10px; background: var(--g-surface); color: var(--g-ink); text-decoration: none; }
+.g-flow li > a:hover { border-color: var(--g-accent); }
+.g-flow b { font-size: 14.5px; }
+.g-flow small { font-size: 12.5px; color: var(--g-muted); }
+.g-arrow { color: var(--g-muted); font-weight: 700; }
+
+/* ── 시작하기 목록 ── */
+.g-check { background: var(--g-surface); border: 2px solid var(--g-accent); border-radius: var(--g-radius); padding: 18px 20px; margin-bottom: 16px; }
+.g-check-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.g-check-head h2 { margin: 0; font-size: 18px; }
+.g-check-head p { margin: 4px 0 0; font-size: 14px; color: var(--g-muted); }
+.g-progress { height: 8px; border-radius: 4px; background: var(--g-sunken); overflow: hidden; margin: 12px 0; }
+.g-progress span { display: block; height: 100%; background: var(--g-good); border-radius: 4px; transition: width .3s; }
+.g-check-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.g-check-list li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; background: var(--g-sunken); }
+.g-check-list li.now { background: var(--g-accent-soft); }
+.g-check-list li.done { opacity: .72; }
+.g-check-list li.done .g-check-text b { text-decoration: line-through; text-decoration-color: var(--g-muted); }
+.g-mark { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 14px;
+  background: var(--g-surface); border: 2px solid var(--g-line); color: var(--g-muted); }
+.g-check-list li.now .g-mark { border-color: var(--g-accent); color: var(--g-accent); }
+.g-check-list li.done .g-mark { background: var(--g-good); border-color: var(--g-good); color: #fff; }
+.g-check-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.g-check-text b { font-size: 15px; }
+.g-check-text small { font-size: 13px; color: var(--g-muted); line-height: 1.5; }
+.g-now { display: inline-block; margin-left: 8px; font-style: normal; font-size: 12px; font-weight: 800; color: var(--g-accent-ink);
+  background: var(--g-accent); border-radius: 999px; padding: 1px 8px; vertical-align: 2px; }
+.g-go { flex: none; display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 8px;
+  background: var(--g-accent); color: var(--g-accent-ink); font: inherit; font-weight: 700; font-size: 14px; text-decoration: none; border: 0; cursor: pointer; }
+.g-check-foot { margin: 10px 0 0; font-size: 12.5px; color: var(--g-muted); }
+
+/* ── [?] 도움말 ── */
+.g-help { position: relative; display: inline-flex; vertical-align: middle; margin-left: 8px; }
+.g-help-btn { width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--g-line); background: var(--g-surface);
+  color: var(--g-muted); font: inherit; font-size: 14px; font-weight: 800; line-height: 1; cursor: pointer; padding: 0; }
+.g-help-btn:hover, .g-help-btn[aria-expanded="true"] { border-color: var(--g-accent); color: var(--g-accent); }
+.g-help-pop { position: absolute; z-index: 60; top: calc(100% + 8px); left: 0; width: min(340px, calc(100vw - 40px));
+  background: var(--g-surface); color: var(--g-ink); border: 1px solid var(--g-line); border-radius: 12px; padding: 14px 16px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .14); font-size: 14px; font-weight: 400; line-height: 1.6; text-align: left; letter-spacing: 0; }
+.g-help-pop b { display: block; font-size: 14.5px; margin-bottom: 6px; font-family: var(--font-body, inherit); }
+.g-help-pop ul { margin: 0; padding-left: 18px; }
+.g-help-pop li + li { margin-top: 3px; }
+.g-help-next { display: inline-block; margin-top: 8px; font-weight: 700; color: var(--g-accent); }
+
+/* ── 빈 화면 ── */
+.g-empty { text-align: center; padding: 28px 16px; border: 1px dashed var(--g-line); border-radius: var(--g-radius); background: var(--g-surface); }
+.g-empty b { display: block; font-size: 16px; margin-bottom: 4px; }
+.g-empty p { margin: 0 auto; max-width: 480px; color: var(--g-muted); font-size: 14px; line-height: 1.6; }
+.g-empty-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 14px; }
+
+/* ── 완료 뒤 다음 할 일 ── */
+.g-next { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  border-radius: var(--g-radius); padding: 14px 16px; border: 1px solid var(--g-line); }
+.g-next b { font-size: 15.5px; }
+.g-next p { margin: 2px 0 0; font-size: 14px; color: var(--g-ink); line-height: 1.55; }
+.g-next-good { background: var(--g-good-soft); border-color: var(--g-good); }
+.g-next-info { background: var(--g-accent-soft); border-color: var(--g-accent-soft); }
+.g-next-warn { background: var(--g-warn-soft); border-color: var(--g-warn); }
+.g-next-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ── 이용 안내 화면 ── */
+.g-page { max-width: 880px; }
+.g-section { background: var(--g-surface); border: 1px solid var(--g-line); border-radius: var(--g-radius); padding: 18px 20px; margin-bottom: 16px; }
+.g-section h2 { margin: 0 0 12px; font-size: 18px; }
+.g-section > p { margin: 0 0 10px; line-height: 1.65; }
+.g-menu { margin: 0; display: grid; gap: 0; }
+.g-menu > div { display: grid; grid-template-columns: 190px 1fr; gap: 12px; padding: 10px 0; border-top: 1px solid var(--g-line); }
+.g-menu > div:first-child { border-top: 0; }
+.g-menu dt { font-weight: 700; }
+.g-menu dt a { color: var(--g-accent); }
+.g-menu dd { margin: 0; line-height: 1.6; color: var(--g-ink); }
+.g-faq details { border-top: 1px solid var(--g-line); padding: 10px 0; }
+.g-faq details:first-child { border-top: 0; }
+.g-faq summary { cursor: pointer; font-weight: 700; line-height: 1.5; }
+.g-faq p { margin: 8px 0 4px; line-height: 1.65; }
+.g-faq a { font-weight: 700; color: var(--g-accent); }
+.g-actions-row { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.g-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@media (max-width: 640px) {
+  .g-veil { align-items: flex-end; padding: 0; }
+  .g-sheet { width: 100%; max-height: 88vh; border-radius: 18px 18px 0 0; padding: 18px 18px calc(14px + env(safe-area-inset-bottom)); }
+  .g-sheet h2 { font-size: 20px; }
+  .g-flow { flex-direction: column; align-items: stretch; }
+  .g-flow li { flex-direction: column; align-items: stretch; }
+  .g-arrow { transform: rotate(90deg); align-self: center; line-height: 1; }
+  .g-check { padding: 14px; }
+  .g-check-list li { flex-wrap: wrap; }
+  .g-go { margin-left: 40px; }
+  .g-menu > div { grid-template-columns: 1fr; gap: 2px; }
+  .g-help-pop { position: fixed; left: 16px; right: 16px; top: auto; bottom: 16px; width: auto; }
+}
+@media (prefers-reduced-motion: reduce) { .g-progress span { transition: none; } }
+
+/* ── 준비해 전용 ── */
+.nav-lock { display: inline-flex; align-items: center; margin-left: auto; color: var(--muted); }
+.nav a.on .nav-lock, .nav a[aria-current="page"] .nav-lock { color: inherit; opacity: .8; }
+.page-head h1 { display: flex; align-items: center; flex-wrap: wrap; }
+.lesson-rule { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0; padding: 0; list-style: none; font-size: 14px; }
+.lesson-rule li { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; background: var(--sunken); color: var(--ink); }
+.lesson-rule li.on { background: var(--yellow-soft); font-weight: 700; }
+.lesson-rule li.ok { background: var(--good-soft); color: var(--good); font-weight: 700; }
+.lesson-rule .g-arrow { padding: 0; background: none; }
+.plan-steps { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0 0 4px; padding: 0; }
+.plan-steps li a { display: inline-flex; gap: 6px; align-items: center; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); text-decoration: none; font-size: 14px; font-weight: 600; }
+.plan-steps li a.ok { border-color: var(--good); color: var(--good); }
+@media (max-width: 400px) { .topbar .btn { font-size: 13px; } }
+.cal-tip { display: none; margin: 14px 0 0; }
+@media (max-width: 560px) { .cal-tip { display: block; } }
+.lesson-task { background: var(--yellow-soft); color: var(--yellow-ink); border-radius: 10px; padding: 10px 12px; font-size: 14px; line-height: 1.6; }
+.lesson-task b { margin-right: 6px; }
+.guide-q { display: none; font-weight: 800; }
+@media (max-width: 560px) {
+  .guide-link .guide-t { display: none; }
+  .guide-link .guide-q { display: inline; }
+  .guide-link { min-width: 32px; justify-content: center; }
+}
+.lesson-rule .g-arrow { transform: none; }
+@media (max-width: 640px) { .lesson-rule { font-size: 13px; gap: 4px; } .lesson-rule li { padding: 5px 8px; } }
+.g-page .page-head { margin-bottom: 16px; }

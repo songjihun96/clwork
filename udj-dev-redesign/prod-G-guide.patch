@@ -1,0 +1,83 @@
+diff --git a/src/guide/HomeGuide.jsx b/src/guide/HomeGuide.jsx
+index 4c7ab01..8fcbcd9 100644
+--- a/src/guide/HomeGuide.jsx
++++ b/src/guide/HomeGuide.jsx
+@@ -26,7 +26,8 @@ export function resetHomeGuide(uid) {
+   window.dispatchEvent(new Event("guide:changed"));
+ }
+ 
+-export default function HomeGuide() {
++// bare: 바깥 .wrap 없이(G 홈 왼쪽 칸 안에 넣을 때, 2026-12-05)
++export default function HomeGuide({ bare = false }) {
+   const { user } = useAuth();
+   const uid = user?.id ?? null;
+   const [path, setPath] = useGuideFlag(SVC, uid, "home_path");
+@@ -43,7 +44,7 @@ export default function HomeGuide() {
+ 
+   if (isClosed) {
+     return (
+-      <div className="wrap ug-line">
++      <div className={`${bare ? "" : "wrap "}ug-line`}>
+         <span>처음 오셨나요?</span>
+         <button type="button" className="g-text-btn" onClick={() => setClosed("0")}>길잡이 보기</button>
+         <span aria-hidden="true">·</span>
+@@ -57,7 +58,7 @@ export default function HomeGuide() {
+     .filter((s) => !(user && s.to === "/login")) : [];   // 이미 로그인했으면 '로그인' 단계는 뺀다
+ 
+   return (
+-    <div className="wrap">
++    <div className={bare ? "ug-inline" : "wrap"}>
+       <section className="ug-box" aria-labelledby="ug-title">
+         <div className="ug-head">
+           <div className="ug-title">
+diff --git a/src/pages/Home.jsx b/src/pages/Home.jsx
+index 356f4fb..6e9a9b0 100644
+--- a/src/pages/Home.jsx
++++ b/src/pages/Home.jsx
+@@ -89,9 +89,8 @@ export default function Home() {
+       {v === "d" && <HeroD meta={meta} />}
+       {v === "e" && <HeroE meta={meta} />}
+       {v === "f" && <HeroF meta={meta} />}
+-      {/* G 는 길잡이(누구신가요)를 질문 3개 위에 둔다(2026-12-05 사용자 결정) */}
+-      {v === "g" && <HomeGuide />}
+-      {v === "g" && <HeroG meta={meta} top5={top5} />}
++      {/* G 는 길잡이(누구신가요)를 왼쪽 칸 이름 검색 아래에 둔다(2026-12-05: 맨 위는 애매하다는 사용자 의견) */}
++      {v === "g" && <HeroG meta={meta} top5={top5} guide={<HomeGuide bare />} />}
+       {v === "base" && <>
+       {/* 1. 히어로 — 지역·계열로 찾기가 첫 검색, 학교 이름은 그 아래 보조 */}
+       <section className="wrap home-hero">
+diff --git a/src/pages/HomeVariants.jsx b/src/pages/HomeVariants.jsx
+index 0065379..3b382aa 100644
+--- a/src/pages/HomeVariants.jsx
++++ b/src/pages/HomeVariants.jsx
+@@ -258,7 +258,7 @@ export function HeroF({ meta }) {
+ /* ---------------- G. 기본 + E 병합 ---------------- */
+ // 왼쪽: 기본 시안의 제목·소개·학교 이름 검색·신뢰 줄 + E 의 질문 3개(셀렉트 대신 버튼).
+ // 오른쪽: 아무것도 안 고르면 '이번 달 많이 찾아본 학교', 하나라도 고르면 '조건에 맞는 학교 N곳'으로 바뀐다.
+-export function HeroG({ meta, top5 = [] }) {
++export function HeroG({ meta, top5 = [], guide = null }) {
+   const navigate = useNavigate();
+   const [region, setRegion] = useState("");
+   const [field, setField] = useState("");
+@@ -354,6 +354,7 @@ export function HeroG({ meta, top5 = [] }) {
+             <span>전국 <b>{meta.school_count.toLocaleString()}</b>개교 · <b>{new Set(regions).size}</b>개 시·도 수록 — 나이스 교육정보 개방 포털 기준</span>
+           </p>
+         )}
++        {guide}
+       </div>
+ 
+       <aside className={`vg-side${picked ? " is-picked" : ""}`} aria-live="polite">
+diff --git a/src/pages/home-variants.css b/src/pages/home-variants.css
+index 2c7f012..545d22e 100644
+--- a/src/pages/home-variants.css
++++ b/src/pages/home-variants.css
+@@ -173,6 +173,6 @@
+ .vg-extra .vg-name { margin-top: 0; }
+ @media (min-width: 1024px) { .vg-extra .vg-name { margin-top: 20px; } }
+ .vg-main { order: 0; } .vg-side { order: 1; } .vg-extra { order: 2; }
+-/* G 위에 길잡이 상자를 둘 때(운영 홈, 2026-12-05): 길잡이 위 숨 쉴 틈만 두고 히어로 위 여백은 줄인다 */
+-.home > .wrap:has(> .ug-box):has(+ .vg-hero) { padding-top: 24px; }
+-.home > .wrap:has(> .ug-box) + .vg-hero { padding-top: 0; }
++/* G 왼쪽 칸 안의 길잡이(2026-12-05) */
++.vg-extra .ug-box { margin: 24px 0 0; }
++.vg-extra .ug-line { padding: 0; margin-top: 16px; }

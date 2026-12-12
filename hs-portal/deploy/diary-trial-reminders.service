@@ -1,0 +1,13 @@
+# /etc/systemd/system/diary-trial-reminders.service
+# 기록해 무료 체험 종료 푸시(일주일·3일·하루 전, 2026-11-22). 규칙은 diary-backend/app/trial_reminders.py 맨 위 설명.
+# 손으로 미리 보기:  cd /root/hs-portal/diary-backend && .venv/bin/python -m app.trial_reminders --dry-run
+[Unit]
+Description=기록해 무료 체험 종료 알림
+After=network.target diary-backend.service
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=/root/hs-portal/diary-backend
+EnvironmentFile=/root/hs-portal/diary-backend/.env
+ExecStart=/root/hs-portal/diary-backend/.venv/bin/python -m app.trial_reminders

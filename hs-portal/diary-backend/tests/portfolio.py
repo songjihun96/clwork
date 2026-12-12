@@ -188,77 +188,20 @@ chk("공유 끄면 즉시 안 열림", r.status_code == 404)
 r = c.get(f"/api/portfolio-images/{IMG_ID}?variant=thumbnail")
 chk("공유 끄면 로그인 없는 사진 조회도 막힘", r.status_code == 404, str(r.status_code))
 
-print("=== 7. 교사 관찰 기록 — 작성 교사 본인만 ===")
-r = c.post("/api/teacher/observations", json={
-    "student_id": s1.id, "observed_at": "2026-03-12", "title": "실습 관찰",
-    "content": "배선 순서를 혼동했으나 회로도를 다시 확인하며 작업을 수정함."}, headers=TAH)
-chk("A교사 작성", r.status_code == 200, str(r.json()))
-OBS_ID = r.json()["id"]
-chk("날짜가 저장됨", r.json()["observed_at"] == "2026-03-12", str(r.json()))
-r = c.post("/api/teacher/observations", json={
-    "student_id": s1.id, "observed_at": "2026-03-26",
-    "content": "작업 전에 회로도를 먼저 확인하는 모습이 관찰됨."}, headers=TAH)
-chk("A교사 두 번째 기록 작성", r.status_code == 200, str(r.json()))
+print("=== 7. 교사 관찰 기록 기능은 없앴다(2026-10) ===")
+for method, path in [("get", "/api/teacher/observations"), ("post", "/api/teacher/observations"),
+                     ("get", "/api/teacher/observations/summary"),
+                     ("get", f"/api/teacher/students/{s1.id}/observations"),
+                     ("get", "/api/teacher/observation-templates")]:
+    kw = {"json": {"student_id": s1.id, "content": "x"}} if method == "post" else {}
+    r = getattr(c, method)(path, headers=TAH, **kw)
+    chk(f"{method.upper()} {path} → 404", r.status_code == 404, str(r.status_code))
 
-r = c.get("/api/teacher/observations", params={"student_id": s1.id}, headers=TAH)
-chk("A교사 본인 조회 — 2건 모두 보임", r.status_code == 200 and len(r.json()) == 2, str(r.json()))
-r = c.get("/api/teacher/observations", params={"student_id": s1.id, "order": "asc"}, headers=TAH)
-chk("오래된순 정렬", r.status_code == 200 and r.json()[0]["observed_at"] == "2026-03-12", str(r.json()))
-r = c.get("/api/teacher/observations", params={"student_id": s1.id, "q": "회로도"}, headers=TAH)
-chk("키워드 검색 — 둘 다 걸림", len(r.json()) == 2, str(r.json()))
-r = c.get("/api/teacher/observations", params={"student_id": s1.id, "q": "혼동"}, headers=TAH)
-chk("키워드 검색 — 하나만 걸림", len(r.json()) == 1, str(r.json()))
-
-r = c.get(f"/api/teacher/observations/{OBS_ID}", headers=TAH)
-chk("단건 조회(본인)", r.status_code == 200, str(r.status_code))
-
-r = c.get("/api/teacher/observations", params={"student_id": s1.id}, headers=TBH)
-chk("B교사는 담당 학생이 아니라 학생 자체를 못 봄", r.status_code == 403, str(r.status_code))
-r = c.get(f"/api/teacher/observations/{OBS_ID}", headers=TBH)
-chk("B교사 — 남의 기록 단건 조회 차단(403)", r.status_code == 403, str(r.status_code))
-r = c.put(f"/api/teacher/observations/{OBS_ID}", json={"content": "몰래 고치기"}, headers=TBH)
-chk("B교사 — 남의 기록 수정 차단(403)", r.status_code == 403, str(r.status_code))
-r = c.delete(f"/api/teacher/observations/{OBS_ID}", headers=TBH)
-chk("B교사 — 남의 기록 삭제 차단(403)", r.status_code == 403, str(r.status_code))
-
-r = c.get("/api/teacher/observations", params={"student_id": s1.id}, headers=S1H)
-chk("학생은 관찰 기록 API 자체를 못 씀", r.status_code == 403, str(r.status_code))
-r = c.get("/api/teacher/observations", params={"student_id": s1.id}, headers=ADH)
-chk("관리자도 관찰 기록 원문 조회 불가", r.status_code == 403, str(r.status_code))
-r = c.get(f"/api/teacher/observations/{OBS_ID}", headers=ADH)
-chk("관리자 — 단건 조회도 불가", r.status_code == 403, str(r.status_code))
-
-r = c.put(f"/api/teacher/observations/{OBS_ID}", json={"content": "고친 내용"}, headers=TAH)
-chk("본인 수정은 됨", r.status_code == 200 and r.json()["content"] == "고친 내용", str(r.json()))
-
-print("=== 8. 담당 아닌 학생 · 다른 학교 교사 ===")
-r = c.post("/api/teacher/observations", json={"student_id": s2.id, "content": "몰래"}, headers=TAH)
-chk("같은 학교, 담당 아닌 학생에 대한 기록 작성 차단", r.status_code == 403, str(r.status_code))
-r = c.post("/api/teacher/observations", json={"student_id": s1.id, "content": "몰래"}, headers=TOH)
-chk("다른 학교 교사는 학생 자체를 못 찾음", r.status_code == 403, str(r.status_code))
-r = c.get("/api/teacher/observations", params={"student_id": s1.id}, headers=TOH)
-chk("다른 학교 교사 — 목록 조회도 차단", r.status_code == 403, str(r.status_code))
-
-print("=== 8-1. 학급 전체 보기(요약) — 본인 기록만 센다 ===")
-r = c.get("/api/teacher/observations/summary", headers=TAH)
-chk("요약 조회됨", r.status_code == 200, str(r.json()))
-row = next((x for x in r.json() if x["student_id"] == s1.id), None)
-chk("학생1 기록 수 2건(본인이 쓴 것만)", row and row["count"] == 2, str(row))
-r = c.get(f"/api/teacher/students/{s1.id}/observations", headers=TAH)
-chk("학생별 경로 별칭도 같은 결과", r.status_code == 200 and len(r.json()) == 2, str(r.json()))
-
-print("=== 8-2. 개인 문구 템플릿 ===")
-r = c.post("/api/teacher/observation-templates", json={"title": "문제 해결", "content": "스스로 원인을 확인하고 해결을 시도함."}, headers=TAH)
-chk("템플릿 저장", r.status_code == 200, str(r.json()))
-TPL_ID = r.json()["id"]
-r = c.get("/api/teacher/observation-templates", headers=TBH)
-chk("다른 교사에게는 안 보임", r.status_code == 200 and len(r.json()) == 0, str(r.json()))
-r = c.delete(f"/api/teacher/observation-templates/{TPL_ID}", headers=TAH)
-chk("본인은 삭제 가능", r.status_code == 200)
-
-print("=== 8-3. 교사 관찰 기록은 학생 포트폴리오 AI에 절대 재료로 쓰이지 않는다 ===")
-c.post("/api/teacher/observations", json={
-    "student_id": s1.id, "content": "이비밀관찰문구는절대AI에안보여야함"}, headers=TAH)
+print("=== 8. 예전에 쌓인 관찰 기록은 남아 있어도 학생 포트폴리오 AI 재료로 쓰이지 않는다 ===")
+db = SessionLocal()
+db.add(TeacherObservation(teacher_id=tea_a.id, student_id=s1.id,
+                          content="이비밀관찰문구는절대AI에안보여야함"))
+db.commit(); db.close()
 
 print("=== 9. AI 작업 중복 방지 ===")
 db = SessionLocal()

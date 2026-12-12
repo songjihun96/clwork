@@ -1,0 +1,1222 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GPT·Claude로 내가 원하는 앱·웹사이트 만들기 — 6시간 교육 커리큘럼</title>
+<meta name="description" content="학생 주도형 AI 앱·웹사이트 개발 실습 교육 커리큘럼">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<!-- ============================================================
+     01. 표지
+     ============================================================ -->
+<section class="page cover">
+  <div class="top">
+    <div class="brand on-dark cover-brand"><img class="mark" src="assets/logo-mark.png" alt=""><span class="nm">우리동네소프트<small>WOORIDONGNE SOFT</small></span></div>
+    <span class="label">AI 개발 실습 교육 · 교육 커리큘럼</span>
+    <h1><span class="ai">GPT·Claude</span>로<br>내가 원하는<br>앱·웹사이트 만들기</h1>
+    <p class="sub">학생 주도형 AI 앱·웹사이트 개발 실습 교육</p>
+
+    <svg class="art" viewBox="0 0 480 300" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <!-- 모니터 -->
+      <rect x="40" y="40" width="300" height="196" rx="12" fill="#17295e" stroke="#3b5bb5" stroke-width="1.5"/>
+      <rect x="40" y="40" width="300" height="26" rx="12" fill="#22397c"/>
+      <rect x="40" y="56" width="300" height="10" fill="#22397c"/>
+      <circle cx="58" cy="53" r="4" fill="#7fe0d6"/><circle cx="72" cy="53" r="4" fill="#9fb6f2"/><circle cx="86" cy="53" r="4" fill="#5b6fa8"/>
+      <rect x="104" y="47" width="150" height="12" rx="6" fill="#17295e"/>
+      <!-- 화면 구성 -->
+      <rect x="58" y="80" width="264" height="34" rx="6" fill="#2257d6"/>
+      <rect x="70" y="92" width="90" height="10" rx="5" fill="#ffffff" opacity=".9"/>
+      <rect x="250" y="90" width="60" height="14" rx="7" fill="#7fe0d6"/>
+      <rect x="58" y="124" width="82" height="58" rx="6" fill="#22397c"/>
+      <rect x="149" y="124" width="82" height="58" rx="6" fill="#22397c"/>
+      <rect x="240" y="124" width="82" height="58" rx="6" fill="#22397c"/>
+      <rect x="68" y="134" width="30" height="30" rx="6" fill="#6247d9"/>
+      <rect x="159" y="134" width="30" height="30" rx="6" fill="#0e9488"/>
+      <rect x="250" y="134" width="30" height="30" rx="6" fill="#4f7fe6"/>
+      <rect x="68" y="170" width="56" height="5" rx="2.5" fill="#9fb6f2" opacity=".6"/>
+      <rect x="159" y="170" width="56" height="5" rx="2.5" fill="#9fb6f2" opacity=".6"/>
+      <rect x="250" y="170" width="56" height="5" rx="2.5" fill="#9fb6f2" opacity=".6"/>
+      <rect x="58" y="192" width="168" height="6" rx="3" fill="#9fb6f2" opacity=".35"/>
+      <rect x="58" y="206" width="120" height="6" rx="3" fill="#9fb6f2" opacity=".35"/>
+      <rect x="160" y="236" width="60" height="22" fill="#17295e"/>
+      <rect x="128" y="256" width="124" height="8" rx="4" fill="#22397c"/>
+      <!-- 휴대폰 -->
+      <rect x="300" y="110" width="92" height="170" rx="14" fill="#0f1e4a" stroke="#7fe0d6" stroke-width="1.6"/>
+      <rect x="310" y="128" width="72" height="132" rx="6" fill="#17295e"/>
+      <rect x="318" y="136" width="56" height="18" rx="4" fill="#0e9488"/>
+      <rect x="318" y="160" width="56" height="26" rx="4" fill="#22397c"/>
+      <rect x="318" y="192" width="56" height="26" rx="4" fill="#22397c"/>
+      <rect x="318" y="226" width="56" height="12" rx="6" fill="#7fe0d6"/>
+      <rect x="334" y="116" width="24" height="4" rx="2" fill="#22397c"/>
+      <!-- 대화 말풍선 -->
+      <g>
+        <rect x="372" y="28" width="98" height="40" rx="12" fill="#ffffff"/>
+        <path d="M388 68 l-6 12 l16 -12z" fill="#ffffff"/>
+        <rect x="384" y="40" width="58" height="6" rx="3" fill="#2257d6"/>
+        <rect x="384" y="52" width="40" height="6" rx="3" fill="#9fb6f2"/>
+        <rect x="392" y="86" width="78" height="32" rx="10" fill="#6247d9"/>
+        <path d="M458 118 l6 10 l-16 -10z" fill="#6247d9"/>
+        <rect x="402" y="96" width="46" height="5" rx="2.5" fill="#ffffff" opacity=".85"/>
+        <rect x="402" y="105" width="30" height="5" rx="2.5" fill="#ffffff" opacity=".55"/>
+      </g>
+      <!-- 코드 기호 -->
+      <text x="6" y="140" font-family="Consolas, monospace" font-size="26" fill="#7fe0d6" opacity=".9">&lt;/&gt;</text>
+      <path d="M20 160 C 20 200, 40 214, 40 214" stroke="#3b5bb5" stroke-width="1.4" fill="none" stroke-dasharray="3 4"/>
+    </svg>
+  </div>
+
+  <div class="bottom">
+    <div class="facts">
+      <div>
+        <div class="k">교육 대상</div>
+        <div class="v">중·고등학생</div>
+        <div class="d">AI·코딩 경험이 없어도 참여할 수 있습니다</div>
+      </div>
+      <div>
+        <div class="k">교육 시간</div>
+        <div class="v">총 6시간</div>
+        <div class="d">6단계 프로젝트 실습</div>
+      </div>
+      <div>
+        <div class="k">교육 방식</div>
+        <div class="v">프로젝트 기반<br>실습형 교육</div>
+        <div class="d">학생이 정한 주제로 직접 개발</div>
+      </div>
+    </div>
+
+    <div class="keys">
+      <span class="k">IDEA</span><span class="ar">→</span>
+      <span class="k">PROMPT</span><span class="ar">→</span>
+      <span class="k">BUILD</span><span class="ar">→</span>
+      <span class="k">TEST</span>
+    </div>
+    <p class="small muted" style="margin-top:3mm; max-width:150mm;">
+      정해진 예제를 따라 하는 코딩 교육이 아니라, 학생이 만들고 싶은 서비스를 스스로 기획하고
+      ChatGPT와 Claude를 활용해 실제로 작동하는 앱 또는 웹사이트를 만드는 프로젝트형 교육입니다.
+    </p>
+
+    <div class="doc-type">
+      <span>교육 프로그램 커리큘럼 · 학교 및 교육기관 제출용</span>
+      <span><b>우리동네소프트</b> · 교육 문의 010-5749-9632 · songjihun96@naver.com</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     02. 교육 개요 및 교육 목표
+     ============================================================ -->
+<section class="page">
+  <header class="run-head"><span class="doc">GPT·Claude로 내가 원하는 앱·웹사이트 만들기</span><span>교육 개요</span></header>
+  <div class="content">
+    <div class="sec-head">
+      <div class="eyebrow">Overview</div>
+      <h1>교육 개요 및 교육 목표</h1>
+      <p class="lead">
+        이 교육은 학생이 직접 만들고 싶은 서비스를 정하고, ChatGPT와 Claude를 활용해 실제로 작동하는
+        앱 또는 웹사이트를 완성해 보는 <b>6시간 프로젝트형 실습 교육</b>입니다. 코딩 문법을 외우는 대신,
+        만들고 싶은 것을 말과 글로 정확하게 설명하고 AI와 함께 하나씩 구현하는 과정을 경험합니다.
+      </p>
+    </div>
+
+    <div class="grid-4">
+      <div class="card sky"><div class="k">교육 대상</div><div class="v">중·고등학생</div></div>
+      <div class="card sky"><div class="k">교육 시간</div><div class="v">총 6시간</div></div>
+      <div class="card sky"><div class="k">교육 방식</div><div class="v">프로젝트 기반 실습형</div></div>
+      <div class="card sky"><div class="k">사전 지식</div><div class="v">코딩 경험 없어도 가능</div></div>
+    </div>
+
+    <div>
+      <h2>기존 코딩 교육과의 차별점</h2>
+      <table class="tbl">
+        <thead><tr><th style="width:22%">구분</th><th style="width:36%">기존 코딩 교육</th><th>이 교육</th></tr></thead>
+        <tbody>
+          <tr><td class="th">개발 주제</td><td>강사가 정한 같은 예제</td><td><span class="accent">학생이 스스로 정한 서비스</span></td></tr>
+          <tr><td class="th">학습 방식</td><td>코드 문법을 순서대로 따라 입력</td><td>만들고 싶은 기능을 AI에게 설명하고 함께 구현</td></tr>
+          <tr><td class="th">강사의 역할</td><td>정답과 완성 코드를 보여 줌</td><td>AI 활용 방법과 문제 해결 방법을 안내</td></tr>
+          <tr><td class="th">결과물</td><td>모두 비슷한 예제 결과</td><td>학생마다 다른 나만의 앱·웹사이트</td></tr>
+          <tr><td class="th">길러지는 힘</td><td>문법 이해</td><td>문제 발견, 기획, AI와 협업, 스스로 문제 해결</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div>
+      <h2>교육 운영 방식</h2>
+      <div class="grid-3">
+        <div class="card soft">
+          <h3>① 학생 주도 기획</h3>
+          <p class="small">학생이 해결하고 싶은 문제와 만들 서비스를 직접 정합니다. 강사는 주제를 정해 주지 않습니다.</p>
+        </div>
+        <div class="card soft">
+          <h3>② AI와 대화하며 개발</h3>
+          <p class="small">기획 내용을 프롬프트(AI에게 주는 지시문)로 정리하고, AI와 주고받으며 화면과 기능을 만듭니다.</p>
+        </div>
+        <div class="card soft">
+          <h3>③ 강사의 순회 지원</h3>
+          <p class="small">강사가 교실 전체를 순회하며 막힌 부분을 함께 살피고, 학생이 스스로 해결 방법을 찾도록 안내합니다.</p>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <h2>교육 목표</h2>
+      <div class="grid-3" style="gap:2.6mm 3.2mm;">
+        <div class="card" style="display:flex; gap:2.6mm;"><span class="circ blue">1</span><p class="small"><b>문제 발견</b><br>생활 속 불편함을 찾아 직접 해결할 서비스를 기획한다.</p></div>
+        <div class="card" style="display:flex; gap:2.6mm;"><span class="circ blue">2</span><p class="small"><b>기획 정리</b><br>서비스의 목적, 사용자, 핵심 기능을 글로 정리한다.</p></div>
+        <div class="card" style="display:flex; gap:2.6mm;"><span class="circ blue">3</span><p class="small"><b>프롬프트 작성</b><br>AI가 개발에 바로 쓸 수 있는 프롬프트를 쓰고 다듬는다.</p></div>
+        <div class="card" style="display:flex; gap:2.6mm;"><span class="circ teal">4</span><p class="small"><b>직접 구현</b><br>AI와 대화하며 실제로 작동하는 앱 또는 웹사이트를 만든다.</p></div>
+        <div class="card" style="display:flex; gap:2.6mm;"><span class="circ teal">5</span><p class="small"><b>문제 해결</b><br>오류 상황을 정확히 설명하고 스스로 해결하는 경험을 쌓는다.</p></div>
+        <div class="card" style="display:flex; gap:2.6mm;"><span class="circ teal">6</span><p class="small"><b>테스트·발표</b><br>결과물을 테스트·배포하고 만든 과정을 다른 사람에게 설명한다.</p></div>
+      </div>
+    </div>
+
+    <div class="banner push">
+      <span class="mark">KEY MESSAGE</span>
+      <span class="msg">학생이 스스로 아이디어를 생각하고, <em>AI를 활용해 직접 구현하는</em> 교육</span>
+    </div>
+  </div>
+  <footer class="run-foot"><span>학생 주도형 AI 앱·웹사이트 개발 실습 교육</span><span class="pno">교육 개요</span></footer>
+</section>
+
+<!-- ============================================================
+     03. 전체 교육 흐름
+     ============================================================ -->
+<section class="page">
+  <header class="run-head"><span class="doc">GPT·Claude로 내가 원하는 앱·웹사이트 만들기</span><span>전체 교육 흐름</span></header>
+  <div class="content" style="gap:7mm;">
+    <div class="sec-head">
+      <div class="eyebrow">Flow</div>
+      <h1>전체 교육 흐름</h1>
+      <p class="lead">6개 단계를 순서대로 진행합니다. 앞 단계의 결과물이 다음 단계의 출발점이 되며,
+        가장 많은 시간을 쓰는 단계는 <b>STEP 04 AI 개발 실습(150분)</b>입니다.</p>
+    </div>
+
+    <div>
+      <h2>단계별 진행 흐름</h2>
+      <div class="flow step-flow">
+        <div class="node"><span class="n">STEP 01</span><b>기초 교육</b><span class="tm c1">30분</span><span class="out">AI 도구 이해</span></div>
+        <div class="arrow">→</div>
+        <div class="node"><span class="n">STEP 02</span><b>아이디어 기획</b><span class="tm c2">35분</span><span class="out">기획서</span></div>
+        <div class="arrow">→</div>
+        <div class="node"><span class="n">STEP 03</span><b>프롬프트 작성</b><span class="tm c3">35분</span><span class="out">프롬프트</span></div>
+        <div class="arrow">→</div>
+        <div class="node"><span class="n">STEP 04</span><b>AI 개발 실습</b><span class="tm c4">150분</span><span class="out">앱·웹사이트</span></div>
+        <div class="arrow">→</div>
+        <div class="node"><span class="n">STEP 05</span><b>테스트 및 배포</b><span class="tm c5">60분</span><span class="out">테스트 기록</span></div>
+        <div class="arrow">→</div>
+        <div class="node"><span class="n">STEP 06</span><b>결과 발표 및 회고</b><span class="tm c6">30분</span><span class="out">발표</span></div>
+      </div>
+    </div>
+
+    <div>
+      <h2>단계별 시간 비중</h2>
+      <div class="timeline">
+        <div class="bar flowbar">
+          <div class="c1" style="flex:30">01<small>30분</small></div>
+          <div class="c2" style="flex:35">02<small>35분</small></div>
+          <div class="c3" style="flex:35">03<small>35분</small></div>
+          <div class="c4" style="flex:150">04 · AI 개발 실습<small>150분</small></div>
+          <div class="c5" style="flex:60">05 · 테스트 및 배포<small>60분</small></div>
+          <div class="c6" style="flex:30">06<small>30분</small></div>
+        </div>
+      </div>
+    </div>
+
+    <table class="tbl roomy" data-pad="wide" style="font-size:9pt;">
+      <thead>
+        <tr><th class="c" style="width:12%">단계</th><th style="width:20%">교육 내용</th><th class="c" style="width:10%">시간</th><th>주요 활동</th><th style="width:21%">결과물</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="c accent">STEP 01</td><td class="th">기초 교육</td><td class="c">30분</td><td>AI 개발 도구 이해, 요구사항 작성법, 레퍼런스 활용</td><td>도구별 쓰임 이해</td></tr>
+        <tr><td class="c accent">STEP 02</td><td class="th">아이디어 기획</td><td class="c">35분</td><td>만들 서비스 선정, 문제 설정, 핵심 기능 3~5개 선정</td><td>프로젝트 기획서</td></tr>
+        <tr><td class="c accent">STEP 03</td><td class="th">프롬프트 작성</td><td class="c">35분</td><td>기획 내용을 AI 개발용 프롬프트로 작성하고 개선</td><td>개발 프롬프트</td></tr>
+        <tr><td class="c accent">STEP 04</td><td class="th">AI 개발 실습</td><td class="c"><b>150분</b></td><td>프로젝트 생성부터 화면·기능 구현, 오류 수정, 중간 점검까지</td><td>앱 또는 웹사이트</td></tr>
+        <tr><td class="c accent">STEP 05</td><td class="th">테스트 및 배포</td><td class="c">60분</td><td>작동 확인, 웹 임시 배포 또는 Android 에뮬레이터 실행</td><td>테스트 기록·배포 주소</td></tr>
+        <tr><td class="c accent">STEP 06</td><td class="th">결과 발표 및 회고</td><td class="c">30분</td><td>결과물 시연과 발표, 과정 되돌아보기</td><td>발표 내용</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <footer class="run-foot"><span>학생 주도형 AI 앱·웹사이트 개발 실습 교육</span><span class="pno">전체 교육 흐름</span></footer>
+</section>
+
+<!-- ============================================================
+     04. STEP 01 기초 교육
+     ============================================================ -->
+<section class="page">
+  <header class="run-head"><span class="doc">GPT·Claude로 내가 원하는 앱·웹사이트 만들기</span><span>STEP 01 · 기초 교육</span></header>
+  <div class="content">
+    <div class="sec-head">
+      <div class="eyebrow">Step 01 <span class="time">30분</span></div>
+      <h1><span class="step-no">01</span>기초 교육</h1>
+    </div>
+
+    <div class="step-strip">
+      <div class="time-box"><span class="k">소요 시간</span><span class="big">30<small>분</small></span></div>
+      <div><span class="k">단계 목표</span><span class="txt">AI 개발 도구가 각각 무엇을 하는지 알고, 만들고 싶은 것을 AI에게 정확하게 전달하는 방법을 익힌다.</span></div>
+      <div><span class="k">이 단계를 마치면</span><span class="txt">도구별 쓰임을 구분하고, 요구사항을 구체적인 문장으로 쓸 수 있다.</span></div>
+    </div>
+
+    <div>
+      <h2>시간 구성</h2>
+      <div class="tbar">
+        <div class="c1" style="flex:1"><span class="m">10<small>분</small></span><span class="l">AI 도구 소개</span></div>
+        <div class="c2" style="flex:1"><span class="m">10<small>분</small></span><span class="l">요구사항 작성</span></div>
+        <div class="c3" style="flex:1"><span class="m">10<small>분</small></span><span class="l">레퍼런스 활용</span></div>
+      </div>
+      <p class="small muted" style="margin-top:1.6mm;">간단한 AI 개발 시연은 각 시간 안에서 강사가 실제 화면으로 보여 주며 진행합니다.</p>
+    </div>
+
+    <div>
+      <h2>ChatGPT · Claude · Claude Code — 역할과 차이</h2>
+      <table class="tbl">
+        <thead><tr><th style="width:17%">도구</th><th style="width:38%">어떤 도구인가</th><th>이 교육에서 쓰는 곳</th></tr></thead>
+        <tbody>
+          <tr><td class="th">ChatGPT</td><td>OpenAI의 대화형 AI 서비스. 막연한 생각을 구체적인 문장으로 다듬는 데 활용</td><td><b>프롬프트 구체화</b> — 기획 내용을 Claude에 줄 개발 프롬프트로 다듬기 (STEP 03)</td></tr>
+          <tr><td class="th">Claude</td><td>Anthropic의 대화형 AI. 교육용 AI 채팅 플랫폼에서 사용하며 긴 글과 코드를 잘 읽고 설명함</td><td>구체화한 프롬프트로 화면·기능 코드 받기, 코드 설명 듣기, 오류 해결</td></tr>
+          <tr><td class="th">Claude Code</td><td>내 컴퓨터의 프로젝트 폴더 안에서 AI가 직접 파일을 만들고 고치는 개발 도구</td><td>프로젝트 생성, 화면·기능 구현, 오류 수정 (STEP 04 중심)</td></tr>
+        </tbody>
+      </table>
+      <p class="small muted" style="margin-top:1.4mm;">ChatGPT는 ‘프롬프트를 구체화하는 곳’, Claude는 ‘코드를 받고 설명을 듣는 곳’, Claude Code는 ‘실제 파일을 만드는 곳’으로 구분해 안내합니다.</p>
+    </div>
+
+    <div class="grid-2">
+      <div class="stack">
+        <h2 style="margin-bottom:0;">요구사항을 작성하는 방법</h2>
+        <p class="small">AI는 들은 만큼만 만듭니다. <b>누가, 무엇을, 어떻게</b> 쓰는지와 화면 모습을 함께 적도록 연습합니다.</p>
+        <div class="quote-box bad"><span class="lbl">부족한 요청</span>운동 앱 만들어 줘.</div>
+        <div class="quote-box good"><span class="lbl">구체적인 요청</span>운동한 날짜, 종목, 시간을 기록하고 이번 주 운동 시간 합계를 보여 주는 웹 앱을 만들어 줘. 스마트폰에서도 보기 편하게, 파란색 계열의 깔끔한 디자인으로 해 줘.</div>
+      </div>
+      <div class="stack">
+        <h2 style="margin-bottom:0;">참고 이미지·웹사이트 전달하기</h2>
+        <ul class="check small">
+          <li><b>화면 캡처 첨부</b> — 마음에 드는 화면을 캡처해 AI 대화창에 올리고 어떤 점을 참고할지 설명</li>
+          <li><b>웹사이트 주소 + 설명</b> — “이 사이트의 메뉴 배치처럼” 등 참고할 부분을 콕 집어 말하기</li>
+          <li><b>손그림 스케치</b> — 종이에 그린 화면 구성을 사진으로 찍어 전달</li>
+          <li><b>저작권 지키기</b> — 다른 서비스의 디자인·글·이미지를 그대로 복제하지 않고 ‘참고’로만 사용</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="callout push">
+      <span class="t">이 단계에서 다루는 내용</span>
+      ChatGPT·Claude·Claude Code 소개 · AI 개발 도구의 역할과 차이 · 요구사항 작성 방법 · 참고 이미지와 웹사이트를 AI에 전달하는 방법 · 간단한 AI 개발 시연
+    </div>
+  </div>
+  <footer class="run-foot"><span>학생 주도형 AI 앱·웹사이트 개발 실습 교육</span><span class="pno">STEP 01</span></footer>
+</section>
+
+<!-- ============================================================
+     05. STEP 02 아이디어 기획
+     ============================================================ -->
+<section class="page">
+  <header class="run-head"><span class="doc">GPT·Claude로 내가 원하는 앱·웹사이트 만들기</span><span>STEP 02 · 나만의 아이디어 기획</span></header>
+  <div class="content">
+    <div class="sec-head">
+      <div class="eyebrow">Step 02 <span class="time">35분</span></div>
+      <h1><span class="step-no">02</span>나만의 아이디어 기획</h1>
+    </div>
+
+    <div class="step-strip">
+      <div class="time-box"><span class="k">소요 시간</span><span class="big">35<small>분</small></span></div>
+      <div><span class="k">단계 목표</span><span class="txt">내가 만들 서비스를 스스로 정하고, 교육 시간 안에 구현할 수 있는 범위로 다듬는다.</span></div>
+      <div><span class="k">이 단계의 결과물</span><span class="txt">프로젝트 기획서 — 서비스 이름, 해결할 문제, 사용자, 핵심 기능 3~5개</span></div>
+    </div>
+
+    <div>
+      <h2>시간 구성과 활동</h2>
+      <div class="tbar">
+        <div class="c1" style="flex:10"><span class="m">10<small>분</small></span><span class="l">자유 아이디어 발굴</span></div>
+        <div class="c2" style="flex:10"><span class="m">10<small>분</small></span><span class="l">문제와 목적 설정</span></div>
+        <div class="c3" style="flex:10"><span class="m">10<small>분</small></span><span class="l">핵심 기능 선정</span></div>
+        <div class="c4" style="flex:5"><span class="m">5<small>분</small></span><span class="l">강사 검토</span></div>
+      </div>
+      <div class="grid-4" style="margin-top:2.4mm;">
+        <p class="small"><b>서비스 선정</b><br>평소 불편했던 일, 관심 분야, 있으면 좋겠던 서비스를 떠올리고 하나를 고릅니다. AI에게 아이디어를 넓혀 달라고 요청해도 됩니다.</p>
+        <p class="small"><b>문제 설정</b><br>“누가 어떤 상황에서 무엇이 불편한가”를 한 문장으로 정리하고, 서비스의 목적을 정합니다.</p>
+        <p class="small"><b>기능 선정</b><br>꼭 필요한 핵심 기능 3~5개를 고르고 중요한 순서대로 번호를 매깁니다.</p>
+        <p class="small"><b>범위 확인</b><br>강사와 함께 교육 시간 안에 구현할 수 있는 범위인지 확인하고 조정합니다.</p>
+      </div>
+    </div>
+
+    <div class="grid-2" style="grid-template-columns: 1.1fr 1fr;">
+      <div>
+        <h2>프로젝트 기획서 양식</h2>
+        <div class="form">
+          <div class="head"><span>프로젝트 기획서</span><span style="font-weight:400; opacity:.8;">STEP 02 결과물</span></div>
+          <div class="row"><div>서비스 이름</div><div class="hint">예) 용돈 지킴이</div></div>
+          <div class="row"><div>형태</div><div class="hint">□ 웹사이트　□ Android 앱</div></div>
+          <div class="row"><div>해결할 문제</div><div class="hint">누가 / 어떤 상황에서 / 무엇이 불편한가</div></div>
+          <div class="row"><div>주요 사용자</div><div class="hint">이 서비스를 쓸 사람은 누구인가</div></div>
+          <div class="row"><div>핵심 기능</div><div class="hint">① ② ③ (④ ⑤) — 중요한 순서대로</div></div>
+          <div class="row"><div>참고 서비스</div><div class="hint">참고할 화면·사이트와 참고할 점</div></div>
+        </div>
+      </div>
+      <div>
+        <h2>강사 검토 기준</h2>
+        <ul class="check small">
+          <li>교육 시간 안에 <b>핵심 기능을 시연</b>할 수 있는 범위인가</li>
+          <li>기능이 너무 많지 않은가 (<b>3~5개</b>로 압축)</li>
+          <li>실제 결제, 대량의 개인정보 수집처럼 교육 중 다루기 어려운 부분은 <b>화면 시연 수준</b>으로 조정했는가</li>
+          <li>외부 데이터가 필요한 경우 <b>예시 데이터</b>로 먼저 만들어 볼 수 있는가</li>
+        </ul>
+        <p class="small muted" style="margin-top:2mm;">강사는 주제를 바꾸게 하지 않고, 같은 주제 안에서 범위만 함께 조정합니다.</p>
+      </div>
+    </div>
+
+    <div>
+      <h2>프로젝트 예시</h2>
+      <div class="grid-5">
+        <div class="ex-card">
+          <svg viewBox="0 0 40 40"><rect width="40" height="40" rx="10" fill="#e9f0fd"/><path d="M10 13h3l3 12h11l3-8H15" fill="none" stroke="#2257d6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="17" cy="29" r="1.8" fill="#2257d6"/><circle cx="26" cy="29" r="1.8" fill="#2257d6"/></svg>
+          <b>반응형 쇼핑몰</b><span>PC·휴대폰 화면에 맞춰 바뀌는 상품 소개·장바구니</span>
+        </div>
+        <div class="ex-card">
+          <svg viewBox="0 0 40 40"><rect width="40" height="40" rx="10" fill="#efecfc"/><path d="M8 17l12-6 12 6-12 6z" fill="none" stroke="#6247d9" stroke-width="2.2" stroke-linejoin="round"/><path d="M13 20v6c0 2 3.5 3.5 7 3.5s7-1.5 7-3.5v-6" fill="none" stroke="#6247d9" stroke-width="2.2"/></svg>
+          <b>대학 정보 검색 서비스</b><span>학과·지역 조건으로 대학 정보를 찾아보는 검색</span>
+        </div>
+        <div class="ex-card">
+          <svg viewBox="0 0 40 40"><rect width="40" height="40" rx="10" fill="#e3f5f3"/><circle cx="20" cy="20" r="5" fill="none" stroke="#0e9488" stroke-width="2.2"/><path d="M20 9v4M20 27v4M9 20h4M27 20h4M12.2 12.2l2.8 2.8M25 25l2.8 2.8M12.2 27.8l2.8-2.8M25 15l2.8-2.8" stroke="#0e9488" stroke-width="2.2" stroke-linecap="round"/></svg>
+          <b>개인 업무 자동화 도구</b><span>반복하는 정리·계산·일정 관리를 대신해 주는 도구</span>
+        </div>
+        <div class="ex-card">
+          <svg viewBox="0 0 40 40"><rect width="40" height="40" rx="10" fill="#e9f0fd"/><path d="M9 26l6-7 5 5 9-11" fill="none" stroke="#2257d6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 13h5v5" fill="none" stroke="#2257d6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <b>운동 기록 앱</b><span>운동 종목과 시간을 기록하고 주간 통계를 보는 앱</span>
+        </div>
+        <div class="ex-card">
+          <svg viewBox="0 0 40 40"><rect width="40" height="40" rx="10" fill="#efecfc"/><rect x="9" y="13" width="22" height="15" rx="3" fill="none" stroke="#6247d9" stroke-width="2.2"/><path d="M9 18h22" stroke="#6247d9" stroke-width="2.2"/><circle cx="26" cy="23" r="1.6" fill="#6247d9"/></svg>
+          <b>가계부 서비스</b><span>수입·지출을 기록하고 월별 합계를 확인하는 서비스</span>
+        </div>
+      </div>
+      <div class="callout violet" style="margin-top:2.6mm;">
+        <span class="t">위 프로젝트는 예시일 뿐이며, 학생의 주제를 제한하지 않습니다.</span>
+        학생마다 서로 다른 주제와 결과물을 만드는 것이 이 교육의 기본 방향입니다. 예시는 아이디어가 떠오르지 않는 학생을 위한 참고 자료로만 사용합니다.
+      </div>
+    </div>
+  </div>
+  <footer class="run-foot"><span>학생 주도형 AI 앱·웹사이트 개발 실습 교육</span><span class="pno">STEP 02</span></footer>
+</section>
+
+<!-- ============================================================
+     06. STEP 03 프롬프트 작성
+     ============================================================ -->
+<section class="page">
+  <header class="run-head"><span class="doc">GPT·Claude로 내가 원하는 앱·웹사이트 만들기</span><span>STEP 03 · AI 개발 프롬프트 작성</span></header>
+  <div class="content">
+    <div class="sec-head">
+      <div class="eyebrow">Step 03 <span class="time">35분</span></div>
+      <h1><span class="step-no">03</span>AI 개발 프롬프트 작성</h1>
+    </div>
+
+    <div class="step-strip">
+      <div class="time-box"><span class="k">소요 시간</span><span class="big">35<small>분</small></span></div>
+      <div><span class="k">단계 목표</span><span class="txt">기획서를 AI가 바로 개발에 사용할 수 있는 ‘제작용 프롬프트’로 바꾼다.</span></div>
+      <div><span class="k">이 단계의 결과물</span><span class="txt">개발 프롬프트 — 7가지 구성 요소를 갖춘, STEP 04에서 그대로 사용할 지시문</span></div>
+    </div>
+
+    <div>
+      <h2>교육 내용</h2>
+      <div class="grid-3" style="gap:2mm 3.2mm;">
+        <div class="card soft small"><b>AI에게 프로젝트 설명하기</b><br>기획서 내용을 AI가 이해할 수 있는 문장으로 옮깁니다.</div>
+        <div class="card soft small"><b>개발 목적과 사용자 정의</b><br>왜 만드는지, 누가 쓰는지를 먼저 밝힙니다.</div>
+        <div class="card soft small"><b>주요 기능 작성</b><br>기능마다 ‘무엇을 입력하면 무엇이 나오는지’ 적습니다.</div>
+        <div class="card soft small"><b>디자인 방향 지정</b><br>색, 분위기, 글자 크기, 화면 배치를 정합니다.</div>
+        <div class="card soft small"><b>참고자료 전달</b><br>STEP 01에서 배운 방법으로 레퍼런스를 함께 보냅니다.</div>
+        <div class="card soft small"><b>ChatGPT로 프롬프트 구체화</b><br>ChatGPT와 대화하며 빠진 내용을 채워 완성합니다.</div>
+      </div>
+    </div>
+
+    <div>
+      <h2>프롬프트 구성 요소 7가지</h2>
+      <table class="tbl">
+        <thead><tr><th class="c" style="width:7%">No.</th><th style="width:17%">구성 요소</th><th style="width:33%">작성할 내용</th><th>작성 예시 (가계부 서비스)</th></tr></thead>
+        <tbody>
+          <tr><td class="c accent">1</td><td class="th">개발 목적</td><td>이 서비스로 해결하려는 문제</td><td>용돈 사용 내역을 쉽게 기록하고 한눈에 확인하고 싶다</td></tr>
+          <tr><td class="c accent">2</td><td class="th">서비스 형태</td><td>웹사이트인지 Android 앱인지</td><td>휴대폰 브라우저에서도 쓰기 편한 웹사이트</td></tr>
+          <tr><td class="c accent">3</td><td class="th">사용자</td><td>누가, 어떤 상황에서 쓰는지</td><td>용돈을 관리하고 싶은 중·고등학생</td></tr>
+          <tr><td class="c accent">4</td><td class="th">주요 기능</td><td>핵심 기능 3~5개와 각 기능의 동작</td><td>수입·지출 입력, 월별 합계, 항목별 비율 그래프</td></tr>
+          <tr><td class="c accent">5</td><td class="th">디자인 방향</td><td>색, 분위기, 화면 배치, 글자 크기</td><td>흰 배경에 초록색 포인트, 큰 버튼, 카드형 목록</td></tr>
+          <tr><td class="c accent">6</td><td class="th">레퍼런스</td><td>참고 이미지·사이트와 참고할 점</td><td>첨부한 캡처 화면의 카드 배치를 참고</td></tr>
+          <tr><td class="c accent">7</td><td class="th">개발 조건</td><td>지켜야 할 조건과 제한</td><td>회원가입 없이 브라우저에 저장, 모든 문구는 한국어</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div>
+      <h2>ChatGPT로 프롬프트 구체화하기</h2>
+      <div class="flow">
+        <div class="node"><span class="n">1</span><b>초안 작성</b>7가지 요소를 채워 첫 프롬프트 작성</div>
+        <div class="arrow">→</div>
+        <div class="node"><span class="n">2</span><b>ChatGPT에 검토 요청</b>부족한 정보를 질문해 달라고 요청</div>
+        <div class="arrow">→</div>
+        <div class="node"><span class="n">3</span><b>답하며 보완</b>ChatGPT의 질문에 답하고 내용 추가</div>
+        <div class="arrow">→</div>
+        <div class="node" style="background:var(--navy); color:#fff;"><span class="n" style="color:#7fe0d6;">4</span><b style="color:#fff;">제작용 프롬프트</b>STEP 04에서 Claude에 전달</div>
+      </div>
+    </div>
+
+    <div class="grid-2 push">
+      <div class="quote-box good"><span class="lbl">검토를 요청하는 문장 예시</span>“이 프롬프트로 웹사이트를 만들 때 부족한 정보가 무엇인지 5가지 질문해 줘. 내가 답하면 그 내용을 반영해서 프롬프트를 다시 정리해 줘.”</div>
+      <div class="callout blue small" style="font-size:8.6pt;"><span class="t">완성 기준</span>학생 본인이 아닌 다른 사람이 읽어도 어떤 서비스인지 알 수 있고, Claude가 추가 질문 없이 첫 화면을 만들 수 있으면 완성입니다.</div>
+    </div>
+  </div>
+  <footer class="run-foot"><span>학생 주도형 AI 앱·웹사이트 개발 실습 교육</span><span class="pno">STEP 03</span></footer>
+</section>
+
+<!-- ============================================================
+     07. STEP 04 (1/3) 개발 과정 1~3
+     ============================================================ -->
+<section class="page">
+  <header class="run-head"><span class="doc">GPT·Claude로 내가 원하는 앱·웹사이트 만들기</span><span>STEP 04 · AI와 함께 실제 개발하기 (1/3)</span></header>
+  <div class="content">
+    <div class="sec-head">
+      <div class="eyebrow">Step 04 <span class="time">150분 · 핵심 단계</span></div>
+      <h1><span class="step-no">04</span>AI와 함께 실제 개발하기</h1>
+      <p class="lead">교육에서 가장 중요한 핵심 단계입니다. 학생은 STEP 03에서 만든 프롬프트로 개발을 시작해,
+        AI와 대화하며 화면과 기능을 하나씩 직접 만들어 갑니다.</p>
+    </div>
+
+    <div class="step-strip">
+      <div class="time-box"><span class="k">소요 시간</span><span class="big">150<small>분</small></span></div>
+      <div><span class="k">단계 목표</span><span class="txt">기획한 서비스를 AI와 함께 실제로 작동하는 앱 또는 웹사이트로 만든다.</span></div>
+      <div><span class="k">이 단계의 결과물</span><span class="txt">핵심 기능이 작동하는 프로토타입 (기능을 직접 시험해 볼 수 있는 초기 완성본)</span></div>
+    </div>
+
+    <div>
+      <h2>개발 과정 6단계</h2>
+      <div class="chev">
+        <div class="c1"><span class="n">01</span><b>프로젝트 생성</b></div>
+        <div class="c2"><span class="n">02</span><b>기본 화면 제작</b></div>
+        <div class="c3"><span class="n">03</span><b>핵심 기능 구현</b></div>
+        <div class="c4"><span class="n">04</span><b>추가 기능 구현</b></div>
+        <div class="c5"><span class="n">05</span><b>오류 수정</b></div>
+        <div class="c6"><span class="n">06</span><b>중간 점검</b></div>
+      </div>
+      <p class="small muted" style="margin-top:1.6mm;">오류 수정(05)은 순서상 다섯 번째에 두지만, 실제로는 개발 중 오류가 생길 때마다 함께 진행합니다.</p>
+    </div>
+
+    <div class="proc">
+      <div class="side"><span class="n">01</span><b>프로젝트 생성</b><span class="small muted">개발의 출발점</span></div>
+      <div class="body">
+        <div><span class="k">목적</span><p class="small">개발할 작업 폴더와 기본 구조를 준비하고, 내 컴퓨터에서 실행되는 상태를 만든다.</p></div>
+        <div><span class="k">학생 활동</span><p class="small">작업 폴더를 만들고 Claude Code에 제작용 프롬프트를 전달한다. AI가 만든 파일 구성을 살펴보고, 각 파일이 무슨 역할인지 AI에게 물어본다.</p></div>
+        <div class="full"><span class="k">확인 포인트</span>프로젝트가 내 컴퓨터(로컬 환경)에서 실행되어 첫 화면이 열리는가</div>
+      </div>
+    </div>
+
+    <div class="proc">
+      <div class="side"><span class="n">02</span><b>기본 화면 제작</b><span class="small muted">서비스의 모습 만들기</span></div>
+      <div class="body">
+        <div><span class="k">목적</span><p class="small">서비스의 첫인상과 화면 사이의 이동 흐름을 기획대로 만든다.</p></div>
+        <div><span class="k">학생 활동</span><p class="small">메인 화면, 메뉴, 주요 화면의 배치를 요청한다. 레퍼런스와 비교하며 색·위치·문구를 구체적으로 다시 요청해 다듬는다.</p></div>
+        <div class="full"><span class="k">확인 포인트</span>메뉴와 버튼을 눌렀을 때 기획한 화면으로 이동하는가</div>
+      </div>
+    </div>
+
+    <div class="proc">
+      <div class="side"><span class="n">03</span><b>핵심 기능 구현</b><span class="small muted">가장 중요한 기능부터</span></div>
+      <div class="body">
+        <div><span class="k">목적</span><p class="small">서비스가 존재하는 이유가 되는 핵심 기능을 우선순위대로 먼저 완성한다.</p></div>
+        <div><span class="k">학생 활동</span><p class="small">기획서의 1순위 기능부터 하나씩 요청하고, 요청할 때마다 직접 실행해 결과를 확인한 뒤 다음 기능으로 넘어간다.</p></div>
+        <div class="full"><span class="k">확인 포인트</span>입력 → 처리 → 결과가 실제로 작동하는가 (예: 지출을 입력하면 합계가 바뀌는가)</div>
+      </div>
+    </div>
+
+    <div>
+      <h2>AI 개발 반복 사이클</h2>
+      <svg viewBox="0 0 680 150" xmlns="http://www.w3.org/2000/svg" style="width:100%; height:auto; display:block;" role="img" aria-label="요청하기, AI가 만들기, 실행해서 확인하기, 저장 또는 다시 요청하기를 기능이 완성될 때까지 반복">
+        <defs>
+          <marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8f9bb7"/></marker>
+        </defs>
+        <g font-family="Noto Sans KR, sans-serif">
+          <rect x="2" y="10" width="146" height="84" rx="10" fill="#0f1e4a"/>
+          <text x="75" y="38" text-anchor="middle" font-size="10" font-weight="700" fill="#7fe0d6">1 · 학생</text>
+          <text x="75" y="58" text-anchor="middle" font-size="13.5" font-weight="700" fill="#fff">요청하기</text>
+          <text x="75" y="78" text-anchor="middle" font-size="9.5" fill="#c9d6f6">원하는 기능을 구체적으로</text>
+
+          <rect x="178" y="10" width="146" height="84" rx="10" fill="#2257d6"/>
+          <text x="251" y="38" text-anchor="middle" font-size="10" font-weight="700" fill="#dbe6ff">2 · AI (Claude Code)</text>
+          <text x="251" y="58" text-anchor="middle" font-size="13.5" font-weight="700" fill="#fff">만들기</text>
+          <text x="251" y="78" text-anchor="middle" font-size="9.5" fill="#dbe6ff">파일을 만들고 고침</text>
+
+          <rect x="354" y="10" width="146" height="84" rx="10" fill="#0e9488"/>
+          <text x="427" y="38" text-anchor="middle" font-size="10" font-weight="700" fill="#d5f3ef">3 · 학생</text>
+          <text x="427" y="58" text-anchor="middle" font-size="13.5" font-weight="700" fill="#fff">실행해서 확인</text>
+          <text x="427" y="78" text-anchor="middle" font-size="9.5" fill="#d5f3ef">브라우저·에뮬레이터</text>
+
+          <rect x="530" y="10" width="146" height="84" rx="10" fill="#6247d9"/>
+          <text x="603" y="38" text-anchor="middle" font-size="10" font-weight="700" fill="#e3ddff">4 · 학생</text>
+          <text x="603" y="58" text-anchor="middle" font-size="13.5" font-weight="700" fill="#fff">저장 또는 재요청</text>
+          <text x="603" y="78" text-anchor="middle" font-size="9.5" fill="#e3ddff">잘 되면 저장, 아니면 다시</text>
+
+          <line x1="150" y1="52" x2="175" y2="52" stroke="#8f9bb7" stroke-width="1.8" marker-end="url(#ah2)"/>
+          <line x1="326" y1="52" x2="351" y2="52" stroke="#8f9bb7" stroke-width="1.8" marker-end="url(#ah2)"/>
+          <line x1="502" y1="52" x2="527" y2="52" stroke="#8f9bb7" stroke-width="1.8" marker-end="url(#ah2)"/>
+          <path d="M603 96 L603 122 L75 122 L75 98" fill="none" stroke="#8f9bb7" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#ah2)"/>
+          <rect x="214" y="111" width="252" height="22" rx="11" fill="#fff"/>
+          <text x="340" y="126" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0f1e4a">기능 하나가 완성될 때까지 반복</text>
+        </g>
+      </svg>
+      <p class="small muted" style="margin-top:1.6mm;">한 번의 요청으로 완성되는 기능은 드뭅니다. 작은 요청과 확인을 여러 번 반복하는 것이 AI와 개발하는 기본 방식입니다.</p>
+    </div>
+  </div>
+  <footer class="run-foot"><span>학생 주도형 AI 앱·웹사이트 개발 실습 교육</span><span class="pno">STEP 04</span></footer>
+</section>
+
+<!-- ============================================================
+     08. STEP 04 (2/3) 개발 과정 4~6, 개발 요령
+     ============================================================ -->
+<section class="page">
+  <header class="run-head"><span class="doc">GPT·Claude로 내가 원하는 앱·웹사이트 만들기</span><span>STEP 04 · AI와 함께 실제 개발하기 (2/3)</span></header>
+  <div class="content">
+    <div class="sec-head">
+      <div class="eyebrow">Step 04 <span class="time">개발 과정 04 – 06</span></div>
+      <h1>기능을 넓히고, 고치고, 점검하기</h1>
+    </div>
+
+    <div class="proc">
+      <div class="side"><span class="n">04</span><b>추가 기능 구현</b><span class="small muted">완성도 높이기</span></div>
+      <div class="body">
+        <div><span class="k">목적</span><p class="small">남은 기능과 사용하기 편하게 만드는 기능을 더해 서비스의 완성도를 높인다.</p></div>
+        <div><span class="k">학생 활동</span><p class="small">기획서의 2순위 이후 기능을 차례로 추가하고, 디자인을 다듬고, 휴대폰 화면에서도 보기 좋게 맞춘다.</p></div>
+        <div class="full"><span class="k">확인 포인트</span>기능을 추가한 뒤에도 이전에 만든 기능이 그대로 작동하는가</div>
+      </div>
+    </div>
+
+    <div class="proc">
+      <div class="side"><span class="n">05</span><b>오류 수정</b><span class="small muted">문제를 스스로 해결</span></div>
+      <div class="body">
+        <div><span class="k">목적</span><p class="small">작동하지 않거나 화면이 깨지는 부분을 찾아 원인을 확인하고 고친다.</p></div>
+        <div><span class="k">학생 활동</span><p class="small">오류 메시지나 화면 캡처를 AI에게 전달하고, AI가 제안한 해결 방법을 적용한 뒤 다시 실행해 본다. (다음 쪽 ‘문제 해결 5단계’)</p></div>
+        <div class="full"><span class="k">확인 포인트</span>오류가 해결되었고, 같은 오류가 다시 나타나지 않는가</div>
+      </div>
+    </div>
+
+    <div class="proc">
+      <div class="side"><span class="n">06</span><b>중간 점검</b><span class="small muted">남은 시간 계획</span></div>
+      <div class="body">
+        <div><span class="k">목적</span><p class="small">현재 진행 상황을 확인하고, STEP 05에서 테스트·시연할 범위를 정한다.</p></div>
+        <div><span class="k">학생 활동</span><p class="small">기획서의 핵심 기능 목록에 완료 여부를 표시한다. 끝내지 못한 기능은 ‘발전 계획’으로 정리하고, 진행 상황을 강사와 함께 확인한다.</p></div>
+        <div class="full"><span class="k">확인 포인트</span>STEP 05에서 시연할 핵심 기능이 실제로 작동하는 상태인가</div>
+      </div>
+    </div>
+
+    <div>
+      <h2>AI와 함께 개발하는 요령</h2>
+      <div class="grid-3" style="gap:2.6mm 3.2mm;">
+        <div class="card"><h3>한 번에 하나씩</h3><p class="small">여러 기능을 한꺼번에 요청하지 않고, 기능 하나를 완성한 뒤 다음 기능을 요청합니다.</p></div>
+        <div class="card"><h3>요청 후에는 실행</h3><p class="small">AI가 고쳤다고 해도 반드시 직접 실행해서 결과를 눈으로 확인합니다.</p></div>
+        <div class="card"><h3>잘 될 때 저장</h3><p class="small">잘 작동하는 상태를 Git(작업 기록 저장 도구)으로 저장해 두면 문제가 생겨도 되돌릴 수 있습니다.</p></div>
+        <div class="card"><h3>구체적으로 말하기</h3><p class="small">“예쁘게” 대신 “버튼을 오른쪽 위로, 초록색으로”처럼 위치·색·문구를 정확히 말합니다.</p></div>
+        <div class="card"><h3>모르면 설명 요청</h3><p class="small">이해되지 않는 코드는 “중학생도 알 수 있게 설명해 줘”라고 물어보며 배웁니다.</p></div>
+        <div class="card"><h3>AI도 틀릴 수 있다</h3><p class="small">AI의 답을 그대로 믿지 않고, 결과가 기획과 맞는지 스스로 판단합니다.</p></div>
+      </div>
+    </div>
+
+    <div>
+      <h2>진행 속도에 맞춘 안내</h2>
+      <div class="grid-2">
+        <div class="card teal">
+          <h3>빨리 진행한 학생 — 도전 과제</h3>
+          <ul class="dot small">
+            <li>기획서의 추가 기능을 하나씩 더 구현하기</li>
+            <li>검색·정렬·필터, 그래프 등 편의 기능 넣어 보기</li>
+            <li>디자인 완성도 높이기 (색 조합, 글꼴, 움직임 효과)</li>
+            <li>다른 사람이 처음 써 봐도 알 수 있는 안내 문구 넣기</li>
+          </ul>
+        </div>
+        <div class="card violet">
+          <h3>진행이 늦은 학생 — 핵심 먼저</h3>
+          <ul class="dot small">
+            <li>1순위 핵심 기능 하나를 시연할 수 있게 만드는 것에 집중</li>
+            <li>디자인은 기본 상태로 두고 기능부터 완성</li>
+            <li>강사와 함께 남은 시간 안에 가능한 범위를 다시 정하기</li>
+            <li>못 한 기능은 발표에서 ‘발전 계획’으로 소개</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+  <footer class="run-foot"><span>학생 주도형 AI 앱·웹사이트 개발 실습 교육</span><span class="pno">STEP 04</span></footer>
+</section>
+
+<!-- ============================================================
+     09. STEP 04 (3/3) 학습 지원 방식과 문제 해결
+     ============================================================ -->
+<section class="page">
+  <header class="run-head"><span class="doc">GPT·Claude로 내가 원하는 앱·웹사이트 만들기</span><span>STEP 04 · AI와 함께 실제 개발하기 (3/3)</span></header>
+  <div class="content" style="gap:3.4mm;">
+    <div class="sec-head">
+      <div class="eyebrow">Step 04 <span class="time">학습 지원 · 문제 해결</span></div>
+      <h1>스스로 해결하고, 필요할 때 도움받기</h1>
+      <p class="lead">개발 실습 동안 강사는 교실 전체를 순회하며 학생의 진행 상황을 살핍니다. 학생이 먼저 AI를 통해 문제를 풀어 보고,
+        그래도 해결되지 않는 문제를 강사와 함께 진단합니다.</p>
+    </div>
+
+    <div class="grid-2" style="gap:2.6mm 4mm;">
+      <div class="card sky" style="padding:2.8mm 4mm;">
+        <h3>학생이 먼저 AI로 해결</h3>
+        <p class="small">막히면 바로 손을 들기보다 문제 상황을 AI에게 설명하고 해결 방법을 찾아보도록 지도합니다. 이 과정 자체가 중요한 학습입니다.</p>
+      </div>
+      <div class="card sky" style="padding:2.8mm 4mm;">
+        <h3>강사의 순회 지원</h3>
+        <p class="small">강사는 교실을 계속 순회하며 진행 상황을 확인하고, 해결되지 않는 문제가 있는 학생을 찾아가 함께 원인을 살핍니다.</p>
+      </div>
+      <div class="card sky" style="padding:2.8mm 4mm;">
+        <h3>대신 코드를 써 주지 않기</h3>
+        <p class="small">학생 대신 코드를 작성해 주는 방식은 지양합니다. 원인을 찾는 방법과 AI에게 다시 질문하는 방법을 안내합니다.</p>
+      </div>
+      <div class="card sky" style="padding:2.8mm 4mm;">
+        <h3>도움 요청 신호</h3>
+        <p class="small">도움이 필요하면 정해 둔 신호(예: 모니터 위 도움 요청 카드)로 알리고, 강사를 기다리는 동안 다른 기능이나 테스트를 진행합니다.</p>
+      </div>
+    </div>
+
+    <div>
+      <h2>학습 지원 흐름</h2>
+      <svg viewBox="0 0 680 172" xmlns="http://www.w3.org/2000/svg" style="width:92%; height:auto; display:block; margin:0 auto;" role="img" aria-label="학생이 AI에게 질문하고, 해결되면 개발을 계속하며, 해결되지 않으면 강사와 함께 진단한 뒤 다시 AI에게 질문하는 흐름">
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8f9bb7"/></marker>
+          <marker id="ahv" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6247d9"/></marker>
+          <marker id="aht" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0e9488"/></marker>
+        </defs>
+        <g font-family="Noto Sans KR, sans-serif">
+          <rect x="4" y="52" width="108" height="56" rx="10" fill="#0f1e4a"/>
+          <text x="58" y="76" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">학생</text>
+          <text x="58" y="94" text-anchor="middle" font-size="10" fill="#c9d6f6">문제 발견</text>
+
+          <rect x="152" y="52" width="124" height="56" rx="10" fill="#2257d6"/>
+          <text x="214" y="76" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">AI에게 질문</text>
+          <text x="214" y="94" text-anchor="middle" font-size="10" fill="#dbe6ff">상황·오류 설명</text>
+
+          <path d="M316 80 L360 52 L404 80 L360 108 Z" fill="#fff" stroke="#2257d6" stroke-width="1.6"/>
+          <text x="360" y="84" text-anchor="middle" font-size="11" font-weight="700" fill="#0f1e4a">해결?</text>
+
+          <rect x="452" y="8" width="224" height="48" rx="10" fill="#e3f5f3"/>
+          <text x="564" y="29" text-anchor="middle" font-size="12" font-weight="700" fill="#0e9488">계속 개발</text>
+          <text x="564" y="45" text-anchor="middle" font-size="9.5" fill="#3b5d5a">다음 기능으로 진행</text>
+
+          <rect x="452" y="104" width="224" height="48" rx="10" fill="#efecfc"/>
+          <text x="564" y="125" text-anchor="middle" font-size="12" font-weight="700" fill="#6247d9">강사에게 도움 요청</text>
+          <text x="564" y="141" text-anchor="middle" font-size="9.5" fill="#4b3f7a">순회 중인 강사와 함께 원인 진단</text>
+
+          <line x1="112" y1="80" x2="150" y2="80" stroke="#8f9bb7" stroke-width="1.6" marker-end="url(#ah)"/>
+          <line x1="276" y1="80" x2="314" y2="80" stroke="#8f9bb7" stroke-width="1.6" marker-end="url(#ah)"/>
+          <path d="M360 52 L360 32 L450 32" fill="none" stroke="#0e9488" stroke-width="1.6" marker-end="url(#aht)"/>
+          <text x="352" y="42" text-anchor="end" font-size="10.5" font-weight="700" fill="#0e9488">예</text>
+          <path d="M360 108 L360 128 L450 128" fill="none" stroke="#6247d9" stroke-width="1.6" marker-end="url(#ahv)"/>
+          <text x="352" y="124" text-anchor="end" font-size="10.5" font-weight="700" fill="#6247d9">아니요</text>
+          <path d="M564 152 L564 166 L214 166 L214 110" fill="none" stroke="#b7aee8" stroke-width="1.4" stroke-dasharray="4 4" marker-end="url(#ahv)"/>
+          <rect x="246" y="156" width="216" height="18" fill="#fff"/>
+          <text x="354" y="169" text-anchor="middle" font-size="9.8" font-weight="600" fill="#6247d9">해결 방향을 듣고 학생이 다시 AI에게 질문</text>
+        </g>
+      </svg>
+    </div>
+
+    <div class="grid-2" style="grid-template-columns: 1fr 1.05fr;">
+      <div>
+        <h2>문제 해결 5단계</h2>
+        <ol class="num small">
+          <li><b>현재 상황 확인</b> — 무엇을 했을 때, 무엇이 기대와 다르게 되는지 정리</li>
+          <li><b>오류 메시지 또는 화면 캡처</b> — 빨간 오류 글자나 깨진 화면을 그대로 확보</li>
+          <li><b>AI에게 문제 설명</b> — 원래 기대한 결과와 실제 결과를 함께 전달</li>
+          <li><b>AI의 해결 방법 적용</b> — 제안대로 고친 뒤 다시 실행해 결과 확인</li>
+          <li><b>해결되지 않으면 강사 요청</b> — 1~4단계에서 시도한 내용을 강사에게 설명</li>
+        </ol>
+      </div>
+      <div class="stack">
+        <h2 style="margin-bottom:0;">AI에게 오류를 설명하는 예시</h2>
+        <div class="quote-box good">
+          <span class="lbl">좋은 질문 예시</span>
+          “저장 버튼을 누르면 아무 반응이 없어. 원래는 입력한 지출 내역이 아래 목록에 추가되어야 해.
+          화면에 아래 오류 메시지가 나와. <span class="mono">[오류 메시지 붙여넣기]</span>
+          원인이 무엇인지, 어떻게 고치는지, 고친 뒤 무엇을 확인하면 되는지 알려 줘.”
+        </div>
+        <p class="small muted">기대한 결과, 실제 결과, 오류 메시지 세 가지를 함께 전달하면 AI가 원인을 훨씬 정확하게 찾습니다.</p>
+      </div>
+    </div>
+
+    <div>
+      <h2>자주 생기는 문제와 첫 번째 확인</h2>
+      <table class="tbl">
+        <thead><tr><th style="width:31%">증상</th><th style="width:36%">먼저 확인할 것</th><th>AI에게 함께 전달할 것</th></tr></thead>
+        <tbody>
+          <tr><td class="th">화면이 하얗게 나오고 아무것도 안 보임</td><td>브라우저 개발자 도구(F12)의 빨간 오류</td><td>오류 메시지 전체, 방금 바꾼 내용</td></tr>
+          <tr><td class="th">버튼을 눌러도 반응이 없음</td><td>어떤 버튼이 원래 무엇을 해야 하는지</td><td>기대한 결과와 실제 결과</td></tr>
+          <tr><td class="th">휴대폰 화면에서 배치가 깨짐</td><td>브라우저의 휴대폰 화면 모드로 다시 보기</td><td>깨진 화면 캡처</td></tr>
+          <tr><td class="th">새로고침하면 입력한 내용이 사라짐</td><td>데이터를 어디에 저장하도록 만들었는지</td><td>“새로고침해도 남아 있게 해 줘” 요청</td></tr>
+          <tr><td class="th">실행 명령이 오류로 멈춤</td><td>명령 창(터미널)의 마지막 오류 문장</td><td>실행한 명령과 오류 문장</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <footer class="run-foot"><span>학생 주도형 AI 앱·웹사이트 개발 실습 교육</span><span class="pno">STEP 04</span></footer>
+</section>
+
+<!-- ============================================================
+     10. STEP 05 테스트 및 배포
+     ============================================================ -->
+<section class="page">
+  <header class="run-head"><span class="doc">GPT·Claude로 내가 원하는 앱·웹사이트 만들기</span><span>STEP 05 · 테스트 및 배포</span></header>
+  <div class="content">
+    <div class="sec-head">
+      <div class="eyebrow">Step 05 <span class="time">60분</span></div>
+      <h1><span class="step-no">05</span>테스트 및 배포</h1>
+    </div>
+
+    <div class="step-strip">
+      <div class="time-box"><span class="k">소요 시간</span><span class="big">60<small>분</small></span></div>
+      <div><span class="k">단계 목표</span><span class="txt">만든 결과물이 실제로 작동하는지 확인하고, 다른 사람이 볼 수 있는 형태로 실행·공개한다.</span></div>
+      <div><span class="k">이 단계의 결과물</span><span class="txt">테스트 기록, 임시 배포 주소 또는 에뮬레이터 실행 화면</span></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card" style="border-top:1.2mm solid var(--blue);">
+        <h3>웹사이트를 만든 경우</h3>
+        <ol class="num small">
+          <li><b>로컬 환경 실행</b> — 내 컴퓨터에서 먼저 실행해 모든 화면을 확인</li>
+          <li><b>브라우저 테스트</b> — Chrome·Edge에서 PC 화면과 휴대폰 크기 화면을 모두 확인</li>
+          <li><b>무료 임시 배포</b> — 무료 배포 서비스로 인터넷 주소를 만들어 친구·가족의 휴대폰에서도 열어 보기</li>
+        </ol>
+        <p class="small muted" style="margin-top:1.6mm;">배포: 내가 만든 사이트를 인터넷에 올려 누구나 주소로 접속할 수 있게 하는 것</p>
+      </div>
+      <div class="card" style="border-top:1.2mm solid var(--teal);">
+        <h3>모바일 앱을 만든 경우</h3>
+        <ol class="num small">
+          <li><b>Android 앱 개발</b> — Android Studio에서 만든 앱을 빌드(실행 파일로 만들기)</li>
+          <li><b>에뮬레이터 실행</b> — Windows PC에서 Android 에뮬레이터를 켜고 앱 설치</li>
+          <li><b>실행 화면 확인</b> — 실제 휴대폰처럼 화면을 누르며 기능 작동 확인</li>
+        </ol>
+        <p class="small muted" style="margin-top:1.6mm;">에뮬레이터: PC 안에서 안드로이드 휴대폰을 그대로 흉내 내는 프로그램</p>
+      </div>
+    </div>
+
+    <div>
+      <h2>테스트 기록표</h2>
+      <table class="tbl">
+        <thead><tr><th style="width:24%">테스트 항목</th><th style="width:42%">확인 방법</th><th class="c" style="width:14%">결과</th><th>메모</th></tr></thead>
+        <tbody>
+          <tr><td class="th">화면 표시 상태</td><td>모든 화면이 깨지지 않고 글자·이미지가 제자리에 보이는가</td><td class="c muted">○ △ ×</td><td></td></tr>
+          <tr><td class="th">버튼 및 메뉴 작동</td><td>모든 버튼과 메뉴를 한 번씩 눌러 의도한 화면으로 가는가</td><td class="c muted">○ △ ×</td><td></td></tr>
+          <tr><td class="th">데이터 입력과 처리</td><td>값을 입력·수정·삭제했을 때 결과가 맞게 바뀌는가</td><td class="c muted">○ △ ×</td><td></td></tr>
+          <tr><td class="th">주요 기능 작동 여부</td><td>기획서의 핵심 기능이 처음부터 끝까지 작동하는가</td><td class="c muted">○ △ ×</td><td></td></tr>
+          <tr><td class="th">PC·모바일 화면 대응</td><td>PC와 휴대폰 크기 화면 모두에서 보기 편한가</td><td class="c muted">○ △ ×</td><td></td></tr>
+        </tbody>
+      </table>
+      <p class="small muted" style="margin-top:1.4mm;">문제가 발견되면 STEP 04의 문제 해결 5단계로 고친 뒤, 같은 항목을 다시 테스트해 결과를 기록합니다.</p>
+    </div>
+
+    <div class="callout">
+      <span class="t">목표는 ‘핵심 기능을 시연할 수 있는 프로토타입’</span>
+      교육 시간 안에 모든 기능을 완성하지 못하더라도 괜찮습니다. 핵심 기능을 실제로 보여 줄 수 있는 상태를 목표로 하고,
+      남은 기능은 발표에서 발전 계획으로 소개합니다.
+    </div>
+
+    <div class="callout amber push">
+      <span class="t">사전 설치 필수 — 에뮬레이터 및 개발 환경</span>
+      Android Studio와 에뮬레이터, 개발 도구는 설치와 첫 실행에 오랜 시간이 걸리므로 <b>교육 전에 모든 PC에 설치하고 실행까지 확인</b>해야 합니다.
+      에뮬레이터는 PC 사양(메모리, 가상화 설정)의 영향을 받으므로 사전 점검이 필요하며, 배포 서비스 계정도 미리 준비해 둡니다.
+    </div>
+  </div>
+  <footer class="run-foot"><span>학생 주도형 AI 앱·웹사이트 개발 실습 교육</span><span class="pno">STEP 05</span></footer>
+</section>
+
+<!-- ============================================================
+     11. STEP 06 결과 발표 및 회고
+     ============================================================ -->
+<section class="page">
+  <header class="run-head"><span class="doc">GPT·Claude로 내가 원하는 앱·웹사이트 만들기</span><span>STEP 06 · 결과 발표 및 회고</span></header>
+  <div class="content">
+    <div class="sec-head">
+      <div class="eyebrow">Step 06 <span class="time">30분</span></div>
+      <h1><span class="step-no">06</span>결과 발표 및 회고</h1>
+    </div>
+
+    <div class="step-strip">
+      <div class="time-box"><span class="k">소요 시간</span><span class="big">30<small>분</small></span></div>
+      <div><span class="k">단계 목표</span><span class="txt">내가 만든 결과물을 실제 화면으로 소개하고, 기획부터 제작까지의 과정을 되돌아본다.</span></div>
+      <div><span class="k">이 단계의 결과물</span><span class="txt">프로젝트 발표 내용 — 다섯 가지 질문에 대한 답과 시연</span></div>
+    </div>
+
+    <div>
+      <h2>발표 항목</h2>
+      <div class="stack" style="gap:2.2mm;">
+        <div class="card" style="display:flex; align-items:center; gap:4mm; padding:3mm 4mm;"><span class="circ">1</span><div><b>어떤 서비스를 만들고 싶었는가?</b><span class="small muted">　서비스 이름과 한 줄 소개</span></div></div>
+        <div class="card" style="display:flex; align-items:center; gap:4mm; padding:3mm 4mm;"><span class="circ">2</span><div><b>왜 이 서비스를 만들었는가?</b><span class="small muted">　해결하고 싶었던 문제와 사용자</span></div></div>
+        <div class="card" style="display:flex; align-items:center; gap:4mm; padding:3mm 4mm;"><span class="circ blue">3</span><div><b>AI를 활용하여 어떤 기능을 구현했는가?</b><span class="small muted">　실제 화면으로 핵심 기능 시연</span></div></div>
+        <div class="card" style="display:flex; align-items:center; gap:4mm; padding:3mm 4mm;"><span class="circ blue">4</span><div><b>가장 어려웠던 점은 무엇인가?</b><span class="small muted">　어떤 문제를 어떻게 해결했는지</span></div></div>
+        <div class="card" style="display:flex; align-items:center; gap:4mm; padding:3mm 4mm;"><span class="circ teal">5</span><div><b>앞으로 어떻게 발전시키고 싶은가?</b><span class="small muted">　끝내지 못한 기능과 다음 계획</span></div></div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card soft">
+        <h3>발표 진행 방식</h3>
+        <ul class="dot small">
+          <li>학생 1인당 <b>약 1분</b> 발표를 기준으로 진행합니다.</li>
+          <li>설명보다 <b>실제 화면 시연</b>을 중심으로 보여 줍니다.</li>
+          <li>시연할 화면 순서를 미리 정하고, 실행 상태로 준비해 둡니다.</li>
+          <li>완성하지 못한 부분도 솔직하게 소개하고 발전 계획으로 연결합니다.</li>
+        </ul>
+      </div>
+      <div class="card soft">
+        <h3>듣는 학생의 역할</h3>
+        <ul class="dot small">
+          <li>친구의 서비스에서 좋았던 점 한 가지를 찾습니다.</li>
+          <li>“이런 기능이 있으면 좋겠다”는 제안을 남깁니다.</li>
+          <li>다른 학생이 AI를 어떻게 활용했는지 비교하며 배웁니다.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div>
+      <h2>회고 — 오늘의 과정 되돌아보기</h2>
+      <div class="grid-3">
+        <div class="card teal"><div class="k" style="color:var(--teal);">KEEP · 잘된 점</div><p class="small" style="margin-top:1mm;">AI에게 요청이 잘 통했던 방법, 계속 쓰고 싶은 방식</p></div>
+        <div class="card violet"><div class="k" style="color:var(--violet);">PROBLEM · 어려웠던 점</div><p class="small" style="margin-top:1mm;">막혔던 순간과 원인, 시간이 많이 걸린 부분</p></div>
+        <div class="card sky"><div class="k" style="color:var(--blue);">TRY · 다음에 해 볼 것</div><p class="small" style="margin-top:1mm;">추가하고 싶은 기능, 다음 프로젝트에서 바꿔 볼 방법</p></div>
+      </div>
+    </div>
+
+    <div>
+      <h2>교육 마무리 정리</h2>
+      <div class="flow">
+        <div class="node"><span class="n">1</span><b>결과물 저장</b>기획서·프롬프트·프로젝트·테스트 기록·발표 내용을 학생 폴더에 정리</div>
+        <div class="arrow">→</div>
+        <div class="node"><span class="n">2</span><b>주소·화면 기록</b>임시 배포 주소 또는 앱 실행 화면 캡처를 함께 보관</div>
+        <div class="arrow">→</div>
+        <div class="node"><span class="n">3</span><b>결과물 전달</b>학생 본인이 결과물을 가져갈 수 있도록 전달</div>
+        <div class="arrow">→</div>
+        <div class="node" style="background:var(--navy); color:#fff;"><span class="n" style="color:#7fe0d6;">4</span><b style="color:#fff;">공용 PC 정리</b>AI·배포 서비스 로그아웃, 남은 파일 정리</div>
+      </div>
+    </div>
+  </div>
+  <footer class="run-foot"><span>학생 주도형 AI 앱·웹사이트 개발 실습 교육</span><span class="pno">STEP 06</span></footer>
+</section>
+
+<!-- ============================================================
+     12. 학생별 교육 결과물
+     ============================================================ -->
+<section class="page">
+  <header class="run-head"><span class="doc">GPT·Claude로 내가 원하는 앱·웹사이트 만들기</span><span>학생별 교육 결과물</span></header>
+  <div class="content">
+    <div class="sec-head">
+      <div class="eyebrow">Outcomes</div>
+      <h1>학생별 교육 결과물</h1>
+      <p class="lead">이 교육은 체험으로 끝나지 않습니다. 학생 한 명 한 명이 <b>기획부터 제작, 테스트, 발표까지 직접 경험한 결과물</b>을
+        교육 종료 시 손에 들고 돌아갑니다.</p>
+    </div>
+
+    <div class="stack" style="gap:2.6mm;">
+      <div class="proc" style="grid-template-columns: 44mm 1fr;">
+        <div class="side"><span class="n">01</span><b>프로젝트 기획서</b><span class="tag" style="align-self:flex-start;">STEP 02</span></div>
+        <div class="body" style="grid-template-columns:1fr 46mm; align-items:center; padding:4.6mm 4.4mm;"><p class="small">서비스 이름, 형태, 해결할 문제, 주요 사용자, 핵심 기능 3~5개, 참고 서비스를 정리한 1쪽 분량의 기획 문서입니다. 학생이 무엇을 왜 만들려고 했는지 보여 주는 출발점입니다.</p><div style="border-left:0.6pt solid var(--line); padding-left:4mm;"><span class="k">남기는 형태</span><p class="small">문서 1쪽 (종이 또는 파일)</p></div></div>
+      </div>
+      <div class="proc" style="grid-template-columns: 44mm 1fr;">
+        <div class="side"><span class="n">02</span><b>개발 프롬프트</b><span class="tag" style="align-self:flex-start;">STEP 03</span></div>
+        <div class="body" style="grid-template-columns:1fr 46mm; align-items:center; padding:4.6mm 4.4mm;"><p class="small">7가지 구성 요소를 갖춘 제작용 프롬프트와, AI와 대화하며 고쳐 나간 과정입니다. 다른 프로젝트에서도 다시 쓸 수 있는 ‘AI에게 일을 맡기는 방법’의 기록입니다.</p><div style="border-left:0.6pt solid var(--line); padding-left:4mm;"><span class="k">남기는 형태</span><p class="small">프롬프트 파일 · AI 대화 기록</p></div></div>
+      </div>
+      <div class="proc" style="grid-template-columns: 44mm 1fr; border-color:var(--sky-2);">
+        <div class="side" style="background:var(--navy);"><span class="n" style="color:#7fe0d6;">03</span><b style="color:#fff;">직접 제작한 앱 또는 웹사이트</b><span class="tag" style="align-self:flex-start; background:#22397c; color:#c9d6f6;">STEP 04</span></div>
+        <div class="body" style="grid-template-columns:1fr 46mm; align-items:center; padding:4.6mm 4.4mm;"><p class="small">핵심 기능이 실제로 작동하는 학생 자신의 서비스입니다. 웹사이트는 프로젝트 파일과 임시 배포 주소, Android 앱은 프로젝트 파일과 에뮬레이터 실행 화면으로 남깁니다. 학생마다 주제와 결과물은 모두 다릅니다.</p><div style="border-left:0.6pt solid var(--line); padding-left:4mm;"><span class="k">남기는 형태</span><p class="small">프로젝트 폴더 · 배포 주소 또는 실행 화면 캡처</p></div></div>
+      </div>
+      <div class="proc" style="grid-template-columns: 44mm 1fr;">
+        <div class="side"><span class="n">04</span><b>테스트 기록</b><span class="tag" style="align-self:flex-start;">STEP 05</span></div>
+        <div class="body" style="grid-template-columns:1fr 46mm; align-items:center; padding:4.6mm 4.4mm;"><p class="small">화면 표시, 버튼·메뉴, 데이터 처리, 주요 기능, PC·모바일 대응을 직접 확인한 기록표입니다. 발견한 문제와 고친 내용도 함께 남겨 ‘확인하고 고치는’ 개발 습관을 보여 줍니다.</p><div style="border-left:0.6pt solid var(--line); padding-left:4mm;"><span class="k">남기는 형태</span><p class="small">테스트 기록표 (수정 내용 포함)</p></div></div>
+      </div>
+      <div class="proc" style="grid-template-columns: 44mm 1fr;">
+        <div class="side"><span class="n">05</span><b>프로젝트 발표 내용</b><span class="tag" style="align-self:flex-start;">STEP 06</span></div>
+        <div class="body" style="grid-template-columns:1fr 46mm; align-items:center; padding:4.6mm 4.4mm;"><p class="small">만든 이유, 구현한 기능, 어려웠던 점과 해결 과정, 발전 계획을 담은 발표 내용과 회고입니다.</p><div style="border-left:0.6pt solid var(--line); padding-left:4mm;"><span class="k">남기는 형태</span><p class="small">발표 메모 · 회고 기록</p></div></div>
+      </div>
+    </div>
+
+    <div class="grid-2 push" style="grid-template-columns: 1fr 1.15fr;">
+      <div>
+        <h2>결과물 보관 구조 (예시)</h2>
+        <div class="card soft mono" style="line-height:1.75; font-size:8.2pt;">
+          📁 학생 프로젝트 폴더<br>
+          ├─ 01_기획서<br>
+          ├─ 02_개발프롬프트<br>
+          ├─ 03_프로젝트 (앱·웹사이트 파일)<br>
+          ├─ 04_테스트기록<br>
+          └─ 05_발표자료
+        </div>
+      </div>
+      <div class="callout blue" style="align-self:end;">
+        <span class="t">결과물 활용</span>
+        결과물은 학생 본인에게 전달하며, 진로 탐색·동아리 활동·후속 프로젝트 수업의 기초 자료로 활용할 수 있습니다.
+        학생이 교육 후에도 이어서 개발할 수 있도록 프로젝트 파일 전체를 함께 전달합니다.
+      </div>
+    </div>
+  </div>
+  <footer class="run-foot"><span>학생 주도형 AI 앱·웹사이트 개발 실습 교육</span><span class="pno">교육 결과물</span></footer>
+</section>
+
+<!-- ============================================================
+     13. 교육 운영 환경 및 준비 사항
+     ============================================================ -->
+<section class="page">
+  <header class="run-head"><span class="doc">GPT·Claude로 내가 원하는 앱·웹사이트 만들기</span><span>교육 운영 환경 및 준비 사항</span></header>
+  <div class="content">
+    <div class="sec-head">
+      <div class="eyebrow">Operation</div>
+      <h1>교육 운영 환경 및 준비 사항</h1>
+      <p class="lead">교육은 컴퓨터실에서 학생이 각자 PC를 사용해 진행합니다. 개발 도구는 설치에 시간이 오래 걸리므로,
+        아래 항목을 교육 전에 모두 준비하고 실행까지 확인합니다.</p>
+    </div>
+
+    <div class="grid-4">
+      <div class="card sky"><div class="k">교육 장소</div><div class="v">컴퓨터실</div><p class="small muted">인터넷이 연결된 실습실</p></div>
+      <div class="card sky"><div class="k">학생용 PC</div><div class="v">학생 1인 1대</div><p class="small muted">수강 학생 수만큼 준비</p></div>
+      <div class="card sky"><div class="k">예비 PC</div><div class="v">1~2대</div><p class="small muted">고장·설치 오류 대비</p></div>
+      <div class="card sky"><div class="k">학습 지원</div><div class="v">강사 순회 지원</div><p class="small muted">실습 전 과정에서 지원</p></div>
+    </div>
+
+    <div>
+      <h2>컴퓨터실 준비 체크리스트</h2>
+      <table class="tbl">
+        <thead><tr><th style="width:13%">구분</th><th style="width:24%">준비 항목</th><th>확인 내용</th><th class="c" style="width:11%">확인 시점</th><th class="c" style="width:7%">확인</th></tr></thead>
+        <tbody>
+          <tr><td class="th">장비</td><td>학생용 PC</td><td>학생 1인 1대, 정상 부팅·로그인, 화면·키보드·마우스 작동</td><td class="c">D-7</td><td class="c">□</td></tr>
+          <tr><td class="th">장비</td><td>예비 PC 1~2대</td><td>학생용 PC와 같은 개발 환경 설치</td><td class="c">D-7</td><td class="c">□</td></tr>
+          <tr><td class="th">네트워크</td><td>인터넷</td><td>동시 접속 시 속도, 학교 보안 장비의 AI·개발·배포 사이트 차단 여부</td><td class="c">D-7 · D-1</td><td class="c">□</td></tr>
+          <tr><td class="th">브라우저</td><td>Chrome 또는 Edge</td><td>최신 버전 설치, 팝업·다운로드 차단 설정 확인</td><td class="c">D-3</td><td class="c">□</td></tr>
+          <tr><td class="th">AI 서비스</td><td>AI 플랫폼 · ChatGPT</td><td>모든 PC에서 입장·응답 확인 (운영은 다음 쪽)</td><td class="c">D-1</td><td class="c">□</td></tr>
+          <tr><td class="th">개발 도구</td><td>Claude Code 등</td><td>설치, 플랫폼 연결 설정, 테스트 폴더에서 실행 확인</td><td class="c">D-3</td><td class="c">□</td></tr>
+          <tr><td class="th">개발 환경</td><td>Node.js 등</td><td>웹 개발 실행 도구 설치 및 버전 확인</td><td class="c">D-3</td><td class="c">□</td></tr>
+          <tr><td class="th">개발 환경</td><td>Git</td><td>작업 기록 저장 도구 설치 확인</td><td class="c">D-3</td><td class="c">□</td></tr>
+          <tr><td class="th">앱 개발</td><td>Android Studio · 에뮬레이터</td><td>설치, 가상화 설정, 에뮬레이터 첫 실행까지 완료</td><td class="c">D-7</td><td class="c">□</td></tr>
+          <tr><td class="th">배포</td><td>배포 환경</td><td>무료 임시 배포 서비스 접속·계정 확인, 테스트 배포 1회</td><td class="c">D-3</td><td class="c">□</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div>
+      <h2>사전 준비 일정</h2>
+      <div class="flow">
+        <div class="node"><span class="n">D-14</span><b>운영 방식 확정</b>AI 플랫폼·API 사용 한도 결정</div>
+        <div class="arrow">→</div>
+        <div class="node"><span class="n">D-7</span><b>환경 설치</b>PC·네트워크 점검, 개발 도구 설치</div>
+        <div class="arrow">→</div>
+        <div class="node"><span class="n">D-3</span><b>전체 점검</b>모든 PC에서 실행·배포 시험</div>
+        <div class="arrow">→</div>
+        <div class="node"><span class="n">D-1</span><b>최종 확인</b>AI 플랫폼 접속·응답 확인</div>
+        <div class="arrow">→</div>
+        <div class="node" style="background:var(--navy); color:#fff;"><span class="n" style="color:#7fe0d6;">당일</span><b style="color:#fff;">교육 시작 전</b>PC 켜기, 도구 실행 상태 준비</div>
+      </div>
+    </div>
+
+    <div>
+      <h2>교실 환경 권장 사항</h2>
+      <div class="grid-2" style="grid-template-columns: 74mm 1fr; align-items:center;">
+        <svg viewBox="0 0 300 150" xmlns="http://www.w3.org/2000/svg" style="width:100%; height:auto; display:block;" role="img" aria-label="앞쪽 대형 화면과 학생 자리, 자리 사이 순회 통로를 그린 컴퓨터실 배치 예시">
+          <g font-family="Noto Sans KR, sans-serif">
+            <rect x="1" y="1" width="298" height="148" rx="10" fill="#f4f6fa"/>
+            <rect x="90" y="10" width="120" height="14" rx="3" fill="#0f1e4a"/>
+            <text x="150" y="20.5" text-anchor="middle" font-size="8.5" font-weight="700" fill="#fff">대형 화면 · 시연</text>
+            <g fill="#fff" stroke="#c9d3e6" stroke-width="1">
+              <rect x="22" y="40" width="108" height="22" rx="4"/><rect x="170" y="40" width="108" height="22" rx="4"/>
+              <rect x="22" y="76" width="108" height="22" rx="4"/><rect x="170" y="76" width="108" height="22" rx="4"/>
+              <rect x="22" y="112" width="108" height="22" rx="4"/><rect x="170" y="112" width="108" height="22" rx="4"/>
+            </g>
+            <g fill="#2257d6">
+              <rect x="32" y="44" width="16" height="10" rx="1.5"/><rect x="58" y="44" width="16" height="10" rx="1.5"/><rect x="84" y="44" width="16" height="10" rx="1.5"/><rect x="108" y="44" width="16" height="10" rx="1.5"/>
+              <rect x="180" y="44" width="16" height="10" rx="1.5"/><rect x="206" y="44" width="16" height="10" rx="1.5"/><rect x="232" y="44" width="16" height="10" rx="1.5"/><rect x="256" y="44" width="16" height="10" rx="1.5"/>
+              <rect x="32" y="80" width="16" height="10" rx="1.5"/><rect x="58" y="80" width="16" height="10" rx="1.5"/><rect x="84" y="80" width="16" height="10" rx="1.5"/><rect x="108" y="80" width="16" height="10" rx="1.5"/>
+              <rect x="180" y="80" width="16" height="10" rx="1.5"/><rect x="206" y="80" width="16" height="10" rx="1.5"/><rect x="232" y="80" width="16" height="10" rx="1.5"/><rect x="256" y="80" width="16" height="10" rx="1.5"/>
+              <rect x="32" y="116" width="16" height="10" rx="1.5"/><rect x="58" y="116" width="16" height="10" rx="1.5"/><rect x="84" y="116" width="16" height="10" rx="1.5"/><rect x="108" y="116" width="16" height="10" rx="1.5"/>
+              <rect x="180" y="116" width="16" height="10" rx="1.5"/><rect x="206" y="116" width="16" height="10" rx="1.5"/><rect x="232" y="116" width="16" height="10" rx="1.5"/><rect x="256" y="116" width="16" height="10" rx="1.5"/>
+            </g>
+            <path d="M150 34 L150 142 M12 69 L288 69 M12 105 L288 105" stroke="#0e9488" stroke-width="1.6" stroke-dasharray="4 4" fill="none"/>
+            <rect x="122" y="64" width="56" height="11" rx="5.5" fill="#0e9488"/>
+            <text x="150" y="72" text-anchor="middle" font-size="7.5" font-weight="700" fill="#fff">순회 통로</text>
+          </g>
+        </svg>
+        <ul class="check small">
+          <li>강사가 모든 학생 자리로 쉽게 이동할 수 있도록 <b>자리 사이 통로</b>를 확보합니다.</li>
+          <li>기초 교육 시연과 학생 발표를 위한 <b>대형 화면 또는 프로젝터</b>를 준비합니다.</li>
+          <li>STEP 06 발표 때 학생 PC 화면을 대형 화면에 띄우는 <b>연결 방법</b>을 미리 정해 둡니다.</li>
+          <li>PC 전원과 멀티탭을 정리해 실습 중 전원이 꺼지지 않게 합니다.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <footer class="run-foot"><span>학생 주도형 AI 앱·웹사이트 개발 실습 교육</span><span class="pno">운영 환경</span></footer>
+</section>
+
+<!-- ============================================================
+     14. AI 서비스 운영 (Anthropic API 채팅 플랫폼)
+     ============================================================ -->
+<section class="page">
+  <header class="run-head"><span class="doc">GPT·Claude로 내가 원하는 앱·웹사이트 만들기</span><span>AI 서비스 운영</span></header>
+  <div class="content" style="gap:2.6mm;">
+    <div class="sec-head">
+      <div class="eyebrow">AI Service Operation</div>
+      <h1>AI 서비스 운영 방식</h1>
+      <p class="lead" style="font-size:9.4pt;">학생은 AI 서비스에 개인 계정을 만들지 않습니다. 운영자가 <b>Anthropic API 키로 운영하는 교육용 AI 채팅 플랫폼</b>에 접속해 Claude와 대화하며 개발합니다.
+        이용 가격은 자주 바뀌므로 <b>이 문서에는 가격을 적지 않으며</b>, 운영 전에 확인할 부분은 <span class="badge check">교육 전 확인 필요</span>로 표시했습니다.</p>
+    </div>
+
+    <div>
+      <h2>① 운영 구조</h2>
+      <div class="flow">
+        <div class="node"><span class="n">학생</span><b>학생 PC 브라우저</b>수업 코드로 플랫폼 입장</div>
+        <div class="arrow">→</div>
+        <div class="node"><span class="n">플랫폼</span><b>교육용 AI 채팅 화면</b>질문·코드 요청·파일 전달</div>
+        <div class="arrow">→</div>
+        <div class="node"><span class="n">서버</span><b>API 키 보관</b>학생별 사용량 기록·한도 적용</div>
+        <div class="arrow">→</div>
+        <div class="node"><span class="n">Anthropic</span><b>Claude API</b>답변과 코드 생성</div>
+        <div class="arrow">→</div>
+        <div class="node" style="background:var(--navy); color:#fff;"><span class="n" style="color:#7fe0d6;">결과</span><b style="color:#fff;">답변 표시</b>학생이 코드를 내 폴더에 저장</div>
+      </div>
+      <p class="small muted" style="margin-top:1.6mm;">API 키는 플랫폼 서버에만 두고 학생 화면·PC·코드에는 노출하지 않습니다. 학생은 플랫폼 계정(수업 코드 또는 임시 아이디)만 사용합니다. ChatGPT는 STEP 03에서 프롬프트를 구체화하는 용도로만 쓰고, 개발은 이 플랫폼의 Claude로 진행합니다.</p>
+    </div>
+
+    <div>
+      <h2>② 플랫폼 운영 항목</h2>
+      <table class="tbl">
+        <thead><tr><th style="width:16%">항목</th><th style="width:46%">운영 방식</th><th>준비할 것</th></tr></thead>
+        <tbody>
+          <tr><td class="th">학생 입장</td><td>수업 코드 또는 운영자가 만든 임시 아이디로 입장, AI 서비스 회원가입 없음</td><td>학생 명단(이름 대신 번호 가능), 수업 코드</td></tr>
+          <tr><td class="th">API 키 관리</td><td>운영자의 Anthropic API 키 1개를 서버에서만 사용, 교육용 키를 따로 발급</td><td>교육용 키 발급, 교육 후 키 폐기·교체</td></tr>
+          <tr><td class="th">사용량 관리</td><td>학생별·수업별 요청 한도를 플랫폼에서 설정, Anthropic Console에서 전체 사용 한도 설정</td><td>1인당 한도, 전체 한도 <span class="badge check">교육 전 확인 필요</span></td></tr>
+          <tr><td class="th">대화 기록</td><td>학생별 대화와 프롬프트를 저장해 STEP 06 회고와 결과물 정리에 활용</td><td>보관 기간과 삭제 방법</td></tr>
+          <tr><td class="th">코드 개발</td><td>채팅에서 받은 코드를 학생 폴더에 저장해 실행. Claude Code를 쓸 때도 플랫폼을 거쳐 연결해 실제 키를 PC에 두지 않음</td><td>Claude Code 연결 설정 <span class="badge check">교육 전 확인 필요</span></td></tr>
+          <tr><td class="th">모델 선택</td><td>운영자가 수업에 쓸 Claude 모델을 정해 두고, 학생은 고르지 않음</td><td>응답 속도·비용 기준 모델 결정</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div>
+      <h2>③ 교육 전 검토 사항</h2>
+      <div class="grid-2" style="gap:1.6mm 5mm;">
+        <ul class="check small">
+          <li>API 이용 비용 — 공식 요금 페이지 기준, 예상 사용량 계산 <span class="badge check">교육 전 확인 필요</span></li>
+          <li>동시 접속 시 속도 제한 — 계정 등급별 분당 요청·토큰 한도 확인 <span class="badge check">교육 전 확인 필요</span></li>
+          <li>Anthropic 이용 정책 — 교육용 플랫폼 운영에 필요한 안전 조치(AI가 답한다는 안내 등) 확인</li>
+          <li>장애 대비 — API 응답 지연·오류 시 안내 문구, 예비 키 준비</li>
+        </ul>
+        <ul class="check small">
+          <li>키 노출 방지 — 키를 학생 화면·코드·배포 사이트에 넣지 않음</li>
+          <li>개인정보 보호 — 프롬프트에 학생 실명·연락처 입력 금지</li>
+          <li>결과물 전달 — 대화 기록·코드를 학생에게 내려받기로 전달</li>
+          <li>교육 후 정리 — 수업 코드 종료, 교육용 키 폐기, 기록 보관 기간 지키기</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="callout blue small push" style="font-size:8.6pt;"><span class="t">학생에게 안내할 점</span>
+      AI 답변은 틀릴 수 있으므로 실행해 보고 확인합니다. 비밀번호·연락처 같은 개인정보는 입력하지 않고, 사용 한도가 있으니 요청은 모아서 한 번에 보냅니다.</div>
+
+    <p class="src">
+      참고 자료: Anthropic API 문서(요금·Rate limits) docs.claude.com · Anthropic Console 사용 한도 설정 · Claude Code LLM 게이트웨이 설정 문서 ·
+      Anthropic 이용 정책 anthropic.com/legal/aup · 요금: claude.com/pricing
+    </p>
+  </div>
+  <footer class="run-foot"><span>학생 주도형 AI 앱·웹사이트 개발 실습 교육</span><span class="pno">AI 서비스 운영</span></footer>
+</section>
+
+<!-- ============================================================
+     15. 교육 운영 리스크 및 대응 방안
+     ============================================================ -->
+<section class="page">
+  <header class="run-head"><span class="doc">GPT·Claude로 내가 원하는 앱·웹사이트 만들기</span><span>리스크 및 대응 방안</span></header>
+  <div class="content">
+    <div class="sec-head">
+      <div class="eyebrow">Risk Management</div>
+      <h1>교육 운영 리스크 및 대응 방안</h1>
+      <p class="lead">실습 중심 교육에서 자주 생기는 문제와 대응 방법을 미리 정해 두어, 문제가 생겨도 교육 흐름이 멈추지 않도록 합니다.</p>
+    </div>
+
+    <table class="tbl roomy" style="font-size:8.9pt;" data-pad="wide">
+      <thead><tr><th style="width:20%">리스크</th><th style="width:27%">예상 상황</th><th>대응 방안</th></tr></thead>
+      <tbody>
+        <tr><td class="th">AI 사용이 익숙하지<br>않은 학생</td><td>무엇을 어떻게 물어야 할지 몰라 시작하지 못함</td><td>STEP 01에서 질문 예시를 제공하고, 프롬프트 7요소 양식에 빈칸을 채우는 방식으로 시작하게 합니다. 첫 요청은 강사가 시범을 보여 줍니다.</td></tr>
+        <tr><td class="th">학생별 개발<br>속도 차이</td><td>일찍 끝나는 학생과 핵심 기능도 완성하지 못한 학생이 함께 있음</td><td>기획 단계에서 기능을 ‘필수/추가’로 나눠 둡니다. 빠른 학생은 추가 기능·디자인 개선에 도전하고, 늦은 학생은 핵심 기능 1개 시연을 목표로 범위를 줄입니다.</td></tr>
+        <tr><td class="th">개발 중<br>오류 발생</td><td>같은 오류가 반복되거나, 고치다가 더 망가짐</td><td>문제 해결 5단계를 적용합니다. 잘 작동하는 상태를 Git으로 수시로 저장해 언제든 되돌릴 수 있게 하고, 해결되지 않으면 순회 중인 강사에게 요청합니다.</td></tr>
+        <tr><td class="th">제한된<br>교육 시간</td><td>특정 단계에서 시간이 길어져 뒤 단계가 부족해짐</td><td>단계마다 종료 시각을 화면에 안내합니다. STEP 04 중간 점검에서 시연 범위를 다시 정하고, 끝내지 못한 기능은 발표의 발전 계획으로 돌립니다.</td></tr>
+        <tr><td class="th">인터넷<br>접속 문제</td><td>속도 저하, 학교 보안 장비가 AI·배포 사이트를 차단</td><td>D-7·D-1에 실제 사이트 접속을 시험하고 학교 전산 담당자와 차단 해제를 협의합니다. 접속이 끊기면 기획서·테스트 기록처럼 오프라인으로 할 수 있는 작업을 먼저 진행합니다.</td></tr>
+        <tr><td class="th">AI 플랫폼 및<br>API 이용 문제</td><td>플랫폼 접속 실패, API 사용 한도·속도 제한 도달, API 키 노출</td><td>D-14에 플랫폼 운영 방식과 API 사용 한도를 정하고 D-1에 모든 PC에서 접속과 응답을 확인합니다. 수업 중 사용량을 확인하며 요청을 모아서 보내도록 안내하고, 키는 서버에만 두며 문제가 생기면 즉시 교체합니다.</td></tr>
+        <tr><td class="th">에뮬레이터<br>실행 실패</td><td>PC 사양이나 가상화 설정 문제로 에뮬레이터가 켜지지 않음</td><td>사전에 모든 PC에서 에뮬레이터 첫 실행까지 확인합니다. 당일 실패하면 예비 PC를 사용하거나, 학교가 허용하는 경우 실제 Android 기기를 연결합니다. 그래도 어려우면 같은 기능을 웹 화면으로 시연합니다.</td></tr>
+        <tr><td class="th">개인정보 및<br>소스코드 보호</td><td>프롬프트에 실명·연락처 입력, 배포한 화면에 개인정보 노출, 공용 PC에 파일 잔류</td><td>개인정보 입력 금지를 미리 안내하고 예시 데이터를 사용합니다. 배포 전 화면을 점검하고, 교육 후 공용 PC의 계정 로그아웃과 파일 정리를 진행합니다. 학생의 코드는 학생 본인에게 전달합니다.</td></tr>
+      </tbody>
+    </table>
+
+    <div class="callout push">
+      <span class="t">대응 원칙</span>
+      어떤 문제가 생겨도 ‘학생이 자신의 서비스를 끝까지 만들어 발표한다’는 교육 목표는 유지합니다. 범위를 줄이거나 방법을 바꾸더라도 학생이 직접 만든 결과물로 마무리하도록 합니다.
+    </div>
+  </div>
+  <footer class="run-foot"><span>학생 주도형 AI 앱·웹사이트 개발 실습 교육</span><span class="pno">리스크 대응</span></footer>
+</section>
+
+<!-- ============================================================
+     16. 교육 평가 및 마무리
+     ============================================================ -->
+<section class="page">
+  <header class="run-head"><span class="doc">GPT·Claude로 내가 원하는 앱·웹사이트 만들기</span><span>교육 평가 및 마무리</span></header>
+  <div class="content">
+    <div class="sec-head">
+      <div class="eyebrow">Evaluation</div>
+      <h1>교육 평가 및 마무리</h1>
+      <p class="lead">결과물의 완성도만이 아니라 기획하고, AI와 협업하고, 문제를 해결한 <b>과정</b>을 함께 평가합니다.
+        평가 결과는 학생의 성장을 확인하고 피드백을 주는 데 활용합니다.</p>
+    </div>
+
+    <div>
+      <div class="wbar">
+        <div class="c1" style="flex:20">아이디어 기획 20</div>
+        <div class="c2" style="flex:20">프롬프트 작성 20</div>
+        <div class="c4" style="flex:25">개발 참여 25</div>
+        <div class="c5" style="flex:20">문제 해결 20</div>
+        <div class="c6" style="flex:15">결과 발표 15</div>
+      </div>
+    </div>
+
+    <table class="tbl roomy">
+      <thead><tr><th style="width:18%">평가 항목</th><th class="c" style="width:10%">배점</th><th style="width:40%">평가 내용</th><th>관련 단계 · 근거 자료</th></tr></thead>
+      <tbody>
+        <tr><td class="th">아이디어 기획</td><td class="c accent">20점</td><td>해결할 문제와 사용자가 분명하고, 핵심 기능 3~5개가 구체적인가</td><td>STEP 02 · 프로젝트 기획서</td></tr>
+        <tr><td class="th">프롬프트 작성</td><td class="c accent">20점</td><td>7가지 구성 요소를 담아 AI가 바로 개발할 수 있게 작성하고 개선했는가</td><td>STEP 03 · 개발 프롬프트</td></tr>
+        <tr><td class="th">개발 참여</td><td class="c accent">25점</td><td>AI와 적극적으로 대화하며 화면과 기능을 직접 구현했는가</td><td>STEP 04 · 앱 또는 웹사이트</td></tr>
+        <tr><td class="th">문제 해결</td><td class="c accent">20점</td><td>오류 상황을 설명하고 문제 해결 5단계로 스스로 해결을 시도했는가</td><td>STEP 04·05 · 테스트 기록</td></tr>
+        <tr><td class="th">결과 발표</td><td class="c accent">15점</td><td>만든 이유, 구현 기능, 어려웠던 점, 발전 방향을 분명히 전달했는가</td><td>STEP 06 · 발표 내용</td></tr>
+      </tbody>
+      <tfoot><tr><td>합계</td><td class="c">100점</td><td colspan="2">결과물의 완성 정도보다 학생이 직접 수행한 과정을 중심으로 평가</td></tr></tfoot>
+    </table>
+
+    <div>
+      <h2>교육의 핵심 흐름</h2>
+      <div class="ipbt">
+        <div class="stage"><div class="s">STEP 01–02</div><div class="w">IDEA</div><div class="d">만들 것을 스스로 정한다</div></div>
+        <div class="ar"><svg viewBox="0 0 24 24"><path d="M5 12h12M13 7l5 5-5 5" fill="none" stroke="#8f9bb7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="stage"><div class="s">STEP 03</div><div class="w">PROMPT</div><div class="d">AI에게 정확하게 설명한다</div></div>
+        <div class="ar"><svg viewBox="0 0 24 24"><path d="M5 12h12M13 7l5 5-5 5" fill="none" stroke="#8f9bb7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="stage" style="background:var(--sky);"><div class="s">STEP 04</div><div class="w" style="color:var(--blue);">BUILD</div><div class="d">AI와 함께 직접 만든다</div></div>
+        <div class="ar"><svg viewBox="0 0 24 24"><path d="M5 12h12M13 7l5 5-5 5" fill="none" stroke="#8f9bb7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="stage"><div class="s">STEP 05–06</div><div class="w">TEST</div><div class="d">확인하고, 보여 준다</div></div>
+      </div>
+    </div>
+
+    <div class="closing push" style="padding:9mm 10mm;">
+      <div class="qm">“</div>
+      <p class="q" style="font-size:17pt;">무엇을 만들지 알려주는 교육이 아니라,<br><em>자기가 만들고 싶은 것을 스스로 실현하는 교육.</em></p>
+      <p class="by">GPT·Claude로 내가 원하는 앱·웹사이트 만들기 · 학생 주도형 AI 앱·웹사이트 개발 실습 교육</p>
+    </div>
+
+    <div class="contact">
+      <img class="wordmark" src="assets/logo-wordmark.png" alt="우리동네소프트 WOORIDONGNE SOFT">
+      <dl>
+        <div><dt>교육 문의</dt><dd>송지훈 대표</dd></div>
+        <div><dt>전화</dt><dd>010-5749-9632</dd></div>
+        <div><dt>이메일</dt><dd>songjihun96@naver.com</dd></div>
+      </dl>
+    </div>
+  </div>
+  <footer class="run-foot"><span>학생 주도형 AI 앱·웹사이트 개발 실습 교육</span><span class="pno">평가 및 마무리</span></footer>
+</section>
+
+</body>
+</html>

@@ -1,0 +1,6 @@
+-r requirements.txt
+pytest>=8.3
+pytest-asyncio>=0.24
+fakeredis[lua]>=2.27  # Celery(kombu)가 Lua 스크립트(EVALSHA)를 써서 lua 필요
+# 로컬 시험용 실제 PostgreSQL 바이너리(Windows 에 PostgreSQL 이 설치돼 있지 않아서). 운영 이미지에는 넣지 않는다.
+pixeltable-pgserver>=0.7

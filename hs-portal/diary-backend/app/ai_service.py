@@ -21,6 +21,7 @@ AI 에게 보내면 돈과 시간이 감당되지 않는다. 키워드로 후보
 
 import hashlib
 import json
+import re
 from typing import Dict, List, Optional
 
 from . import ai, ai_prompts, llm, privacy
@@ -196,6 +197,62 @@ def _shorten(text: str, limit: int) -> str:
     return out or text[:limit]
 
 
+EMPTY_DRAFT_HEAD = "고른 기록만으로는 이 항목에 맞는 글을 쓰기 어려워 AI가 초안을 쓰지 않았습니다."
+EMPTY_DRAFT_TAIL = "이 항목에 맞는 내용이 담긴 기록을 고르거나, 일지에 더 자세히 적은 뒤 다시 해 보세요."
+EMPTY_DRAFT_PLAIN = "AI가 초안을 만들지 못했습니다. 다른 기록을 고르거나 잠시 뒤에 다시 해 보세요."
+ERROR_MAX = 300   # ai_jobs.error 칸 길이
+
+
+# 한글 조사가 바로 붙어 \b 가 안 먹으므로 뒤쪽 경계는 두지 않는다(예: "categories가").
+_FIELD_WORDS = [
+    (r"(?<![A-Za-z_])categories\s*", "자기소개서 항목 표시"),
+    (r"(?<![A-Za-z_])student_answer", "질문에 답한 내용"),
+    (r"(?<![A-Za-z_])facts_used", "사용한 근거"),
+    (r"(?<![A-Za-z_])draft(?![A-Za-z_])", "초안"),
+]
+
+
+def student_text(text: str) -> str:
+    """AI 가 학생에게 보이는 말(warnings·초안을 못 쓴 이유)에 섞어 쓴 내부 이름을 걷어 낸다(2026-11-19).
+
+    예) "journal_id 147(컴활 실기 보충 학습)은 categories가 비어 있고 … 희망 직업군이 '(고르지 않음)'으로 …"
+     →  "'컴활 실기 보충 학습' 기록은 자기소개서 항목 표시가 비어 있고 …" (직업군을 안 고른 이야기는 뺀다)
+    """
+    s = " ".join(str(text or "").split())
+    jid = r"journal_id\s*[:=]?\s*\d+"
+    # 괄호 안 번호: "경험(journal_id 80, 한국사 토론)" → "경험(한국사 토론)", "경험(journal_id: 7)에는" → "경험에는"
+    s = re.sub(r"([(（])\s*" + jid + r"\s*[,·]\s*", r"\1", s)
+    s = re.sub(r"(?<=[^\s(（])[(（]\s*" + jid + r"\s*[)）]", "", s)   # 낱말에 붙은 괄호만 지운다
+    s = re.sub(r"[(（]\s*" + jid + r"\s*[)）]", "journal_id 0", s)      # 홀로 선 괄호는 아래에서 '이 기록'으로
+    # 번호 뒤 괄호 제목: "journal_id 147(컴활 실기)" → "'컴활 실기' 기록"
+    s = re.sub(jid + r"\s*[(（]([^)）]*)[)）]", r"'\1' 기록", s)
+    # 남은 번호는 '이 기록'으로. 뒤에 '기록'·조사가 붙어 있으면 이어 쓴다.
+    s = re.sub(jid + r"\s*(?:기록\s*)?[,·]?\s*(?=([은는이가을를의에도만])?)",
+               lambda m: "이 기록" if m.group(1) else "이 기록 ", s)
+    # 번호 뒤에 붙어 있던 조사를 '기록'에 맞춘다(예: "기록는" → "기록은").
+    s = re.sub(r"기록(는|가|를)(?![가-힣])", lambda m: "기록" + {"는": "은", "가": "이", "를": "을"}[m.group(1)], s)
+    for pat, rep in _FIELD_WORDS:
+        s = re.sub(pat, rep, s)
+    # 학생이 직업군을 안 고른 것은 잘못이 아니다 — 그 이야기를 하는 문장은 뺀다.
+    sents = re.split(r"(?<=[.!?。])\s+", s)
+    s = " ".join(x for x in sents if "고르지 않음" not in x and "고르지 않았" not in x)
+    return re.sub(r"\s{2,}", " ", s.replace("()", "")).strip()
+
+
+def empty_draft_message(reasons: List[str]) -> str:
+    """초안이 비어 왔을 때 학생에게 보여 줄 말. AI 가 적은 첫 이유를 붙인다."""
+    if not reasons:
+        return EMPTY_DRAFT_PLAIN
+    room = ERROR_MAX - len(EMPTY_DRAFT_HEAD) - len(EMPTY_DRAFT_TAIL) - len(" 이유: ") - 2
+    # AI 가 기록 번호(journal_id 80)·데이터 이름을 같이 적기도 한다. 학생에겐 뜻 없는 말이다.
+    why = student_text(reasons[0])
+    if not why:
+        return EMPTY_DRAFT_PLAIN
+    if len(why) > room:
+        why = why[:room - 1].rstrip() + "…"
+    return f"{EMPTY_DRAFT_HEAD} 이유: {why} {EMPTY_DRAFT_TAIL}"
+
+
 def generate_essay(question: str, experiences: List[dict], user,
                    limit: int = DEFAULT_LIMIT, job: str = "") -> dict:
     """경험을 근거로 자소서 초안을 만들고, 사실인지 확인한다.
@@ -222,10 +279,16 @@ def generate_essay(question: str, experiences: List[dict], user,
     d = res.data or {}
     draft = mask.unmask(str(d.get("draft") or "")).strip()
     if not draft:
-        return {"ok": False, "error": "초안을 만들지 못했습니다. 다시 시도해주세요.",
-                "error_type": "empty_draft"}
+        # 고른 기록이 문항과 맞지 않으면 AI 가 일부러 초안을 비우고 이유를
+        # warnings 에 적는다. 그 이유를 버리면 학생은 같은 기록으로 계속
+        # 다시 누르게 된다(2026-11-19).
+        reasons = [mask.unmask(str(w)).strip() for w in (d.get("warnings") or [])
+                   if str(w or "").strip()]
+        return {"ok": False, "error": empty_draft_message(reasons),
+                "error_type": "empty_draft", "reasons": reasons}
 
-    warnings = [str(w) for w in (d.get("warnings") or [])]
+    # 학생이 그대로 읽는 말이라 가린 이름을 되돌리고 내부 이름을 걷어 낸다(2026-11-19).
+    warnings = [w for w in (student_text(mask.unmask(str(x))) for x in (d.get("warnings") or [])) if w]
     facts = [mask.unmask(str(f)) for f in (d.get("facts_used") or [])]
 
     # 사실인지 확인한다. 만든 쪽과 확인하는 쪽을 나눈다.
@@ -244,6 +307,9 @@ def generate_essay(question: str, experiences: List[dict], user,
         if again.ok and (again.data or {}).get("draft"):
             draft = mask.unmask(str(again.data["draft"])).strip()
             check = verify_essay(draft, experiences, user)
+
+    # 일지 말투를 따라 '~했다.' 로 끝난 문장이 남으면 서류 말투로 맞춘다(2026-11-19).
+    draft = ai.formalize_text(draft)
 
     # 글자 수는 AI 말을 믿지 않고 여기서 센다.
     if len(draft) > limit:
@@ -346,6 +412,125 @@ def generate_motive_questions(topic: str, records: List[dict], user, job: str = 
             "record_count": len(lines), "model": llm.MODEL}
 
 
+# ── 예상 면접 질문 ──────────────────────────────────────────
+# 완성한 자소서로 면접 질문 30개를 만든다(2026-11, 사용자 결정):
+# 자소서 확인 12 · 직무·전공 10 · 인성·태도 8. 항목을 모두 합쳐
+# INTERVIEW_MIN_CHARS 자 이상이면 "완성"으로 본다 — 자소서에는 따로
+# 완성 상태값이 없다.
+
+INTERVIEW_CATEGORIES = {
+    "cover_letter": ("자소서 확인", 12,
+                     "자기소개서에 적은 경험·역할·배운 점을 사실대로 확인하고 더 깊이 묻는 질문"),
+    "job": ("직무·전공", 10,
+            "희망 직무와 전공 지식, 실습, 자격, 입사 후 하고 싶은 일을 묻는 질문"),
+    "character": ("인성·태도", 8,
+                  "협업, 책임감, 갈등 대처, 규칙 준수, 성실성 등 태도를 보는 질문"),
+}
+INTERVIEW_TOTAL = sum(n for _l, n, _d in INTERVIEW_CATEGORIES.values())
+INTERVIEW_MIN_CHARS = 300
+
+
+def interview_letter_items(content: dict) -> List[tuple]:
+    """자소서 본문 중 내용이 있는 항목만, 양식 순서대로 (항목 이름, 본문)."""
+    content = content if isinstance(content, dict) else {}
+    return [(label, str(content.get(key) or "").strip())
+            for key, label in ai.ALL_TEMPLATES.items()
+            if str(content.get(key) or "").strip()]
+
+
+def interview_letter_chars(content: dict) -> int:
+    """자소서 항목을 모두 합친 글자 수(공백 포함)."""
+    return sum(len(body) for _label, body in interview_letter_items(content))
+
+
+def interview_letter_hash(content: dict) -> str:
+    """자소서 글의 지문. 묶음을 만든 뒤 자소서가 바뀌었는지 가린다."""
+    return content_hash(json.dumps(interview_letter_items(content), ensure_ascii=False))
+
+
+def _norm_q(text: str) -> str:
+    return "".join(ch for ch in text if ch.isalnum())
+
+
+def _interview_call(prompt_vars: dict, need: Dict[str, int], mask, labels: set,
+                    taken: Dict[str, List[dict]], seen: set, avoid: List[str]) -> Optional[dict]:
+    """한 번 불러서 모자란 갈래를 채운다. 실패하면 오류 dict, 성공하면 None."""
+    cats = "\n".join(
+        f'- "{key}" ({INTERVIEW_CATEGORIES[key][0]}) {n}개: {INTERVIEW_CATEGORIES[key][2]}'
+        for key, n in need.items() if n > 0)
+    prompt = ai_prompts.fill(ai_prompts.INTERVIEW_QUESTIONS_PROMPT,
+                             total=sum(need.values()), categories=cats, **prompt_vars)
+    if avoid:
+        prompt += ("\n\n[이미 만든 질문 — 이것과 겹치지 않게 새로 만드십시오]\n"
+                   + "\n".join(f"- {mask.mask(q)}" for q in avoid))
+    res = llm.generate_json(prompt, temperature=0.4 if avoid else 0.3,
+                            op="interview_questions", max_tokens=6000)
+    if not res.ok:
+        return {"ok": False, "error": res.error, "error_type": res.error_type}
+
+    for q in ((res.data or {}).get("questions") or []):
+        if not isinstance(q, dict):
+            continue
+        cat = str(q.get("category") or "").strip()
+        if cat not in INTERVIEW_CATEGORIES:
+            # 키 대신 이름을 적어 오는 경우가 있다.
+            cat = next((k for k, v in INTERVIEW_CATEGORIES.items() if v[0] == cat), "")
+        if not cat or len(taken[cat]) >= INTERVIEW_CATEGORIES[cat][1]:
+            continue
+        text = mask.unmask(str(q.get("question") or "")).strip()
+        key = _norm_q(text)
+        if not text or key in seen:
+            continue
+        seen.add(key)
+        source = mask.unmask(str(q.get("source") or "")).strip()
+        taken[cat].append({
+            "category": cat,
+            "question": text[:400],
+            "intent": mask.unmask(str(q.get("intent") or "")).strip()[:300],
+            # 자소서에 없는 항목 이름을 대면 버린다.
+            "source": source if source in labels else "",
+        })
+    return None
+
+
+def generate_interview_questions(items: List[tuple], user, job: str = "") -> dict:
+    """완성한 자소서로 예상 면접 질문 30개를 만든다.
+
+    items: [(항목 이름, 본문)]. AI 가 갈래별 개수를 못 채우면 모자란 만큼만
+    한 번 더 묻는다. 그 이상은 하지 않는다 — 부를 때마다 돈이 든다. 그래도
+    모자라면 만든 만큼 돌려주고 `short` 로 알린다.
+    """
+    if not items:
+        return {"ok": False, "error": "내용이 있는 자소서 항목이 없습니다.",
+                "error_type": "empty_letter"}
+
+    mask = privacy.build(user)
+    letter = "\n\n".join(f"[{label}]\n{body}" for label, body in items)
+    prompt_vars = {"job": (job or "").strip() or "(고르지 않음)",
+                   "letter": mask.mask(letter)}
+    labels = {label for label, _b in items}
+    taken: Dict[str, List[dict]] = {k: [] for k in INTERVIEW_CATEGORIES}
+    seen: set = set()
+
+    err = _interview_call(prompt_vars, {k: v[1] for k, v in INTERVIEW_CATEGORIES.items()},
+                          mask, labels, taken, seen, [])
+    if err:
+        return err
+    need = {k: v[1] - len(taken[k]) for k, v in INTERVIEW_CATEGORIES.items()}
+    if any(n > 0 for n in need.values()):
+        avoid = [q["question"] for k in taken for q in taken[k]]
+        _interview_call(prompt_vars, need, mask, labels, taken, seen, avoid)
+
+    out = [q for k in INTERVIEW_CATEGORIES for q in taken[k]]
+    if not out:
+        return {"ok": False, "error": "면접 질문을 만들지 못했습니다. 다시 시도해주세요.",
+                "error_type": "empty"}
+    for i, q in enumerate(out, 1):
+        q["id"] = i
+    return {"ok": True, "questions": out, "count": len(out),
+            "short": len(out) < INTERVIEW_TOTAL, "model": llm.MODEL}
+
+
 # ── 사실 확인 ──────────────────────────────────────────────
 
 
@@ -382,101 +567,3 @@ def verify_essay(draft: str, experiences: List[dict], user) -> dict:
         "safe": bool(d.get("safe")) and not issues,
         "issues": issues,
     }
-
-
-# ── 생기부(세특·행동특성) 초안 ──────────────────────────────
-# 자소서 초안과 같은 원칙(만든 쪽과 확인하는 쪽을 나눈다)을 그대로 쓴다.
-# 다만 재료가 "학생이 고른 경험"이 아니라 "교사가 부를 수 있는 범위의
-# 일지 전부"라서, 어떤 일지를 넘길지는 반드시 main.py 의 권한 검사를
-# 통과한 뒤 여기로 와야 한다 — 이 함수 자체는 넘어온 것을 그대로 쓴다.
-
-RECORD_NOTE_LIMIT = 500   # 세특·행동특성 한 항목 표준 글자 수 근사치
-
-
-def _records_text(records: List[dict]) -> str:
-    """일지 여러 건을 하나의 글로 잇는다. 날짜를 함께 적어야 언제 있었던
-    일인지 AI 가 알 수 있다."""
-    parts = []
-    for r in records:
-        date = r.get("entry_date") or ""
-        body = (r.get("content") or "").strip()
-        if body:
-            parts.append(f"[{date}]\n{body}")
-    return "\n\n".join(parts)
-
-
-def _build_record_note(template: str, extra: Dict[str, str], records: List[dict],
-                       user, limit: int, op: str) -> dict:
-    """세특·행동특성 공통 생성 로직. 프롬프트만 다르고 흐름은 같다."""
-    if not records:
-        return {"ok": False, "error": "바탕이 될 기록이 없습니다.",
-                "error_type": "no_experience"}
-
-    mask = privacy.build(user)
-    body = mask.mask(_records_text(records))
-
-    prompt = ai_prompts.fill(template, records=body, limit=limit, **extra)
-    res = llm.generate_json(prompt, temperature=0.3, op=op,
-                            max_tokens=min(3000, limit * 3))
-    if not res.ok:
-        return {"ok": False, "error": res.error, "error_type": res.error_type}
-
-    d = res.data or {}
-    draft = mask.unmask(str(d.get("draft") or "")).strip()
-    if not draft:
-        return {"ok": False, "error": "초안을 만들지 못했습니다. 다시 시도해주세요.",
-                "error_type": "empty_draft"}
-
-    warnings = [str(w) for w in (d.get("warnings") or [])]
-    facts = [mask.unmask(str(f)) for f in (d.get("facts_used") or [])]
-
-    # 사실인지 확인한다. verify_essay 는 재료가 어떤 목적이든 형식만 맞으면
-    # 그대로 쓸 수 있게 만들어져 있다.
-    check = verify_essay(draft, records, user)
-    if check.get("ok") and not check.get("safe"):
-        issues = "\n".join(f"- {i['text']}: {i['reason']}"
-                           for i in check.get("issues", []))
-        retry_prompt = prompt + (
-            "\n\n[앞서 만든 초안에서 아래 문제가 발견되었습니다]\n"
-            + issues + "\n\n이 부분을 기록에 있는 사실만으로 다시 쓰십시오."
-        )
-        again = llm.generate_json(retry_prompt, temperature=0.2, op=f"{op}_retry",
-                                  max_tokens=min(3000, limit * 3))
-        if again.ok and (again.data or {}).get("draft"):
-            draft = mask.unmask(str(again.data["draft"])).strip()
-            check = verify_essay(draft, records, user)
-
-    if len(draft) > limit:
-        draft = _shorten(draft, limit)
-
-    return {
-        "ok": True,
-        "draft": draft,
-        "character_count": len(draft),
-        "character_limit": limit,
-        "facts_used": facts,
-        "warnings": warnings,
-        "verified": check.get("ok", False),
-        "safe": check.get("safe", None),
-        "issues": check.get("issues", []),
-        "model": llm.MODEL,
-    }
-
-
-def build_subject_note(records: List[dict], subject_name: str, user,
-                       limit: int = RECORD_NOTE_LIMIT) -> dict:
-    """과목별 수업일지만 모아 세특 초안을 만든다.
-
-    records 에는 반드시 그 과목의 수업일지만 담겨 있어야 한다 — 다른
-    과목이나 학교생활일지를 걸러내는 일은 main.py 가 DB 단계에서 한다.
-    """
-    return _build_record_note(ai_prompts.SUBJECT_NOTE_PROMPT,
-                              {"subject": subject_name}, records, user, limit,
-                              "subject_note")
-
-
-def build_behavior_note(records: List[dict], user,
-                        limit: int = RECORD_NOTE_LIMIT) -> dict:
-    """담임 학급 학생의 학교생활일지만 모아 행동특성 초안을 만든다."""
-    return _build_record_note(ai_prompts.BEHAVIOR_NOTE_PROMPT, {}, records, user,
-                              limit, "behavior_note")

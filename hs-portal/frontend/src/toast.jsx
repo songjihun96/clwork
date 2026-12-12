@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import Icon from "./Icon";
 
 /** 화면 위쪽에 잠깐 떴다 사라지는 알림.
  *
@@ -57,7 +58,7 @@ export function Toaster() {
       {items.map((it) => (
         <div key={it.id} className={`toast toast-${it.type}`}
           onClick={() => setItems((cur) => cur.filter((x) => x.id !== it.id))}>
-          <span className="toast-mark" aria-hidden="true">{it.type === "error" ? "!" : "✓"}</span>
+          <span className="toast-mark" aria-hidden="true"><Icon name={it.type === "error" ? "alert" : "check"} size={14} /></span>
           <span>{it.text}</span>
         </div>
       ))}

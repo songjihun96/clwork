@@ -1,18 +1,21 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
-import {
-  Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis,
-} from "recharts";
 import { api, PLAN_LABEL } from "../api";
 import { ddayClass, ddayText } from "../dday";
 import AdmissionManager from "../components/AdmissionManager";
+import PlanCompare from "../components/PlanCompare";
 import MiddleSchoolHome from "../components/MiddleSchoolHome";
 import NoticeSettings from "../components/NoticeSettings";
+import PreviewAdmin from "../components/preview/PreviewAdmin";
+import TeacherAccountsTab from "../components/TeacherAccountsTab";
 import { useAuth } from "../auth";
 import { errMsg, okMsg } from "../toast";
 
 const STATUS_LABEL = { pending: "승인 대기", approved: "승인됨", rejected: "반려됨" };
+
+// 학교 소개 영상 최대 개수. 서버 backend/app/schemas.py MAX_SCHOOL_VIDEOS 와 같아야 한다.
+const MAX_VIDEOS = 10;
 
 const DELIVERY_LABEL = {
   pending: "미발송",
@@ -59,7 +62,7 @@ function AttachmentPicker({ id, attachments, setAttachments }) {
   return (
     <div>
       <label className="btn btn-ghost btn-sm" style={{ cursor: "pointer", display: "inline-block" }}>
-        📎 파일 첨부
+        <span className="msi" aria-hidden="true" style={{ fontSize: 16, verticalAlign: "-3px", marginRight: 4 }}>attach_file</span>파일 첨부
         <input type="file" multiple onChange={onPick} style={{ display: "none" }} />
       </label>
       {files.length > 0 && (
@@ -246,10 +249,11 @@ function ProfileTab({ profile, reload }) {
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   // 서버에는 줄바꿈으로 이어 붙인 한 칸으로 저장되지만, 화면에서는
-  // 칸 3개로 나눠 받는다. 어느 자리를 지우고 넣는지 눈에 보여야 해서다.
+  // 한 줄에 영상 하나씩 나눠 받는다. 어느 자리를 지우고 넣는지 눈에 보여야 해서다.
+  // 처음엔 등록된 영상 + 빈칸 하나만 보이고, '영상 칸 추가'로 최대 10칸까지 늘린다.
   const [videos, setVideos] = useState(() => {
-    const lines = (profile.youtube_urls || "").split("\n").map((x) => x.trim());
-    return [0, 1, 2, 3].map((i) => lines[i] || "");
+    const lines = (profile.youtube_urls || "").split("\n").map((x) => x.trim()).filter(Boolean);
+    return lines.length < MAX_VIDEOS ? [...lines, ""] : lines.slice(0, MAX_VIDEOS);
   });
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
@@ -397,16 +401,32 @@ function ProfileTab({ profile, reload }) {
             <textarea className="textarea" value={form.admission_info || ""} onChange={set("admission_info")} />
           </div>
           <div className="field">
-            <label className="label">학교 소개 영상 (유튜브, 최대 4개)</label>
+            <label className="label">학교 소개 영상 (유튜브, 최대 {MAX_VIDEOS}개)</label>
             <p style={{ fontSize: 12, color: "var(--steel)", margin: "0 0 8px" }}>
-              상세 페이지의 학교 설명회 아래에 붙습니다. 학생이 재생을 누르면 그 자리에서 바로 재생됩니다.
+              학교 홍보 영상과 학과 소개 영상을 올려 주세요. 상세 페이지의 학교 설명회 아래에 붙고,
+              학생이 재생을 누르면 그 자리에서 바로 재생됩니다.
             </p>
             <div style={{ display: "grid", gap: 8 }}>
               {videos.map((v, i) => (
-                <input key={i} className="input" type="url" value={v} onChange={setVideo(i)}
-                  placeholder={i === 0 ? "https://www.youtube.com/watch?v=..." : "비워두어도 됩니다"} />
+                <div key={i} style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                  <span className="label" style={{ minWidth: 22, textAlign: "right" }}>{i + 1}</span>
+                  <input className="input" type="url" value={v} onChange={setVideo(i)}
+                    aria-label={`학교 소개 영상 ${i + 1}`}
+                    placeholder={i === 0 ? "https://www.youtube.com/watch?v=..." : "비워두어도 됩니다"} />
+                  {videos.length > 1 && (
+                    <button type="button" className="btn btn-ghost" style={{ padding: "6px 10px" }}
+                      aria-label={`영상 ${i + 1} 칸 지우기`}
+                      onClick={() => setVideos(videos.filter((_, idx) => idx !== i))}><span className="msi" aria-hidden="true" style={{ fontSize: 18 }}>close</span></button>
+                  )}
+                </div>
               ))}
             </div>
+            {videos.length < MAX_VIDEOS && (
+              <button type="button" className="btn btn-ghost" style={{ marginTop: 8 }}
+                onClick={() => setVideos([...videos, ""])}>
+                + 영상 칸 추가 ({videos.length}/{MAX_VIDEOS})
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -422,46 +442,6 @@ function ProfileTab({ profile, reload }) {
         <button className="btn btn-signal" onClick={save} disabled={busy}>
           {busy ? "저장 중…" : "변경사항 저장"}
         </button>
-      </div>
-    </div>
-  );
-}
-
-function StatsTab({ stats }) {
-  const data = stats.daily_views.map((d) => ({ day: d.day.slice(5), 조회수: d.count }));
-  return (
-    <div style={{ display: "grid", gap: 16 }}>
-      <div className="stat-grid">
-        <div className="stat">
-          <span className="label">누적 조회수</span>
-          <div className="stat-value">{stats.view_count.toLocaleString()}</div>
-        </div>
-        <div className="stat">
-          <span className="label">즐겨찾기</span>
-          <div className="stat-value">{stats.favorite_count.toLocaleString()}<small> 명</small></div>
-        </div>
-        <div className="stat">
-          <span className="label">같은 지역·계열 내 노출 순서</span>
-          <div className="stat-value">{stats.search_rank_hint}<small> 번째</small></div>
-        </div>
-      </div>
-
-      <div className="panel">
-        <h3>최근 14일 조회수</h3>
-        <div style={{ height: 240 }}>
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={data} margin={{ top: 5, right: 5, bottom: 5, left: -20 }}>
-              <CartesianGrid strokeDasharray="2 4" stroke="#dbe1e6" vertical={false} />
-              <XAxis dataKey="day" tick={{ fontSize: 11, fill: "#8a99a6" }} tickLine={false} axisLine={{ stroke: "#dbe1e6" }} />
-              <YAxis tick={{ fontSize: 11, fill: "#8a99a6" }} tickLine={false} axisLine={false} allowDecimals={false} />
-              <Tooltip
-                contentStyle={{ border: "1px solid #dbe1e6", borderRadius: 4, fontSize: 13 }}
-                cursor={{ fill: "rgba(255,197,61,0.12)" }}
-              />
-              <Bar dataKey="조회수" fill="#ff7a59" radius={[2, 2, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
       </div>
     </div>
   );
@@ -637,7 +617,7 @@ function EventsTab({ plan, events, reload }) {
   );
 }
 
-function PlanTab({ profile, plans, orders, reload, initialPlan }) {
+function PlanTab({ profile, plans, orders, reload, initialPlan, catalog }) {
   const myPerks = profile.my_perks || [];
   const baseFeatures = profile.base_features || [];
   const [selected, setSelected] = useState(initialPlan || "premium");
@@ -731,34 +711,10 @@ function PlanTab({ profile, plans, orders, reload, initialPlan }) {
         )}
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px,1fr))", gap: 10 }}>
-        {plans.map((p) => (
-          <button
-            key={p.plan}
-            onClick={() => p.plan !== "free" && setSelected(p.plan)}
-            disabled={p.plan === "free"}
-            className="panel"
-            style={{
-              textAlign: "left", cursor: p.plan === "free" ? "default" : "pointer",
-              borderColor: selected === p.plan ? "var(--signal)" : "var(--line)",
-              borderWidth: selected === p.plan ? 2 : 1,
-              opacity: p.plan === "free" ? 0.6 : 1,
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8 }}>
-              <h3 style={{ border: "none", padding: 0, margin: 0, fontSize: 15 }}>{p.label}</h3>
-              {profile.plan === p.plan && <span className="badge badge-dorm">이용 중</span>}
-            </div>
-            <div style={{ fontFamily: "var(--font-display)", fontSize: 20, marginBottom: 10 }}>
-              {p.price_per_month === 0 ? "무료" : `${p.price_per_month.toLocaleString()}원`}
-              <span style={{ fontSize: 12, color: "var(--steel)" }}>{p.price_per_month > 0 && " / 월"}</span>
-            </div>
-            <ul style={{ margin: 0, paddingLeft: 16, fontSize: 12.5, color: "var(--steel)", lineHeight: 1.8 }}>
-              {p.perks.map((perk) => <li key={perk}>{perk}</li>)}
-            </ul>
-          </button>
-        ))}
-      </div>
+      {/* 세 플랜을 나란히 놓고, 기능마다 '설명'을 누르면 화면에 어떻게 보이는지 그림으로 보여 준다
+          (2026-11-29 강승구 선생님 요청: 글로만 적혀 있으면 차이를 알기 어렵다). */}
+      <PlanCompare plans={plans} catalog={catalog} currentPlan={profile.plan}
+        selected={selected} onSelect={setSelected} />
 
       <div className="panel">
         <h3>플랜 신청</h3>
@@ -918,6 +874,132 @@ function PlanTab({ profile, plans, orders, reload, initialPlan }) {
   );
 }
 
+/** 관심 학생에게 자료 발송. 학교 상세에서 '안내 자료 받기'에 동의한 학생에게
+ *  포털이 대신 이메일을 보낸다. 학교에는 받는 사람 수만 보인다(이메일·이름은 안 보임). */
+function MaterialsTab() {
+  const empty = { title: "", body: "", link: "" };
+  const [info, setInfo] = useState(null);
+  const [form, setForm] = useState(empty);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const load = () => api.schoolMaterials().then(setInfo).catch((e) => setMsg(errMsg(e.message)));
+  useEffect(() => { load(); }, []);
+  // 보내는 중인 내역이 있으면 3초 뒤 결과를 다시 불러온다.
+  const sending = !!info?.sends?.some((r) => r.status === "sending");
+  useEffect(() => {
+    if (!sending) return undefined;
+    const t = setTimeout(load, 3000);
+    return () => clearTimeout(t);
+  }, [sending, info]);
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+
+  if (!info) return <div className="empty" style={{ marginTop: 16 }}><p>불러오는 중…</p></div>;
+
+  const waitUntil = info.next_available ? new Date(info.next_available + "Z") : null;
+  const blocked = !!waitUntil && waitUntil > new Date();
+  const canSend = info.subscribers > 0 && !blocked && info.mail_ready && form.title.trim();
+
+  const test = async () => {
+    if (!form.title.trim()) return setMsg(errMsg("제목을 적어 주세요."));
+    setBusy(true); setMsg(null);
+    try {
+      const r = await api.testSchoolMaterial(form);
+      setMsg(okMsg(`미리 보기 메일을 ${r.to} 로 보냈습니다. 받은 편지함에서 확인해 보세요.`));
+    } catch (e) { setMsg(errMsg(e.message)); }
+    finally { setBusy(false); }
+  };
+  const send = async () => {
+    if (!confirm(`안내 자료 받기에 동의한 ${info.subscribers}명에게 보낼까요? 보낸 뒤에는 되돌릴 수 없습니다.`)) return;
+    setBusy(true); setMsg(null);
+    try {
+      await api.sendSchoolMaterial(form);
+      setForm(empty);
+      setMsg(okMsg(`${info.subscribers}명에게 보내기 시작했습니다. 결과는 아래 보낸 내역에서 확인할 수 있습니다.`));
+      load();
+    } catch (e) { setMsg(errMsg(e.message)); }
+    finally { setBusy(false); }
+  };
+
+  return (
+    <div style={{ display: "grid", gap: 16, marginTop: 16 }}>
+      <div className="stat" style={{ borderLeft: "4px solid var(--signal)" }}>
+        <span className="label">안내 자료 받기에 동의한 학생</span>
+        <div className="stat-value">{info.subscribers}<small> 명</small></div>
+        <p style={{ fontSize: 12.5, color: "var(--steel)", margin: "6px 0 0", lineHeight: 1.7 }}>
+          학교 상세 페이지의 <b>학교 안내 자료 받기</b>에 동의한 중학생·학부모입니다. 받는 분의 이메일·이름은
+          학교에 공개되지 않고, 우리동네 직업계고가 대신 보냅니다. 메일마다 &lsquo;그만 받기&rsquo; 링크가 붙습니다.
+        </p>
+      </div>
+
+      <div className="panel">
+        <h3>자료 보내기</h3>
+        <p style={{ fontSize: 12.5, color: "var(--steel)", margin: "0 0 12px", lineHeight: 1.7 }}>
+          하루 {info.limits.per_day}번, 30일에 {info.limits.per_30_days}번까지 보낼 수 있습니다.
+          홍보 책자·모집 요강 같은 파일은 학교 홈페이지나 드라이브에 올린 뒤 링크로 넣어 주세요.
+        </p>
+        <div style={{ display: "grid", gap: 12 }}>
+          <div className="field">
+            <label className="label" htmlFor="mat-title">제목 (필수)</label>
+            <input id="mat-title" className="input" maxLength={100} value={form.title} onChange={set("title")}
+              placeholder="예: 2027학년도 신입생 모집 안내" />
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="mat-body">내용</label>
+            <textarea id="mat-body" className="textarea" maxLength={3000} value={form.body} onChange={set("body")}
+              placeholder="예: 12월 5일(토) 오전 10시 본관 강당에서 입학 설명회를 엽니다." />
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="mat-link">자료 링크 (선택)</label>
+            <input id="mat-link" className="input" type="url" maxLength={300} value={form.link} onChange={set("link")}
+              placeholder="https://..." />
+          </div>
+        </div>
+        {!info.mail_ready && (
+          <div className="notice notice-error" style={{ marginTop: 12 }}>메일 발송 설정이 아직 되어 있지 않습니다. 운영자에게 문의해 주세요.</div>
+        )}
+        {blocked && (
+          <div className="notice notice-info" style={{ marginTop: 12 }}>
+            {waitUntil.toLocaleString("ko-KR", { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" })} 이후에 다시 보낼 수 있습니다.
+          </div>
+        )}
+        {info.subscribers === 0 && (
+          <div className="notice notice-info" style={{ marginTop: 12 }}>아직 안내 자료 받기에 동의한 학생이 없습니다.</div>
+        )}
+        {msg && <div className={`notice notice-${msg.type}`} style={{ marginTop: 12 }}>{msg.text}</div>}
+        <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+          <button className="btn btn-ghost" disabled={busy || !info.mail_ready} onClick={test}>
+            나에게 미리 보내기
+          </button>
+          <button className="btn btn-signal" disabled={busy || !canSend} onClick={send}>
+            {info.subscribers}명에게 보내기
+          </button>
+        </div>
+      </div>
+
+      <div className="panel">
+        <h3>보낸 내역</h3>
+        {info.sends.length === 0 ? (
+          <p style={{ fontSize: 13.5, color: "var(--steel)", margin: 0 }}>아직 보낸 자료가 없습니다.</p>
+        ) : (
+          <table className="table">
+            <thead><tr><th>보낸 날</th><th>제목</th><th>받는 사람</th><th>결과</th></tr></thead>
+            <tbody>
+              {info.sends.map((r) => (
+                <tr key={r.id}>
+                  <td>{r.created_at ? new Date(r.created_at + "Z").toLocaleDateString("ko-KR") : ""}</td>
+                  <td>{r.title}</td>
+                  <td>{r.recipients}명</td>
+                  <td>{r.status === "sending" ? "보내는 중" : `성공 ${r.sent} · 실패 ${r.failed}`}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /** 학교 계정 화면. 중학교는 '직업계고 진학 지원' 화면으로 나뉜다(서버도 고등학교
  *  전용 기능을 막는다). 고등학교는 예전 학교 관리 그대로 + 공지 알림 설정. */
 export default function SchoolAdmin() {
@@ -927,63 +1009,95 @@ export default function SchoolAdmin() {
 }
 
 function HighSchoolAdmin() {
-  const [tab, setTab] = useState("stats");
-  // 진학정보 안내에서 'Platinum 시작하기'를 누르면 플랜 신청에 플래티넘을 골라 둔다.
+  // 선생님(2026-11-30)도 이 화면을 쓴다. 노출 플랜(결제·견적·입금 계좌)은 학교 계정만 —
+  // 서버도 선생님의 플랜 API 를 막는다. 진학정보는 담당 학과만(AdmissionManager 가 서버 응답대로).
+  const { user } = useAuth();
+  const isTeacher = user?.role === "teacher";
+  // 메일 링크(/my-school?tab=preview&sub=inbox)로 들어오면 그 탭부터 연다.
+  // 옛 「통계」 탭은 학교 미리보기 운영 현황 하나로 합쳤다(대표 점검 3-2, 2026-12-02). ?tab=stats 로 와도 운영 현황으로.
+  const [rawTab, setTab] = useState(() => {
+    const t = new URLSearchParams(window.location.search).get("tab");
+    return !t || t === "stats" ? "preview" : t;
+  });
+  // 진학정보 안내에서 '프리미엄 시작하기'를 누르면 플랜 신청에 프리미엄을 골라 둔다.
   const [planPick, setPlanPick] = useState(null);
   const [profile, setProfile] = useState(null);
-  const [stats, setStats] = useState(null);
   const [events, setEvents] = useState([]);
   const [orders, setOrders] = useState([]);
   const [plans, setPlans] = useState([]);
+  const [planCatalog, setPlanCatalog] = useState({ perks: [], base: [] });
   const [inquiries, setInquiries] = useState([]);
 
   const load = () => {
     api.myProfile().then(setProfile);
-    api.myStats().then(setStats);
     api.myEvents().then(setEvents);
-    api.myOrders().then(setOrders);
-    api.meta().then((m) => setPlans(m.plans));
+    if (!isTeacher) api.myOrders().then(setOrders);
+    api.meta().then((m) => {
+      setPlans(m.plans);
+      setPlanCatalog({ perks: m.perk_catalog || [], base: m.base_feature_catalog || [] });
+    });
     api.myInquiries().then(setInquiries).catch(() => {});
   };
 
   useEffect(() => { load(); }, []);
 
-  if (!profile || !stats) return <div className="wrap" style={{ padding: 60 }}><div className="empty"><p>불러오는 중…</p></div></div>;
+  if (!profile) return <div className="wrap" style={{ padding: 60 }}><div className="empty"><p>불러오는 중…</p></div></div>;
 
   const unanswered = inquiries.filter((q) => q.status === "pending").length;
+  // 2027-12-31까지 모든 학교 무료(프리미엄 혜택 전부, 2026-12-03 사용자 결정): 노출 플랜(신청·가격) 탭을 숨긴다.
+  const freeUntil = profile.free_until;
+  const freeText = freeUntil ? (() => { const [y, m, d] = freeUntil.split("-").map(Number); return `${y}년 ${m}월 ${d}일`; })() : "";
+  const tab = rawTab === "plan" && freeUntil ? "preview" : rawTab;
 
   return (
     <div className="wrap" style={{ padding: "34px 0 60px" }}>
-      <span className="label">학교 관리</span>
+      <span className="label">학교 관리{isTeacher ? ` · ${user.name} 선생님` : ""}</span>
       <h1 style={{ fontSize: 26, margin: "8px 0 4px" }}>{profile.name}</h1>
       <p style={{ color: "var(--steel)", fontSize: 14, marginTop: 0 }}>
         {profile.region} · {profile.category} · {profile.coed}
       </p>
+      {freeUntil && !profile.plan_paused && (
+        <div className="panel" style={{ margin: "14px 0 0", padding: "12px 16px", borderLeft: "4px solid var(--color-accent)" }}>
+          <b>{freeText}까지 모든 학교가 무료예요.</b>{" "}
+          <span style={{ color: "var(--steel)", fontSize: 14 }}>
+            학교 미리보기·설명회 신청·진학정보·선배 이야기 등 프리미엄 혜택을 따로 신청하거나 결제하지 않고 모두 쓸 수 있어요.
+          </span>
+        </div>
+      )}
 
       <div className="tabs" style={{ marginTop: 20 }}>
-        <button className={`tab ${tab === "stats" ? "active" : ""}`} onClick={() => setTab("stats")}>통계</button>
+        <button className={`tab ${tab === "preview" ? "active" : ""}`} onClick={() => setTab("preview")}>학교 미리보기·운영 현황</button>
         <button className={`tab ${tab === "profile" ? "active" : ""}`} onClick={() => setTab("profile")}>학교 정보</button>
+        {/* 선생님 권한 주는 곳을 찾기 쉽게 따로 탭으로(2026-12-01 사용자 요청). 총괄(학교 계정)만 */}
+        {!isTeacher && (
+          <button className={`tab ${tab === "teachers" ? "active" : ""}`} onClick={() => setTab("teachers")}>선생님 계정</button>
+        )}
         <button className={`tab ${tab === "inquiries" ? "active" : ""}`} onClick={() => setTab("inquiries")}>
           문의 관리{unanswered > 0 ? ` (${unanswered})` : ""}
         </button>
+        <button className={`tab ${tab === "materials" ? "active" : ""}`} onClick={() => setTab("materials")}>자료 발송</button>
         <button className={`tab ${tab === "events" ? "active" : ""}`} onClick={() => setTab("events")}>학교일정등록</button>
         <button className={`tab ${tab === "admission" ? "active" : ""}`} onClick={() => setTab("admission")}>취업/진학 정보</button>
-        <button className={`tab ${tab === "plan" ? "active" : ""}`} onClick={() => { setPlanPick(null); setTab("plan"); }}>노출 플랜</button>
+        {!isTeacher && !freeUntil && (
+          <button className={`tab ${tab === "plan" ? "active" : ""}`} onClick={() => { setPlanPick(null); setTab("plan"); }}>노출 플랜</button>
+        )}
         <button className={`tab ${tab === "notify" ? "active" : ""}`} onClick={() => setTab("notify")}>공지 알림 설정</button>
       </div>
 
       {tab === "notify" && <div style={{ marginTop: 16 }}><NoticeSettings /></div>}
 
-      {tab === "stats" && <StatsTab stats={stats} />}
       {tab === "profile" && <ProfileTab profile={profile} reload={load} />}
+      {tab === "preview" && <PreviewAdmin />}
+      {tab === "teachers" && !isTeacher && <TeacherAccountsTab />}
       {tab === "inquiries" && <InquiriesTab inquiries={inquiries} profile={profile} reload={load} />}
+      {tab === "materials" && <MaterialsTab />}
       {tab === "events" && <EventsTab plan={profile.plan} events={events} reload={load} />}
       {tab === "admission" && (
-        <AdmissionManager onUpgrade={() => { setPlanPick("platinum"); setTab("plan"); }} />
+        <AdmissionManager onUpgrade={() => { setPlanPick("premium"); setTab("plan"); }} />
       )}
-      {tab === "plan" && (
+      {tab === "plan" && !isTeacher && !freeUntil && (
         <PlanTab key={planPick || "plan"} profile={profile} plans={plans} orders={orders}
-          reload={load} initialPlan={planPick} />
+          catalog={planCatalog} reload={load} initialPlan={planPick} />
       )}
     </div>
   );

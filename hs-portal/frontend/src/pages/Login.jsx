@@ -1,3 +1,4 @@
+import FamilyAccountBox from "../components/FamilyAccountBox";
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import SchoolAccountNotice from "../components/SchoolAccountNotice";
@@ -25,6 +26,7 @@ export default function Login() {
       if (next.startsWith("/") && !next.startsWith("//")) navigate(next);
       else if (user.role === "admin") navigate("/admin");
       else if (user.role === "school") navigate("/my-school");
+      else if (user.role === "teacher") navigate("/my-school");
       else navigate("/");
     } catch (err) {
       setError(err.message);
@@ -62,6 +64,8 @@ export default function Login() {
       </p>
 
       <SchoolAccountNotice style={{ marginTop: 20 }} />
+
+      <FamilyAccountBox mode="login" />
     </div>
   );
 }

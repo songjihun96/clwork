@@ -38,7 +38,6 @@ export default function Schools() {
           <option value="free">무료</option>
           <option value="basic">베이직</option>
           <option value="premium">프리미엄</option>
-          <option value="platinum">플래티넘</option>
         </select>
         <button className="btn primary" onClick={() => setQ(term)}>
           찾기

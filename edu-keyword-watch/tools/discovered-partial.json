@@ -1,0 +1,186 @@
+[
+ {
+  "sido": "충북",
+  "name": "충주교육지원청",
+  "agency": "충북 충주",
+  "home": "https://www.cbchje.go.kr:447/cbchje/main.php",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.cbchje.go.kr:447/cbchje/sub.php?menukey=1002&search=Y&search=1&kwd={kw}",
+    "sample": "2027학년도 충주시학교군중학교 입학 추첨 배정 계획"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "충북",
+  "name": "영동교육지원청",
+  "agency": "충북 영동",
+  "home": "https://www.cbyde.go.kr:451/cbyde/main.php",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.cbyde.go.kr:451/cbyde/sub.php?menukey=4291&search=Y&search=1&kwd={kw}",
+    "sample": "2019. 개학기 학교주변 아동학대, 가정폭력, 학교폭력, 자살예방 캠페인 실시"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.cbyde.go.kr:451/cbyde/sub.php?menukey=4002&search=Y&search=1&kwd={kw}",
+    "sample": "2027학년도 영동군 초등학교 통학구역 조정 행정예고"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "충북",
+  "name": "보은교육지원청",
+  "agency": "충북 보은",
+  "home": "https://www.cbbee.go.kr:449/cbbee/main.php",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.cbbee.go.kr:449/cbbee/sub.php?menukey=4503&search=Y&search=1&kwd={kw}",
+    "sample": "보은교육지원청, 학교 행정 전문성과 안전관리 역량 강화"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.cbbee.go.kr:449/cbbee/sub.php?menukey=4502&search=Y&search=1&kwd={kw}",
+    "sample": "2026. 학교운동부지도자(롤러) 채용 공고_3차"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "충북",
+  "name": "옥천교육지원청",
+  "agency": "충북 옥천",
+  "home": "https://www.cboce.go.kr:450/cboce/main.php",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.cboce.go.kr:450/cboce/sub.php?menukey=2003&search=Y&search=1&kwd={kw}",
+    "sample": "청산초등학교, (이정은 교사) 제24회 충북교사상 ‘학교문화 개선 분야’선정"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.cboce.go.kr:450/cboce/sub.php?menukey=2002&search=Y&search=1&kwd={kw}",
+    "sample": "2026. 옥천온마을배움터 '학교로 찾아가는 공연' 심사 최종 선정 결과 알림"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "충북",
+  "name": "청주교육지원청",
+  "agency": "충북 청주",
+  "home": "https://www.cbcje.go.kr:446/cbcje/main.php",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.cbcje.go.kr:446/cbcje/sub.php?menukey=505&search=Y&search=1&kwd={kw}",
+    "sample": "청주교육지원청, 소규모학교 공동현장체험학습 운영"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.cbcje.go.kr:446/cbcje/sub.php?menukey=502&search=Y&search=1&kwd={kw}",
+    "sample": "2027학년도 청주시 초등학교 통학구역 조정(안) 행정예고"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "충북",
+  "name": "단양교육지원청",
+  "agency": "충북 단양",
+  "home": "https://www.cbdye.go.kr:455/cbdye/main.php",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.cbdye.go.kr:455/cbdye/sub.php?menukey=3502&search=Y&search=1&kwd={kw}",
+    "sample": "2027학년도 초·중학교 의무취학 계획 안내"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "충북",
+  "name": "음성교육지원청",
+  "agency": "충북 음성",
+  "home": "https://www.cbuse.go.kr:454/cbuse/main.php",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.cbuse.go.kr:454/cbuse/sub.php?menukey=3002&search=Y&search=1&kwd={kw}",
+    "sample": "2027학년도 음성군 초등학교 통학구역 조정 행정예고"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "충북",
+  "name": "제천교육지원청",
+  "agency": "충북 제천",
+  "home": "https://www.cbjche.go.kr:448/cbjche/main.php",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.cbjche.go.kr:448/cbjche/sub.php?menukey=1502&search=Y&search=1&kwd={kw}",
+    "sample": "2027학년도 초등학교 통학구역 조정 행정예고"
+   }
+  ],
+  "notes": [
+   "교육소식: 검색 결과 없음, 목록 0행 https://www.cbjche.go.kr:448/cbjche/sub.php?menukey=5846&mod=view&no=38358126"
+  ]
+ },
+ {
+  "sido": "충북",
+  "name": "괴산증평교육지원청",
+  "agency": "충북 괴산증평",
+  "home": "https://www.cbgje.go.kr:453/cbgje/main.php",
+  "boards": [
+   {
+    "board": "보도자료",
+    "ok": true,
+    "url": "https://www.cbgje.go.kr:453/cbgje/sub.php?menukey=2536&search=Y&search=1&kwd={kw}",
+    "sample": "교육지원청, 학교폭력 예방·대응 역량강화 연수 실시"
+   },
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.cbgje.go.kr:453/cbgje/sub.php?menukey=2502&search=Y&search=1&kwd={kw}",
+    "sample": "공무원(교육청·학교) 사칭 사기피해 주의 및 대응방법 안내"
+   }
+  ],
+  "notes": []
+ },
+ {
+  "sido": "충북",
+  "name": "진천교육지원청",
+  "agency": "충북 진천",
+  "home": "https://www.cbjce.go.kr:452/cbjce/main.php",
+  "boards": [
+   {
+    "board": "공지사항",
+    "ok": true,
+    "url": "https://www.cbjce.go.kr:452/cbjce/sub.php?menukey=5002&search=Y&search=1&kwd={kw}",
+    "sample": "2027학년도 초등학교, 중학교 의무취학 추진계획"
+   }
+  ],
+  "notes": [
+   "교육소식: 검색 결과 없음, 목록 1행 https://www.cbjce.go.kr:452/cbjce/sub.php?menukey=6504&mod=view&no=38387357"
+  ]
+ }
+]

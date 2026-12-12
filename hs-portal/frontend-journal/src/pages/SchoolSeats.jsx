@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
+import { PageHelp } from "../guide/Guide";
+import { HELP } from "../guide/content";
 
 // 연구는 별도 서비스로 옮겨 갔다. 여기 남은 상품은 자기소개서뿐이다.
 const PRODUCTS = [["essay", "자기소개서"]];
@@ -36,13 +38,13 @@ export default function SchoolSeats() {
   return (
     <div className="wrap page" style={{ maxWidth: 860 }}>
       <span className="label">{isSchool ? "학교 관리" : "학급 관리"}</span>
-      <h1>{productLabel} 이용권</h1>
+      <h1>{productLabel} 이용권<PageHelp help={HELP.schoolSeats} /></h1>
       <p style={{ color: "var(--steel)", lineHeight: 1.8, marginTop: 0 }}>
         {isSchool
           ? "학교가 인원수만큼 이용권을 사고, 학생에게 나눠줍니다."
           : "학교가 산 이용권을 우리 반 학생들에게 나눠줄 수 있습니다."}
-        {" "}일지 작성과 선생님께 제출은 이용권 없이도 계속 무료입니다.
-        {isSchool && <> 학생 명단이나 선생님 담당 과목은 <Link to="/school/classes">학급·과목 관리</Link>에서 다룹니다.</>}
+        {" "}일지와 자기소개서 모두 이용권이 있어야 쓸 수 있습니다.
+        {isSchool && <> 선생님 권한·담당 과목은 <Link to="/school/teachers">선생님 권한</Link>, 학생 명단은 <Link to="/school/classes">학생 명단</Link>에서 다룹니다.</>}
       </p>
 
       <div className="row" style={{ gap: 6, marginTop: 14 }}>
@@ -405,6 +407,20 @@ function OrdersTab({ product }) {
  *  코드를 만들어 나눠주면 학생이 스스로 등록한다. */
 const CLASS_NO_OPTIONS = Array.from({ length: 30 }, (_, i) => `${i + 1}반`);
 
+/** 선생님 담당 반 '2학년 3반'을 학년 '2' + 반 '3반'으로 나눈다(2026-11-22).
+ *  예전엔 이 값을 반 칸에 그대로 넣어, 목록에 없어 '반 선택'으로 보이는데 실제로는 2학년 3반이 들어갔다. */
+function splitClass(grade, className) {
+  const m = /([1-3])\s*학년\s*(\d{1,2})\s*반/.exec(className || "");
+  if (m) return [grade ? String(grade) : m[1], `${Number(m[2])}반`];
+  return [grade ? String(grade) : "", CLASS_NO_OPTIONS.includes(className) ? className : ""];
+}
+
+const codeWhere = (x) => [
+  x.grade ? `${x.grade}학년` : "학년: 학생이 선택",
+  x.class_no || "반: 학생이 선택",
+  x.department || "학과: 학생이 선택",
+].join(" · ");
+
 function CodesTab({ product }) {
   const [info, setInfo] = useState(null);
   const [codes, setCodes] = useState(null);
@@ -420,8 +436,9 @@ function CodesTab({ product }) {
   useEffect(() => {
     api.me().then((m) => {
       if (m?.role !== "teacher") return;
-      setGrade(m.grade ? String(m.grade) : "");
-      setClassNo(m.class_name || "");
+      const [g, c] = splitClass(m.grade, m.class_name);
+      setGrade(g);
+      setClassNo(c);
       setDept(m.department || "");
     }).catch(() => {});
     api.journalSubjects().then((s) => setDeptOptions(s?.departments || [])).catch(() => {});
@@ -459,6 +476,30 @@ function CodesTab({ product }) {
     catch (e) { setMsg({ type: "error", text: e.message }); }
   };
 
+  // 코드 고치기·지우기(2026-11-22)
+  const [edit, setEdit] = useState(null);   // { id, max_uses, grade, class_no, department, label }
+  const startEdit = (x) => setEdit({
+    id: x.id, max_uses: String(x.max_uses), grade: x.grade ? String(x.grade) : "",
+    class_no: CLASS_NO_OPTIONS.includes(x.class_no) ? x.class_no : "",
+    department: x.department || "", label: x.label || "",
+  });
+  const saveEdit = async () => {
+    try {
+      await api.updateSeatCode(edit.id, { ...edit, max_uses: parseInt(edit.max_uses, 10) || 0 });
+      setEdit(null);
+      setMsg({ type: "ok", text: "코드 정보를 고쳤습니다. 앞으로 이 코드를 넣는 학생부터 적용됩니다." });
+      load();
+    } catch (e) { setMsg({ type: "error", text: e.message }); }
+  };
+  const remove = async (x) => {
+    if (!confirm(`${x.code} 코드를 지울까요? 지운 코드는 되살릴 수 없습니다.`)) return;
+    try {
+      await api.deleteSeatCode(x.id);
+      setMsg({ type: "ok", text: `${x.code} 코드를 지웠습니다.` });
+      load();
+    } catch (e) { setMsg({ type: "error", text: e.message }); }
+  };
+
   if (!info) return <p className="meta">불러오는 중…</p>;
 
   return (
@@ -480,7 +521,8 @@ function CodesTab({ product }) {
         <h3 style={{ marginTop: 0 }}>코드 만들기</h3>
         <p className="meta" style={{ marginTop: 0, lineHeight: 1.7 }}>
           코드를 만들어 학생들에게 알려주면, 학생이{" "}
-          <b>자기소개서 화면에서 직접 입력</b>해
+          {/* 코드 칸은 내 정보에 늘 있다(자기소개서 화면 칸은 이용권이 없을 때만 보임) — 첫 이용자 UX 2026-12 */}
+          <b>내 정보 → [학교에서 받은 코드 입력]에 넣어</b>
           이용권을 받습니다. <b>학년·반·학과를 적어 두면 학생이 코드를 넣을 때 그대로
           배정</b>되고, 학생이 직접 고르지 않아도 됩니다.
         </p>
@@ -488,19 +530,19 @@ function CodesTab({ product }) {
         <div className="row" style={{ gap: 8, marginTop: 12, flexWrap: "wrap" }}>
           <input className="input" type="number" min="1" value={uses} style={{ maxWidth: 130 }}
             placeholder="인원수" onChange={(e) => setUses(e.target.value)} />
-          <select className="select" value={grade} style={{ maxWidth: 100 }}
+          <select className="select" value={grade} style={{ maxWidth: 110 }}
             onChange={(e) => setGrade(e.target.value)}>
             <option value="">학년 선택</option>
             {[1, 2, 3].map((g) => <option key={g} value={g}>{g}학년</option>)}
           </select>
-          <select className="select" value={classNo} style={{ maxWidth: 100 }}
+          <select className="select" value={classNo} style={{ maxWidth: 110 }}
             onChange={(e) => setClassNo(e.target.value)}>
             <option value="">반 선택</option>
             {CLASS_NO_OPTIONS.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
           <select className="select" value={dept} style={{ maxWidth: 170 }}
             onChange={(e) => setDept(e.target.value)}>
-            <option value="">학과 없음</option>
+            <option value="">학과 선택</option>
             {deptOptions.map((d) => <option key={d} value={d}>{d}</option>)}
             {dept && !deptOptions.includes(dept) && <option value={dept}>{dept}</option>}
           </select>
@@ -511,6 +553,9 @@ function CodesTab({ product }) {
             {busy ? "만드는 중…" : "코드 만들기"}
           </button>
         </div>
+        <p className="meta" style={{ margin: "8px 0 0", lineHeight: 1.6 }}>
+          ※ 학년·반·학과를 선택하지 않으면, 학생이 코드를 넣을 때 직접 선택합니다.
+        </p>
 
         {msg && <div className={`notice notice-${msg.type}`} style={{ marginTop: 12 }}>{msg.text}</div>}
       </div>
@@ -533,15 +578,58 @@ function CodesTab({ product }) {
                   navigator.clipboard?.writeText(x.code);
                   setMsg({ type: "ok", text: "코드를 복사했습니다." });
                 }}>복사</button>
+                <button className="btn btn-sm btn-ghost"
+                  onClick={() => (edit?.id === x.id ? setEdit(null) : startEdit(x))}>
+                  {edit?.id === x.id ? "닫기" : "수정"}
+                </button>
                 <button className="btn btn-sm btn-ghost" onClick={() => toggle(x)}>
                   {x.is_active ? "중지" : "다시 켜기"}
                 </button>
+                {x.used_count === 0 && (
+                  <button className="btn btn-sm btn-ghost" style={{ color: "var(--color-danger)" }}
+                    onClick={() => remove(x)}>삭제</button>
+                )}
               </div>
+              <div className="meta" style={{ marginTop: 4 }}>배정: {codeWhere(x)}</div>
+              {edit?.id === x.id && (
+                <div style={{ marginTop: 10, padding: 12, borderRadius: 10, background: "var(--bg-soft, #f7f5f2)" }}>
+                  <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+                    <input className="input" type="number" min={Math.max(1, x.used_count)}
+                      value={edit.max_uses} style={{ maxWidth: 110 }} placeholder="인원수"
+                      onChange={(e) => setEdit({ ...edit, max_uses: e.target.value })} />
+                    <select className="select" value={edit.grade} style={{ maxWidth: 110 }}
+                      onChange={(e) => setEdit({ ...edit, grade: e.target.value })}>
+                      <option value="">학년 선택</option>
+                      {[1, 2, 3].map((g) => <option key={g} value={g}>{g}학년</option>)}
+                    </select>
+                    <select className="select" value={edit.class_no} style={{ maxWidth: 110 }}
+                      onChange={(e) => setEdit({ ...edit, class_no: e.target.value })}>
+                      <option value="">반 선택</option>
+                      {CLASS_NO_OPTIONS.map((c) => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                    <select className="select" value={edit.department} style={{ maxWidth: 170 }}
+                      onChange={(e) => setEdit({ ...edit, department: e.target.value })}>
+                      <option value="">학과 선택</option>
+                      {deptOptions.map((d) => <option key={d} value={d}>{d}</option>)}
+                      {edit.department && !deptOptions.includes(edit.department)
+                        && <option value={edit.department}>{edit.department}</option>}
+                    </select>
+                    <input className="input" value={edit.label} style={{ maxWidth: 170 }}
+                      placeholder="비고 (비우면 자동)" onChange={(e) => setEdit({ ...edit, label: e.target.value })} />
+                    <button className="btn btn-sm btn-primary" onClick={saveEdit}>저장</button>
+                  </div>
+                  <p className="meta" style={{ margin: "8px 0 0", lineHeight: 1.6 }}>
+                    ※ 학년·반·학과를 선택하지 않으면 학생이 코드를 넣을 때 직접 선택합니다.
+                    고친 내용은 앞으로 이 코드를 넣는 학생부터 적용됩니다
+                    {x.used_count > 0 ? `(이미 등록한 ${x.used_count}명은 그대로).` : "."}
+                  </p>
+                </div>
+              )}
             </div>
           ))}
           <p className="meta" style={{ marginTop: 10, lineHeight: 1.7 }}>
             코드를 <b>중지</b>하면 그 코드로는 더 등록할 수 없습니다. 이미 등록한 학생은
-            그대로 씁니다.
+            그대로 씁니다. <b>삭제</b>는 아직 아무도 등록하지 않은 코드만 할 수 있습니다.
           </p>
         </div>
       )}

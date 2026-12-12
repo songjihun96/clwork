@@ -1,0 +1,1494 @@
+diff --git a/frontend/src/App.jsx b/frontend/src/App.jsx
+index be6e623..df2c704 100644
+--- a/frontend/src/App.jsx
++++ b/frontend/src/App.jsx
+@@ -60,9 +60,11 @@ const Notices = lazy(() => import("./pages/Notices"));
+ const Board = lazy(() => import("./pages/Board"));
+ const BoardList = lazy(() => import("./pages/Board").then((m) => ({ default: m.BoardList })));
+ const BoardPost = lazy(() => import("./pages/Board").then((m) => ({ default: m.BoardPost })));
++// 이용 안내(첫 이용자 UX 2026-12). 비로그인도 본다.
++const GuidePage = lazy(() => import("./guide/GuidePage"));
+ 
+ import FloatingButton from "./components/FloatingButton";
+-import { Toaster } from "./toast";
++import { Toaster, toast } from "./toast";
+ import FamilySites from "./components/FamilySites";
+ import PhoneSetupNotice from "./components/PhoneSetupNotice";
+ import PasswordChangeNotice from "./components/PasswordChangeNotice";
+@@ -70,13 +72,30 @@ import Login from "./pages/Login";
+ import SchoolPage from "./pages/SchoolPage";
+ import Home from "./pages/Home";
+ 
++// 역할이 맞지 않아 홈으로 보낼 때 알리는 말(첫 이용자 UX 2026-12). 예전엔 아무 말 없이 홈으로 갔다.
++const ROLE_ONLY = {
++  student: "이 화면은 학생·학부모 계정만 볼 수 있어요.",
++  admin: "이 화면은 관리자만 볼 수 있어요.",
++  school: "이 화면은 학교 계정·선생님만 볼 수 있어요.",
++  teacher: "이 화면은 학교 계정·선생님만 볼 수 있어요.",
++};
++
+ function Guard({ role, children }) {
+   const { user, loading } = useAuth();
++  const location = useLocation();
++  const roles = role ? (Array.isArray(role) ? role : [role]) : null;
++  const wrongRole = !!(user && roles && !roles.includes(user.role));
++  const firstRole = roles ? roles[0] : "";
++  const told = useRef(false);   // 개발 모드(StrictMode)에서 두 번 뜨지 않게
++  useEffect(() => {
++    if (!wrongRole || told.current) return;
++    told.current = true;
++    toast.error(ROLE_ONLY[firstRole] || "이 계정으로는 볼 수 없는 화면이에요.");
++  }, [wrongRole, firstRole]);
+   if (loading) return <div className="wrap" style={{ padding: 60 }}><div className="empty"><p>확인 중…</p></div></div>;
+-  if (!user) return <Navigate to="/login" replace />;
+-  if (role && !(Array.isArray(role) ? role.includes(user.role) : user.role === role)) {
+-    return <Navigate to="/" replace />;
+-  }
++  // 로그인하면 보던 주소로 돌아오게 next 를 붙인다(Login.jsx 가 우리 사이트 경로만 받는다).
++  if (!user) return <Navigate to={`/login?next=${encodeURIComponent(location.pathname + location.search)}`} replace />;
++  if (wrongRole) return <Navigate to="/" replace />;
+   return children;
+ }
+ 
+@@ -212,6 +231,8 @@ function Header() {
+             * 관리 메뉴가 상단에 넷씩 늘어서면 정작 학생이 쓸 메뉴가 밀린다. */}
+           {user?.role === "admin" && <NavLink to="/admin" onClick={close}>관리자</NavLink>}
+ 
++          {/* 이용 안내(첫 이용자 UX 2026-12) — 메인 메뉴가 아니라 계정·문의 옆 작은 자리에 둔다 */}
++          <NavLink to="/guide" onClick={close}>이용 안내</NavLink>
+           {user ? (
+             <>
+               <NavLink to="/account" className="who" title="마이페이지" onClick={close}>
+@@ -309,6 +330,7 @@ export default function App() {
+         <Route path="/terms" element={<Terms />} />
+         <Route path="/refund" element={<Refund />} />
+         <Route path="/contact" element={<Contact />} />
++        <Route path="/guide" element={<GuidePage />} />
+         <Route path="*" element={<Navigate to="/" replace />} />
+       </Routes>
+       </Suspense>
+diff --git a/frontend/src/api.js b/frontend/src/api.js
+index b4c1c40..a65112c 100644
+--- a/frontend/src/api.js
++++ b/frontend/src/api.js
+@@ -24,6 +24,39 @@ export const getBoardRegion = () => {
+ export const setBoardRegion = (r) => window.sessionStorage.setItem(BOARD_REGION_KEY, JSON.stringify(r));
+ export const clearBoardRegion = () => window.sessionStorage.removeItem(BOARD_REGION_KEY);
+ 
++// 입력 검증 오류(FastAPI·pydantic)는 영어로 온다. 자주 나는 것만 한국어로 바꿔 보여 준다(첫 이용자 UX 2026-12).
++// 서버가 직접 쓴 한국어 문구('Value error, …')는 앞머리만 떼고 그대로 둔다.
++const FIELD_KO = {
++  email: "이메일", password: "비밀번호", new_password: "새 비밀번호", name: "이름", phone: "휴대폰 번호",
++  guardian_phone: "보호자 휴대폰 번호", guest_name: "이름", school_name: "학교 이름", title: "제목",
++  content: "내용", body: "내용", message: "내용", question: "궁금한 점", memo: "메모",
++};
++const MSG_KO = [
++  [/^field required$/i, () => "꼭 입력해야 해요."],
++  [/not a valid email address/i, () => "이메일 형식이 맞지 않아요. 예: name@example.com"],
++  [/^string should have at least (\d+) characters?/i, (m) => `${m[1]}글자 이상 입력해 주세요.`],
++  [/^string should have at most (\d+) characters?/i, (m) => `${m[1]}글자까지 입력할 수 있어요.`],
++  [/^ensure this value has at least (\d+) characters?/i, (m) => `${m[1]}글자 이상 입력해 주세요.`],
++  [/^ensure this value has at most (\d+) characters?/i, (m) => `${m[1]}글자까지 입력할 수 있어요.`],
++  [/^input should be a valid (integer|number)/i, () => "숫자로 입력해 주세요."],
++  [/^input should be greater than or equal to (\S+)/i, (m) => `${m[1]} 이상으로 입력해 주세요.`],
++  [/^input should be less than or equal to (\S+)/i, (m) => `${m[1]} 이하로 입력해 주세요.`],
++  [/^input should be a valid (date|datetime)/i, () => "날짜 형식이 맞지 않아요."],
++  [/^input should be a valid (string|boolean)/i, () => "입력한 값의 형식이 맞지 않아요."],
++  [/^string should match pattern/i, () => "입력한 값의 형식이 맞지 않아요."],
++];
++export function validationMessage(detail) {
++  const out = detail.map((d) => {
++    const raw = String(d?.msg || "").replace(/^value error,\s*/i, "");
++    const hit = MSG_KO.find(([re]) => re.test(raw));
++    if (!hit) return raw;
++    const field = FIELD_KO[(d.loc || [])[(d.loc || []).length - 1]];
++    const ko = hit[1](raw.match(hit[0]));
++    return field ? `${field}: ${ko}` : ko;
++  });
++  return [...new Set(out.filter(Boolean))].join(" ") || "입력한 값을 다시 확인해 주세요.";
++}
++
+ export async function request(path, { method = "GET", body, formData, params, keepTokenOn401 = false, headers: extraHeaders } = {}) {
+   const url = new URL(path, API_BASE);
+   if (params) {
+@@ -60,7 +93,7 @@ export async function request(path, { method = "GET", body, formData, params, ke
+     const detail = data?.detail;
+     // FastAPI 검증 오류는 배열로 온다.
+     const message = Array.isArray(detail)
+-      ? detail.map((d) => d.msg).join(", ")
++      ? validationMessage(detail)
+       : detail || "요청을 처리하지 못했습니다.";
+     throw new Error(message);
+   }
+@@ -103,7 +136,7 @@ function uploadWithProgress(path, file, onProgress) {
+       if (xhr.status >= 200 && xhr.status < 300) return resolve(data);
+       const detail = data?.detail;
+       const message = Array.isArray(detail)
+-        ? detail.map((d) => d.msg).join(", ")
++        ? validationMessage(detail)
+         : detail || "업로드하지 못했습니다.";
+       reject(new Error(message));
+     };
+diff --git a/frontend/src/components/CompareTray.jsx b/frontend/src/components/CompareTray.jsx
+index f046ead..b51ff69 100644
+--- a/frontend/src/components/CompareTray.jsx
++++ b/frontend/src/components/CompareTray.jsx
+@@ -1,4 +1,4 @@
+-import { useEffect, useState } from "react";
++import { useEffect, useRef, useState } from "react";
+ import { api } from "../api";
+ 
+ const ROWS = [
+@@ -18,6 +18,24 @@ const ROWS = [
+ export default function CompareTray({ items, onClear, onRemove }) {
+   const [open, setOpen] = useState(false);
+   const [detail, setDetail] = useState([]);
++  // 비교함이 떠 있는 동안 몸통에 표시를 달아, 오른쪽 아래 떠 있는 버튼(.fab)을 비교함 위로 올리고
++  // 목록 끝이 비교함에 가리지 않게 한다(첫 이용자 UX 2026-12, guide.css).
++  const bar = useRef(null);
++  useEffect(() => {
++    const el = bar.current;
++    if (!el) return undefined;
++    const body = document.body;
++    const set = () => body.style.setProperty("--compare-tray-h", `${el.offsetHeight}px`);
++    set();
++    body.classList.add("has-compare-tray");
++    const ro = new ResizeObserver(set);
++    ro.observe(el);
++    return () => {
++      ro.disconnect();
++      body.classList.remove("has-compare-tray");
++      body.style.removeProperty("--compare-tray-h");
++    };
++  }, []);
+ 
+   useEffect(() => {
+     if (!open) return;
+@@ -27,6 +45,7 @@ export default function CompareTray({ items, onClear, onRemove }) {
+   return (
+     <>
+       <div
++        ref={bar}
+         style={{
+           position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 50,
+           background: "var(--surface)", color: "var(--ink)",
+diff --git a/frontend/src/components/preview/PublicInfo.jsx b/frontend/src/components/preview/PublicInfo.jsx
+index ffc980c..8feae00 100644
+--- a/frontend/src/components/preview/PublicInfo.jsx
++++ b/frontend/src/components/preview/PublicInfo.jsx
+@@ -185,7 +185,7 @@ export default function PublicInfo({ school, b, go, focus }) {
+               </div>
+             );
+           })}
+-          <p className="pv-note">이 설명회는 우동직 「학교 일정」에도 똑같이 올라가 있어요.</p>
++          <p className="pv-note">이 설명회는 우리동네 직업계고 「학교 일정」에도 똑같이 올라가 있어요.</p>
+         </div>
+       )}
+ 
+diff --git a/frontend/src/components/preview/PublicQA.jsx b/frontend/src/components/preview/PublicQA.jsx
+index d980d47..d1de5cf 100644
+--- a/frontend/src/components/preview/PublicQA.jsx
++++ b/frontend/src/components/preview/PublicQA.jsx
+@@ -156,7 +156,7 @@ function QA({ school, b, focus, user }) {
+             {qtype !== REQ && sensitive && (
+               <ConsentCheck id="ask-c3" checked={sensConsent} onChange={setSensConsent} {...C.sensitive} />
+             )}
+-            <span className="pv-sub">문의는 나와 학교 선생님만 봐요. 답변이 달리면 우동직 계정 이메일로 알려 드려요.</span>
++            <span className="pv-sub">문의는 나와 학교 선생님만 봐요. 답변이 달리면 우리동네 직업계고 계정 이메일로 알려 드려요.</span>
+           </div>
+           {msg && <div className={`notice notice-${msg.type}`}>{msg.text}</div>}
+           <div className="pv-row" style={{ justifyContent: "space-between" }}>
+diff --git a/frontend/src/components/preview/PublicSessions.jsx b/frontend/src/components/preview/PublicSessions.jsx
+index 57ce86e..87b21b6 100644
+--- a/frontend/src/components/preview/PublicSessions.jsx
++++ b/frontend/src/components/preview/PublicSessions.jsx
+@@ -6,6 +6,7 @@ import { errMsg, toast } from "../../toast";
+ import { api } from "../../api";
+ import { ConsentCheck, applyConsents } from "./Consent";
+ import { loginHref } from "./SchoolPreview";
++import { EmptyGuide } from "../../guide/Guide";
+ 
+ const WD = ["일", "월", "화", "수", "목", "금", "토"];
+ 
+@@ -37,7 +38,12 @@ export default function PublicSessions({ school, b, focus, reload }) {
+         <SessionCard key={s.id} s={s} school={school} b={b} mine={mine[s.id]} user={user}
+           formOpen={openForm === s.id} onOpen={() => setOpenForm(s.id)} onClose={() => setOpenForm(null)} onDone={done} />
+       ))}
+-      {up.length === 0 && <div className="empty" style={{ padding: 28 }}><p>예정된 설명회가 없어요.</p></div>}
++      {/* 다음에 누를 곳을 같이 준다(첫 이용자 UX 2026-12) */}
++      {up.length === 0 && (
++        <EmptyGuide title="예정된 설명회가 없어요"
++          desc="다른 학교의 설명회·참가 행사는 학교 일정에서 날짜순으로 볼 수 있어요."
++          action={{ to: "/events", label: "학교 일정 전체 보기" }} />
++      )}
+       {past.length > 0 && (
+         <>
+           <h3 style={{ fontSize: 16, color: "var(--steel)", margin: "8px 0 0" }}>지난 설명회</h3>
+@@ -189,7 +195,7 @@ function ApplyForm({ s, school, b, user, onClose, onDone }) {
+         <div className="field">
+           <span className="label">어떻게 신청할까요?</span>
+           <div className="pv-chips">
+-            <button type="button" className="pv-chip" aria-pressed={mode === "acct"} onClick={() => setMode("acct")}>우동직 계정으로</button>
++            <button type="button" className="pv-chip" aria-pressed={mode === "acct"} onClick={() => setMode("acct")}>우리동네 직업계고 계정으로</button>
+             <button type="button" className="pv-chip" aria-pressed={mode === "guest"} onClick={() => setMode("guest")}>비회원으로 (가입 없이)</button>
+           </div>
+           <span className="pv-sub">{guest ? "가입 없이 이름과 연락처만 받아요. 확인·취소는 입력한 이메일로 안내해요." : "계정으로 신청하면 이 화면에서 언제든 확인하고 취소할 수 있어요."}</span>
+diff --git a/frontend/src/guide/Guide.jsx b/frontend/src/guide/Guide.jsx
+new file mode 100644
+index 0000000..260de2e
+--- /dev/null
++++ b/frontend/src/guide/Guide.jsx
+@@ -0,0 +1,262 @@
++// 처음 쓰는 사람을 위한 안내 조각(2026-12 첫 이용자 UX).
++// 세 사이트(우리동네 직업계고·기록해·준비해)에 같은 구조로 들어간다. 색·글꼴은 각 사이트 guide.css 가 맞춘다.
++// 안내를 봤는지·숨겼는지는 이 브라우저에만 저장한다(localStorage, 사용자별·버전별). 서버·DB 는 쓰지 않는다.
++import { useCallback, useEffect, useRef, useState } from "react";
++import { Link } from "react-router-dom";
++
++const VER = 1;
++const keyOf = (svc, uid, name) => `${svc}_guide_v${VER}_${uid ?? "guest"}_${name}`;
++
++export function readFlag(svc, uid, name) {
++  try { return localStorage.getItem(keyOf(svc, uid, name)); } catch { return null; }
++}
++export function writeFlag(svc, uid, name, value) {
++  try {
++    if (value == null) localStorage.removeItem(keyOf(svc, uid, name));
++    else localStorage.setItem(keyOf(svc, uid, name), String(value));
++  } catch { /* 저장이 막힌 브라우저면 다음에 다시 보일 뿐이다 */ }
++}
++
++export function useGuideFlag(svc, uid, name) {
++  const [value, setValue] = useState(() => readFlag(svc, uid, name));
++  useEffect(() => {
++    setValue(readFlag(svc, uid, name));
++    const sync = () => setValue(readFlag(svc, uid, name));
++    window.addEventListener("guide:changed", sync);
++    return () => window.removeEventListener("guide:changed", sync);
++  }, [svc, uid, name]);
++  const set = useCallback((v) => {
++    writeFlag(svc, uid, name, v);
++    setValue(v == null ? null : String(v));
++    window.dispatchEvent(new Event("guide:changed"));
++  }, [svc, uid, name]);
++  return [value, set];
++}
++
++/** 이용 안내 화면의 '처음 안내 다시 보기': 저장한 표시를 지우고 첫 안내를 다시 연다. */
++export function replayGuide(svc, uid) {
++  ["welcome", "checklist_hidden"].forEach((n) => writeFlag(svc, uid, n, null));
++  // 첫 안내가 있는 화면(홈)으로 옮겨 가도 한 번은 꼭 뜨게 표시해 둔다
++  writeFlag(svc, uid, "replay", "1");
++  window.dispatchEvent(new Event("guide:changed"));
++}
++
++// ── 흐름 한 줄(가 → 나 → 다) ──
++export function Flow({ items, label = "이용 순서" }) {
++  return (
++    <ol className="g-flow" aria-label={label}>
++      {items.map((it, i) => (
++        <li key={it.label}>
++          {it.to ? <Link to={it.to}><b>{it.label}</b>{it.note ? <small>{it.note}</small> : null}</Link>
++            : <span><b>{it.label}</b>{it.note ? <small>{it.note}</small> : null}</span>}
++          {i < items.length - 1 ? <span className="g-arrow" aria-hidden="true">→</span> : null}
++        </li>
++      ))}
++    </ol>
++  );
++}
++
++// ── 첫 로그인 안내(카드 몇 장) ──
++export function WelcomeGuide({ steps, onClose }) {
++  const [i, setI] = useState(0);
++  const head = useRef(null);
++  const s = steps[i];
++  const last = i === steps.length - 1;
++  useEffect(() => {
++    const onKey = (e) => {
++      if (e.key === "Escape") onClose("skip");
++      if (e.key === "ArrowRight" && !last) setI((x) => x + 1);
++      if (e.key === "ArrowLeft") setI((x) => Math.max(0, x - 1));
++    };
++    window.addEventListener("keydown", onKey);
++    return () => window.removeEventListener("keydown", onKey);
++  }, [onClose, last]);
++  useEffect(() => { head.current?.focus(); }, [i]);
++  useEffect(() => {
++    const prev = document.body.style.overflow;
++    document.body.style.overflow = "hidden";
++    return () => { document.body.style.overflow = prev; };
++  }, []);
++  return (
++    <div className="g-veil" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose("skip"); }}>
++      <div className="g-sheet" role="dialog" aria-modal="true" aria-labelledby="g-sheet-title">
++        <div className="g-sheet-top">
++          <span className="g-count">{i + 1} / {steps.length}</span>
++          <button type="button" className="g-text-btn" onClick={() => onClose("skip")}>건너뛰기</button>
++        </div>
++        {s.kicker ? <div className="g-kicker">{s.kicker}</div> : null}
++        <h2 id="g-sheet-title" tabIndex={-1} ref={head}>{s.title}</h2>
++        {s.body ? <p className="g-body">{s.body}</p> : null}
++        {s.flow ? <Flow items={s.flow} /> : null}
++        {s.points ? (
++          <ul className="g-points">
++            {s.points.map((p) => <li key={typeof p === "string" ? p : p.b}>{typeof p === "string" ? p : <><b>{p.b}</b> {p.t}</>}</li>)}
++          </ul>
++        ) : null}
++        {s.note ? <p className="g-note">{s.note}</p> : null}
++        <div className="g-dots" aria-hidden="true">
++          {steps.map((x, k) => <span key={x.title} className={k === i ? "on" : ""} />)}
++        </div>
++        <div className="g-sheet-actions">
++          {i > 0 ? <button type="button" className="g-btn" onClick={() => setI(i - 1)}>이전</button> : <span />}
++          <button type="button" className="g-btn g-primary" onClick={() => (last ? onClose("done") : setI(i + 1))}>
++            {last ? (s.cta || "시작하기") : "다음"}
++          </button>
++        </div>
++        <p className="g-foot">이 안내는 언제든 [이용 안내]에서 다시 볼 수 있어요.</p>
++      </div>
++    </div>
++  );
++}
++
++/** 첫 안내를 띄우는 자리(홈에 둔다).
++ *  enabled 가 참이고(처음 쓰는 사람으로 보일 때) 아직 안 봤으면 한 번 뜬다.
++ *  [처음 안내 다시 보기]를 누른 뒤에는 enabled 와 상관없이 한 번 뜬다. */
++export function GuideHost({ svc, uid, steps, enabled }) {
++  const [seen, setSeen] = useGuideFlag(svc, uid, "welcome");
++  const [replay, setReplay] = useGuideFlag(svc, uid, "replay");
++  if (uid == null || !steps?.length) return null;
++  if (!replay && (seen || !enabled)) return null;
++  return <WelcomeGuide steps={steps} onClose={(how) => { setSeen(how); setReplay(null); }} />;
++}
++
++// ── 시작하기 목록(이미 있는 데이터로 자동 체크) ──
++export function StartChecklist({ svc, uid, title = "처음 시작하기", items, doneText = "모두 마쳤어요!" }) {
++  const [hidden, setHidden] = useGuideFlag(svc, uid, "checklist_hidden");
++  const n = items.filter((x) => x.done).length;
++  const all = n === items.length;
++  // 다 마친 사람(반복 이용자)에게는 다시 보이지 않는다
++  if (hidden || all) return null;
++  const nextIdx = items.findIndex((x) => !x.done);
++  return (
++    <section className="g-check" aria-label={title}>
++      <div className="g-check-head">
++        <div>
++          <h2>{title}</h2>
++          <p>{all ? doneText : `${items.length}단계 중 ${n}단계를 마쳤어요. 아래 순서대로 해 보세요.`}</p>
++        </div>
++        <button type="button" className="g-text-btn" onClick={() => setHidden("1")}>숨기기</button>
++      </div>
++      <div className="g-progress" role="progressbar" aria-valuemin={0} aria-valuemax={items.length} aria-valuenow={n}>
++        <span style={{ width: `${Math.round((n / items.length) * 100)}%` }} />
++      </div>
++      <ol className="g-check-list">
++        {items.map((x, k) => (
++          <li key={x.key} className={x.done ? "done" : k === nextIdx ? "now" : ""}>
++            <span className="g-mark" aria-hidden="true">{x.done ? "✓" : k + 1}</span>
++            <div className="g-check-text">
++              <b>{x.label}{x.done ? <span className="g-sr"> (완료)</span> : k === nextIdx ? <em className="g-now">지금 할 일</em> : null}</b>
++              {x.hint ? <small>{x.hint}</small> : null}
++            </div>
++            {!x.done && x.to ? <Link className="g-go" to={x.to}>{x.cta || "하러 가기"}</Link> : null}
++            {!x.done && !x.to && x.onClick ? <button type="button" className="g-go" onClick={x.onClick}>{x.cta || "하러 가기"}</button> : null}
++          </li>
++        ))}
++      </ol>
++      <p className="g-check-foot">숨긴 목록은 [이용 안내]에서 다시 켤 수 있어요.</p>
++    </section>
++  );
++}
++
++// ── 화면 도움말 [?] ──
++export function PageHelp({ help, label = "이 화면 도움말" }) {
++  const [open, setOpen] = useState(false);
++  const box = useRef(null);
++  useEffect(() => {
++    if (!open) return undefined;
++    const out = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false); };
++    const esc = (e) => { if (e.key === "Escape") setOpen(false); };
++    document.addEventListener("mousedown", out);
++    document.addEventListener("keydown", esc);
++    return () => { document.removeEventListener("mousedown", out); document.removeEventListener("keydown", esc); };
++  }, [open]);
++  if (!help) return null;
++  return (
++    <span className="g-help" ref={box}>
++      <button type="button" className="g-help-btn" aria-expanded={open} aria-label={label} title={label}
++        onClick={() => setOpen((o) => !o)}>?</button>
++      {open ? (
++        <div className="g-help-pop" role="note">
++          <b>{help.title || "이 화면에서 하는 일"}</b>
++          <ul>{help.lines.map((l) => <li key={l}>{l}</li>)}</ul>
++          {help.next ? <Link className="g-help-next" to={help.next.to} onClick={() => setOpen(false)}>{help.next.label} →</Link> : null}
++        </div>
++      ) : null}
++    </span>
++  );
++}
++
++// ── 빈 화면 안내(왜 비었는지 + 누를 버튼 하나) ──
++export function EmptyGuide({ title, desc, action, secondary }) {
++  return (
++    <div className="g-empty">
++      <b>{title}</b>
++      {desc ? <p>{desc}</p> : null}
++      {action || secondary ? (
++        <div className="g-empty-actions">
++          {action ? (action.to ? <Link className="g-btn g-primary" to={action.to}>{action.label}</Link>
++            : <button type="button" className="g-btn g-primary" onClick={action.onClick}>{action.label}</button>) : null}
++          {secondary ? (secondary.to ? <Link className="g-btn" to={secondary.to}>{secondary.label}</Link>
++            : <button type="button" className="g-btn" onClick={secondary.onClick}>{secondary.label}</button>) : null}
++        </div>
++      ) : null}
++    </div>
++  );
++}
++
++// ── 완료 뒤 다음 할 일(사라지지 않는 상자) ──
++export function NextStep({ tone = "good", title, desc, actions = [] }) {
++  return (
++    <div className={`g-next g-next-${tone}`} role="status">
++      <div>
++        <b>{title}</b>
++        {desc ? <p>{desc}</p> : null}
++      </div>
++      {actions.length ? (
++        <div className="g-next-actions">
++          {actions.map((a) => (a.to
++            ? <Link key={a.label} className={"g-btn" + (a.primary ? " g-primary" : "")} to={a.to}>{a.label}</Link>
++            : a.href ? <a key={a.label} className={"g-btn" + (a.primary ? " g-primary" : "")} href={a.href} target="_blank" rel="noopener noreferrer">{a.label}<span className="g-sr">(새 창)</span></a>
++              : <button key={a.label} type="button" className={"g-btn" + (a.primary ? " g-primary" : "")} onClick={a.onClick}>{a.label}</button>))}
++        </div>
++      ) : null}
++    </div>
++  );
++}
++
++// ── 이용 안내 화면의 묶음 ──
++export function GuideSection({ title, children, id }) {
++  return (
++    <section className="g-section" id={id}>
++      <h2>{title}</h2>
++      {children}
++    </section>
++  );
++}
++
++export function MenuGuide({ rows }) {
++  return (
++    <dl className="g-menu">
++      {rows.map((r) => (
++        <div key={r.label}>
++          <dt>{r.to ? <Link to={r.to}>{r.label}</Link> : r.label}</dt>
++          <dd>{r.desc}</dd>
++        </div>
++      ))}
++    </dl>
++  );
++}
++
++export function FaqList({ items }) {
++  return (
++    <div className="g-faq">
++      {items.map((q) => (
++        <details key={q.q}>
++          <summary>{q.q}</summary>
++          <p>{q.a}</p>
++          {q.to ? <Link to={q.to.to}>{q.to.label} →</Link> : null}
++        </details>
++      ))}
++    </div>
++  );
++}
+diff --git a/frontend/src/guide/GuidePage.jsx b/frontend/src/guide/GuidePage.jsx
+new file mode 100644
+index 0000000..4b12f27
+--- /dev/null
++++ b/frontend/src/guide/GuidePage.jsx
+@@ -0,0 +1,78 @@
++// 이용 안내(/guide) — 누구나(비로그인 포함) 본다(첫 이용자 UX 2026-12).
++// 이렇게 이용해요(누구에게나 세 갈래) · 메뉴별로 하는 일 · 자주 묻는 질문 · 홈 길잡이 다시 보기.
++import { useEffect, useState } from "react";
++import { useNavigate } from "react-router-dom";
++import { api } from "../api";
++import { useAuth } from "../auth";
++import { useSeo } from "../seo";
++import { FaqList, Flow, GuideSection, MenuGuide } from "./Guide";
++import { FAQ, HOME_PATHS, MENU_GUIDE } from "./content";
++import { ORDER, resetHomeGuide, useBoardOn } from "./HomeGuide";
++
++// 메뉴 설명 줄 ↔ 관리자가 내려 둘 수 있는 상단 메뉴 키(App.jsx navOn 과 같다)
++const NAV_KEY = { "/search": "search", "/events": "events", "/special": "special", "/interviews": "interviews", "/quiz": "quiz", "/notices": "notices" };
++
++export default function GuidePage() {
++  useSeo({ title: "이용 안내", description: "우리동네 직업계고에서 학교를 찾고 비교하고, 설명회 신청·문의까지 하는 방법을 안내합니다.", path: "/guide" });
++  const { user } = useAuth();
++  const navigate = useNavigate();
++  const boardOn = useBoardOn(user);
++
++  // 헤더에 없는 메뉴는 설명에서도 뺀다(관리자가 내려 둔 메뉴, 공개 전 숏츠).
++  const [nav, setNav] = useState({});
++  const [shortsOn, setShortsOn] = useState(false);
++  useEffect(() => {
++    api.navVisibility().then(setNav).catch(() => setNav({}));
++    api.videosVisibility().then((r) => setShortsOn(!!r.public)).catch(() => setShortsOn(false));
++  }, []);
++  const isAdmin = user?.role === "admin";
++  const rows = MENU_GUIDE.filter((r) => {
++    if (r.to === "/shorts") return shortsOn || isAdmin;
++    const k = NAV_KEY[r.to];
++    return !k || nav[k] !== false || isAdmin;
++  });
++
++  const replay = () => {
++    resetHomeGuide(user?.id);
++    navigate("/");
++    window.scrollTo(0, 0);
++  };
++
++  return (
++    <div className="wrap" style={{ padding: "34px 0 60px" }}>
++      <div className="g-page">
++        <span className="label">이용 안내</span>
++        <h1 style={{ fontSize: 26, margin: "8px 0 6px" }}>우리동네 직업계고, 이렇게 써요</h1>
++        <p style={{ color: "var(--steel)", fontSize: 14.5, margin: "0 0 20px", lineHeight: 1.7 }}>
++          전국 직업계고(특성화고·마이스터고)를 찾아보고, 비교하고, 학교설명회 신청과 문의까지 하는 곳이에요.
++          학교 찾기·비교·학교 일정은 로그인 없이도 볼 수 있어요.
++        </p>
++
++        <GuideSection title="이렇게 이용해요">
++          {ORDER.map((k) => {
++            const p = HOME_PATHS[k];
++            const steps = [...p.steps, ...(k === "high" && boardOn ? [p.board] : [])]
++              .filter((s) => !(user && s.to === "/login"));
++            return (
++              <div key={k} style={{ marginBottom: 14 }}>
++                <h3 style={{ fontSize: 15.5, margin: "0 0 8px" }}>{p.label}</h3>
++                <Flow items={steps} label={`${p.label} 이용 순서`} />
++                {p.note && <p style={{ margin: 0, fontSize: 13.5, color: "var(--steel)", lineHeight: 1.65 }}>{p.note}</p>}
++              </div>
++            );
++          })}
++        </GuideSection>
++
++        <GuideSection title="메뉴별로 하는 일"><MenuGuide rows={rows} /></GuideSection>
++        <GuideSection title="자주 묻는 질문"><FaqList items={FAQ} /></GuideSection>
++
++        <GuideSection title="길잡이 다시 보기">
++          <p>홈 화면의 '처음 오셨나요?' 길잡이를 다시 펼쳐요. 고른 값은 이 기기에만 저장돼 있어요.</p>
++          <div className="g-actions-row">
++            <button type="button" className="g-btn g-primary" onClick={replay}>길잡이 다시 보기</button>
++          </div>
++        </GuideSection>
++      </div>
++    </div>
++  );
++}
+diff --git a/frontend/src/guide/HomeGuide.jsx b/frontend/src/guide/HomeGuide.jsx
+new file mode 100644
+index 0000000..4606446
+--- /dev/null
++++ b/frontend/src/guide/HomeGuide.jsx
+@@ -0,0 +1,100 @@
++// 홈 '처음 오셨나요?' 길잡이(첫 이용자 UX 2026-12).
++// 누구인지(중학생·학부모 / 직업계고 학생 / 선생님·학교) 고른 값은 이 브라우저에만 저장한다(localStorage).
++// 가입 정보·DB 는 바꾸지 않는다(2026-12 사용자 결정 2).
++import { useEffect, useState } from "react";
++import { Link } from "react-router-dom";
++import { api } from "../api";
++import { useAuth } from "../auth";
++import { readFlag, useGuideFlag, writeFlag } from "./Guide";
++import { DIARY_URL, HOME_FLAGS, HOME_PATHS, SVC } from "./content";
++
++export const ORDER = ["middle", "high", "teacher"];
++
++/** 게시판은 학생 메뉴에 보일 때만 안내한다(App.jsx 헤더와 같은 기준: 학생 + 관리자가 공개). */
++export function useBoardOn(user) {
++  const [on, setOn] = useState(false);
++  useEffect(() => {
++    if (user?.role !== "student") { setOn(false); return; }
++    api.boardBoards().then((r) => setOn(!r.access.hidden)).catch(() => setOn(false));
++  }, [user?.role, user?.id]);
++  return on;
++}
++
++/** '길잡이 다시 보기': 이 브라우저에 저장한 고른 길·닫음 표시를 지운다(로그인 전 값도 함께). */
++export function resetHomeGuide(uid) {
++  [uid ?? null, null].forEach((u) => HOME_FLAGS.forEach((n) => writeFlag(SVC, u, n, null)));
++  window.dispatchEvent(new Event("guide:changed"));
++}
++
++export default function HomeGuide() {
++  const { user } = useAuth();
++  const uid = user?.id ?? null;
++  const [path, setPath] = useGuideFlag(SVC, uid, "home_path");
++  const [closed, setClosed] = useGuideFlag(SVC, uid, "home_closed");
++  // 로그인 전에 고른 길이 있으면 로그인 뒤에도 이어서 보여 준다(그 계정 값이 없을 때만).
++  const guestPath = uid != null ? readFlag(SVC, null, "home_path") : null;
++  const guestClosed = uid != null ? readFlag(SVC, null, "home_closed") : null;
++  // path 가 ""(다른 길 보기)이면 고르기 화면으로 — 로그인 전 값으로 되돌아가지 않는다.
++  const pick = path != null ? path : guestPath;
++  const curPath = HOME_PATHS[pick] ? pick : null;
++  const isClosed = closed != null ? closed === "1" : guestClosed === "1";
++
++  const boardOn = useBoardOn(user);
++
++  if (isClosed) {
++    return (
++      <div className="wrap ug-line">
++        <span>처음 오셨나요?</span>
++        <button type="button" className="g-text-btn" onClick={() => setClosed("0")}>길잡이 보기</button>
++        <span aria-hidden="true">·</span>
++        <Link to="/guide" className="g-text-btn">이용 안내</Link>
++      </div>
++    );
++  }
++
++  const p = curPath ? HOME_PATHS[curPath] : null;
++  const steps = p ? [...p.steps, ...(curPath === "high" && boardOn ? [p.board] : [])]
++    .filter((s) => !(user && s.to === "/login")) : [];   // 이미 로그인했으면 '로그인' 단계는 뺀다
++
++  return (
++    <div className="wrap">
++      <section className="ug-box" aria-labelledby="ug-title">
++        <div className="ug-head">
++          <h2 id="ug-title">{p ? p.title : "처음 오셨나요? 누구신지 골라 주세요"}</h2>
++          <button type="button" className="g-text-btn" onClick={() => setClosed("1")}>닫기</button>
++        </div>
++        {!p ? (
++          <>
++            <div className="ug-pick" role="group" aria-label="이용하는 사람">
++              {ORDER.map((k) => (
++                <button key={k} type="button" className="g-btn" onClick={() => setPath(k)}>{HOME_PATHS[k].label}</button>
++              ))}
++            </div>
++            <p className="ug-sub">고르면 할 일을 순서대로 알려 드려요. 고른 값은 이 기기에만 저장돼요.</p>
++          </>
++        ) : (
++          <>
++            <ol className="ug-steps">
++              {steps.map((s, i) => (
++                <li key={s.label}>
++                  <span className="ug-n" aria-hidden="true">{i + 1}</span>
++                  {s.to ? <Link to={s.to}><b>{s.label}</b><small>{s.note}</small></Link>
++                    : <span><b>{s.label}</b><small>{s.note}</small></span>}
++                </li>
++              ))}
++            </ol>
++            {p.note && <p className="ug-sub">{p.note}</p>}
++            <div className="ug-foot">
++              {p.more && <Link to={p.more.to} className="g-btn g-primary">{p.more.label}</Link>}
++              {curPath === "high" && (
++                <a href={DIARY_URL} target="_blank" rel="noopener noreferrer" className="g-btn">기록해 열기<span className="g-sr">(새 창)</span></a>
++              )}
++              <button type="button" className="g-text-btn" onClick={() => setPath("")}>다른 길 보기</button>
++              <Link to="/guide" className="g-text-btn">이용 안내 전체</Link>
++            </div>
++          </>
++        )}
++      </section>
++    </div>
++  );
++}
+diff --git a/frontend/src/guide/content.js b/frontend/src/guide/content.js
+new file mode 100644
+index 0000000..db69d4c
+--- /dev/null
++++ b/frontend/src/guide/content.js
+@@ -0,0 +1,116 @@
++// 우리동네 직업계고 안내 문구(첫 이용자 UX 2026-12). 실제로 있는 화면·기능만 적는다.
++// 근거: 비교 3곳(Search.jsx toggleCompare), 즐겨찾기 학생 계정(App.jsx Guard role="student"),
++// 문의 = 학생 계정·만 14세 미만은 보호자 계정(PublicQA.jsx), 설명회 비회원 신청(PublicSessions.jsx),
++// 진학정보 공개 범위 PUBLIC/MEMBERS/STUDENTS(backend admission.py check_view),
++// 재학생 인증 = 기록해 선생님 화면 '재학생 인증'(frontend-journal TeacherVerify.jsx → partner.py).
++
++export const SVC = "udj";
++export const DIARY_URL = "https://diary.ggm.kr";
++
++// 홈 '처음 오셨나요?' 길잡이 — 세 갈래
++export const HOME_PATHS = {
++  middle: {
++    label: "중학생·학부모",
++    title: "학교 고르기는 이렇게 해 보세요",
++    steps: [
++      { label: "학교 찾기", note: "지역·계열로 골라요", to: "/search" },
++      { label: "비교 담기", note: "목록에서 3곳까지 → 나란히 비교", to: "/search" },
++      { label: "설명회·문의", note: "학교 페이지의 탭에서 신청", to: "/events" },
++      { label: "즐겨찾기", note: "관심 학교 일정이 모여요(로그인)", to: "/favorites" },
++    ],
++    note: "어떤 학과가 맞을지 모르겠다면 진로 테스트부터 해 보세요. 즐겨찾기는 무료 회원가입 뒤에 쓸 수 있어요.",
++    more: { to: "/quiz", label: "진로 테스트 하기" },
++  },
++  high: {
++    label: "직업계고 학생",
++    title: "재학생은 이렇게 써요",
++    steps: [
++      { label: "우리 학교 찾기", note: "학교 이름으로 검색", to: "/search" },
++      { label: "진학·취업 정보", note: "학교 정보 탭 → 자세한 취업·진학 정보" },
++    ],
++    board: { label: "게시판", note: "학생 전용 익명 게시판", to: "/board" },
++    note: "'우리 학교 학생만' 볼 수 있게 한 진학정보는 재학생 인증이 있어야 열려요. 인증은 우리 학교 선생님이 '기록해'에서 해 줘요. 이 사이트와 같은 계정이니, 가입한 이름이나 이메일을 선생님께 알려 드리세요.",
++  },
++  teacher: {
++    label: "선생님·학교",
++    title: "학교는 이렇게 시작해요",
++    steps: [
++      { label: "학교 계정 신청", note: "확인 전화 뒤 계정을 보내 드려요", to: "/school-account-request" },
++      { label: "로그인", note: "받은 계정으로", to: "/login" },
++      { label: "학교 관리", note: "학교 정보·일정·문의 답변", to: "/my-school" },
++    ],
++    note: "선생님 계정은 학교 계정(총괄)이 학교 관리의 '선생님 계정'에서 초대해 만들어요.",
++  },
++};
++
++// 화면 도움말 [?]
++export const HELP = {
++  search: {
++    lines: [
++      "지역·학교 계열 등을 골라 [검색]을 눌러요. '학교 이름' 칸은 학교 이름으로만 찾아요.",
++      "학교 카드 오른쪽 아래 [비교 담기]로 3곳까지 담으면 아래 비교함에서 [나란히 비교]를 볼 수 있어요.",
++      "별(즐겨찾기)은 로그인한 학생·학부모 계정에서 쓸 수 있어요.",
++    ],
++  },
++  filters: {
++    title: "학교 계열과 학과 계열",
++    lines: [
++      "학교 계열: 특성화고·마이스터고처럼 학교의 종류예요.",
++      "학과 계열: 기계·자동차, 전기·전자, IT·소프트웨어처럼 학교에서 배우는 분야예요. 그 분야 학과가 하나라도 있는 학교를 찾아요.",
++    ],
++  },
++  events: {
++    lines: [
++      "전국 직업계고의 학교 설명회와 참가 행사를 날짜순으로 모았어요.",
++      "지역·종류·기간을 골라 좁혀 보세요. 일정을 누르면 그 학교 페이지로 가요.",
++      "설명회 신청은 학교 페이지의 '학교설명회' 탭에서 해요(학교가 받는 경우).",
++    ],
++  },
++  favorites: {
++    lines: [
++      "검색 목록이나 학교 페이지에서 별(즐겨찾기)을 누른 학교가 여기 모여요.",
++      "'학교 일정' 탭에서 담은 학교의 설명회·행사를 D-day로 볼 수 있어요.",
++      "학교마다 메모를 붙여 두면 왜 담았는지 기억하기 쉬워요.",
++    ],
++    next: { to: "/search", label: "학교 찾으러 가기" },
++  },
++  quiz: {
++    lines: [
++      "질문에 답하면 나에게 맞는 계열·학과와 학교를 추천해요.",
++      "위치를 정하면 통학 거리 안의 학교만 골라 줘요. 위치 없이도 할 수 있어요.",
++      "결과 화면에서 추천 학교를 눌러 학교 정보를 볼 수 있어요.",
++    ],
++  },
++  special: {
++    lines: [
++      "온라인 직업계고 설명회와 특강 영상은 회원만 볼 수 있어요(가입 무료).",
++      "아래 '유료 서비스'에서 컨설팅·상담·합격생 영상을 신청할 수 있어요.",
++      "학교·기관은 '오프라인 직업계고설명회 신청' 카드로 강사 방문을 문의해요.",
++    ],
++  },
++};
++
++// 이용 안내(/guide) — 메뉴별로 하는 일(헤더 메뉴 이름 그대로)
++export const MENU_GUIDE = [
++  { to: "/search", label: "학교 검색", desc: "지역·학교 계열·학과 계열·남녀공학으로 학교를 찾고, 지도로도 봐요. 목록에서 3곳까지 담아 나란히 비교해요." },
++  { to: "/events", label: "학교 일정", desc: "학교 설명회와 참가 행사를 지역·종류별로 모아 봐요." },
++  { to: "/special", label: "온라인 직업계고 설명회", desc: "직업계고 설명회·특강 영상(회원 무료)과 컨설팅·상담 신청." },
++  { to: "/interviews", label: "학교 인터뷰", desc: "직업계고에 찾아가 선생님·재학생에게 들은 학교 이야기 영상(회원 무료)." },
++  { to: "/shorts", label: "숏츠", desc: "짧은 학교·진로 영상. 공개된 때만 메뉴에 보여요." },
++  { to: "/quiz", label: "진로 테스트", desc: "질문에 답하면 맞는 계열·학과와 통학 가능한 학교를 추천해요." },
++  { to: "/notices", label: "공지사항", desc: "사이트 소식과 직업계고 관련 공지." },
++  { to: "/favorites", label: "내 즐겨찾기", desc: "별을 누른 학교와 그 학교 일정(D-day), 학교별 메모. 학생·학부모 계정으로 로그인하면 보여요." },
++];
++
++export const FAQ = [
++  { q: "즐겨찾기는 어떻게 쓰나요?", a: "학생·학부모 계정으로 로그인한 뒤, 검색 목록이나 학교 페이지에서 별(즐겨찾기)을 누르면 '내 즐겨찾기'에 모여요. 회원가입은 무료예요.", to: { to: "/signup", label: "회원가입" } },
++  { q: "학교를 비교하고 싶어요.", a: "학교 검색 목록에서 학교 카드의 [비교 담기]를 누르세요. 3곳까지 담을 수 있고, 2곳 이상 담으면 화면 아래 비교함에서 [나란히 비교]를 눌러 계열·지역·기숙사·학생 수·취업률·학과 등을 함께 봐요. 담은 목록은 이 창을 닫기 전까지 남아 있어요.", to: { to: "/search", label: "학교 검색" } },
++  { q: "검색창에 학과나 지역을 쳤더니 결과가 없어요.", a: "검색창은 학교 이름(통하는 다른 이름 포함)으로만 찾아요. 지역·계열·학과 계열은 학교 검색 화면의 칸에서 골라 주세요." },
++  { q: "학교에 궁금한 걸 물어보고 싶어요.", a: "학교 페이지의 '학교·학과에 문의하기' 탭에서 남겨요. 학생·학부모 계정으로 로그인해야 하고, 만 14세 미만은 보호자 계정으로 문의해 주세요. 문의는 나와 학교 선생님만 봐요." },
++  { q: "학교설명회는 회원만 신청할 수 있나요?", a: "아니요. 학교 페이지 '학교설명회' 탭에서 '비회원으로(가입 없이)'를 고르면 이름과 연락처만으로 신청할 수 있어요. 확인·취소는 적은 이메일로 안내해요. 설명회 탭은 학교가 설명회를 올린 경우에만 보여요.", to: { to: "/events", label: "학교 일정 보기" } },
++  { q: "진학·취업 정보가 안 열려요.", a: "학교가 공개 범위를 정해요. '누구나', '로그인한 회원만', '우리 학교 재학생만' 중 하나예요. 재학생만 보게 한 학교는 재학생 인증이 필요하고, 인증은 우리 학교 선생님이 '기록해'에서 해 줘요(이 사이트와 같은 계정)." },
++  { q: "선생님인데 어떻게 시작하나요?", a: "학교 계정은 '학교 계정 신청'으로 받아요(확인 전화 뒤 발급). 선생님 개인 계정은 학교 계정이 학교 관리의 '선생님 계정'에서 초대해요.", to: { to: "/school-account-request", label: "학교 계정 신청" } },
++];
++
++// 홈 길잡이 '다시 보기': 고른 길·닫음 표시를 지운다(이 브라우저에만 저장돼 있다).
++export const HOME_FLAGS = ["home_path", "home_closed"];
+diff --git a/frontend/src/guide/guide.css b/frontend/src/guide/guide.css
+new file mode 100644
+index 0000000..b8df797
+--- /dev/null
++++ b/frontend/src/guide/guide.css
+@@ -0,0 +1,199 @@
++/* 첫 이용자 안내 조각(guide/Guide.jsx). 사이트마다 이 파일 맨 위 변수만 다르다. */
++:root {
++  --g-accent: var(--color-accent);
++  --g-accent-ink: #fff;
++  --g-accent-soft: var(--color-accent-soft);
++  --g-mark: var(--color-accent);
++  --g-mark-ink: var(--color-accent);
++  --g-ink: var(--ink);
++  --g-muted: var(--steel);
++  --g-line: var(--line);
++  --g-surface: var(--surface);
++  --g-sunken: var(--raised);
++  --g-good: var(--color-success);
++  --g-good-soft: var(--color-success-bg);
++  --g-warn: var(--color-warning);
++  --g-warn-soft: var(--color-warning-bg);
++  --g-radius: 12px;
++  --g-focus: #2f5bd3;
++}
++
++/* ── 버튼 ── */
++.g-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 16px;
++  border: 1px solid var(--g-line); border-radius: 10px; background: var(--g-surface); color: var(--g-ink);
++  font: inherit; font-weight: 700; font-size: 15px; text-decoration: none; cursor: pointer; white-space: nowrap; }
++.g-btn:hover { border-color: var(--g-accent); }
++.g-btn.g-primary { background: var(--g-accent); border-color: var(--g-accent); color: var(--g-accent-ink); }
++.g-btn.g-primary:hover { filter: brightness(1.08); }
++.g-btn:focus-visible, .g-text-btn:focus-visible, .g-help-btn:focus-visible, .g-go:focus-visible,
++.g-flow a:focus-visible, .g-menu a:focus-visible { outline: 3px solid var(--g-focus); outline-offset: 2px; }
++.g-text-btn { border: 0; background: none; color: var(--g-muted); font: inherit; font-size: 14px; font-weight: 600;
++  padding: 6px 4px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
++.g-text-btn:hover { color: var(--g-ink); }
++
++/* ── 첫 안내 ── */
++.g-veil { position: fixed; inset: 0; z-index: 1000; background: rgba(15, 20, 35, .48);
++  display: flex; align-items: center; justify-content: center; padding: 20px; }
++.g-sheet { width: min(540px, 100%); max-height: calc(100vh - 40px); overflow: auto; background: var(--g-surface);
++  color: var(--g-ink); border-radius: 18px; padding: 22px 24px 18px; box-shadow: 0 18px 48px rgba(0, 0, 0, .22); }
++.g-sheet-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
++.g-count { font-size: 13px; font-weight: 700; color: var(--g-muted); }
++.g-kicker { display: inline-block; font-size: 13px; font-weight: 800; color: var(--g-mark-ink); background: var(--g-accent-soft);
++  border-radius: 999px; padding: 3px 10px; margin: 4px 0 8px; }
++.g-sheet h2 { margin: 0 0 8px; font-size: 22px; line-height: 1.35; outline: none; }
++.g-body { margin: 0 0 12px; line-height: 1.65; color: var(--g-ink); }
++.g-points { margin: 0 0 12px; padding-left: 20px; line-height: 1.65; }
++.g-points li + li { margin-top: 4px; }
++.g-note { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: var(--g-sunken); font-size: 14px; line-height: 1.6; color: var(--g-ink); }
++.g-dots { display: flex; gap: 6px; justify-content: center; margin: 14px 0 12px; }
++.g-dots span { width: 8px; height: 8px; border-radius: 50%; background: var(--g-line); }
++.g-dots span.on { width: 22px; border-radius: 4px; background: var(--g-accent); }
++.g-sheet-actions { display: flex; justify-content: space-between; gap: 10px; }
++.g-sheet-actions .g-primary { min-width: 120px; }
++.g-foot { margin: 12px 0 0; font-size: 12.5px; color: var(--g-muted); text-align: center; }
++
++/* ── 흐름 한 줄 ── */
++.g-flow { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: stretch; }
++.g-flow li { display: flex; align-items: center; gap: 6px; }
++.g-flow li > a, .g-flow li > span:first-child { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px;
++  border: 1px solid var(--g-line); border-radius: 10px; background: var(--g-surface); color: var(--g-ink); text-decoration: none; }
++.g-flow li > a:hover { border-color: var(--g-accent); }
++.g-flow b { font-size: 14.5px; }
++.g-flow small { font-size: 12.5px; color: var(--g-muted); }
++.g-arrow { color: var(--g-muted); font-weight: 700; }
++
++/* ── 시작하기 목록 ── */
++.g-check { background: var(--g-surface); border: 2px solid var(--g-accent); border-radius: var(--g-radius); padding: 18px 20px; margin-bottom: 16px; }
++.g-check-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
++.g-check-head h2 { margin: 0; font-size: 18px; }
++.g-check-head p { margin: 4px 0 0; font-size: 14px; color: var(--g-muted); }
++.g-progress { height: 8px; border-radius: 4px; background: var(--g-sunken); overflow: hidden; margin: 12px 0; }
++.g-progress span { display: block; height: 100%; background: var(--g-good); border-radius: 4px; transition: width .3s; }
++.g-check-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
++.g-check-list li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; background: var(--g-sunken); }
++.g-check-list li.now { background: var(--g-accent-soft); }
++.g-check-list li.done { opacity: .72; }
++.g-check-list li.done .g-check-text b { text-decoration: line-through; text-decoration-color: var(--g-muted); }
++.g-mark { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 14px;
++  background: var(--g-surface); border: 2px solid var(--g-line); color: var(--g-muted); }
++.g-check-list li.now .g-mark { border-color: var(--g-accent); color: var(--g-accent); }
++.g-check-list li.done .g-mark { background: var(--g-good); border-color: var(--g-good); color: #fff; }
++.g-check-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
++.g-check-text b { font-size: 15px; }
++.g-check-text small { font-size: 13px; color: var(--g-muted); line-height: 1.5; }
++.g-now { display: inline-block; margin-left: 8px; font-style: normal; font-size: 12px; font-weight: 800; color: var(--g-accent-ink);
++  background: var(--g-accent); border-radius: 999px; padding: 1px 8px; vertical-align: 2px; }
++.g-go { flex: none; display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 8px;
++  background: var(--g-accent); color: var(--g-accent-ink); font: inherit; font-weight: 700; font-size: 14px; text-decoration: none; border: 0; cursor: pointer; }
++.g-check-foot { margin: 10px 0 0; font-size: 12.5px; color: var(--g-muted); }
++
++/* ── [?] 도움말 ── */
++.g-help { position: relative; display: inline-flex; vertical-align: middle; margin-left: 8px; }
++.g-help-btn { width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--g-line); background: var(--g-surface);
++  color: var(--g-muted); font: inherit; font-size: 14px; font-weight: 800; line-height: 1; cursor: pointer; padding: 0; }
++.g-help-btn:hover, .g-help-btn[aria-expanded="true"] { border-color: var(--g-accent); color: var(--g-accent); }
++.g-help-pop { position: absolute; z-index: 60; top: calc(100% + 8px); left: 0; width: min(340px, calc(100vw - 40px));
++  background: var(--g-surface); color: var(--g-ink); border: 1px solid var(--g-line); border-radius: 12px; padding: 14px 16px;
++  box-shadow: 0 10px 28px rgba(0, 0, 0, .14); font-size: 14px; font-weight: 400; line-height: 1.6; text-align: left; letter-spacing: 0; }
++.g-help-pop b { display: block; font-size: 14.5px; margin-bottom: 6px; font-family: var(--font-body, inherit); }
++.g-help-pop ul { margin: 0; padding-left: 18px; }
++.g-help-pop li + li { margin-top: 3px; }
++.g-help-next { display: inline-block; margin-top: 8px; font-weight: 700; color: var(--g-accent); }
++
++/* ── 빈 화면 ── */
++.g-empty { text-align: center; padding: 28px 16px; border: 1px dashed var(--g-line); border-radius: var(--g-radius); background: var(--g-surface); }
++.g-empty b { display: block; font-size: 16px; margin-bottom: 4px; }
++.g-empty p { margin: 0 auto; max-width: 480px; color: var(--g-muted); font-size: 14px; line-height: 1.6; }
++.g-empty-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 14px; }
++
++/* ── 완료 뒤 다음 할 일 ── */
++.g-next { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
++  border-radius: var(--g-radius); padding: 14px 16px; border: 1px solid var(--g-line); }
++.g-next b { font-size: 15.5px; }
++.g-next p { margin: 2px 0 0; font-size: 14px; color: var(--g-ink); line-height: 1.55; }
++.g-next-good { background: var(--g-good-soft); border-color: var(--g-good); }
++.g-next-info { background: var(--g-accent-soft); border-color: var(--g-accent-soft); }
++.g-next-warn { background: var(--g-warn-soft); border-color: var(--g-warn); }
++.g-next-actions { display: flex; flex-wrap: wrap; gap: 8px; }
++
++/* ── 이용 안내 화면 ── */
++.g-page { max-width: 880px; }
++.g-section { background: var(--g-surface); border: 1px solid var(--g-line); border-radius: var(--g-radius); padding: 18px 20px; margin-bottom: 16px; }
++.g-section h2 { margin: 0 0 12px; font-size: 18px; }
++.g-section > p { margin: 0 0 10px; line-height: 1.65; }
++.g-menu { margin: 0; display: grid; gap: 0; }
++.g-menu > div { display: grid; grid-template-columns: 190px 1fr; gap: 12px; padding: 10px 0; border-top: 1px solid var(--g-line); }
++.g-menu > div:first-child { border-top: 0; }
++.g-menu dt { font-weight: 700; }
++.g-menu dt a { color: var(--g-accent); }
++.g-menu dd { margin: 0; line-height: 1.6; color: var(--g-ink); }
++.g-faq details { border-top: 1px solid var(--g-line); padding: 10px 0; }
++.g-faq details:first-child { border-top: 0; }
++.g-faq summary { cursor: pointer; font-weight: 700; line-height: 1.5; }
++.g-faq p { margin: 8px 0 4px; line-height: 1.65; }
++.g-faq a { font-weight: 700; color: var(--g-accent); }
++.g-actions-row { display: flex; flex-wrap: wrap; gap: 8px; }
++
++.g-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
++
++@media (max-width: 640px) {
++  .g-veil { align-items: flex-end; padding: 0; }
++  .g-sheet { width: 100%; max-height: 88vh; border-radius: 18px 18px 0 0; padding: 18px 18px calc(14px + env(safe-area-inset-bottom)); }
++  .g-sheet h2 { font-size: 20px; }
++  .g-flow { flex-direction: column; align-items: stretch; }
++  .g-flow li { flex-direction: column; align-items: stretch; }
++  .g-arrow { transform: rotate(90deg); align-self: center; line-height: 1; }
++  .g-check { padding: 14px; }
++  .g-check-list li { flex-wrap: wrap; }
++  .g-go { margin-left: 40px; }
++  .g-menu > div { grid-template-columns: 1fr; gap: 2px; }
++  .g-help-pop { position: fixed; left: 16px; right: 16px; top: auto; bottom: 16px; width: auto; }
++}
++@media (prefers-reduced-motion: reduce) { .g-progress span { transition: none; } }
++
++/* ── 우리동네 직업계고 전용(첫 이용자 UX 2026-12) ── */
++/* 홈 '처음 오셨나요?' 길잡이 */
++.ug-box { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--color-accent);
++  border-radius: var(--radius, 12px); padding: 16px 18px; margin: 0 0 32px; }
++.ug-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
++.ug-head h2 { margin: 0; font-size: 17px; line-height: 1.4; }
++.ug-pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; max-width: 560px; }
++.ug-pick .g-btn { min-height: 44px; padding: 0 8px; font-size: 14.5px; white-space: normal; line-height: 1.3; }
++.ug-sub { margin: 10px 0 0; font-size: 13.5px; color: var(--steel); line-height: 1.6; }
++.ug-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px;
++  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
++.ug-steps li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: var(--raised); }
++.ug-steps li > a, .ug-steps li > span:last-child { display: flex; flex-direction: column; gap: 1px; min-width: 0; color: var(--ink); text-decoration: none; }
++.ug-steps li > a b { color: var(--color-accent); }
++.ug-steps li > a:hover b { text-decoration: underline; }
++.ug-steps b { font-size: 14.5px; }
++.ug-steps small { font-size: 12.5px; color: var(--steel); line-height: 1.4; }
++.ug-n { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
++  background: var(--surface); border: 1.5px solid var(--color-accent); color: var(--color-accent); font-size: 12.5px; font-weight: 800; }
++.ug-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
++.ug-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 0 0 20px; font-size: 14px; color: var(--steel); }
++.ug-line .g-text-btn { font-size: 14px; }
++
++/* 검색 목록 '비교 담기' 말풍선(한 번만) */
++.ug-tip { position: absolute; right: 8px; bottom: 50px; z-index: 6; width: min(250px, calc(100% - 16px));
++  background: var(--ink); color: #fff; border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.55;
++  box-shadow: 0 8px 22px rgba(0, 0, 0, .18); }
++.ug-tip::after { content: ""; position: absolute; right: 30px; bottom: -6px; width: 12px; height: 12px;
++  background: var(--ink); transform: rotate(45deg); }
++.ug-tip button { margin-left: 6px; border: 0; background: #fff; color: var(--ink); font: inherit; font-size: 12.5px; font-weight: 700;
++  border-radius: 6px; padding: 3px 10px; cursor: pointer; }
++
++/* 비교함이 떠 있으면 오른쪽 아래 떠 있는 버튼(.fab)을 비교함 위로 올리고, 목록 끝이 비교함에 가리지 않게 한다 */
++body.has-compare-tray .fab { bottom: calc(var(--compare-tray-h, 64px) + 12px); }
++body.has-compare-tray { padding-bottom: var(--compare-tray-h, 64px); }
++
++/* 입력 칸 이름 옆 [?](라벨 밖에 둔다 — 라벨 안에 두면 칸 이름에 '?'가 섞여 읽힌다) */
++.ug-label-row { display: flex; align-items: center; gap: 2px; }
++.ug-label-row .g-help { margin-left: 2px; }
++.ug-label-row .g-help-btn { width: 20px; height: 20px; font-size: 12px; }
++
++@media (max-width: 640px) {
++  .ug-box { padding: 14px; margin-bottom: 24px; }
++  .ug-steps { grid-template-columns: 1fr; gap: 6px; }
++  .ug-steps li { padding: 7px 10px; }
++}
+diff --git a/frontend/src/main.jsx b/frontend/src/main.jsx
+index 0896a56..c97adb0 100644
+--- a/frontend/src/main.jsx
++++ b/frontend/src/main.jsx
+@@ -4,6 +4,8 @@ import { BrowserRouter } from "react-router-dom";
+ import App from "./App";
+ import { AuthProvider } from "./auth";
+ import "./styles.css";
++// 첫 이용자 안내 조각(첫 이용자 UX 2026-12)
++import "./guide/guide.css";
+ 
+ ReactDOM.createRoot(document.getElementById("root")).render(
+   <React.StrictMode>
+diff --git a/frontend/src/pages/Events.jsx b/frontend/src/pages/Events.jsx
+index ca4f43b..3ef049d 100644
+--- a/frontend/src/pages/Events.jsx
++++ b/frontend/src/pages/Events.jsx
+@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
+ import { api } from "../api";
+ import { ddayClass, ddayText } from "../dday";
+ import { useSeo } from "../seo";
++import { EmptyGuide, PageHelp } from "../guide/Guide";
++import { HELP } from "../guide/content";
+ 
+ const KIND_LABEL = { briefing: "학교 설명회", admission: "참가 행사" };
+ 
+@@ -37,7 +39,7 @@ export default function Events() {
+   return (
+     <div className="wrap" style={{ padding: "34px 0 60px" }}>
+       <span className="label">전체 일정</span>
+-      <h1 style={{ fontSize: 26, margin: "8px 0 4px" }}>학교 일정 모아보기</h1>
++      <h1 style={{ fontSize: 26, margin: "8px 0 4px" }}>학교 일정 모아보기<PageHelp help={HELP.events} label="학교 일정 도움말" /></h1>
+       <p style={{ color: "var(--steel)", fontSize: 14, marginTop: 0 }}>
+         전국 직업계고의 학교 설명회와 참가 행사를 한곳에서 확인하세요.
+       </p>
+@@ -95,7 +97,15 @@ export default function Events() {
+       {loading ? (
+         <div className="empty"><p>불러오는 중…</p></div>
+       ) : events.length === 0 ? (
+-        <div className="empty"><p>조건에 맞는 일정이 없습니다.</p></div>
++        // 다음에 누를 곳을 같이 준다(첫 이용자 UX 2026-12)
++        <EmptyGuide title="조건에 맞는 일정이 없어요"
++          desc={region || kind || scope === "upcoming"
++            ? "지역·종류를 풀거나 지난 일정까지 보면 더 많이 나와요."
++            : "학교 검색에서 관심 학교를 찾아 학교 페이지를 둘러보세요."}
++          action={region || kind || scope === "upcoming"
++            ? { label: "모든 일정 보기", onClick: () => { setRegion(""); setKind(""); setScope("all"); } }
++            : { to: "/search", label: "학교 검색" }}
++          secondary={region || kind || scope === "upcoming" ? { to: "/search", label: "학교 검색" } : undefined} />
+       ) : (
+         <>
+           <p className="label" style={{ marginBottom: 10 }}>총 {events.length}건</p>
+diff --git a/frontend/src/pages/Favorites.jsx b/frontend/src/pages/Favorites.jsx
+index 77b1311..58c766f 100644
+--- a/frontend/src/pages/Favorites.jsx
++++ b/frontend/src/pages/Favorites.jsx
+@@ -1,9 +1,11 @@
+ import { useEffect, useState } from "react";
+-import { Link, useNavigate } from "react-router-dom";
++import { useNavigate } from "react-router-dom";
+ import { api } from "../api";
+ import SchoolCard from "../components/SchoolCard";
+ import { ddayClass, ddayText } from "../dday";
+ import { toast } from "../toast";
++import { EmptyGuide, PageHelp } from "../guide/Guide";
++import { HELP } from "../guide/content";
+ 
+ export default function Favorites() {
+   const [items, setItems] = useState([]);
+@@ -57,7 +59,7 @@ export default function Favorites() {
+   return (
+     <div className="wrap" style={{ padding: "34px 0 60px" }}>
+       <span className="label">내 즐겨찾기</span>
+-      <h1 style={{ fontSize: 26, margin: "8px 0 6px" }}>관심 있는 학교 {items.length}곳</h1>
++      <h1 style={{ fontSize: 26, margin: "8px 0 6px" }}>관심 있는 학교 {items.length}곳<PageHelp help={HELP.favorites} label="즐겨찾기 도움말" /></h1>
+       <p style={{ color: "var(--steel)", fontSize: 14, marginTop: 0 }}>
+         학교마다 메모를 붙여두면 나중에 왜 담았는지 기억하기 쉽습니다.
+       </p>
+@@ -73,13 +75,10 @@ export default function Favorites() {
+ 
+       {tab === "list" ? (
+         items.length === 0 ? (
+-          <div className="empty">
+-            <h3>아직 담은 학교가 없습니다</h3>
+-            <p>
+-              검색 결과에서 별 버튼을 누르면 여기 모입니다.{" "}
+-              <Link to="/" style={{ fontWeight: 600 }}>학교 검색하러 가기</Link>
+-            </p>
+-          </div>
++          // 예전엔 '학교 검색하러 가기'가 홈("/")으로 갔다(첫 이용자 UX 2026-12)
++          <EmptyGuide title="아직 담은 학교가 없어요"
++            desc="학교 검색 목록이나 학교 페이지에서 별(즐겨찾기)을 누르면 여기 모여요."
++            action={{ to: "/search", label: "학교 검색하러 가기" }} />
+         ) : (
+           <div className="card-list">
+             {items.map((f) => (
+@@ -129,10 +128,9 @@ export default function Favorites() {
+           </div>
+         )
+       ) : events.length === 0 ? (
+-        <div className="empty">
+-          <h3>다가오는 일정이 없습니다</h3>
+-          <p>즐겨찾기한 학교가 학교 일정을 등록하면 여기에 D-day로 모입니다.</p>
+-        </div>
++        <EmptyGuide title="다가오는 일정이 없어요"
++          desc="즐겨찾기한 학교가 학교 일정을 등록하면 여기에 D-day로 모여요."
++          action={{ to: "/events", label: "학교 일정 전체 보기" }} />
+       ) : (
+         <div className="panel">
+           {events.map((e) => (
+diff --git a/frontend/src/pages/Home.jsx b/frontend/src/pages/Home.jsx
+index 366a9d2..3953415 100644
+--- a/frontend/src/pages/Home.jsx
++++ b/frontend/src/pages/Home.jsx
+@@ -1,9 +1,10 @@
+ import { useEffect, useState } from "react";
+-import { useNavigate } from "react-router-dom";
++import { Link, useNavigate } from "react-router-dom";
+ import { api } from "../api";
+ import { useAuth } from "../auth";
+ import { useSeo } from "../seo";
+ import { categoryIcon } from "../categoryIcon";
++import HomeGuide from "../guide/HomeGuide";
+ 
+ const PLAN_BADGE = {
+   premium: { label: "프리미엄", color: "var(--plan-premium)" },
+@@ -92,9 +93,11 @@ export default function Home() {
+           <form onSubmit={submitQuickSearch} style={{ position: "relative", maxWidth: 420 }}>
+             <span className="msi" style={{ position: "absolute", left: 16, top: "50%",
+               transform: "translateY(-50%)", color: "var(--steel-light)" }}>search</span>
++            {/* 서버는 학교 이름(별칭 포함)으로만 찾는다 — 학과·지역은 학교 검색 화면에서(첫 이용자 UX 2026-12) */}
+             <input
+               className="input"
+-              placeholder="학교명, 학과, 지역으로 검색해보세요"
++              placeholder="학교 이름으로 검색해 보세요"
++              aria-label="학교 이름으로 검색"
+               value={quickSearch}
+               onChange={(e) => setQuickSearch(e.target.value)}
+               style={{ padding: "14px 100px 14px 44px", fontSize: 15, boxShadow: "var(--shadow-lift)" }}
+@@ -110,6 +113,10 @@ export default function Home() {
+               어떤 학과가 맞을지 모르겠다면? 진로 테스트 →
+             </button>
+           </div>
++          {/* 검색창은 이름만 찾으므로 지역·학과로 찾는 길을 따로 알린다(첫 이용자 UX 2026-12) */}
++          <p style={{ fontSize: 13, color: "var(--steel)", margin: "6px 0 0 12px" }}>
++            지역·학과로 찾으려면 <Link to="/search" style={{ fontWeight: 600 }}>학교 검색 화면에서 고르기 →</Link>
++          </p>
+           {showAdvanced && (
+             <form onSubmit={submitAdvancedSearch} className="row" style={{ gap: 8, marginTop: 10, flexWrap: "wrap", maxWidth: 420 }}>
+               <select className="select" value={advRegion} onChange={(e) => setAdvRegion(e.target.value)}
+@@ -175,6 +182,9 @@ export default function Home() {
+         )}
+       </section>
+ 
++      {/* 처음 오셨나요? 길잡이 — 고른 값은 이 브라우저에만(첫 이용자 UX 2026-12) */}
++      <HomeGuide />
++
+       {/* 2. 통계 요약 — bento 카드, 마지막 칸은 실시간 랭킹 1위를 강조해 보여준다 */}
+       <section style={{ background: "var(--raised)", padding: "56px 0" }}>
+         <div className="wrap">
+diff --git a/frontend/src/pages/Interviews.jsx b/frontend/src/pages/Interviews.jsx
+index f89eb27..786dda8 100644
+--- a/frontend/src/pages/Interviews.jsx
++++ b/frontend/src/pages/Interviews.jsx
+@@ -4,6 +4,7 @@ import { api } from "../api";
+ import { useAuth } from "../auth";
+ import { useSeo } from "../seo";
+ import InquiryModal from "../components/InquiryModal";
++import { EmptyGuide } from "../guide/Guide";
+ 
+ /** 학교 홍보 인터뷰 — 학교에 직접 찾아가 찍은 영상 모음.
+  *
+@@ -120,8 +121,11 @@ export default function Interviews() {
+       )}
+ 
+       {items && total === 0 && (!region || regions.length === 0) && (
+-        <div className="empty" style={{ marginTop: 20 }}>
+-          <p>첫 번째 학교 인터뷰를 준비하고 있어요.</p>
++        // 다음에 누를 곳을 같이 준다(첫 이용자 UX 2026-12)
++        <div style={{ marginTop: 20 }}>
++          <EmptyGuide title="첫 번째 학교 인터뷰를 준비하고 있어요"
++            desc="그동안 학교 검색에서 학교 정보와 학교 영상을 먼저 볼 수 있어요."
++            action={{ to: "/search", label: "학교 검색" }} />
+         </div>
+       )}
+       {items && total > 0 && shown.length === 0 && (
+diff --git a/frontend/src/pages/Notices.jsx b/frontend/src/pages/Notices.jsx
+index 3441675..6d191c7 100644
+--- a/frontend/src/pages/Notices.jsx
++++ b/frontend/src/pages/Notices.jsx
+@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
+ import { Link, useParams, useSearchParams } from "react-router-dom";
+ import { api } from "../api";
+ import { useSeo } from "../seo";
++import { EmptyGuide } from "../guide/Guide";
+ 
+ /** 공지사항 — 목록(/notices)과 상세(/notices/:id).
+  *  중요 공지가 위에, 그다음 최신순(서버가 정렬한다). 유형으로 거를 수 있다.
+@@ -53,7 +54,12 @@ function NoticeList() {
+       {!data ? (
+         <div className="empty" style={{ marginTop: 20 }}><p>불러오는 중…</p></div>
+       ) : data.items.length === 0 ? (
+-        <div className="empty" style={{ marginTop: 20 }}><p>등록된 공지가 없습니다.</p></div>
++        // 다음에 누를 곳을 같이 준다(첫 이용자 UX 2026-12)
++        <div style={{ marginTop: 20 }}>
++          <EmptyGuide title={category ? "이 유형의 공지가 없어요" : "등록된 공지가 없어요"}
++            action={category ? { label: "전체 공지 보기", onClick: () => pick("") } : { to: "/search", label: "학교 검색" }}
++            secondary={category ? undefined : { to: "/events", label: "학교 일정" }} />
++        </div>
+       ) : (
+         <ul className="nt-list">
+           {data.items.map((n) => (
+diff --git a/frontend/src/pages/Quiz.jsx b/frontend/src/pages/Quiz.jsx
+index 9ac1e12..8f122ee 100644
+--- a/frontend/src/pages/Quiz.jsx
++++ b/frontend/src/pages/Quiz.jsx
+@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
+ import { api, PLAN_LABEL } from "../api";
+ import { useSeo } from "../seo";
+ import { categoryIcon } from "../categoryIcon";
++import { PageHelp } from "../guide/Guide";
++import { HELP } from "../guide/content";
+ import CareerChat from "../components/CareerChat";
+ import CareerChatExport from "../components/CareerChatReport";
+ 
+@@ -222,6 +224,7 @@ function Intro({ meta, location, setLocation, addressSearchAvailable, commute, s
+         </div>
+         <h1 style={{ fontSize: 32, margin: "0 0 14px", lineHeight: 1.3 }}>
+           나에게 딱 맞는<br /><span style={{ color: "var(--color-accent)" }}>미래의 무대</span>를 발견하세요
++          <PageHelp help={HELP.quiz} label="진로 테스트 도움말" />
+         </h1>
+         <p style={{ color: "var(--steel)", fontSize: 15, margin: "0 auto", lineHeight: 1.7 }}>
+           상황과 활동에 대한 생각을 차근차근 답하면 관심 분야와 세부 성향에 맞는 학과와 학교를 추천해드립니다.
+@@ -251,7 +254,7 @@ function Intro({ meta, location, setLocation, addressSearchAvailable, commute, s
+               <div style={{ display: "flex", gap: 6 }}>
+                 <input
+                   className="input"
+-                  placeholder={addressSearchAvailable ? "예: 인천 남동구 정각로 29" : "주소 검색이 설정되지 않았습니다"}
++                  placeholder={addressSearchAvailable ? "예: 인천 남동구 정각로 29" : "지금은 쓸 수 없어요"}
+                   value={address}
+                   disabled={!addressSearchAvailable}
+                   onChange={(e) => setAddress(e.target.value)}
+@@ -264,7 +267,7 @@ function Intro({ meta, location, setLocation, addressSearchAvailable, commute, s
+               </div>
+               {!addressSearchAvailable && (
+                 <span style={{ fontSize: 12, color: "var(--steel-light)" }}>
+-                  주소 검색은 카카오 API 키가 필요합니다. 대신 아래 현재 위치를 눌러주세요.
++                  지금은 주소 검색을 쓸 수 없어요. 아래 [현재 위치 사용하기]를 누르거나, 위치 없이 바로 시작해도 돼요.
+                 </span>
+               )}
+             </div>
+@@ -623,7 +626,8 @@ function Result({ result, cardRef, onSaveImage, onRestart, onOpenSchool, navigat
+           </div>
+         )}
+ 
+-        <button className="btn btn-ghost" style={{ marginTop: 16, width: "100%" }} onClick={() => navigate("/")}>
++        {/* 예전엔 홈("/")으로 갔다 — 학교 검색 화면으로(첫 이용자 UX 2026-12) */}
++        <button className="btn btn-ghost" style={{ marginTop: 16, width: "100%" }} onClick={() => navigate("/search")}>
+           검색 페이지에서 더 찾아보기
+         </button>
+       </div>
+diff --git a/frontend/src/pages/SchoolAdmission.jsx b/frontend/src/pages/SchoolAdmission.jsx
+index 6f383b4..ad3682f 100644
+--- a/frontend/src/pages/SchoolAdmission.jsx
++++ b/frontend/src/pages/SchoolAdmission.jsx
+@@ -4,6 +4,7 @@ import { api } from "../api";
+ import { useSeo } from "../seo";
+ import { BarList, Donut, RankList, TrendChart, pct } from "../components/AdmissionCharts";
+ import UniversityCard from "../components/UniversityCard";
++import { DIARY_URL } from "../guide/content";
+ 
+ /** 학교 취업/진학 정보 공개 페이지 (프리미엄 학교가 공개한 경우만 열린다).
+  *  [진학 정보] [취업 정보] [주요 취업처] 세 갈래로 나눠 보여 준다.
+@@ -68,7 +69,19 @@ export default function SchoolAdmission() {
+         {backLink}
+         <div className="empty" style={{ marginTop: 20 }}>
+           <p>{error}</p>
+-          {/로그인/.test(error) && <Link className="btn btn-signal btn-sm" to="/login">로그인</Link>}
++          {/* '우리 학교 학생만' 공개(admission.py STUDENTS)는 재학생 인증이 있어야 열린다.
++              인증은 그 학교 선생님이 기록해 '재학생 인증'에서 한다 — 받는 길을 알린다(첫 이용자 UX 2026-12). */}
++          {/이 학교 학생만/.test(error) && (
++            <p style={{ fontSize: 13.5, color: "var(--steel)", lineHeight: 1.7, maxWidth: 480, margin: "8px auto 0" }}>
++              이 학교 재학생이라면 <b>재학생 인증</b>을 받으면 볼 수 있어요. 인증은 우리 학교 선생님이
++              {" "}<a href={DIARY_URL} target="_blank" rel="noopener noreferrer">기록해</a>에서 해 줘요.
++              이 사이트와 같은 계정이니, 가입한 이름이나 이메일을 선생님께 알려 드리고 인증을 부탁해 보세요.
++            </p>
++          )}
++          {/로그인/.test(error) && (
++            <Link className="btn btn-signal btn-sm" style={{ marginTop: 10 }}
++              to={`/login?next=${encodeURIComponent(location.pathname + location.search)}`}>로그인</Link>
++          )}
+         </div>
+       </div>
+     );
+diff --git a/frontend/src/pages/Search.jsx b/frontend/src/pages/Search.jsx
+index 64277d0..77af835 100644
+--- a/frontend/src/pages/Search.jsx
++++ b/frontend/src/pages/Search.jsx
+@@ -6,6 +6,9 @@ import SchoolCard from "../components/SchoolCard";
+ 
+ import CompareTray from "../components/CompareTray";
+ import { useSeo } from "../seo";
++import { toast } from "../toast";
++import { PageHelp, useGuideFlag } from "../guide/Guide";
++import { HELP, SVC } from "../guide/content";
+ 
+ // 지도는 지도 보기를 눌렀을 때만 내려받는다 (leaflet 약 150KB)
+ const MapView = lazy(() => import("../components/MapView"));
+@@ -16,6 +19,16 @@ const EMPTY = { name: "", region: "", sigungu: "", gu: "", category: "", coed: "
+ const PAGE_SIZE = 20;
+ 
+ const SEARCH_BACK_KEY = "udj_search_back";
++// 비교함에 담은 학교(첫 이용자 UX 2026-12). 학교를 열었다 돌아와도 남게 탭을 닫기 전까지 둔다.
++// 비교함은 id·이름만 쓴다(자세한 값은 '나란히 비교'를 열 때 서버에서 받는다).
++const COMPARE_KEY = "udj_compare";
++const COMPARE_MAX = 3;
++function loadCompare() {
++  try {
++    const v = JSON.parse(window.sessionStorage.getItem(COMPARE_KEY) || "[]");
++    return Array.isArray(v) ? v.filter((s) => s && s.id).slice(0, COMPARE_MAX) : [];
++  } catch { return []; }
++}
+ 
+ export default function Search() {
+   useSeo({ title: "학교 검색", description: "지역·계열·남녀공학으로 전국 직업계고를 검색하고 지도로 살펴보세요.", path: "/search" });
+@@ -54,7 +67,13 @@ export default function Search() {
+   const [error, setError] = useState("");
+   const [view, setView] = useState(back?.view || "list");
+   const [mapItems, setMapItems] = useState([]);
+-  const [compare, setCompare] = useState([]);
++  const [compare, setCompare] = useState(loadCompare);
++  useEffect(() => {
++    try { window.sessionStorage.setItem(COMPARE_KEY, JSON.stringify(compare.map((s) => ({ id: s.id, name: s.name })))); }
++    catch { /* 저장이 막혀도 이 화면에서는 그대로 쓴다 */ }
++  }, [compare]);
++  // '비교 담기' 말풍선은 이 브라우저에서 한 번만(로그인 여부와 상관없이 같은 표시를 쓴다).
++  const [compareTip, setCompareTip] = useGuideFlag(SVC, null, "compare_tip");
+ 
+   useEffect(() => {
+     api.meta().then(setMeta).catch(() => {});
+@@ -133,18 +152,36 @@ export default function Search() {
+ 
+   const toggleFavorite = async (school) => {
+     if (!user) {
+-      navigate("/login");
++      // 로그인 뒤 지금 보던 검색 조건으로 돌아오게 한다(첫 이용자 UX 2026-12).
++      const qs = new URLSearchParams(Object.entries(applied).filter(([, v]) => v)).toString();
++      navigate(`/login?next=${encodeURIComponent(`/search${qs ? `?${qs}` : ""}`)}`);
+       return;
+     }
+-    if (school.is_favorite) await api.removeFavorite(school.id);
+-    else await api.addFavorite(school.id);
+-    load();
++    try {
++      if (school.is_favorite) {
++        await api.removeFavorite(school.id);
++        toast.ok(`${school.name}을(를) 즐겨찾기에서 뺐어요.`);
++      } else {
++        await api.addFavorite(school.id);
++        toast.ok(`${school.name}을(를) 즐겨찾기에 담았어요.`);
++      }
++      load();
++    } catch (e) {
++      toast.error(e.message || "즐겨찾기를 바꾸지 못했어요. 잠시 뒤 다시 해 주세요.");
++    }
+   };
+ 
+   const toggleCompare = (school) => {
++    setCompareTip("1");
++    const has = compare.find((s) => s.id === school.id);
++    if (!has && compare.length >= COMPARE_MAX) {
++      // 예전에는 4번째를 눌러도 아무 일이 없었다 — 왜 안 담기는지 알린다
++      toast.error(`비교는 ${COMPARE_MAX}곳까지 담을 수 있어요. 비교함에서 하나를 빼고 담아 주세요.`);
++      return;
++    }
+     setCompare((prev) => {
+       if (prev.find((s) => s.id === school.id)) return prev.filter((s) => s.id !== school.id);
+-      if (prev.length >= 3) return prev;
++      if (prev.length >= COMPARE_MAX) return prev;
+       return [...prev, school];
+     });
+   };
+@@ -164,6 +201,7 @@ export default function Search() {
+           </span>
+           <h1 style={{ fontSize: 34, margin: "10px 0 10px", lineHeight: 1.25, color: "var(--ink)" }}>
+             나에게 맞는 학교, 여기서 만나요
++            <PageHelp help={HELP.search} label="학교 검색 도움말" />
+           </h1>
+           <p style={{ color: "var(--steel)", fontSize: 15, margin: 0, lineHeight: 1.6 }}>
+             나이스 교육정보 개방 포털의 학교 정보를 바탕으로
+@@ -244,7 +282,10 @@ export default function Search() {
+             )}
+ 
+             <div className="field">
+-              <label className="label" htmlFor="f-cat">학교 계열</label>
++              <div className="ug-label-row">
++                <label className="label" htmlFor="f-cat">학교 계열</label>
++                <PageHelp help={HELP.filters} label="학교 계열·학과 계열 설명" />
++              </div>
+               <select
+                 id="f-cat"
+                 className="select"
+@@ -260,7 +301,10 @@ export default function Search() {
+ 
+             {meta.dept_field_enabled && meta.dept_fields.length > 0 && (
+               <div className="field">
+-                <label className="label" htmlFor="f-dept">학과 계열</label>
++                <div className="ug-label-row">
++                  <label className="label" htmlFor="f-dept">학과 계열</label>
++                  <PageHelp help={HELP.filters} label="학교 계열·학과 계열 설명" />
++                </div>
+                 <select
+                   id="f-dept"
+                   className="select"
+@@ -399,15 +443,22 @@ export default function Search() {
+             <h3>조건에 맞는 학교가 없습니다</h3>
+             <p>
+               {meta.school_count === 0
+-                ? "학교 데이터가 아직 수집되지 않았습니다. 서버에서 python -m app.import_neis 를 실행하세요."
++                ? "학교 정보를 준비하고 있어요. 잠시 뒤 다시 확인해 주세요."
+                 : "필터를 하나씩 풀어보면 결과가 넓어집니다."}
+             </p>
+           </div>
+         ) : (
+           <>
+             <div className="card-list">
+-              {data.items.map((s) => (
++              {data.items.map((s, i) => (
+                 <div key={s.id} className="card-wrap" style={{ position: "relative" }}>
++                  {/* 처음 검색한 사람에게 비교 기능을 한 번 알린다(첫 이용자 UX 2026-12) */}
++                  {i === 0 && !compareTip && compare.length === 0 && (
++                    <div className="ug-tip" role="note">
++                      [비교 담기]로 3곳까지 담아 <b>나란히 비교</b>해 보세요.
++                      <button type="button" onClick={() => setCompareTip("1")}>알겠어요</button>
++                    </div>
++                  )}
+                   <SchoolCard
+                     school={s}
+                     onOpen={openSchool}
+diff --git a/frontend/src/pages/Special.jsx b/frontend/src/pages/Special.jsx
+index b41dbca..4eacb4e 100644
+--- a/frontend/src/pages/Special.jsx
++++ b/frontend/src/pages/Special.jsx
+@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
+ import { api } from "../api";
+ import { useSeo } from "../seo";
+ import InquiryModal from "../components/InquiryModal";
++import { PageHelp } from "../guide/Guide";
++import { HELP } from "../guide/content";
+ 
+ /** 특강 — 강의로 보는 것과, 사람이 직접 봐 주는 것.
+  *
+@@ -88,7 +90,7 @@ export default function Special() {
+ 
+   return (
+     <div className="wrap" style={{ padding: "34px 0 60px" }}>
+-      <h1 style={{ fontSize: 26, margin: "0 0 4px" }}>온라인 직업계고 설명회</h1>
++      <h1 style={{ fontSize: 26, margin: "0 0 4px" }}>온라인 직업계고 설명회<PageHelp help={HELP.special} label="온라인 설명회 도움말" /></h1>
+       <p style={{ color: "var(--steel)", fontSize: 14, marginTop: 0 }}>
+         직업계고 진로·취업 이야기를 영상으로 만나보세요.
+       </p>
+diff --git a/frontend/src/pages/UniversitiesPage.jsx b/frontend/src/pages/UniversitiesPage.jsx
+index 911128f..19b2ddb 100644
+--- a/frontend/src/pages/UniversitiesPage.jsx
++++ b/frontend/src/pages/UniversitiesPage.jsx
+@@ -117,7 +117,7 @@ function Rankings() {
+   }, [mid, JSON.stringify(f)]);
+ 
+   if (!models) return <div className="empty"><p>불러오는 중…</p></div>;
+-  if (models.items.length === 0) return <div className="empty"><p>순위 정보 없음 — 공개된 UDJ 평가 모델이 아직 없습니다.</p></div>;
++  if (models.items.length === 0) return <div className="empty"><p>대학 순위 정보를 준비하고 있어요. 잠시 뒤 다시 확인해 주세요.</p></div>;
+   return (
+     <>
+       <div className="notice notice-info">{models.disclaimer}</div>

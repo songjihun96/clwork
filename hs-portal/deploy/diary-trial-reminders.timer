@@ -1,0 +1,14 @@
+# /etc/systemd/system/diary-trial-reminders.timer
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now diary-trial-reminders.timer
+#   systemctl list-timers diary-trial-reminders --no-pager
+#   journalctl -u diary-trial-reminders --no-pager -n 20      # 보낸 기록
+[Unit]
+Description=하루 한 번 기록해 무료 체험 종료 알림(아침 9시, 서버 시간대 Asia/Seoul)
+
+[Timer]
+OnCalendar=*-*-* 09:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

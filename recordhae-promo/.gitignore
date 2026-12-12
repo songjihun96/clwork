@@ -1,0 +1,5 @@
+.env
+node_modules/
+exports/
+assets/generated-videos/
+.render_chunks/

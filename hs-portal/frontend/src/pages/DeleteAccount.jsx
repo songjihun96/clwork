@@ -75,12 +75,10 @@ export default function DeleteAccount() {
             취소
           </button>
           <button
+            className="btn btn-danger"
             onClick={submit}
             disabled={busy || !agreed}
-            style={{
-              flex: 1, padding: "10px 16px", borderRadius: 999, border: "none", cursor: agreed ? "pointer" : "not-allowed",
-              background: agreed ? "var(--alert)" : "#c9ccd0", color: "#fff", fontWeight: 700, fontSize: 14,
-            }}
+            style={{ flex: 1 }}
           >
             {busy ? "처리 중…" : "탈퇴하기"}
           </button>

@@ -130,7 +130,7 @@ export default function VideoPage() {
   ) : video.login_required ? (
     // 설명회·학교 인터뷰에 쓰인 영상은 회원만 본다. 서버가 주소를 안 준다.
     <div className="members-lock">
-      <div className="members-lock-icon" aria-hidden="true">🔒</div>
+      <div className="members-lock-icon" aria-hidden="true"><span className="msi">lock</span></div>
       <p>이 영상은 회원만 볼 수 있어요. 가입은 무료예요.</p>
       <div className="members-lock-actions">
         <Link className="btn btn-signal" to={`/signup?next=${next}`}>무료 회원가입</Link>

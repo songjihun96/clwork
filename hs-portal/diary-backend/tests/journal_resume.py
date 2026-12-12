@@ -33,6 +33,8 @@ from datetime import date, datetime, timedelta  # noqa: E402
 import requests  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
+import tests._pass as _pass  # noqa: E402  일지도 이용권 필요(2026-11-22) — 시험 학생에게 체험을 준다
+_pass.enable()
 from app import ai_jobs  # noqa: E402
 from app.auth import create_access_token  # noqa: E402
 from app.database import SessionLocal  # noqa: E402
@@ -235,8 +237,12 @@ chk("직업군 이름을 돌려준다", m["job_label"] == "IT·개발·데이터
 m2 = c.get("/api/cover-letters/materials", params={"topic": "learning", "job": "service"}, headers=SH).json()
 order2 = [x["journal_id"] for x in m2["topics"][0]["matches"]]
 chk("직업군을 바꾸면 순서도 바뀐다", order2.index(JC) < order2.index(JP), str(order2))
+_om = c.get("/api/cover-letters/materials", params={"topic": "learning"}, headers=OH)
+# 2026-11-22부터 시험 학생은 모두 체험(이용권)이 있어 200 일 수 있다 — 남의 일지가 섞이지 않는지만 본다
 chk("남의 재료는 없다(로그인 사용자 기준)",
-    c.get("/api/cover-letters/materials", params={"topic": "learning"}, headers=OH).status_code in (402, 403))
+    _om.status_code in (402, 403) or not any(
+        x["journal_id"] in (J1, J2, JC, JP) for t in _om.json().get("topics", []) for x in t.get("matches", [])),
+    _om.text[:200])
 
 print("=== 8. 자소서에 직업군 저장 ===")
 r = c.post("/api/cover-letters", json={"title": "취업 자소서", "content": {}, "job_category": "it"}, headers=SH)

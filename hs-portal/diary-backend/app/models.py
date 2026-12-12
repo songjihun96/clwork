@@ -9,10 +9,10 @@ import enum
 from datetime import date, datetime
 
 from sqlalchemy import (
-    Boolean, Column, Date, DateTime, Enum, ForeignKey, Integer, String, Text,
+    Boolean, Column, Date, DateTime, Enum, ForeignKey, Index, Integer, String, Text,
     UniqueConstraint,
 )
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import object_session, relationship
 
 from .database import Base
 
@@ -87,6 +87,16 @@ class User(Base):
     free_trial_start_at = Column(DateTime, nullable=True)
     free_trial_end_at = Column(DateTime, nullable=True, index=True)
 
+    # UDJ 운영자 정지 확인(2026-11-24): 마지막으로 UDJ 에 물은 때와 그 답(막힌 이유, 없으면 '')
+    udj_checked_at = Column(DateTime, nullable=True)
+    udj_block = Column(String(300), default="")
+    # 전국·지역 게시판: 내 글에 댓글이 달리면 알림(2026-11-23). 학생이 끌 수 있다.
+    community_notify = Column(Boolean, default=True)
+    # 준비해 총괄·선생님이라 기록해에서 그 권한으로 보는 학교(UDJ 학교 ID)와 권한(school/teacher), 2026-11-29.
+    # 준비해에 못 물을 때 이 값을 쓴다.
+    readyhae_chief_school = Column(Integer, nullable=True)
+    readyhae_role = Column(String(10), default="")
+
     def apply_profile(self, p: dict) -> None:
         """UDJ 가 준 프로필로 갱신한다.
 
@@ -107,7 +117,13 @@ class User(Base):
             self.school_id = p.get("school_id")
             self.school_name = (p.get("school_name") or "")[:120]
         self.verified = bool(p.get("verified"))
-        self.teacher_udj_id = p.get("teacher_udj_id")
+        # 담당 선생님: UDJ 재학생 인증이 있으면 그 선생님. UDJ 가 비워 보내도 학생이 그 선생님이
+        # 만든 이용권 코드로 좌석을 받았으면 코드로 이어진 담당을 지킨다(2026-11-29 — 예전에는
+        # 다음 로그인 때 지워져 코드로 이어 준 담임이 끊겼다). 좌석을 회수하면 다음 로그인 때 풀린다.
+        teacher = p.get("teacher_udj_id")
+        if teacher is None and self.teacher_udj_id and self._seat_from_teacher(self.teacher_udj_id):
+            teacher = self.teacher_udj_id
+        self.teacher_udj_id = teacher
         self.is_active = bool(p.get("is_active", True))
 
         if p.get("department"):
@@ -121,6 +137,56 @@ class User(Base):
         # 학년 계산용이라 여기서 건드리지 않는다.
         if self.role == Role.school and p.get("school_level") in ("high", "middle"):
             self.school_level = p["school_level"]
+        self.apply_readyhae_chief(p)
+
+    def _seat_from_teacher(self, teacher_udj_id: int) -> bool:
+        """이 학생이 그 선생님(UDJ id)에게서 이 학교 좌석을 받았는가(이용권 코드·좌석 배정)."""
+        db = object_session(self)
+        if db is None or not self.id or not self.school_id:
+            return False
+        return bool(
+            db.query(SeatHolder.id)
+            .join(User, User.id == SeatHolder.granted_by)
+            .filter(SeatHolder.user_id == self.id, SeatHolder.school_id == self.school_id,
+                    User.udj_user_id == teacher_udj_id, User.role == Role.teacher,
+                    User.school_id == self.school_id)
+            .first()
+        )
+
+    def apply_readyhae_chief(self, p: dict) -> None:
+        """준비해 권한이 기록해에도 따라간다(2026-11-29 사용자 결정).
+
+        준비해 총괄 → 그 학교의 기록해 학교 관리자, 준비해 선생님 → 그 학교의 기록해 선생님.
+        준비해에서 이메일로 넣은 총괄·선생님은 UDJ 에서는 학생(또는 기록해 선생님) 계정이라,
+        UDJ 프로필만 따르면 학생 화면이 나왔다. UDJ role 은 그대로 두고 기록해 사본만 바꾼다.
+        준비해에서 빠지면 다음 로그인·내 정보 갱신 때 UDJ 값으로 돌아간다.
+        UDJ 에서 이미 선생님이면 준비해 총괄일 때만(같은 학교) 학교 관리자로 올리고, 선생님은 그대로 둔다.
+        """
+        from . import readyhae
+        was = self.readyhae_chief_school
+        staff = None
+        if self.role in (Role.student, Role.teacher):
+            staff = readyhae.staff_of(self.udj_user_id)
+            if staff is None:      # 준비해에 못 물었다 → 마지막으로 알던 값
+                staff = ({"role": self.readyhae_role or "school", "udj_school_id": was,
+                          "school_name": self.school_name} if was else False)
+            if staff and self.role == Role.teacher:
+                # 기록해 선생님은 같은 학교 준비해 총괄일 때만 학교 관리자로. 다른 학교 선생님이면 건드리지 않는다
+                if staff["role"] != "school" or p.get("school_id") not in (None, staff["udj_school_id"]):
+                    staff = False
+        if staff:
+            self.role = Role.school if staff["role"] == "school" else Role.teacher
+            self.school_id = staff["udj_school_id"]
+            self.school_name = (staff.get("school_name") or self.school_name or "")[:120]
+            self.readyhae_chief_school = staff["udj_school_id"]
+            self.readyhae_role = staff["role"]
+        elif was:
+            # 준비해에서 빠졌다 — 그때 넣은 학교를 지우고 UDJ 값으로 되돌린다
+            self.readyhae_chief_school = None
+            self.readyhae_role = ""
+            if self.role not in (Role.school, Role.teacher):
+                self.school_id = p.get("school_id")
+                self.school_name = (p.get("school_name") or "")[:120]
 
 
 class JournalEntry(Base):
@@ -205,6 +271,29 @@ class CoverLetter(Base):
     user = relationship("User")
 
 
+class InterviewQuestionSet(Base):
+    """완성한 자기소개서로 AI 가 만든 예상 면접 질문 30개(2026-11).
+
+    만들 때마다 한 묶음씩 모두 남긴다(사용자 결정). 자소서를 고친 뒤에도
+    예전 묶음을 다시 볼 수 있어야 하므로, 만들 때의 자소서 제목과 글의
+    지문(letter_hash)을 함께 둔다 — 지문이 지금 글과 다르면 "그 뒤로
+    자소서가 바뀌었다"고 화면에 알린다. 자소서를 지우면 함께 지운다.
+    """
+
+    __tablename__ = "interview_question_sets"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    cover_letter_id = Column(Integer, ForeignKey("cover_letters.id"), nullable=False, index=True)
+    letter_title = Column(String(120), default="")
+    letter_hash = Column(String(64), default="")
+    # [{"id", "category", "question", "intent", "source"}] — category 는
+    # ai_service.INTERVIEW_CATEGORIES 의 키.
+    questions_json = Column(Text, default="[]")
+    model_name = Column(String(80), default="")
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+
+
 class Subscription(Base):
     """개인 구독. 학교 제출용 일지는 무료, 자기소개서만 구독 대상이다."""
 
@@ -269,6 +358,9 @@ class SubscriptionOrder(Base):
     # 미성년자 결제 보호(민법 제5조)
     minor_consent = Column(Boolean, default=False)
     guardian_contact = Column(String(120), default="")
+    # 개인 유료 신청서의 신청자 이름·전화번호(2026-11-21). 입금 확인 때 연락하는 데 쓴다.
+    applicant_name = Column(String(40), default="")
+    applicant_phone = Column(String(20), default="")
 
     note = Column(String(200), default="")
     created_at = Column(DateTime, default=datetime.utcnow)
@@ -996,3 +1088,301 @@ class DiaryNotificationLog(Base):
     sent_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class HelpUsage(Base):
+    """AI 도우미 사용 횟수(학생별·하루). 하루 한도를 지키는 데만 쓴다 — 질문·답 내용은 두지 않는다(2026-10-24)."""
+
+    __tablename__ = "help_usage"
+    __table_args__ = (UniqueConstraint("user_id", "day", "kind", name="uq_help_usage"),)
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    day = Column(Date, nullable=False, index=True)
+    kind = Column(String(10), nullable=False)        # chat / assist
+    count = Column(Integer, nullable=False, default=0)
+
+
+class HelpStat(Base):
+    """AI 도우미 운영 통계(하루·항목별 건수). 누가 무엇을 물었는지는 남기지 않는다(비식별 집계).
+
+    key 예: chat · assist · unanswered · error · blocked · kb:lesson_solved_unsolved · page:/journals"""
+
+    __tablename__ = "help_stats"
+    __table_args__ = (UniqueConstraint("day", "key", name="uq_help_stat"),)
+
+    id = Column(Integer, primary_key=True)
+    day = Column(Date, nullable=False, index=True)
+    key = Column(String(60), nullable=False)
+    count = Column(Integer, nullable=False, default=0)
+
+
+class DailyDiary(Base):
+    """하루 일기(2026-10-31) — 그날 쓴 일지들을 AI 가 일기처럼 엮은 글과 핵심 사건.
+
+    학생이 [일기 만들기]를 눌렀을 때만 만들고, 본인만 본다(선생님·학교 화면에 나가지 않는다).
+    근거 일지가 바뀌면 source_hash 가 달라져 '다시 만들기'를 권한다. 학생이 지울 수 있고, 탈퇴하면 함께 지운다."""
+
+    __tablename__ = "daily_diaries"
+    __table_args__ = (UniqueConstraint("user_id", "day", name="uq_daily_diary"),)
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    day = Column(Date, nullable=False, index=True)
+    title = Column(String(80), default="")
+    body = Column(Text, default="")
+    events_json = Column(Text, default="[]")       # [{"text", "journal_id", "kind"}]
+    source_ids = Column(Text, default="[]")        # 근거 일지 id
+    source_hash = Column(String(64), default="")
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class DiaryVideo(Base):
+    """기록해 영상(2026-10-31) — 무료(누구나)·유료(이용권 구매자만).
+
+    올린 파일은 MEDIA_ROOT/videos/ 에 두고(배포 zip 이 덮어쓰지 않는 곳) 서버가 권한을 확인한 뒤 흘려보낸다.
+    유료 영상은 짧게 사는 시청 티켓으로만 재생된다(주소가 새도 오래 못 쓴다). 무료 영상은 유튜브 링크도 쓸 수 있다."""
+
+    __tablename__ = "diary_videos"
+
+    id = Column(Integer, primary_key=True)
+    title = Column(String(200), nullable=False)
+    description = Column(Text, default="")
+    tier = Column(String(10), nullable=False, default="free")       # free / paid
+    source = Column(String(10), nullable=False, default="upload")   # upload / youtube
+    youtube_id = Column(String(20), default="")
+    file_name = Column(String(120), default="")                     # MEDIA_ROOT/videos/ 아래 이름
+    mime = Column(String(40), default="")
+    size_bytes = Column(Integer, nullable=True)
+    upload_parts = Column(Integer, nullable=False, default=0)       # 받은 조각 수(이어 올리기)
+    upload_done = Column(Boolean, nullable=False, default=False)
+    is_published = Column(Boolean, nullable=False, default=False)
+    sort_order = Column(Integer, nullable=False, default=0)
+    view_count = Column(Integer, nullable=False, default=0)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class JournalUseConsent(Base):
+    """학생이 따로 낸 '일지 활용 동의서'(구글폼 등)를 관리자가 옮겨 적은 기록.
+
+    이 기록이 있고 철회되지 않은 학생의 일지만 관리자가 (가려서) 내려받을 수 있다.
+    동의서에 '쓰지 말았으면 하는 일지'를 적었으면 excluded_ids 로 뺀다.
+    동의 범위는 수업일지·학교생활일지뿐이다(2026-11 동의서: 자기소개서·하루 일기·
+    AI 대화·선생님 한마디는 쓰지 않는다고 적었다).
+    """
+
+    __tablename__ = "journal_use_consents"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    # 동의서에 학생이 적은 그대로(오타가 있어도 고치지 않고 남긴다)
+    form_name = Column(String(60), default="")
+    form_email = Column(String(160), default="")
+    form_school = Column(String(120), default="")
+    age_14_plus = Column(Boolean, nullable=False, default=True)
+    guardian_name = Column(String(60), default="")
+    guardian_agreed = Column(Boolean, nullable=False, default=False)
+    consented_on = Column(Date, nullable=False)
+    # 동의 범위(쓴 날 기준). 비우면 처음부터 / 동의한 날까지.
+    period_from = Column(Date, nullable=True)
+    period_to = Column(Date, nullable=True)
+    excluded_note = Column(Text, default="")        # 동의서의 '쓰지 말았으면 하는 일지'
+    excluded_ids = Column(Text, default="[]")       # 관리자가 뺀 일지 id 목록(JSON)
+    revoked_at = Column(DateTime, nullable=True)
+    revoked_note = Column(String(300), default="")
+    created_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class DiaryInquiry(Base):
+    """선생님·학교 계정이 개발사(운영자)에게 보내는 건의·문의(2026-11-21).
+    기록해 관리자 화면에서 보고 답한다. 답하면 보낸 사람 메일로도 알린다."""
+
+    __tablename__ = "diary_inquiries"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    role = Column(String(10), nullable=False, default="teacher")      # teacher / school
+    name = Column(String(60), default="")
+    school_name = Column(String(120), default="")
+    reply_email = Column(String(120), default="")                    # 답장 받을 메일
+    phone = Column(String(20), default="")                           # 선택
+    category = Column(String(12), nullable=False, default="question")  # suggest / question / bug / etc
+    title = Column(String(150), nullable=False)
+    body = Column(Text, default="")
+    status = Column(String(10), nullable=False, default="new", index=True)  # new / answered / closed
+    reply = Column(Text, default="")
+    replied_at = Column(DateTime, nullable=True)
+    replied_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    notify_status = Column(String(10), default="")    # 운영자 알림 메일: sent / failed / skipped
+    reply_mail_status = Column(String(10), default="")  # 답변 메일: sent / failed / skipped
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class PushDevice(Base):
+    """앱 푸시 알림을 받을 폰(Firebase 토큰, 2026-11-22). 앱이 로그인하면 등록, 로그아웃하면 지운다.
+    탈퇴할 때 함께 지운다. 남아 있어도 보낼 때 계정이 없으면 건너뛴다(FK 없음 — 준비해와 같은 방식)."""
+
+    __tablename__ = "push_devices"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    token = Column(String(512), unique=True, nullable=False)
+    platform = Column(String(10), default="")        # ios | android
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow)
+
+
+class TrialReminder(Base):
+    """무료 체험 종료 알림을 보낸 기록(2026-11-22). 같은 단계(7·3·1일 전)는 한 번만 보낸다."""
+
+    __tablename__ = "trial_reminders"
+    __table_args__ = (UniqueConstraint("user_id", "stage", "trial_end", name="uq_trial_reminder"),)
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    stage = Column(Integer, nullable=False)           # 7 | 3 | 1
+    trial_end = Column(DateTime, nullable=False)      # 그때의 무료 종료 시각(기간을 바꾸면 다시 보낸다)
+    devices = Column(Integer, default=0)              # 보낸 폰 수(0 = 앱 없음)
+    sent_at = Column(DateTime, default=datetime.utcnow)
+
+
+# ── 전국·지역 익명 게시판(2026-11-23, 강승구 쌤 요청) ─────────────────
+# 전국(scope=nation) × 정보공유·자유, 우리 지역(scope=region, 학교 시·도) × 정보공유·자유.
+# 다른 시·도 지역 게시판은 볼 수 없다. 학교 정보가 없는 개인 학생은 전국 게시판만 쓴다.
+# 관리는 운영자(관리자) — 신고가 여러 번이면 자동으로 숨긴다. 자세한 규칙은 community.py.
+
+
+class CommunityPost(Base):
+    __tablename__ = "community_posts"
+    # 게시판 목록(범위·종류별 최신순)을 빨리 찾도록
+    __table_args__ = (Index("ix_community_posts_board", "scope", "category", "id"),)
+
+    id = Column(Integer, primary_key=True)
+    scope = Column(String(10), nullable=False, index=True)   # nation | region
+    region = Column(String(10), default="", index=True)      # 시·도(서울·경기…). 전국 글은 빈 값
+    category = Column(String(10), nullable=False)            # free·cert·career·info(community.BOARD_KEYS)
+    user_id = Column(Integer, nullable=True, index=True)     # 탈퇴하면 글도 지운다(FK 없음)
+    school_id = Column(Integer, nullable=True)               # 쓸 때의 학교(운영자 확인용)
+    title = Column(String(100), nullable=False)
+    body = Column(Text, default="")
+    like_count = Column(Integer, default=0)
+    comment_count = Column(Integer, default=0)
+    scrap_count = Column(Integer, default=0)
+    view_count = Column(Integer, default=0)                  # 조회수(한 사람은 한 번만 센다)
+    tag = Column(String(10), default="")                     # 말머리: question·info·review·daily
+    report_count = Column(Integer, default=0)
+    hidden = Column(Boolean, default=False)                  # 신고가 쌓여 자동으로 숨김
+    deleted_by = Column(String(60), default="")              # 지운 사람(본인이면 '작성자')
+    deleted_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+    updated_at = Column(DateTime, nullable=True)
+
+
+class CommunityComment(Base):
+    __tablename__ = "community_comments"
+
+    id = Column(Integer, primary_key=True)
+    post_id = Column(Integer, ForeignKey("community_posts.id"), nullable=False, index=True)
+    user_id = Column(Integer, nullable=True, index=True)
+    anon_no = Column(Integer, default=0)       # 0 = 글쓴이, 1·2… = 익명1·익명2(글마다 따로 매긴다)
+    parent_id = Column(Integer, nullable=True, index=True)   # 대댓글이면 위 댓글(한 단계만)
+    body = Column(Text, nullable=False)
+    like_count = Column(Integer, default=0)
+    report_count = Column(Integer, default=0)
+    hidden = Column(Boolean, default=False)
+    deleted_by = Column(String(60), default="")
+    deleted_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+
+
+class CommunityLike(Base):
+    __tablename__ = "community_likes"
+    __table_args__ = (UniqueConstraint("post_id", "user_id", name="uq_community_like"),)
+
+    id = Column(Integer, primary_key=True)
+    post_id = Column(Integer, ForeignKey("community_posts.id"), nullable=False, index=True)
+    user_id = Column(Integer, nullable=False, index=True)
+
+
+class CommunityCommentLike(Base):
+    __tablename__ = "community_comment_likes"
+    __table_args__ = (UniqueConstraint("comment_id", "user_id", name="uq_community_comment_like"),)
+
+    id = Column(Integer, primary_key=True)
+    comment_id = Column(Integer, ForeignKey("community_comments.id"), nullable=False, index=True)
+    user_id = Column(Integer, nullable=False, index=True)
+
+
+class CommunityView(Base):
+    """조회수를 한 사람에 한 번만 세려고 본 사람을 적어 둔다(글쓴이 본인은 세지 않는다)."""
+
+    __tablename__ = "community_views"
+    __table_args__ = (UniqueConstraint("post_id", "user_id", name="uq_community_view"),)
+
+    id = Column(Integer, primary_key=True)
+    post_id = Column(Integer, ForeignKey("community_posts.id"), nullable=False, index=True)
+    user_id = Column(Integer, nullable=False, index=True)
+
+
+class CommunityScrap(Base):
+    """스크랩: 나중에 다시 볼 글. 다른 학생은 누가 스크랩했는지 모른다."""
+
+    __tablename__ = "community_scraps"
+    __table_args__ = (UniqueConstraint("post_id", "user_id", name="uq_community_scrap"),)
+
+    id = Column(Integer, primary_key=True)
+    post_id = Column(Integer, ForeignKey("community_posts.id"), nullable=False, index=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class CommunityReport(Base):
+    __tablename__ = "community_reports"
+    __table_args__ = (UniqueConstraint("kind", "target_id", "user_id", name="uq_community_report"),)
+
+    id = Column(Integer, primary_key=True)
+    kind = Column(String(10), nullable=False)           # post | comment
+    target_id = Column(Integer, nullable=False, index=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    reason = Column(String(20), default="")
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+
+
+class CommunityBlock(Base):
+    """학생이 차단한 사람. 차단한 사람의 글·댓글은 내 화면에서 안 보인다(누구인지는 끝까지 모른다)."""
+
+    __tablename__ = "community_blocks"
+    __table_args__ = (UniqueConstraint("user_id", "blocked_id", name="uq_community_block"),)
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    blocked_id = Column(Integer, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class CommunityAlert(Base):
+    """알림함: 내 글에 달린 댓글. 앱 푸시와 함께 남겨 웹에서도 본다."""
+
+    __tablename__ = "community_alerts"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    post_id = Column(Integer, nullable=False)
+    comment_id = Column(Integer, nullable=True)
+    text = Column(String(200), default="")
+    read_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+
+
+class SchoolRegion(Base):
+    """UDJ 학교의 시·도(지역 게시판용). 로그인할 때 받은 값, 없으면 UDJ 에 물어 적어 둔다."""
+
+    __tablename__ = "school_regions"
+
+    school_id = Column(Integer, primary_key=True, autoincrement=False)
+    region = Column(String(10), default="")
+    fetched_at = Column(DateTime, default=datetime.utcnow)

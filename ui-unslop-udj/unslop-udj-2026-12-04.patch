@@ -1,0 +1,835 @@
+diff --git a/hs-portal/frontend/src/board.css b/hs-portal/frontend/src/board.css
+index 980e7c2..37e0473 100644
+--- a/hs-portal/frontend/src/board.css
++++ b/hs-portal/frontend/src/board.css
+@@ -24,7 +24,7 @@
+ .cm-loc b { color: var(--color-text); }
+ .cm-loc .meta { font-size: 12.5px; }
+ /* 위치 확인 안내(2026-11-30 눈에 띄게·자세히): 확인 전은 주황 테두리 상자, 확인 후는 초록 한 줄 */
+-.cm-loc-ic { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: 20px;
++.cm-loc-ic { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--color-text-secondary);
+   background: var(--surface); flex-shrink: 0; }
+ .cm-loc-title { display: block; font-size: 15.5px; margin-bottom: 2px; }
+ .cm-loc-off { display: block; border: 1.5px solid var(--color-accent); border-left-width: 5px;
+@@ -217,7 +217,7 @@
+ .cm-row:hover { text-decoration: none; background: #fffaf8; }
+ .cm-row-title { display: flex; align-items: center; gap: 6px; min-width: 0; }
+ .cm-row-title b { font-size: 15.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+-.cm-hot { flex: none; padding: 0 6px; border-radius: 4px; background: var(--cm-like); color: #fff; font-size: 10.5px; font-weight: 800; line-height: 18px; }
++.cm-hot { flex: none; padding: 0 6px; border-radius: 4px; background: var(--cm-like); color: #fff; font-size: 10.5px; font-weight: 600; line-height: 18px; }
+ .cm-row-body { font-size: 13.5px; color: var(--color-text-secondary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+ .cm-row-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 2px; }
+ .cm-row-meta { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--color-text-muted); min-width: 0; }
+@@ -304,8 +304,8 @@
+ a.cm-ch:hover { text-decoration: none; }
+ a.cm-ch:hover b { text-decoration: underline; }
+ .cm-ch-text { display: grid; gap: 1px; min-width: 0; }
+-.cm-ch b { font-size: 16.5px; font-weight: 800; color: #e2501d; letter-spacing: -.2px; }
+-.cm-ch-emoji { font-weight: 400; }
++.cm-ch b { font-size: 16.5px; font-weight: 600; color: var(--ink); }
++.cm-inline-ic { vertical-align: -2px; }
+ .cm-ch small { font-size: 12px; color: var(--color-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+ .cm-ch svg { color: #b9a9a4; flex: none; }
+ .cm-board-card .cm-board-latest { padding: 0 18px; }
+@@ -315,22 +315,22 @@ a.cm-ch:hover b { text-decoration: underline; }
+   border: 1px solid #ddd3cf; background: var(--color-surface); color: var(--color-text-muted); border-radius: 999px;
+   padding: 5px 14px; font: inherit; font-size: 13px; cursor: pointer; line-height: 1.3;
+ }
+-.cm-pill:hover { border-color: #e2501d; color: #e2501d; }
+-.cm-pill.on { border: 1.5px solid #e2501d; color: #e2501d; font-weight: 700; background: #fff7f3; }
++.cm-pill:hover { border-color: var(--color-accent); color: var(--color-accent); }
++.cm-pill.on { border: 1.5px solid var(--color-accent); color: var(--color-accent); font-weight: 700; background: #fff7f3; }
+ 
+ .cm-rank { list-style: none; margin: 0; padding: 0; }
+ .cm-rank li { border-top: 1px solid #f4eeec; }
+ .cm-rank li:first-child { border-top: 0; }
+ .cm-rank a { display: flex; align-items: center; gap: 10px; padding: 9px 0; color: var(--color-text); }
+ .cm-rank a:hover { text-decoration: none; }
+-.cm-rank a:hover b { color: #e2501d; }
+-.cm-rank-no { width: 22px; height: 22px; flex: none; display: inline-grid; place-items: center; border-radius: 6px; background: var(--raised); color: var(--color-text-secondary); font-size: 12px; font-weight: 800; }
++.cm-rank a:hover b { color: var(--color-accent); }
++.cm-rank-no { width: 22px; height: 22px; flex: none; display: inline-grid; place-items: center; border-radius: 6px; background: var(--raised); color: var(--color-text-secondary); font-size: 12px; font-weight: 600; }
+ .cm-rank-no.top { background: #2b1d19; color: #fff; }
+ .cm-rank-main { flex: 1; min-width: 0; display: grid; }
+ .cm-rank-main b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+ .cm-rank-meta { font-size: 11.5px; color: var(--color-text-muted); }
+ 
+-.cm-tag { display: inline-block; font-size: 11.5px; font-weight: 700; color: #e2501d; }
++.cm-tag { display: inline-block; font-size: 11.5px; font-weight: 700; color: var(--color-accent); }
+ .cm-tag.lg { font-size: 13px; padding: 2px 9px; margin-right: 8px; border-radius: 999px; background: #fff1ea; vertical-align: 3px; }
+ .cm-form-tags { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 12px; }
+ .cm-form-tags .cm-pills { margin: 0; }
+diff --git a/hs-portal/frontend/src/components/ApplyForm.jsx b/hs-portal/frontend/src/components/ApplyForm.jsx
+index 74382f6..f3ec949 100644
+--- a/hs-portal/frontend/src/components/ApplyForm.jsx
++++ b/hs-portal/frontend/src/components/ApplyForm.jsx
+@@ -103,7 +103,7 @@ export default function ApplyForm({ kind, title, intro, applicantLabels,
+               border: "1px solid var(--line)",
+             }}>
+               <div style={{ fontSize: 13, color: "var(--steel)" }}>입금하실 금액</div>
+-              <div style={{ fontSize: 24, fontWeight: 800, margin: "2px 0 12px" }}>
++              <div style={{ fontSize: 24, fontWeight: 600, margin: "2px 0 12px" }}>
+                 {done.amount.toLocaleString()}원
+               </div>
+               <div style={{ fontSize: 13, color: "var(--steel)" }}>입금 계좌</div>
+diff --git a/hs-portal/frontend/src/components/Curriculum.jsx b/hs-portal/frontend/src/components/Curriculum.jsx
+index 7b63b05..a05bc9c 100644
+--- a/hs-portal/frontend/src/components/Curriculum.jsx
++++ b/hs-portal/frontend/src/components/Curriculum.jsx
+@@ -74,7 +74,7 @@ export default function Curriculum({ chapters, onPlay, onLocked }) {
+                 <span style={{ flex: 1, minWidth: 0 }}>
+                   <span style={{
+                     display: "block", fontSize: 12, color: "var(--steel)",
+-                    letterSpacing: .4, marginBottom: 4,
++                    marginBottom: 4,
+                   }}>
+                     {`CHAPTER ${i + 1}`}
+                   </span>
+diff --git a/hs-portal/frontend/src/components/PlanCompare.css b/hs-portal/frontend/src/components/PlanCompare.css
+index aa9e41b..bb5d7df 100644
+--- a/hs-portal/frontend/src/components/PlanCompare.css
++++ b/hs-portal/frontend/src/components/PlanCompare.css
+@@ -63,7 +63,7 @@ thead .pc-col.is-picked { border-top: 3px solid var(--signal); }
+ 
+ .pc-stack { display: flex; flex-direction: column; gap: 6px; }
+ .pc-line { height: 6px; border-radius: 3px; background: #e6e1df; }
+-.pc-title { font-weight: 800; font-size: 13px; }
++.pc-title { font-weight: 600; font-size: 13px; }
+ .pc-sub { font-size: 10.5px; font-weight: 700; color: var(--steel); }
+ .pc-box { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 8px; display: flex; flex-direction: column; gap: 5px; }
+ .pc-kv { display: flex; align-items: center; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; }
+@@ -79,7 +79,7 @@ thead .pc-col.is-picked { border-top: 3px solid var(--signal); }
+ .pc-card.is-dim { opacity: .5; }
+ .pc-card-photo { width: 34px; height: 30px; border-radius: 5px; background: #efe9e7; display: grid; place-items: center; flex: none; }
+ .pc-card-photo .msi { font-size: 16px; color: #b9aca6; }
+-.pc-card-photo.has-photo { background: linear-gradient(135deg, #8fb3d9, #c9a6d8); }
++.pc-card-photo.has-photo { background: #6f7a86; }
+ .pc-card-photo.has-photo .msi { color: #fff; }
+ .pc-card-main { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+ .pc-card-name { display: flex; align-items: center; gap: 4px; font-weight: 700; font-size: 11.5px; flex-wrap: wrap; }
+@@ -88,7 +88,7 @@ thead .pc-col.is-picked { border-top: 3px solid var(--signal); }
+ .pc-badge-top { font-size: 9.5px; font-weight: 700; color: #fff; background: var(--color-accent); border-radius: 999px; padding: 1px 6px; }
+ 
+ .pc-rank { display: flex; align-items: center; gap: 7px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 4px 7px; color: var(--steel); }
+-.pc-rank.is-ours { border-color: var(--signal); background: var(--signal-soft); color: var(--ink); font-weight: 800; }
++.pc-rank.is-ours { border-color: var(--signal); background: var(--signal-soft); color: var(--ink); font-weight: 600; }
+ .pc-rank-no { width: 16px; height: 16px; border-radius: 50%; background: var(--raised); display: grid; place-items: center; font-size: 10px; font-weight: 700; flex: none; }
+ .pc-rank.is-ours .pc-rank-no { background: var(--signal); color: #fff; }
+ .pc-shot-why { display: block; margin-top: 3px; font-size: 11.5px; color: var(--signal-deep); }
+@@ -97,11 +97,11 @@ thead .pc-col.is-picked { border-top: 3px solid var(--signal); }
+ 
+ /* 노출 혜택 설명 창의 네 단계 순서표 */
+ .pc-ladder { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 12px 14px; margin: 0 0 14px; }
+-.pc-ladder-title { font-size: 13px; font-weight: 800; margin-bottom: 8px; }
++.pc-ladder-title { font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+ .pc-ladder ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+ .pc-ladder ol li { display: flex; gap: 10px; align-items: flex-start; padding: 7px 9px; border-radius: 8px; border: 1px solid transparent; }
+ .pc-ladder ol li.is-current { border-color: var(--signal); background: var(--signal-soft); }
+-.pc-ladder-no { width: 22px; height: 22px; border-radius: 50%; background: var(--raised); display: grid; place-items: center; font-size: 12px; font-weight: 800; flex: none; }
++.pc-ladder-no { width: 22px; height: 22px; border-radius: 50%; background: var(--raised); display: grid; place-items: center; font-size: 12px; font-weight: 600; flex: none; }
+ .pc-ladder li.is-current .pc-ladder-no { background: var(--signal); color: #fff; }
+ .pc-ladder ol b { font-size: 13.5px; }
+ .pc-ladder ol p { margin: 2px 0 0; font-size: 12.5px; color: var(--steel); line-height: 1.5; }
+@@ -110,7 +110,7 @@ thead .pc-col.is-picked { border-top: 3px solid var(--signal); }
+ 
+ .pc-event { display: flex; align-items: center; gap: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; }
+ .pc-event-col { flex-direction: column; align-items: stretch; }
+-.pc-date { font-weight: 800; color: var(--signal-deep); margin-right: 4px; }
++.pc-date { font-weight: 600; color: var(--signal-deep); margin-right: 4px; }
+ .pc-btn { align-self: flex-start; background: var(--signal); color: #fff; border-radius: 5px; padding: 2px 8px; font-size: 10.5px; font-weight: 700; }
+ 
+ .pc-off { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 6px; border: 1.5px dashed var(--line); border-radius: 7px; color: var(--steel-light); text-align: center; }
+@@ -118,7 +118,7 @@ thead .pc-col.is-picked { border-top: 3px solid var(--signal); }
+ 
+ 
+ .pc-news { display: flex; align-items: center; gap: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 5px; color: var(--steel); }
+-.pc-news.is-ours { border-color: var(--signal); background: var(--signal-soft); color: var(--ink); font-weight: 800; }
++.pc-news.is-ours { border-color: var(--signal); background: var(--signal-soft); color: var(--ink); font-weight: 600; }
+ .pc-news-thumb { width: 26px; height: 20px; border-radius: 4px; background: #e6e1df; flex: none; }
+ 
+ .pc-hbar { display: grid; grid-template-columns: 40px 1fr 30px; align-items: center; gap: 5px; }
+diff --git a/hs-portal/frontend/src/components/PlanCompare.jsx b/hs-portal/frontend/src/components/PlanCompare.jsx
+index 830e1a8..7b67566 100644
+--- a/hs-portal/frontend/src/components/PlanCompare.jsx
++++ b/hs-portal/frontend/src/components/PlanCompare.jsx
+@@ -505,7 +505,7 @@ function Preview({ kind, on, rank = 0 }) {
+         pv_story: "선배 이야기", pv_interest: "관심 현황", pv_report: "성과 리포트", pv_link: "전용 주소" };
+       const off = { pv_career: "졸업 후 진로 칸이 보이지 않습니다", pv_session: "설명회 탭과 신청 버튼이 없습니다",
+         pv_content: "자료실·영상·테스트 탭이 없습니다", pv_faq: "자주 묻는 문의가 없습니다",
+-        pv_story: "선배 이야기 탭이 없습니다", pv_interest: "🔒 관심 행동", pv_report: "🔒 연말 리포트",
++        pv_story: "선배 이야기 탭이 없습니다", pv_interest: <><span className="msi pv-ic" aria-hidden="true">lock</span>관심 행동</>, pv_report: <><span className="msi pv-ic" aria-hidden="true">lock</span>연말 리포트</>,
+         pv_link: "일반 주소만 쓸 수 있습니다" };
+       if (on && kind === "pv_interest") return (<div className="pc-stack"><div className="pc-title">우리 학교 · 관심 현황</div><div className="pc-box">방문 120명 중 <b>27명(23%)</b>이 행동했어요</div></div>);
+       if (on && kind === "pv_report") return (<div className="pc-stack"><div className="pc-title">2027 성과 리포트</div><div className="pc-box"><div className="pc-attach"><span className="msi">picture_as_pdf</span>입학 홍보 성과 리포트.pdf</div><Lines n={2} /></div></div>);
+diff --git a/hs-portal/frontend/src/components/preview/AdminHome.jsx b/hs-portal/frontend/src/components/preview/AdminHome.jsx
+index 1f4cee4..c5c51c4 100644
+--- a/hs-portal/frontend/src/components/preview/AdminHome.jsx
++++ b/hs-portal/frontend/src/components/preview/AdminHome.jsx
+@@ -82,7 +82,7 @@ function PlanPanel({ summary }) {
+         <li className="on">학교 정보·학과 소개·언론 보도·문의 답변 <small>모든 플랜</small></li>
+         {Object.keys(FEATURE_NAME).map((k) => (
+           <li key={k} className={f[k] ? "on" : "off"}>
+-            {f[k] ? "" : "🔒 "}{FEATURE_NAME[k]}
++            {f[k] ? null : <span className="msi pv-ic" aria-hidden="true">lock</span>}{FEATURE_NAME[k]}
+             {!f[k] && fp[k] && <small>{fp[k]} 플랜부터</small>}
+           </li>
+         ))}
+diff --git a/hs-portal/frontend/src/components/preview/AdminInterest.jsx b/hs-portal/frontend/src/components/preview/AdminInterest.jsx
+index e422851..1def782 100644
+--- a/hs-portal/frontend/src/components/preview/AdminInterest.jsx
++++ b/hs-portal/frontend/src/components/preview/AdminInterest.jsx
+@@ -15,7 +15,7 @@ const DID = [
+ function Lock({ title, plan }) {
+   return (
+     <div className="pva-lock">
+-      <b>🔒 {title}</b>
++      <b><span className="msi pv-ic" aria-hidden="true">lock</span>{title}</b>
+       <span>{plan ? `${plan} 플랜부터 볼 수 있어요.` : "지금 플랜에서는 볼 수 없어요."}</span>
+     </div>
+   );
+diff --git a/hs-portal/frontend/src/components/preview/PreviewAdmin.jsx b/hs-portal/frontend/src/components/preview/PreviewAdmin.jsx
+index c68f361..b7c9e0c 100644
+--- a/hs-portal/frontend/src/components/preview/PreviewAdmin.jsx
++++ b/hs-portal/frontend/src/components/preview/PreviewAdmin.jsx
+@@ -37,7 +37,7 @@ const SUB_FEATURE = { career: "career", story: "story", session: "session", lib:
+ function Locked({ label, plan, isAdmin }) {
+   return (
+     <div className="panel">
+-      <h3>🔒 {label}</h3>
++      <h3><span className="msi pv-ic" aria-hidden="true">lock</span>{label}</h3>
+       <p className="pva-muted" style={{ margin: "6px 0 12px" }}>
+         {plan ? `${plan} 플랜부터 쓸 수 있어요.` : "지금 플랜에서는 쓸 수 없어요."} 플랜에 없는 기능은 중학생 화면에서도 숨겨져요.
+         예전에 입력한 내용은 지우지 않았으니, 플랜을 올리면 바로 다시 보여요.
+@@ -104,7 +104,7 @@ export default function PreviewAdmin() {
+           return (
+             <button key={k} type="button" role="tab" aria-selected={cur === k}
+               className={`iv-region ${cur === k ? "on" : ""}${lock ? " locked" : ""}`} onClick={() => setSub(k)}>
+-              {label}{lock ? <small> 🔒 {lock}</small> : count[k] > 0 && <small> {count[k]}</small>}
++              {label}{lock ? <small> <span className="msi pv-ic" aria-hidden="true">lock</span>{lock}</small> : count[k] > 0 && <small> {count[k]}</small>}
+             </button>
+           );
+         })}
+diff --git a/hs-portal/frontend/src/components/preview/PublicQA.jsx b/hs-portal/frontend/src/components/preview/PublicQA.jsx
+index 012c930..2137f11 100644
+--- a/hs-portal/frontend/src/components/preview/PublicQA.jsx
++++ b/hs-portal/frontend/src/components/preview/PublicQA.jsx
+@@ -208,7 +208,7 @@ function MyQuestion({ q }) {
+     <article className="pv-q">
+       <div className="pv-row" style={{ fontSize: 12.5, color: "var(--steel)" }}>
+         <span className={`badge ${q.department ? "" : "badge-cat"}`}>{placeOf(q)}</span>
+-        <span className="badge">{q.qtype === REQ ? "📎 " : ""}{q.qtype}</span>
++        <span className="badge">{q.qtype === REQ ? <span className="msi pv-ic" aria-hidden="true">attach_file</span> : null}{q.qtype}</span>
+         {q.sensitive && <span className="badge badge-important">민감한 문의 · 담당 선생님만</span>}
+         <span>{dot(q.date)}</span>
+       </div>
+@@ -219,7 +219,7 @@ function MyQuestion({ q }) {
+           <div className="pv-sub">{answererOf(q.department)} · {dot(q.answer_date)}</div>
+           {q.files.length > 0 && (
+             <div style={{ display: "grid", gap: 6 }}>
+-              <b style={{ fontSize: 13 }}>📎 받은 자료 {q.files.length}개 <span className="pv-sub">· 나만 볼 수 있어요</span></b>
++              <b style={{ fontSize: 13 }}><span className="msi pv-ic" aria-hidden="true">attach_file</span>받은 자료 {q.files.length}개 <span className="pv-sub">· 나만 볼 수 있어요</span></b>
+               {q.files.map((f) => (
+                 <div key={f.id} className="pv-file">
+                   <div className="ic">{f.kind === "link" ? "링크" : (f.title.split(".").pop() || "파일").toUpperCase().slice(0, 4)}</div>
+diff --git a/hs-portal/frontend/src/components/preview/PublicSessions.jsx b/hs-portal/frontend/src/components/preview/PublicSessions.jsx
+index 87b21b6..b897551 100644
+--- a/hs-portal/frontend/src/components/preview/PublicSessions.jsx
++++ b/hs-portal/frontend/src/components/preview/PublicSessions.jsx
+@@ -66,7 +66,7 @@ function SessionCard({ s, school, b, mine, user, formOpen, onOpen, onClose, onDo
+       <div className="pv-row" style={{ alignItems: "flex-start", gap: 14 }}>
+         <div style={{ textAlign: "center", minWidth: 64, border: "1px solid var(--line)", borderRadius: "var(--radius-sm)", padding: "8px 6px" }}>
+           <div style={{ fontSize: 12, color: "var(--steel)" }}>{d.getFullYear()}.{d.getMonth() + 1}</div>
+-          <div style={{ fontSize: 26, fontWeight: 800, lineHeight: 1.1 }}>{d.getDate()}</div>
++          <div style={{ fontSize: 26, fontWeight: 600, lineHeight: 1.1 }}>{d.getDate()}</div>
+           <div style={{ fontSize: 12, color: "var(--steel)" }}>{WD[d.getDay()]}요일</div>
+         </div>
+         <div style={{ flex: 1, minWidth: 0, display: "grid", gap: 6 }}>
+diff --git a/hs-portal/frontend/src/guide/Guide.jsx b/hs-portal/frontend/src/guide/Guide.jsx
+index 260de2e..7b23840 100644
+--- a/hs-portal/frontend/src/guide/Guide.jsx
++++ b/hs-portal/frontend/src/guide/Guide.jsx
+@@ -121,7 +121,7 @@ export function GuideHost({ svc, uid, steps, enabled }) {
+ }
+ 
+ // ── 시작하기 목록(이미 있는 데이터로 자동 체크) ──
+-export function StartChecklist({ svc, uid, title = "처음 시작하기", items, doneText = "모두 마쳤어요!" }) {
++export function StartChecklist({ svc, uid, title = "처음 시작하기", items, doneText = "모두 마쳤어요" }) {
+   const [hidden, setHidden] = useGuideFlag(svc, uid, "checklist_hidden");
+   const n = items.filter((x) => x.done).length;
+   const all = n === items.length;
+diff --git a/hs-portal/frontend/src/guide/guide.css b/hs-portal/frontend/src/guide/guide.css
+index 1d82beb..80a18f7 100644
+--- a/hs-portal/frontend/src/guide/guide.css
++++ b/hs-portal/frontend/src/guide/guide.css
+@@ -38,7 +38,7 @@
+   color: var(--g-ink); border-radius: 18px; padding: 22px 24px 18px; box-shadow: 0 18px 48px rgba(0, 0, 0, .22); }
+ .g-sheet-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+ .g-count { font-size: 13px; font-weight: 700; color: var(--g-muted); }
+-.g-kicker { display: inline-block; font-size: 13px; font-weight: 800; color: var(--g-mark-ink); background: var(--g-accent-soft);
++.g-kicker { display: inline-block; font-size: 13px; font-weight: 600; color: var(--g-mark-ink); background: var(--g-accent-soft);
+   border-radius: 999px; padding: 3px 10px; margin: 4px 0 8px; }
+ .g-sheet h2 { margin: 0 0 8px; font-size: 22px; line-height: 1.35; outline: none; }
+ .g-body { margin: 0 0 12px; line-height: 1.65; color: var(--g-ink); }
+@@ -74,14 +74,14 @@
+ .g-check-list li.now { background: var(--g-accent-soft); }
+ .g-check-list li.done { opacity: .72; }
+ .g-check-list li.done .g-check-text b { text-decoration: line-through; text-decoration-color: var(--g-muted); }
+-.g-mark { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 14px;
++.g-mark { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-size: 14px;
+   background: var(--g-surface); border: 2px solid var(--g-line); color: var(--g-muted); }
+ .g-check-list li.now .g-mark { border-color: var(--g-accent); color: var(--g-accent); }
+ .g-check-list li.done .g-mark { background: var(--g-good); border-color: var(--g-good); color: #fff; }
+ .g-check-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+ .g-check-text b { font-size: 15px; }
+ .g-check-text small { font-size: 13px; color: var(--g-muted); line-height: 1.5; }
+-.g-now { display: inline-block; margin-left: 8px; font-style: normal; font-size: 12px; font-weight: 800; color: var(--g-accent-ink);
++.g-now { display: inline-block; margin-left: 8px; font-style: normal; font-size: 12px; font-weight: 600; color: var(--g-accent-ink);
+   background: var(--g-accent); border-radius: 999px; padding: 1px 8px; vertical-align: 2px; }
+ .g-go { flex: none; display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 8px;
+   background: var(--g-accent); color: var(--g-accent-ink); font: inherit; font-weight: 700; font-size: 14px; text-decoration: none; border: 0; cursor: pointer; }
+@@ -90,7 +90,7 @@
+ /* ── [?] 도움말 ── */
+ .g-help { position: relative; display: inline-flex; vertical-align: middle; margin-left: 8px; }
+ .g-help-btn { width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--g-line); background: var(--g-surface);
+-  color: var(--g-muted); font: inherit; font-size: 14px; font-weight: 800; line-height: 1; cursor: pointer; padding: 0; }
++  color: var(--g-muted); font: inherit; font-size: 14px; font-weight: 600; line-height: 1; cursor: pointer; padding: 0; }
+ .g-help-btn:hover, .g-help-btn[aria-expanded="true"] { border-color: var(--g-accent); color: var(--g-accent); }
+ .g-help-pop { position: absolute; z-index: 60; top: calc(100% + 8px); left: 0; width: min(340px, calc(100vw - 40px));
+   background: var(--g-surface); color: var(--g-ink); border: 1px solid var(--g-line); border-radius: 12px; padding: 14px 16px;
+@@ -175,7 +175,7 @@
+ .ug-steps b { font-size: 14.5px; }
+ .ug-steps small { font-size: 12.5px; color: var(--steel); line-height: 1.4; }
+ .ug-n { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+-  background: var(--surface); border: 1.5px solid var(--color-accent); color: var(--color-accent); font-size: 12.5px; font-weight: 800; }
++  background: var(--surface); border: 1.5px solid var(--color-accent); color: var(--color-accent); font-size: 12.5px; font-weight: 600; }
+ .ug-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
+ .ug-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 0 0 20px; font-size: 14px; color: var(--steel); }
+ .ug-line .g-text-btn { font-size: 14px; }
+diff --git a/hs-portal/frontend/src/pages/Board.jsx b/hs-portal/frontend/src/pages/Board.jsx
+index 12f32b5..849a48a 100644
+--- a/hs-portal/frontend/src/pages/Board.jsx
++++ b/hs-portal/frontend/src/pages/Board.jsx
+@@ -43,6 +43,8 @@ const IReply = (p) => <Svg {...p}><path d="M9 14 4 9l5-5" /><path d="M20 20v-7a4
+ const ISend = (p) => <Svg {...p}><path d="m22 2-7 20-4-9-9-4z" /><path d="M22 2 11 13" /></Svg>;
+ const IFire = (p) => <Svg {...p}><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.1-.2-4 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3.3.3 1.6 1.4 2.8 2.5 2.8z" /></Svg>;
+ const IAward = (p) => <Svg {...p}><circle cx="12" cy="8" r="6" /><path d="M15.5 13 17 22l-5-3-5 3 1.5-9" /></Svg>;
++const ILock = (p) => <Svg {...p}><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></Svg>;
++const IPin = (p) => <Svg {...p}><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></Svg>;
+ const IDoc = (p) => <Svg {...p}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M8 13h8M8 17h5" /></Svg>;
+ 
+ const Avatar = ({ small }) => (
+@@ -75,7 +77,7 @@ function useFlash() {
+ }
+ 
+ function AnonNote({ text }) {
+-  return <p className="cm-anon"><span aria-hidden="true">🔒</span> {text}</p>;
++  return <p className="cm-anon"><ILock size={14} className="cm-inline-ic" /> {text}</p>;
+ }
+ 
+ // 게시판을 쓸 수 없을 때(공개 전·게시판 닫음) 이유와 갈 곳
+@@ -214,7 +216,7 @@ function LocationCard({ b, notice }) {
+   if (b.region) {
+     return (
+       <div className="cm-loc cm-loc-on" role="region" aria-label="우리 지역 확인">
+-        <span className="cm-loc-ic" aria-hidden="true">📍</span>
++        <span className="cm-loc-ic" aria-hidden="true"><IPin size={20} /></span>
+         <div style={{ flex: "1 1 280px", minWidth: 0 }}>
+           <b className="cm-loc-title">지금 위치: {b.region}</b>
+           <div className="meta">
+@@ -234,13 +236,13 @@ function LocationCard({ b, notice }) {
+   return (
+     <section className="cm-loc cm-loc-off" role="region" aria-label="우리 지역 게시판 열기">
+       <div className="cm-loc-head">
+-        <span className="cm-loc-ic" aria-hidden="true">📍</span>
++        <span className="cm-loc-ic" aria-hidden="true"><IPin size={20} /></span>
+         <div style={{ flex: "1 1 260px", minWidth: 0 }}>
+           <b className="cm-loc-title">우리 지역 게시판을 열려면 현재 위치를 확인해 주세요</b>
+           <div className="meta">같은 시·도에 있는 학생끼리만 보는 게시판 4개(자유, 자격증·공부, 진로·취업, 정보)가 열려요.</div>
+         </div>
+         <button type="button" className="btn" disabled={busy} onClick={locate}>
+-          {busy ? "확인 중…" : "📍 현재 위치로 확인"}
++          {busy ? "확인 중…" : <><IPin size={16} className="cm-inline-ic" /> 현재 위치로 확인</>}
+         </button>
+       </div>
+       <ol className="cm-loc-steps">
+@@ -249,10 +251,10 @@ function LocationCard({ b, notice }) {
+         <li><b>그 시·도 게시판이 열려요.</b> 같은 시·도에 있는 학생만 글을 볼 수 있어요.</li>
+       </ol>
+       <ul className="cm-loc-facts">
+-        <li>🔒 위치(좌표)는 시·도를 알아내는 데만 쓰고 <b>저장하지 않아요.</b> 다른 학생에게도 보이지 않아요.</li>
++        <li>위치(좌표)는 시·도를 알아내는 데만 쓰고 <b>저장하지 않아요.</b> 다른 학생에게도 보이지 않아요.</li>
+         <li>⏱ 확인한 지역은 <b>6시간</b> 동안 유지돼요. 시간이 지나거나 이 창을 닫으면 다시 확인해요.</li>
+-        <li>🏫 학교·집 주소가 아니라 <b>지금 있는 곳</b> 기준이에요. 다른 지역에 가면 그 지역 게시판이 열려요.</li>
+-        <li>🌏 허용하지 않아도 <b>전국 게시판</b>은 그대로 쓸 수 있어요.</li>
++        <li>학교·집 주소가 아니라 <b>지금 있는 곳</b> 기준이에요. 다른 지역에 가면 그 지역 게시판이 열려요.</li>
++        <li>허용하지 않아도 <b>전국 게시판</b>은 그대로 쓸 수 있어요.</li>
+       </ul>
+       {err ? (
+         <div className="notice notice-error" style={{ marginTop: 10 }}>
+@@ -301,11 +303,6 @@ function TopBar({ b, setB, flash, title, sub, back }) {
+ }
+ 
+ const VIEW_ICON = { mine: IDoc, commented: IBubble, scrap: IStar, hot: IFire, best: IAward };
+-// 카드 제목 옆 이모지(게시판마다)
+-const BOARD_EMOJI = {
+-  "nation-free": "💬", "nation-cert": "📘", "nation-career": "💼", "nation-info": "📌",
+-  "region-free": "🏠", "region-cert": "📗", "region-career": "🧰", "region-info": "📍",
+-};
+ const PERIODS = [["live", "실시간"], ["day", "일간"], ["week", "주간"], ["month", "월간"]];
+ 
+ // 알약 모양 탭(말머리·기간)
+@@ -321,11 +318,11 @@ function Pills({ items, value, onChange, label }) {
+ }
+ 
+ // 카드 머리: 주황 제목 + 이모지 + 회색 한 줄 설명(+ 더 보기 꺾쇠)
+-function CardHead({ title, emoji, sub, to }) {
++function CardHead({ title, sub, to }) {
+   const inner = (
+     <>
+       <span className="cm-ch-text">
+-        <b>{title}{emoji ? <span className="cm-ch-emoji" aria-hidden="true"> {emoji}</span> : null}</b>
++        <b>{title}</b>
+         {sub ? <small>{sub}</small> : null}
+       </span>
+       {to ? <INext size={18} /> : null}
+@@ -346,7 +343,7 @@ function Ranking() {
+   }, [period]);
+   return (
+     <section className="cm-side-card">
+-      <CardHead title="실시간 인기 글" emoji="🔥" sub="공감·댓글·조회를 모아 매긴 순위예요" />
++      <CardHead title="실시간 인기 글" sub="공감·댓글·조회를 모아 매긴 순위예요" />
+       <Pills items={PERIODS} value={period} onChange={setPeriod} label="인기 글 기간" />
+       {!rows ? <p className="meta">불러오는 중…</p> : !rows.length ? (
+         <p className="cm-board-empty">이 기간에 뜬 글이 아직 없어요.</p>
+@@ -427,7 +424,7 @@ export default function Board() {
+               <div className="cm-board-grid">
+                 {g.boards.map((bd) => (
+                   <div className="cm-board-card" key={bd.key}>
+-                    <CardHead title={bd.name} emoji={BOARD_EMOJI[bd.key]} sub={bd.desc} to={`/board/b/${bd.key}`} />
++                    <CardHead title={bd.name} sub={bd.desc} to={`/board/b/${bd.key}`} />
+                     <ul className="cm-board-latest">
+                       {!home ? <li className="meta">불러오는 중…</li>
+                         : !(latest[bd.key] || []).length ? <li className="cm-board-empty">첫 글을 남겨 보세요</li>
+@@ -454,7 +451,7 @@ export default function Board() {
+         <aside className="cm-home-side">
+           <Ranking />
+           <section className="cm-side-card">
+-            <CardHead title="HOT 게시물" emoji="💯" sub={`공감 ${b.hot_likes}개를 넘은 글`} to="/board/b/hot" />
++            <CardHead title="HOT 게시물" sub={`공감 ${b.hot_likes}개를 넘은 글`} to="/board/b/hot" />
+             {!home ? <p className="meta">불러오는 중…</p> : !home.hot.length ? <p className="cm-board-empty">공감 {b.hot_likes}개를 넘은 글이 여기에 모여요.</p> : (
+               <ul className="cm-board-latest">
+                 {home.hot.map((p) => (
+@@ -467,7 +464,7 @@ export default function Board() {
+             )}
+           </section>
+           <section className="cm-side-card">
+-            <CardHead title="BEST 게시판" emoji="🏆" sub="최근 30일 공감을 가장 많이 받은 글" to="/board/b/best" />
++            <CardHead title="BEST 게시판" sub="최근 30일 공감을 가장 많이 받은 글" to="/board/b/best" />
+           </section>
+           <AnonNote text={b.notice} />
+         </aside>
+@@ -566,7 +563,7 @@ export function BoardList() {
+                   : board === "scrap" ? "스크랩한 글이 없어요. 글에서 ☆ 스크랩을 누르면 여기에 모여요."
+                     : board === "mine" ? "아직 쓴 글이 없어요."
+                       : board === "commented" ? "댓글을 단 글이 없어요."
+-                        : "아직 글이 없어요. 첫 글을 남겨 보세요!"}
++                        : "아직 글이 없어요. 첫 글을 남겨 보세요"}
+           </p>
+         ) : (
+           items.map((p) => (
+@@ -631,7 +628,7 @@ function PostForm({ board, notice, initial, onSubmit, onCancel, cat, tags = [] }
+         placeholder={"다른 친구를 배려해 주세요.\n이름·전화번호·학교·사진 같은 개인정보는 적지 말아 주세요."} />
+       {err ? <div className="notice notice-error" style={{ margin: "8px 0" }}>{err}</div> : null}
+       <div className="cm-form-foot">
+-        <span className="cm-anon-tag" title={notice}><span aria-hidden="true">🔒</span> {board} · 익명</span>
++        <span className="cm-anon-tag" title={notice}><ILock size={13} /> {board} · 익명</span>
+         <span className="row" style={{ gap: 6 }}>
+           {onCancel ? <button className="btn btn-sm btn-ghost" type="button" onClick={onCancel}>취소</button> : null}
+           <button className="btn btn-sm btn-primary" type="submit" disabled={busy}>{initial ? "고치기" : "올리기"}</button>
+diff --git a/hs-portal/frontend/src/pages/Briefing.jsx b/hs-portal/frontend/src/pages/Briefing.jsx
+index 7b029e7..7a76e2f 100644
+--- a/hs-portal/frontend/src/pages/Briefing.jsx
++++ b/hs-portal/frontend/src/pages/Briefing.jsx
+@@ -191,7 +191,7 @@ export default function Briefing() {
+         minHeight: 260,
+         background: data.cover
+           ? "#0d0d0f"
+-          : "linear-gradient(135deg, #2b2f3a 0%, #14161c 55%, #3a2320 100%)",
++          : "linear-gradient(180deg, #26282d 0%, #17181b 100%)",
+       }}>
+         {now?.file_url ? (
+           <div className={playlist.length > 1 ? "bf-player" : undefined}>
+@@ -226,7 +226,7 @@ export default function Briefing() {
+               color: "#fff",
+             }}>
+               <span style={{
+-                fontSize: 12, letterSpacing: 2, opacity: .8, fontWeight: 700,
++                fontSize: 12, opacity: .8, fontWeight: 500,
+               }}>온라인</span>
+               <h1 style={{ fontSize: 30, margin: "6px 0 10px", lineHeight: 1.25 }}>
+                 {data.headline || "직업계고설명회"}
+diff --git a/hs-portal/frontend/src/pages/GraduateVideo.jsx b/hs-portal/frontend/src/pages/GraduateVideo.jsx
+index e190e44..2c2a981 100644
+--- a/hs-portal/frontend/src/pages/GraduateVideo.jsx
++++ b/hs-portal/frontend/src/pages/GraduateVideo.jsx
+@@ -142,7 +142,7 @@ export default function GraduateVideo() {
+         minHeight: 260,
+         background: data.cover
+           ? "#0d0d0f"
+-          : "linear-gradient(135deg, #2b2f3a 0%, #14161c 55%, #3a2320 100%)",
++          : "linear-gradient(180deg, #26282d 0%, #17181b 100%)",
+       }}>
+         {now?.file_url ? (
+           <PaidPlayer ref={videoRef} src={now.file_url} mark={data.watermark}
+@@ -161,7 +161,7 @@ export default function GraduateVideo() {
+               background: "linear-gradient(180deg, rgba(0,0,0,.25), rgba(0,0,0,.85))",
+               color: "#fff",
+             }}>
+-              <span style={{ fontSize: 12, letterSpacing: 2, opacity: .8, fontWeight: 700 }}>
++              <span style={{ fontSize: 12, opacity: .8, fontWeight: 500 }}>
+                 합격 이후
+               </span>
+               <h1 style={{ fontSize: 30, margin: "6px 0 10px", lineHeight: 1.25 }}>
+diff --git a/hs-portal/frontend/src/pages/Home.jsx b/hs-portal/frontend/src/pages/Home.jsx
+index c21e749..808fc73 100644
+--- a/hs-portal/frontend/src/pages/Home.jsx
++++ b/hs-portal/frontend/src/pages/Home.jsx
+@@ -79,13 +79,11 @@ export default function Home() {
+       <section className="wrap" style={{ padding: "48px 0 40px", display: "flex", gap: 48,
+         alignItems: "center", flexWrap: "wrap" }}>
+         <div style={{ flex: "1 1 380px", minWidth: 0 }}>
+-          <div style={{ display: "inline-flex", alignItems: "center", gap: 6,
+-            background: "var(--color-accent-soft)", color: "var(--color-accent)",
+-            padding: "5px 12px", borderRadius: 999, fontSize: 12.5, fontWeight: 600, marginBottom: 18 }}>
+-            <span className="msi" style={{ fontSize: 15 }}>school</span> 당신의 미래를 그리는 곳
+-          </div>
++          <p style={{ color: "var(--steel)", fontSize: 14, fontWeight: 500, margin: "0 0 12px" }}>
++            당신의 미래를 그리는 곳
++          </p>
+           <h1 style={{ fontSize: 40, lineHeight: 1.2, margin: "0 0 16px" }}>
+-            내 꿈에 맞는<br /><span style={{ color: "var(--color-accent)" }}>직업계고</span> 찾기
++            내 꿈에 맞는<br />직업계고 찾기
+           </h1>
+           <p style={{ color: "var(--steel)", fontSize: 16, margin: "0 0 26px", maxWidth: 440, lineHeight: 1.65 }}>
+             전국 우수 특성화고·마이스터고 정보를 한눈에. 실무 중심 교육으로 더 빠른 진로를 준비하세요.
+@@ -370,7 +368,7 @@ function BentoStat({ icon, value, unit, label }) {
+         <span style={{ fontSize: 13, fontWeight: 600, color: "var(--steel)" }}>{label}</span>
+       </div>
+       <div style={{ display: "flex", alignItems: "baseline", gap: 5 }}>
+-        <span style={{ fontFamily: "var(--font-display)", fontSize: 30, fontWeight: 800 }}>{value}</span>
++        <span style={{ fontFamily: "var(--font-display)", fontSize: 30, fontWeight: 600 }}>{value}</span>
+         <span style={{ fontSize: 13, color: "var(--steel)" }}>{unit}</span>
+       </div>
+     </div>
+diff --git a/hs-portal/frontend/src/preview-admin.css b/hs-portal/frontend/src/preview-admin.css
+index e88e2ac..7f432ea 100644
+--- a/hs-portal/frontend/src/preview-admin.css
++++ b/hs-portal/frontend/src/preview-admin.css
+@@ -32,7 +32,7 @@
+ .pva-todo button:first-child { border-top: 0; }
+ .pva-todo button:hover .t { color: var(--color-accent); }
+ .pva-todo .t { flex: 1; min-width: 0; font-size: 14px; }
+-.pva-todo .n { font-weight: 800; font-size: 15px; min-width: 40px; text-align: right; }
++.pva-todo .n { font-weight: 600; font-size: 15px; min-width: 40px; text-align: right; }
+ .pva-todo .n.on { color: var(--color-accent); }
+ .pva-todo .n.zero { color: var(--steel-light); font-weight: 600; }
+ .pva-todo .msi { color: var(--steel-light); font-size: 18px; }
+@@ -98,7 +98,7 @@
+ .pva-udj { border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+ .pva-udj > div { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-top: 1px solid var(--line); }
+ .pva-udj > div:first-child { border-top: 0; }
+-.pva-udj .d { font-weight: 800; font-size: 14px; min-width: 46px; color: var(--color-accent); }
++.pva-udj .d { font-weight: 600; font-size: 14px; min-width: 46px; color: var(--color-accent); }
+ .pva-udj .grow { flex: 1; min-width: 0; font-size: 13.5px; }
+ .pva-sess-img { max-width: 240px; width: 100%; border-radius: var(--radius-sm); border: 1px solid var(--line); display: block; }
+ 
+@@ -121,8 +121,8 @@
+ .pva-bguide { display: grid; gap: 14px; margin-bottom: 14px; }
+ .pva-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; counter-reset: none; }
+ .pva-steps li { position: relative; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); padding: 12px 12px 12px; display: grid; gap: 4px; align-content: start; }
+-.pva-steps li:not(:last-child)::after { content: "›"; position: absolute; right: -8px; top: 50%; transform: translateY(-50%); width: 14px; text-align: center; color: var(--color-accent); font-weight: 800; background: var(--paper); line-height: 1; }
+-.pva-steps .num { width: 22px; height: 22px; border-radius: 50%; background: var(--color-accent); color: #fff; font-size: 12px; font-weight: 800; display: grid; place-items: center; }
++.pva-steps li:not(:last-child)::after { content: "›"; position: absolute; right: -8px; top: 50%; transform: translateY(-50%); width: 14px; text-align: center; color: var(--color-accent); font-weight: 600; background: var(--paper); line-height: 1; }
++.pva-steps .num { width: 22px; height: 22px; border-radius: 50%; background: var(--color-accent); color: #fff; font-size: 12px; font-weight: 600; display: grid; place-items: center; }
+ .pva-steps .ic { font-size: 22px; color: var(--color-accent); margin-top: 4px; }
+ .pva-steps b { font-size: 13.5px; line-height: 1.4; }
+ .pva-steps .desc { font-size: 12.5px; color: var(--steel); line-height: 1.55; }
+@@ -174,13 +174,13 @@
+ /* 오픈 전 체크리스트(2026-11-30) */
+ .pva-onb > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: center; }
+ .pva-onb > summary::-webkit-details-marker { display: none; }
+-.pva-onb > summary .t { font-size: 15px; font-weight: 800; }
++.pva-onb > summary .t { font-size: 15px; font-weight: 600; }
+ .pva-onb > summary .n { font-size: 13px; font-weight: 700; color: var(--color-accent); }
+ .pva-onb-bar { grid-column: 1 / -1; height: 8px; border-radius: 999px; background: var(--raised); overflow: hidden; }
+ .pva-onb-bar span { display: block; height: 100%; background: var(--color-accent); border-radius: 999px; }
+ .pva-onb-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+ .pva-onb-list li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+-.pva-onb-list li .mark { width: 26px; height: 26px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; font-size: 12.5px; font-weight: 800; border: 1.5px solid var(--color-accent); color: var(--color-accent); }
++.pva-onb-list li .mark { width: 26px; height: 26px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; font-size: 12.5px; font-weight: 600; border: 1.5px solid var(--color-accent); color: var(--color-accent); }
+ .pva-onb-list li.done { background: var(--raised); border-style: dashed; }
+ .pva-onb-list li.done .mark { background: var(--color-success); border-color: var(--color-success); color: #fff; }
+ .pva-onb-list li.done b { color: var(--steel); }
+diff --git a/hs-portal/frontend/src/preview.css b/hs-portal/frontend/src/preview.css
+index 2d3a476..fd6f316 100644
+--- a/hs-portal/frontend/src/preview.css
++++ b/hs-portal/frontend/src/preview.css
+@@ -75,7 +75,7 @@ a.pv-line { text-decoration: none; }
+ .pv-ba > div { border-radius: var(--radius-sm); padding: 10px 12px; display: grid; gap: 2px; font-size: 14px; }
+ .pv-ba .b { background: var(--raised); }
+ .pv-ba .a { background: var(--color-accent-soft); }
+-.pv-ba .arrow { align-self: center; color: var(--color-accent); font-weight: 800; }
++.pv-ba .arrow { align-self: center; color: var(--color-accent); font-weight: 600; }
+ @media (max-width: 520px) { .pv-ba { grid-template-columns: 1fr; } .pv-ba .arrow { transform: rotate(90deg); justify-self: center; } }
+ .pv-story blockquote { margin: 0; font-weight: 700; font-size: 15.5px; line-height: 1.5; }
+ .pv-story .body { white-space: pre-wrap; line-height: 1.75; font-size: 14px; }
+@@ -104,7 +104,7 @@ a.pv-line { text-decoration: none; }
+ 
+ /* 파일 한 줄 */
+ .pv-file { display: flex; align-items: center; gap: 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 12px; background: var(--surface); }
+-.pv-file .ic { width: 42px; height: 42px; border-radius: 8px; background: var(--color-accent-soft); color: var(--color-accent); display: grid; place-items: center; font-size: 11px; font-weight: 800; flex-shrink: 0; }
++.pv-file .ic { width: 42px; height: 42px; border-radius: 8px; background: var(--color-accent-soft); color: var(--color-accent); display: grid; place-items: center; font-size: 11px; font-weight: 600; flex-shrink: 0; }
+ .pv-file .grow { flex: 1; min-width: 0; }
+ .pv-file b { display: block; font-size: 14px; overflow-wrap: anywhere; }
+ 
+@@ -114,7 +114,7 @@ a.pv-line { text-decoration: none; }
+ .pv-scale button[aria-pressed="true"] { background: var(--signal); border-color: var(--signal); color: #fff; }
+ .pv-tq { padding: 14px 0; border-top: 1px solid var(--line); display: grid; gap: 8px; }
+ .pv-rank { display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: start; padding: 12px 0; border-top: 1px solid var(--line); }
+-.pv-rank .n { width: 34px; height: 34px; border-radius: 50%; background: var(--raised); display: grid; place-items: center; font-weight: 800; }
++.pv-rank .n { width: 34px; height: 34px; border-radius: 50%; background: var(--raised); display: grid; place-items: center; font-weight: 600; }
+ .pv-rank.top .n { background: var(--color-accent); color: #fff; }
+ 
+ .pv-consent { border: 1px solid var(--line); border-radius: 6px; padding: 12px; display: grid; gap: 8px; font-size: 13px; }
+diff --git a/hs-portal/frontend/src/styles.css b/hs-portal/frontend/src/styles.css
+index 27ac0ee..9159e64 100644
+--- a/hs-portal/frontend/src/styles.css
++++ b/hs-portal/frontend/src/styles.css
+@@ -12,7 +12,7 @@
+   --color-text: #191c1d;
+   --color-text-secondary: #5b413a;
+   --color-text-muted: #8f7069;
+-  --color-border: #e3beb6;
++  --color-border: #e6e6e7;
+   --color-primary: #b52701;
+   --color-primary-text: #ffffff;
+   --color-primary-hover: #8a1c00;
+@@ -96,6 +96,8 @@
+ /* 선 아이콘(SVG, Icon.jsx) — 글자 기호(☰ ✕ 🔔 ★ ✓) 대신 쓴다. 크기는 width/height 로 정한다. */
+ .icon { display: inline-block; flex-shrink: 0; vertical-align: middle; }
+ .icon-before { margin-right: 4px; }
++/* 잠긴 기능·첨부 표시(이모지 🔒 📎 대신) */
++.msi.pv-ic { font-size: 1.1em; vertical-align: -0.18em; margin-right: 3px; color: inherit; }
+ .notice-bell .icon { color: var(--ink); }
+ /* 사진 없는 학교 카드의 계열 아이콘(이모지 대신 선 아이콘) */
+ .card-photo .msi { font-size: 44px; color: #b9aca6; }
+@@ -111,7 +113,7 @@ body {
+ 
+ h1, h2, h3 {
+   font-family: var(--font-display);
+-  font-weight: 800;
++  font-weight: 600;
+   letter-spacing: -0.02em;
+   margin: 0;
+ }
+@@ -136,11 +138,10 @@ a {
+ 
+ /* ---------- eyebrow 라벨 ---------- */
+ .label {
+-  font-size: 11px;
+-  font-weight: 700;
+-  letter-spacing: 0.04em;
++  font-size: 12px;
++  font-weight: 500;
++  letter-spacing: 0;
+   color: var(--steel-light);
+-  text-transform: uppercase;
+ }
+ 
+ /* ---------- 레이아웃 ---------- */
+@@ -415,7 +416,7 @@ a.btn {
+   overflow: hidden;
+ }
+ 
+-.school-card:hover { border-color: var(--steel-light); transform: translateY(-3px); box-shadow: var(--shadow-lift); }
++.school-card:hover { border-color: var(--steel-light); box-shadow: var(--shadow-lift); }
+ .school-card.plan-premium { border-color: var(--color-accent); }
+ 
+ /* 사진 영역 — 폭을 명시한다. 사진만 있고 글자가 없는 카드에서 일부 크롬이 버튼(flex 세로) 안의
+@@ -727,12 +728,12 @@ a.btn {
+ 
+ .ambient-shadow { box-shadow: 0 12px 32px rgba(24, 24, 24, 0.05); }
+ .hover-lift { transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease; }
+-.hover-lift:hover { transform: translateY(-3px); box-shadow: 0 16px 32px rgba(24, 24, 24, 0.08); border-color: var(--color-border) !important; }
++.hover-lift:hover { box-shadow: 0 8px 24px rgba(24, 24, 24, 0.06); border-color: var(--color-border) !important; }
+ @media (prefers-reduced-motion: reduce) {
+   .hover-lift { transition: none; }
+   .hover-lift:hover { transform: none; }
+ }
+-.stat-icon-value { font-family: var(--font-display); font-size: 30px; font-weight: 800; color: var(--ink); line-height: 1; }
++.stat-icon-value { font-family: var(--font-display); font-size: 30px; font-weight: 600; color: var(--ink); line-height: 1; }
+ .stat-icon-label { font-size: 13px; color: var(--steel); margin-top: 8px; }
+ 
+ .panel {
+@@ -814,7 +815,7 @@ a.btn {
+ 
+ .stat-value {
+   font-family: var(--font-display);
+-  font-weight: 800;
++  font-weight: 600;
+   font-size: 27px;
+   margin-top: 6px;
+   line-height: 1.1;
+@@ -1231,8 +1232,7 @@ p, li, td, th, dd, .card-slogan, .notice-item-body { overflow-wrap: anywhere; }
+ .fab:hover {
+   background: var(--color-primary-hover);
+   border-color: var(--color-primary-hover);
+-  box-shadow: 0 10px 26px rgba(181, 39, 1, .42);
+-  transform: translateY(-2px);
++  box-shadow: 0 8px 24px rgba(0, 0, 0, .12);
+ }
+ .fab-label {
+   font-size: 14px; font-weight: 700; white-space: nowrap;
+@@ -1252,24 +1252,6 @@ p, li, td, th, dd, .card-slogan, .notice-item-body { overflow-wrap: anywhere; }
+ 
+ /* 들어왔을 때 한 번만 눈길을 끈다. 계속 움직이면 읽는 데 거슬리므로
+    세 번 퍼지고 멈춘다. */
+-.fab::before {
+-  content: "";
+-  position: absolute;
+-  inset: -4px;
+-  border-radius: 999px;
+-  border: 2px solid var(--color-accent);
+-  opacity: 0;
+-  pointer-events: none;
+-  animation: fab-ping 2.2s ease-out 3;
+-}
+-@keyframes fab-ping {
+-  0%        { transform: scale(1);    opacity: .5; }
+-  70%, 100% { transform: scale(1.14); opacity: 0; }
+-}
+-@media (prefers-reduced-motion: reduce) {
+-  .fab::before { animation: none; }
+-  .fab:hover { transform: none; }
+-}
+ 
+ @media (max-width: 720px) {
+   .fab { right: 14px; bottom: 14px; padding: 6px 6px 6px 16px; }
+@@ -1320,7 +1302,7 @@ p, li, td, th, dd, .card-slogan, .notice-item-body { overflow-wrap: anywhere; }
+   margin-top: 1px;
+   border-radius: 50%;
+   display: flex; align-items: center; justify-content: center;
+-  font-size: 12px; font-weight: 800; color: #fff;
++  font-size: 12px; font-weight: 600; color: #fff;
+   background: var(--color-success, #1c7c4a);
+ }
+ .toast-error { border-color: #e6cfcc; }
+@@ -1596,7 +1578,7 @@ p, li, td, th, dd, .card-slogan, .notice-item-body { overflow-wrap: anywhere; }
+ .members-lock {
+   display: grid; place-items: center; gap: 10px; text-align: center;
+   aspect-ratio: 16 / 9; padding: 20px; border-radius: var(--radius);
+-  background: linear-gradient(135deg, #2b2f3a 0%, #14161c 55%, #3a2320 100%); color: #fff;
++  background: linear-gradient(180deg, #26282d 0%, #17181b 100%); color: #fff;
+ }
+ .members-lock p { margin: 0; font-size: 15px; line-height: 1.6; }
+ .members-lock-icon { font-size: 30px; }
+@@ -1705,7 +1687,7 @@ p, li, td, th, dd, .card-slogan, .notice-item-body { overflow-wrap: anywhere; }
+   border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface);
+   transition: transform .12s ease, box-shadow .12s ease;
+ }
+-.iv-card:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0, 0, 0, .08); }
++.iv-card:hover { box-shadow: 0 8px 24px rgba(0, 0, 0, .06); }
+ .iv-card-body { padding: 12px 14px 14px; }
+ .iv-card-school { font-weight: 700; font-size: 13px; color: var(--signal-deep); }
+ .iv-card-school a { color: inherit; }
+@@ -1714,7 +1696,7 @@ p, li, td, th, dd, .card-slogan, .notice-item-body { overflow-wrap: anywhere; }
+ .iv-card-meta { font-size: 12.5px; color: var(--steel); margin-top: 4px; }
+ .iv-thumb {
+   position: relative; aspect-ratio: 16 / 9; display: grid; place-items: center; overflow: hidden;
+-  background: linear-gradient(135deg, #2b2f3a 0%, #14161c 55%, #3a2320 100%);
++  background: linear-gradient(180deg, #26282d 0%, #17181b 100%);
+ }
+ .iv-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+ .iv-thumb-name { color: #fff; font-weight: 700; font-size: 18px; padding: 0 16px; text-align: center; }
+@@ -1763,8 +1745,8 @@ p, li, td, th, dd, .card-slogan, .notice-item-body { overflow-wrap: anywhere; }
+   font-size: 16px; margin: 0 0 10px; padding-bottom: 6px; color: #191c1d;
+   border-bottom: 2px solid #b52701;
+ }
+-.ccr-head { padding-bottom: 18px; border-bottom: 1px solid #e3beb6; margin-bottom: 22px; }
+-.ccr-brand { font-size: 12px; font-weight: 700; letter-spacing: .04em; color: #b52701; }
++.ccr-head { padding-bottom: 18px; border-bottom: 1px solid var(--line); margin-bottom: 22px; }
++.ccr-brand { font-size: 12px; font-weight: 600; color: #b52701; }
+ .ccr-date { font-size: 12.5px; color: #8f7069; }
+ .ccr-section { margin-bottom: 24px; }
+ .ccr-lead { margin: 0 0 8px; font-size: 15px; }
+@@ -1778,7 +1760,7 @@ p, li, td, th, dd, .card-slogan, .notice-item-body { overflow-wrap: anywhere; }
+ .ccr-a { margin-top: 6px; color: #3a2420; }
+ .ccr-q span, .ccr-a span {
+   flex: 0 0 22px; height: 22px; border-radius: 6px; display: grid; place-items: center;
+-  font-size: 12px; font-weight: 800; color: #fff; background: #191c1d; margin-top: 1px;
++  font-size: 12px; font-weight: 600; color: #fff; background: #191c1d; margin-top: 1px;
+ }
+ .ccr-a span { background: #b52701; }
+ .ccr-foot { margin: 18px 0 0; font-size: 11.5px; color: #8f7069; line-height: 1.6; text-align: center; }
+@@ -1820,7 +1802,7 @@ p, li, td, th, dd, .card-slogan, .notice-item-body { overflow-wrap: anywhere; }
+ .vp-chapter:hover:not(:disabled) { background: var(--raised); }
+ .vp-chapter:disabled { cursor: default; opacity: .75; }
+ .vp-chapter.on { background: var(--signal-soft); }
+-.vp-chapter-no { font-size: 12px; font-weight: 800; color: var(--steel); min-width: 20px; padding-top: 1px; }
++.vp-chapter-no { font-size: 12px; font-weight: 600; color: var(--steel); min-width: 20px; padding-top: 1px; }
+ .vp-chapter.on .vp-chapter-no { color: var(--signal-deep); }
+ .vp-chapter-body { flex: 1; min-width: 0; }
+ .vp-chapter-title { display: block; font-size: 14px; font-weight: 600; line-height: 1.45; }
+@@ -1843,7 +1825,7 @@ p, li, td, th, dd, .card-slogan, .notice-item-body { overflow-wrap: anywhere; }
+ }
+ .chapter-row .input { padding: 6px 8px; font-size: 13.5px; }
+ .chapter-row-head { font-size: 11.5px; color: var(--steel); font-weight: 600; }
+-.chapter-no { font-size: 12px; font-weight: 800; color: var(--steel); text-align: center; }
++.chapter-no { font-size: 12px; font-weight: 600; color: var(--steel); text-align: center; }
+ .chapter-actions { display: flex; gap: 2px; }
+ @media (max-width: 640px) {
+   .chapter-row { grid-template-columns: 28px minmax(0, 1fr) 72px; }
+@@ -1877,7 +1859,7 @@ p, li, td, th, dd, .card-slogan, .notice-item-body { overflow-wrap: anywhere; }
+ .bf-chapter.on { background: rgba(255, 255, 255, .12); }
+ .bf-chapter-mark {
+   flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%;
+-  display: grid; place-items: center; font-size: 10.5px; font-weight: 800;
++  display: grid; place-items: center; font-size: 10.5px; font-weight: 600;
+   background: rgba(255, 255, 255, .12); color: rgba(255, 255, 255, .8);
+ }
+ .bf-chapter.on .bf-chapter-mark { background: var(--signal); color: #fff; }
+@@ -1927,14 +1909,14 @@ p, li, td, th, dd, .card-slogan, .notice-item-body { overflow-wrap: anywhere; }
+ /* 우리 학교 진학은 학교가 입력한 집계 — 순위와 다른 색으로 구분한다 */
+ .univ-card-school { background: var(--color-success-bg); border-top: 0; border-radius: 10px; padding: 10px 12px; }
+ .univ-card-school .univ-card-label { color: var(--color-success); }
+-.univ-card-count { font-size: 20px; font-weight: 800; }
++.univ-card-count { font-size: 20px; font-weight: 600; }
+ .univ-card-depts { list-style: none; margin: 4px 0 0; padding: 0; font-size: 13px; }
+ .univ-card-depts li { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
+ .univ-card-more { color: var(--steel); }
+ .univ-card-foot { display: flex; gap: 6px; flex-wrap: wrap; margin-top: auto; }
+ .univ-logo { border-radius: 12px; object-fit: contain; background: #fff; border: 1px solid var(--line); }
+ .univ-logo-fallback {
+-  display: inline-grid; place-items: center; font-weight: 800; color: var(--color-accent);
++  display: inline-grid; place-items: center; font-weight: 600; color: var(--color-accent);
+   background: var(--color-accent-soft); border-color: transparent;
+ }
+ .univ-ranks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+@@ -1956,7 +1938,7 @@ p, li, td, th, dd, .card-slogan, .notice-item-body { overflow-wrap: anywhere; }
+ .univ-year-table th { color: var(--steel); font-weight: 600; font-size: 12.5px; }
+ /* 학교 계정 대학 고르기 */
+ .univ-picker { position: relative; min-width: 180px; }
+-.univ-picker-ok { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); color: var(--color-success); font-weight: 800; }
++.univ-picker-ok { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); color: var(--color-success); font-weight: 600; }
+ .univ-picker-list {
+   position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 4px); max-height: 260px; overflow: auto;
+   list-style: none; margin: 0; padding: 4px; background: var(--surface); border: 1px solid var(--line);
+@@ -1974,7 +1956,7 @@ p, li, td, th, dd, .card-slogan, .notice-item-body { overflow-wrap: anywhere; }
+ .univ-cmp-block { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-top: 10px; }
+ .univ-cmp-block.udj { border-style: dashed; background: var(--raised); }
+ .univ-cmp-head { font-weight: 700; font-size: 14px; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+-.univ-cmp-tag { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; }
++.univ-cmp-tag { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
+ .univ-cmp-tag.official { background: var(--color-accent-soft); color: var(--color-accent); }
+ .univ-cmp-tag.udj { background: #e8e6f7; color: #4b3f9e; }
+ .univ-rank-udj { border-left: 3px dashed #6c5fc7; background: var(--surface); }

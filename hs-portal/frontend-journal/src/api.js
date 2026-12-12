@@ -50,6 +50,22 @@ async function request(path, { method = "GET", body, params, base, noAuth } = {}
   return data;
 }
 
+// 받은 파일을 기기에 저장한다.
+// 아이패드·아이폰 사파리는 a.click() 뒤에 내려받기를 늦게 시작해서, 바로
+// URL.revokeObjectURL 하면 아무 일도 안 일어난다(2026-11-19 아이패드 신고).
+// 링크를 문서에 붙여 누르고, 주소는 1분 뒤에 푼다.
+export function saveBlob(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.rel = "noopener";
+  a.style.display = "none";
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 60000);
+}
+
 // 파일로 내려받기. 서버가 정해준 파일 이름을 그대로 쓴다.
 async function downloadPdf(path, fallbackName) {
   const res = await fetch(path, { headers: { Authorization: `Bearer ${getToken()}` } });
@@ -60,13 +76,7 @@ async function downloadPdf(path, fallbackName) {
   const disp = res.headers.get("content-disposition") || "";
   const m = disp.match(/filename\*=UTF-8''([^;]+)/);
   const name = m ? decodeURIComponent(m[1]) : fallbackName;
-  const blob = await res.blob();
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.click();
-  URL.revokeObjectURL(url);
+  saveBlob(await res.blob(), name);
 }
 
 function detailOf(data) {
@@ -156,6 +166,86 @@ export const api = {
   polishCoverLetter: (text) =>
     request("/api/cover-letters/polish", { method: "POST", body: { text } }),
   spellcheck: (fields) => request("/api/spellcheck", { method: "POST", body: { fields } }),
+  // AI 사용 도우미 · 일지 칸 안내(2026-10-24). 칸 안내·자주 묻는 질문은 AI 를 부르지 않는다.
+  helpGuides: () => request("/api/help/guides", { noAuth: true }),
+  helpStatus: (page) => request("/api/help/status", { params: { page } }),
+  helpChat: (body) => request("/api/help/chat", { method: "POST", body }),
+  helpAssist: (body) => request("/api/help/assist", { method: "POST", body }),
+  // AI 회고 도우미(2026-10-27). 초안만 돌려주고 저장하지 않는다.
+  helpReflect: (body) => request("/api/help/reflect", { method: "POST", body }),
+  helpReflectDraft: (body) => request("/api/help/reflect/draft", { method: "POST", body }),
+  helpReviewWeek: (body) => request("/api/help/review-week", { method: "POST", body }),
+  // 하루 일기(2026-10-31). 보기·지우기·타임라인은 AI 를 부르지 않는다.
+  diaryDays: (days = 30) => request("/api/diary-days", { params: { days } }),
+  makeDailyDiary: (date) => request("/api/daily-diaries", { method: "POST", body: { date } }),
+  dailyDiaries: () => request("/api/daily-diaries", { params: { limit: 100 } }),
+  dailyDiary: (id) => request(`/api/daily-diaries/${id}`),
+  deleteDailyDiary: (id) => request(`/api/daily-diaries/${id}`, { method: "DELETE" }),
+  // NCS 직업기초능력 해시태그(2026-10-31) — 서버가 글 속 낱말로 계산한다(AI 아님).
+  ncsPreview: (body) => request("/api/ncs/preview", { method: "POST", body }),
+  ncsSummary: () => request("/api/ncs/summary"),
+  // 기록해 영상(2026-10-31). 무료는 누구나, 유료는 이용권 구매자만(서버가 거른다).
+  videos: () => request("/api/videos"),
+  video: (id) => request(`/api/videos/${id}`),
+  adminVideos: () => request("/api/admin/videos"),
+  adminCreateVideo: (body) => request("/api/admin/videos", { method: "POST", body }),
+  adminSaveVideo: (id, body) => request(`/api/admin/videos/${id}`, { method: "PUT", body }),
+  adminDeleteVideo: (id) => request(`/api/admin/videos/${id}`, { method: "DELETE" }),
+  diaryTimeline: (months = 3) => request("/api/daily-diaries/timeline", { params: { months } }),
+  sendEmailChangeCode: (current_password, new_email) =>
+    request("/api/me/email-change/send", { method: "POST", body: { current_password, new_email } }),
+  confirmEmailChange: (code) =>
+    request("/api/me/email-change/confirm", { method: "POST", body: { code } }),
+  // 일지 활용 동의(동의서를 낸 학생 일지만 가려서 내려받기)
+  journalConsents: () => request("/api/admin/journal-consents"),
+  // 선생님·학교 → 개발사 건의·문의 (2026-11-21)
+  myInquiries: () => request("/api/inquiries/mine"),
+  createInquiry: (body) => request("/api/inquiries", { method: "POST", body }),
+  // 누구나 '문의하기'(2026-11-29). 로그인했으면 이름·메일을 미리 채운다.
+  contactForm: () => request("/api/contact/form"),
+  sendContact: (body) => request("/api/contact", { method: "POST", body }),
+  adminInquiries: (status) => request("/api/admin/inquiries", { params: status ? { status } : {} }),
+  replyInquiry: (id, reply) => request(`/api/admin/inquiries/${id}/reply`, { method: "POST", body: { reply } }),
+  setInquiryStatus: (id, status) => request(`/api/admin/inquiries/${id}`, { method: "PATCH", body: { status } }),
+  saveInquirySettings: (emails) => request("/api/admin/inquiry-settings", { method: "PUT", body: { emails } }),
+  // 전국·지역 익명 게시판(학생) · 운영자 관리 (2026-11-23)
+  communityBoards: () => request("/api/community/boards"),
+  communityPosts: (params) => request("/api/community/posts", { params }),
+  communityPost: (id) => request(`/api/community/posts/${id}`),
+  createCommunityPost: (body) => request("/api/community/posts", { method: "POST", body }),
+  editCommunityPost: (id, body) => request(`/api/community/posts/${id}`, { method: "PUT", body }),
+  deleteCommunityPost: (id) => request(`/api/community/posts/${id}`, { method: "DELETE" }),
+  likeCommunityPost: (id) => request(`/api/community/posts/${id}/like`, { method: "POST" }),
+  addCommunityComment: (id, body, parentId) => request(`/api/community/posts/${id}/comments`, { method: "POST", body: { body, parent_id: parentId || null } }),
+  communityHome: () => request("/api/community/home"),
+  communityRanking: (period) => request("/api/community/ranking", { params: { period } }),
+  scrapCommunityPost: (id) => request(`/api/community/posts/${id}/scrap`, { method: "POST" }),
+  likeCommunityComment: (id) => request(`/api/community/comments/${id}/like`, { method: "POST" }),
+  deleteCommunityComment: (id) => request(`/api/community/comments/${id}`, { method: "DELETE" }),
+  reportCommunity: (body) => request("/api/community/report", { method: "POST", body }),
+  blockCommunity: (body) => request("/api/community/block", { method: "POST", body }),
+  clearCommunityBlocks: () => request("/api/community/blocks", { method: "DELETE" }),
+  communityAlerts: () => request("/api/community/alerts"),
+  readCommunityAlerts: () => request("/api/community/alerts/read", { method: "POST" }),
+  communityNotify: (notify) => request("/api/community/settings", { method: "PUT", body: { notify } }),
+  adminCommunityBoards: () => request("/api/admin/community/boards"),
+  adminCommunityPosts: (params) => request("/api/admin/community/posts", { params }),
+  adminCommunityPost: (id) => request(`/api/admin/community/posts/${id}`),
+  adminCommunityDeletePost: (id) => request(`/api/admin/community/posts/${id}`, { method: "DELETE" }),
+  adminCommunityRestorePost: (id) => request(`/api/admin/community/posts/${id}/restore`, { method: "POST" }),
+  adminCommunityDeleteComment: (id) => request(`/api/admin/community/comments/${id}`, { method: "DELETE" }),
+  adminCommunityRestoreComment: (id) => request(`/api/admin/community/comments/${id}/restore`, { method: "POST" }),
+  adminCommunitySettings: (body) => request("/api/admin/community/settings", { method: "PUT", body }),
+  journalConsentCandidates: (q) => request("/api/admin/journal-consents/candidates", { params: { q } }),
+  createJournalConsent: (body) => request("/api/admin/journal-consents", { method: "POST", body }),
+  updateJournalConsent: (id, body) => request(`/api/admin/journal-consents/${id}`, { method: "PATCH", body }),
+  revokeJournalConsent: (id, note) =>
+    request(`/api/admin/journal-consents/${id}/revoke`, { method: "POST", body: { note } }),
+  journalConsentJournals: (id) => request(`/api/admin/journal-consents/${id}/journals`),
+  downloadJournalConsents: (ids) =>
+    downloadPdf(`/api/admin/journal-consents/export?ids=${encodeURIComponent(ids.join(","))}`, "기록해_일지활용.zip"),
+  adminHelp: () => request("/api/admin/help"),
+  adminHelpSave: (body) => request("/api/admin/help", { method: "PUT", body }),
 
   notificationsSummary: () => request("/api/notifications/summary"),
 
@@ -200,6 +290,9 @@ export const api = {
     request("/api/school/seat-codes", {
       method: "POST", body: { max_uses, label, ...extra },
     }),
+  // 코드 고치기·지우기(2026-11-22). 지우기는 아무도 등록 안 한 코드만
+  updateSeatCode: (id, body) => request(`/api/school/seat-codes/${id}`, { method: "PATCH", body }),
+  deleteSeatCode: (id) => request(`/api/school/seat-codes/${id}`, { method: "DELETE" }),
   toggleSeatCode: (id) =>
     request(`/api/school/seat-codes/${id}/toggle`, { method: "POST" }),
   // 개인 구매 · 학년
@@ -211,18 +304,39 @@ export const api = {
   failPersonalCard: (orderId) =>
     request(`/api/personal/orders/${encodeURIComponent(orderId)}/fail`, { method: "POST" }),
   myPersonalOrders: () => request("/api/personal/orders"),
+  // 메일의 결제 링크(2026-11-22): 로그인 없이 그 계정의 결제 화면만. 일반 결제 화면과 같은 이름의 함수를 준다.
+  payLink: (t) => {
+    const p = `/api/pay-link/${encodeURIComponent(t)}`;
+    return {
+      subscription: () => request(p, { noAuth: true }),
+      myPersonalOrders: () => request(`${p}/orders`, { noAuth: true }),
+      createPersonalOrder: (body) => request(`${p}/orders`, { method: "POST", body, noAuth: true }),
+      cancelPersonalOrder: (id) => request(`${p}/orders/${id}/cancel`, { method: "POST", noAuth: true }),
+      confirmPersonalCard: (payment_key, order_id, amount) =>
+        request(`${p}/orders/confirm`, { method: "POST", body: { payment_key, order_id, amount }, noAuth: true }),
+      failPersonalCard: (orderId) =>
+        request(`${p}/orders/${encodeURIComponent(orderId)}/fail`, { method: "POST", noAuth: true }),
+    };
+  },
   cancelPersonalOrder: (id) => request(`/api/personal/orders/${id}/cancel`, { method: "POST" }),
   adminPersonalOrders: (status = "") => request("/api/admin/personal-orders", { params: { status } }),
   approvePersonalOrder: (id) => request(`/api/admin/personal-orders/${id}/approve`, { method: "POST" }),
   rejectPersonalOrder: (id, note) =>
     request(`/api/admin/personal-orders/${id}/reject`, { method: "POST", body: { note } }),
+  refundQuote: (id) => request(`/api/admin/personal-orders/${id}/refund-quote`),
   refundPersonalOrder: (id, amount, reason) =>
     request(`/api/admin/personal-orders/${id}/refund`, { method: "POST", body: { amount, reason } }),
-  redeemSeatCode: (code, student_no) =>
+  // pick: 학교 전체 코드일 때 학생이 고른 { department, grade, class_no }(2026-11-22)
+  redeemSeatCode: (code, student_no, pick = {}) =>
     request("/api/seat-codes/redeem", {
       method: "POST",
-      body: student_no ? { code, student_no } : { code },
+      body: {
+        code, ...(student_no ? { student_no } : {}),
+        ...Object.fromEntries(Object.entries(pick).filter(([, v]) => v)),
+      },
     }),
+  // 학교 전체 코드면 학과를 고르게(2026-11-22) — { needs_department, departments, current }
+  checkSeatCode: (code) => request("/api/seat-codes/check", { method: "POST", body: { code } }),
   seatOrders: () => request("/api/school/seat-orders"),
   createSeatOrder: (body) =>
     request("/api/school/seat-orders", { method: "POST", body }),
@@ -238,6 +352,9 @@ export const api = {
     request(`/api/admin/seat-orders/${id}/reject`, { method: "POST", body: { note } }),
   // 로그인 전에도 볼 수 있어야 하는 규정이다.
   refundPolicy: () => request("/api/refund-policy", { noAuth: true }),
+  personalPlans: () => request("/api/personal/plans", { noAuth: true }),
+  // 학교 단체 도입 신청(로그인 없이, '서비스 금액' 화면)
+  schoolAdoption: (body) => request("/api/school-adoption", { method: "POST", body, noAuth: true }),
 
   // 자기소개서 (구독 필요)
   coverLetterMaterials: (topic, job) =>
@@ -245,6 +362,12 @@ export const api = {
   reviewCoverLetter: (fields, limit) =>
     request("/api/cover-letters/review", { method: "POST", body: { fields, limit } }),
   coverLetters: () => request("/api/cover-letters"),
+  // 내 기록 내려받기(2026-11-22) — 이용권 없이도 본인 기록 목록·일지 한 파일
+  myRecords: () => request("/api/my-records"),
+  // 졸업 때 모두 한꺼번에(2026-11-27): 일지·하루 일기·자소서·면접 질문을 zip 하나로
+  downloadAllMyRecords: (fmt = "both") => downloadPdf(`/api/my-records/all?fmt=${fmt}`, "기록해 내 기록 전체.zip"),
+  downloadMyJournals: (fmt, kind = "all") =>
+    downloadPdf(`/api/my-records/journals?fmt=${fmt}&kind=${kind}`, `내 일지.${fmt}`),
   // 파일로 내려받기. 브라우저가 저장하도록 blob 으로 받는다.
   downloadCoverLetter: async (id, fmt) => {
     const res = await fetch(`/api/cover-letters/${id}/download?fmt=${fmt}`, {
@@ -258,13 +381,26 @@ export const api = {
     const disp = res.headers.get("content-disposition") || "";
     const m = disp.match(/filename\*=UTF-8''([^;]+)/);
     const name = m ? decodeURIComponent(m[1]) : `자기소개서.${fmt}`;
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = name;
-    a.click();
-    URL.revokeObjectURL(url);
+    saveBlob(await res.blob(), name);
+  },
+  // 예상 면접 질문 30개(2026-11). 저장된 자소서로 만들고, 만들 때마다 모두 남는다.
+  interviewQuestions: (letterId) => request(`/api/cover-letters/${letterId}/interview-questions`),
+  makeInterviewQuestions: (letterId) =>
+    request(`/api/cover-letters/${letterId}/interview-questions`, { method: "POST" }),
+  deleteInterviewQuestions: (setId) =>
+    request(`/api/interview-questions/${setId}`, { method: "DELETE" }),
+  downloadInterviewQuestions: async (setId, fmt) => {
+    const res = await fetch(`/api/interview-questions/${setId}/download?fmt=${fmt}`, {
+      headers: { Authorization: `Bearer ${getToken()}` },
+    });
+    if (!res.ok) {
+      const d = await res.json().catch(() => null);
+      throw new Error(d?.detail || "파일을 받지 못했습니다.");
+    }
+    const disp = res.headers.get("content-disposition") || "";
+    const m = disp.match(/filename\*=UTF-8''([^;]+)/);
+    const name = m ? decodeURIComponent(m[1]) : `면접질문.${fmt}`;
+    saveBlob(await res.blob(), name);
   },
   coverLetter: (id) => request(`/api/cover-letters/${id}`),
   createCoverLetter: (body) => request("/api/cover-letters", { method: "POST", body }),
@@ -321,9 +457,39 @@ export const api = {
   teacherJournal: (id, schoolId) =>
     request(`/api/teacher/journals/${id}`, { params: { school_id: schoolId } }),
   teacherStudents: (params) => request("/api/teacher/students", { params }),
+  teacherDashboard: (period = "week") => request("/api/teacher/dashboard", { params: { period } }),
+
+  // 재학생 인증(선생님). 예전엔 UDJ 선생님 화면에서 했다 — 원본은 여전히 UDJ 라 그대로 전달한다
+  verifyStudents: (scope = "mine") => request("/api/teacher/verify/students", { params: { scope } }),
+  verifyRequests: () => request("/api/teacher/verify/requests"),
+  verifySearch: (q) => request("/api/teacher/verify/search", { params: { q } }),
+  verifyRegister: (user_id, class_name = "") =>
+    request("/api/teacher/verify/students", { method: "POST", body: { user_id, class_name } }),
+  verifyApprove: (id, class_name = "") =>
+    request(`/api/teacher/verify/requests/${id}/approve`, { method: "POST", body: { class_name } }),
+  verifyReject: (id) =>
+    request(`/api/teacher/verify/requests/${id}/reject`, { method: "POST", body: {} }),
+  verifyUnregister: (udjUserId) =>
+    request(`/api/teacher/verify/students/${udjUserId}`, { method: "DELETE" }),
 
   // 담당 과목 (담당 학급은 여전히 class_name 하나뿐, 여기서 다루지 않는다)
   schoolTeachers: () => request("/api/school/teachers"),
+  // 엑셀로 선생님 권한 + 담당 과목 한꺼번에(2026-12-01). dryRun 이면 미리보기만.
+  teacherSubjectTemplate: () =>
+    downloadPdf("/api/school/teacher-subjects/template", "기록해_선생님_담당과목_양식.xlsx"),
+  importTeacherSubjects: async (file, dryRun) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("dry_run", dryRun ? "1" : "0");
+    const res = await fetch("/api/school/teacher-subjects/import", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${getToken()}` },
+      body: fd,
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(detailOf(data) || "파일을 읽지 못했습니다.");
+    return data;
+  },
   mySubjects: () => request("/api/teacher/my-subjects"),
   teacherSubjects: (teacherId) => request(`/api/school/teachers/${teacherId}/subjects`),
   addTeacherSubject: (teacherId, subject_id) =>
@@ -342,42 +508,6 @@ export const api = {
     request(`/api/school/teacher-accounts/${id}`, { method: "PUT", body }),
   revokeTeacherAccount: (id) =>
     request(`/api/school/teacher-accounts/${id}`, { method: "DELETE" }),
-
-  // AI 생기부(세특·행동특성) 초안 — 화면 진입점은 없앴지만 API는 그대로 둔다
-  // (예전에 만든 초안 데이터를 지우지 않았기 때문). 새 기능은 안 쓴다.
-  aiRecords: (studentId, type) =>
-    request(`/api/students/${studentId}/ai-records`, { params: { type } }),
-  requestSubjectNote: (studentId, subjectId) =>
-    request(`/api/students/${studentId}/subjects/${subjectId}/ai-special-note`,
-           { method: "POST" }),
-  requestObservationNote: (studentId, subjectId) =>
-    request(`/api/students/${studentId}/subjects/${subjectId}/ai-observation-note`,
-           { method: "POST" }),
-  requestBehaviorNote: (studentId) =>
-    request(`/api/students/${studentId}/ai-behavioral-characteristics`, { method: "POST" }),
-  updateAiRecord: (id, content) =>
-    request(`/api/ai-records/${id}`, { method: "PUT", body: { content } }),
-  confirmAiRecord: (id) =>
-    request(`/api/ai-records/${id}/confirm`, { method: "POST" }),
-
-  // 교사 관찰 기록 — 작성한 교사 본인만 볼 수 있다. NEIS 누가기록을
-  // 대신하는 기능이 아니라, 이 서비스만의 독립된 개인 기록이다.
-  observationsSummary: (scope = "mine") =>
-    request("/api/teacher/observations/summary", { params: { scope } }),
-  teacherObservations: (studentId, { order, q, subjectId } = {}) =>
-    request("/api/teacher/observations",
-           { params: { student_id: studentId, order, q, subject_id: subjectId } }),
-  teacherObservation: (id) => request(`/api/teacher/observations/${id}`),
-  createObservation: (body) => request("/api/teacher/observations", { method: "POST", body }),
-  updateObservation: (id, body) =>
-    request(`/api/teacher/observations/${id}`, { method: "PUT", body }),
-  deleteObservation: (id) => request(`/api/teacher/observations/${id}`, { method: "DELETE" }),
-
-  observationTemplates: () => request("/api/teacher/observation-templates"),
-  createObservationTemplate: (title, content) =>
-    request("/api/teacher/observation-templates", { method: "POST", body: { title, content } }),
-  deleteObservationTemplate: (id) =>
-    request(`/api/teacher/observation-templates/${id}`, { method: "DELETE" }),
 
   // 학과 계열
   deptFields: () => request("/api/dept-fields"),
@@ -463,3 +593,22 @@ export const api = {
   requestExperienceExtract: (journal_id) =>
     request("/api/experiences/extract", { method: "POST", body: { journal_id } }),
 };
+
+/** 영상 파일 조각 하나 올리기(관리자). nginx 가 요청 하나를 12MB 로 막아 8MB 씩 나눠 보낸다. */
+export async function uploadVideoChunk(id, index, total, filename, blob) {
+  const fd = new FormData();
+  fd.append("index", String(index));
+  fd.append("total", String(total));
+  fd.append("filename", filename);
+  fd.append("file", blob, "chunk");
+  const res = await fetch(`/api/admin/videos/${id}/chunk`, {
+    method: "POST", headers: { Authorization: `Bearer ${getToken()}` }, body: fd,
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    const err = new Error(data?.detail || `올리지 못했습니다 (${res.status})`);
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}

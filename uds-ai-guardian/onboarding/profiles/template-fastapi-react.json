@@ -1,0 +1,15 @@
+{
+  "service": {"key": "new-service", "name": "새 서비스", "data_sensitivity": "medium", "is_pilot": false,
+              "description": "새로 만드는 서비스의 기본 틀 — key·name·주소·경로를 바꿔 쓴다"},
+  "environments": [{"name": "production", "base_url": "https://new.ggm.kr", "health_url": "https://new.ggm.kr/api/health"},
+                   {"name": "staging", "base_url": "", "health_url": ""}],
+  "repo": {"default_branch": "main", "allowed_fix_paths": ["backend/app/*"], "protected_paths": [], "exclude_paths": []},
+  "test_profile": {"python": "{venv}", "backend_dir": "backend", "app_module": "app.main:app", "env": {},
+                   "tests": [{"name": "pytest", "cmd": ["{python}", "-m", "pytest", "-q"], "cwd": "backend"}],
+                   "smoke": [{"name": "health", "path": "/api/health", "expect": 200}],
+                   "features": {"로그인": [], "결제": null}},
+  "deploy": {"deploy_paths": ["backend/app/*"], "auto_rollback_allowed": false, "enabled": false},
+  "ai_policy": {"auto_analyze": true, "fix_enabled": false, "notes": "처음에는 분석만, 시험이 충분해지면 수정 켜기"},
+  "sdk": {"backend": "main.py 끝에 setup_guardian(app, engine=engine)", "frontend": "main.jsx 에 init + ErrorBoundary"},
+  "notes": ""
+}

@@ -204,8 +204,11 @@ def _log(request_id: str, op: str, ok: bool, ms: int, err: str = "", model: str 
 def _call(prompt: str, op: str, temperature: float = 0.2,
           max_tokens: Optional[int] = None,
           image_b64: Optional[str] = None, image_media_type: str = "image/jpeg",
-          model: Optional[str] = None, system: Optional[str] = None) -> LLMResult:
+          model: Optional[str] = None, system: Optional[str] = None,
+          timeout: Optional[int] = None) -> LLMResult:
     """AI 를 한 번 부른다. 어떤 경우에도 예외를 던지지 않는다.
+
+    timeout 을 주면 이 요청만 그 초로 끊는다(화면이 바로 기다리는 짧은 답 — AI 도우미 등). 안 주면 TIMEOUT.
 
     image_b64 를 주면 사진 설명(caption) 처럼 이미지를 함께 보내는 요청이
     된다 — 사용자가 명시적으로 "사진 설명 생성" 을 눌렀을 때만 이 값이
@@ -269,7 +272,7 @@ def _call(prompt: str, op: str, temperature: float = 0.2,
                        if system else {}),
                     "messages": [{"role": "user", "content": content}],
                 },
-                timeout=TIMEOUT,
+                timeout=timeout or TIMEOUT,
             )
             if res.status_code != 429 or attempt == _RATE_LIMIT_RETRIES - 1:
                 break
@@ -386,7 +389,8 @@ def generate_json(prompt: str, temperature: float = 0.1,
                   op: str = "generate_json", retry: int = 1,
                   image_b64: Optional[str] = None,
                   image_media_type: str = "image/jpeg",
-                  model: Optional[str] = None, system: Optional[str] = None) -> LLMResult:
+                  model: Optional[str] = None, system: Optional[str] = None,
+                  timeout: Optional[int] = None) -> LLMResult:
     """JSON 을 받아 온다.
 
     형식이 어긋나면 한 번 더 물어본다. 그 이상은 하지 않는다.
@@ -400,7 +404,7 @@ def generate_json(prompt: str, temperature: float = 0.1,
     call_tokens = max_tokens or MAX_OUTPUT_TOKENS
     for attempt in range(retry + 1):
         r = _call(prompt, op, temperature, call_tokens, image_b64, image_media_type,
-                  model=model, system=system)
+                  model=model, system=system, timeout=timeout)
         if not r.ok:
             return r
 
